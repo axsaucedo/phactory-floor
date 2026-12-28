@@ -14,7 +14,7 @@ def play(name, end, then, pace, sends, pick=None):
     good = bool(sent) == sends and [c['text'] for c in a['comments']] == [WORDS + (then if end == PAGE else '')] and (a['yes'] or {}).get('is') == pick
     print('ok  ' if good else 'FAIL', name, '' if good else (s, sent, a), flush=True); return None if good else name
 ALL = [('a click and one', PAGE, 'one or the other', 90, False), ('a click and another', PAGE, ' another one', 90, False), ('back and one', BACK, 'one or the other', 90, False), ('back and another', BACK, ' another one', 90, False), ('Enter and no', '\r', 'no, not that one', 120, False), ('Enter and only', '\r', 'only if it is blue', 60, False),
-    ('Enter and to', '\r', 'to be sure of it', 200, False), ('Enter and add', '\r', 'add another one', 90, False), ('all at once', '\r', ['on second thought'], 60, False), ('a single o sends', '\r', 'o', 100, True), ('y and o at once', '\r', 'yo', 60, True, 'yes'), ('moving and then o', '\r', ['j', 'k', 'j', '', '', '', '', 'o'], 100, True)]
+    ('Enter and to', '\r', 'to be sure of it', 200, False), ('Enter and add', '\r', 'add another one', 90, False), ('all at once', '\r', ['on second thought'], 60, False), ('a single o sends', '\r', 'o', 100, True), ('y and o at once', '\r', 'yo', 60, True, 'yes'), ('o and a key that is no letter', '\r', ['o\x1b[B'], 60, True), ('moving and then o', '\r', ['j', 'k', 'j', '', '', '', '', 'o'], 100, True)]
 if __name__ == '__main__':
     # Each has a program of its own, and the state file of a program is named by the process that began it.
     if len(sys.argv) > 1: sys.exit(play(*next(x for x in ALL if x[0] == sys.argv[1])) is not None)

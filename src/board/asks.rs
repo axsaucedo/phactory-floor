@@ -330,6 +330,31 @@ pub(super) fn wait_card(e: &mut Entry) {
     (e.text, e.ask, e.parts) = (page, true, vec![("The question".into(), e.id.clone())]);
 }
 
+/// What they wrote to the phantom on a row that is in no file: which question it was, and when.
+pub(super) const WROTE: &str = ".wrote";
+
+/// The question on such a row as it is now, in a line of its own. Another one, or new words of the phantom, make it another.
+pub(super) fn mark(e: &Entry) -> String {
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    std::hash::Hash::hash(&(&e.asked_as, e.asked as i64), &mut h);
+    format!("{} {:016x}", e.id, std::hash::Hasher::finish(&h))
+}
+
+pub(super) fn wrote(dir: &Path) -> HashMap<String, f64> {
+    let all = std::fs::read_to_string(dir.join(WROTE)).unwrap_or_default();
+    all.lines().filter_map(|l| l.rsplit_once(' ').and_then(|(m, at)| Some((m.to_string(), at.parse().ok()?)))).collect()
+}
+
+/// Those of the last two days, and this one.
+fn write_down(dir: &Path, mark: &str, at: f64) -> std::io::Result<()> {
+    let mut all = wrote(dir);
+    all.retain(|_, t| at - *t < 172800.0);
+    all.insert(mark.into(), at);
+    let new = dir.join(format!("{WROTE}.new"));
+    std::fs::write(&new, all.iter().map(|(m, t)| format!("{m} {t}\n")).collect::<String>())?;
+    std::fs::rename(new, dir.join(WROTE))
+}
+
 /// Their comments on such a page as one line, since that is what a session gets.
 fn comments(e: &Entry) -> String {
     let flat = |s: &str| s.split_whitespace().collect::<Vec<_>>().join(" ");
@@ -402,7 +427,22 @@ impl App {
             let text = format!("On the Phactory Floor, on the question \"{title}\" (session {pane}, it still waits), the owner says:\n    {words}\n    Answer it on the card: asks/{pane}.md beside the cards.\n");
             self.job(Job::Tell(text));
             self.sent_words(was);
-            self.says = "with the phantom. The question stays open".into();
+            // It leaves what waits for them, and comes back with a new question, new words of the phantom, or board back.
+            let (e, at) = (&mut self.entries[was], now());
+            (e.state, e.holds, e.top, e.wrote) = ("progress".into(), false, 0, at);
+            let (id, mark) = (e.id.clone(), mark(e));
+            if let Err(why) = write_down(&self.dir, &mark, at) {
+                return refuse(self, format!("sent, but not written down here: {why}"));
+            }
+            (self.refused, self.over, self.open, self.spare, self.entry, self.at) = (None, None, None, (None, None), false, At::Page);
+            self.places.remove(&id);
+            self.entries.sort_by_key(Entry::group);
+            self.sel = was.min(self.entries.len().saturating_sub(1));
+            if self.hidden(self.sel) {
+                self.sel = (0..self.entries.len()).find(|i| !self.hidden(*i)).unwrap_or(0);
+            }
+            self.says = format!("you answered {}, the phantom is on it", clock(at));
+            self.settle();
             return;
         };
         // They have read the page, so it has to be the one that was made here: a file any program can change.

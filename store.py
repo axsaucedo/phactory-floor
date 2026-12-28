@@ -21,6 +21,7 @@
                  the card as its source, and gives it to that session. With --work ID in place of it the yes goes to that piece. You hear it in one line
   board top ID [PLACE]   into the Top 5, at place 1 to 5 or behind the others. The sixth goes down to its section. 0 takes it out
   board end ID "WHY"      it is settled: it goes from the list, and stands under Done
+  board back ID or PANE   they answered with words, and it needs them again: a card, or the row of a session that waits
   board ls                what is open, and what the owner has written and not sent is not shown
 
 Each entry also has a short ID of three signs, which the owner sees. It never changes and is not used again, and each
@@ -187,6 +188,12 @@ def top(id, place=None):
     if n: others.insert(n - 1, id)
     set_top(es, others[:TOP]); by = {e['id']: e for e in es}
     print('\n'.join(f'{i}  {by[t]["short"]} {t}' for i, t in enumerate(others[:TOP], 1)))
+def back(id):
+    """What has their answer waits for them again: a card, or the row of a session by its pane."""
+    if file(id).exists(): e = json.loads(file(id).read_text()); dump(file(id), {**e, 'state': 'open', 'asked': time.time()}); return
+    f = DIR / '.wrote'; all = f.read_text().splitlines() if f.exists() else []; left = [l for l in all if l.split(' ')[0] not in (f'wait-{id}', id) and not l.startswith(f'ask-{id}-')]
+    if len(left) == len(all): refuse(f'nothing of {id} has an answer here')
+    put(f, ''.join(l + '\n' for l in left))
 def end(id, why=''):
     e = json.loads(file(id).read_text()) if file(id).exists() else refuse(f'there is no {id}')
     dump(file(id), {**e, 'state': 'done', 'top': 0, 'why': why, 'ended': time.time()}); es = all_of_them(); set_top(es, tops(es))
@@ -231,7 +238,7 @@ def send(id, keys):
     # What was not pressed stays as it was found: the floor shows it, and wants the key.
     dump(file(id, '.answer'), {**a, 'yes': a['yes'] or found['yes'], 'each': [x or y for x, y in zip(each, (found.get('each') or []) + [None] * 6)]})
     got = [bool(x) for x in each]   # what asks for several things stays until each has its answer
-    if file(id).exists() and not left and not (any(got) and not all(got)) and not (e.get('go') and not a['yes']): d = json.loads(file(id).read_text()); dump(file(id), {**d, 'state': 'progress', 'holds': False, 'top': 0}); es = all_of_them(); set_top(es, tops(es))
+    if file(id).exists() and not left and not (any(got) and not all(got)): d = json.loads(file(id).read_text()); dump(file(id), {**d, 'state': 'progress', 'holds': False, 'top': 0}); es = all_of_them(); set_top(es, tops(es))
 
 def goes_on(id):
     """A yes that was just sent goes into the accepted work by itself: a new piece for the session that the card names, or the next step of the one it is about."""
@@ -250,7 +257,7 @@ if __name__ == '__main__':
     with open(DIR / '.lock', 'w') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         shorts()
-        if a and cmd in ('save', 'send', 'add', 'end', 'top'): a[0] = whole(a[0])
+        if a and cmd in ('save', 'send', 'add', 'end', 'top', 'back'): a[0] = whole(a[0])
         if cmd == 'cards': print(json.dumps(listed(), ensure_ascii=False))
         elif cmd == 'save': save(a[0], json.load(sys.stdin))
         elif cmd == 'tell': hand_over(sys.stdin.read())
@@ -258,6 +265,7 @@ if __name__ == '__main__':
         elif cmd == 'add': add(a)
         elif cmd == 'end' and a: end(*a[:2]); print(f'{a[0]} is settled')
         elif cmd == 'top' and a: top(*a[:2])
+        elif cmd == 'back' and a: back(a[0]); print(f'{a[0]} waits for them again')
         elif cmd == 'ls': show()
         else: sys.exit(__doc__)
     # Not under the lock: the next comment must not wait for ph.

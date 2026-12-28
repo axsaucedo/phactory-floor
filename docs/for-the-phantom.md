@@ -57,6 +57,10 @@ BOARD ls
 
 **The summary names in one sentence who needs the thing, and for what.** Without that the card does not go up. "It would be nice" is nobody.
 
+## When they have answered with words
+
+A comment without a yes or no takes the card out of what waits for them, also the row of a session and the question of an agent. It stands under in progress and says when they answered. **It does not come back by itself,** so it is yours to bring it back: `board add` with the same ID and what is new, `asks/PANE.md` for the question of an agent, or `board back PANE` for the row of a session. A new question of that session comes by itself.
+
 ## One key for an act, and no card before it
 
 **Who can see a repository, creating a public one, deleting one, a release, a push by force:** put up no card before one of these five, since ph holds each by itself. Anything else, as a merge or an ordinary push, ph does not hold, so it needs its card. The session gets everything ready and runs the act, ph holds it, and that is the one card. Your page for it goes on top, as `asks/PANE.md` beside the cards. So the host user presses one key, and not two.

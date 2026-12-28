@@ -119,6 +119,8 @@ pub struct Entry {
     /// The piece of work that it is, or the ID of the one that a card belongs to.
     work: Option<work::Work>,
     work_id: String,
+    /// When they last sent something on it since it was asked, or 0.
+    wrote: f64,
 }
 
 impl Entry {
@@ -145,7 +147,15 @@ impl Entry {
             of: Vec::new(),
             work: (s("state") == "work").then(|| work::Work::read(j.get("work"))),
             work_id: s("work"),
+            wrote: 0.0,
         }
+        .heard()
+    }
+    /// What they sent since it was asked. An answer from before was to another question.
+    fn heard(mut self) -> Entry {
+        let said = self.each.iter().map(|q| q.said).chain([self.said]).filter_map(|s| s?.1);
+        self.wrote = self.notes.iter().chain(&self.whole).filter_map(|n| n.sent).chain(said).filter(|t| *t >= self.asked).fold(0.0, f64::max);
+        self
     }
     /// 0 holds up work, 1 open, 2 in progress, 4 on the screen of the work.
     pub fn group(&self) -> usize {
@@ -158,11 +168,17 @@ impl Entry {
         }
     }
     /// What it wants of them.
+    /// What has their answer says so, and when, and does not look as if it still waited for one.
+    fn mine(&self) -> Option<String> {
+        let on = if self.work_id.is_empty() { ", the phantom is on it" } else { "" };
+        (self.state == "progress" && self.wrote > 0.0).then(|| format!("you answered {}{on}", clock(self.wrote)))
+    }
     fn label(&self) -> String {
         match self.kind.as_str() {
             "review" => format!("Review: {}", self.step),
             "decision" => "Decision".into(),
             "permission" => "Permission".into(),
+            "waits" | "asks" if self.mine().is_some() => String::new(),
             "waits" => "Waits for you".into(),
             "asks" => format!("{} asks", self.step),
             _ => String::new(),
@@ -182,6 +198,11 @@ impl Entry {
     }
     fn drafts(&self) -> usize {
         self.notes.iter().chain(&self.whole).filter(|n| n.sent.is_none() && !n.text.trim().is_empty()).count() + self.picks()
+    }
+    /// All that is new is a dot or the like. That is no answer, and nobody should have to send one to be heard.
+    fn only_dots(&self) -> bool {
+        let mut new = self.notes.iter().chain(&self.whole).filter(|n| n.sent.is_none() && !n.text.trim().is_empty()).peekable();
+        self.picks() == 0 && new.peek().is_some() && new.all(|n| n.text.chars().all(|c| c.is_whitespace() || ".,;:-_'".contains(c)))
     }
     /// The answers that are picked and not sent.
     fn picks(&self) -> usize {
@@ -404,13 +425,19 @@ fn age(asked: f64) -> String {
 }
 
 fn clock(t: f64) -> String {
-    let t = t as libc::time_t;
-    // SAFETY: a tm is plain data that the call fills.
-    let tm = unsafe {
-        let mut tm: libc::tm = std::mem::zeroed();
-        libc::localtime_r(&t, &mut tm);
-        tm
+    let at = |t: f64| {
+        let t = t as libc::time_t;
+        // SAFETY: a tm is plain data that the call fills.
+        unsafe {
+            let mut tm: libc::tm = std::mem::zeroed();
+            libc::localtime_r(&t, &mut tm);
+            tm
+        }
     };
+    let (tm, today) = (at(t), at(now()));
+    if (tm.tm_yday, tm.tm_year) == (today.tm_yday, today.tm_year) {
+        return format!("{:02}:{:02}", tm.tm_hour, tm.tm_min);
+    }
     let month = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][tm.tm_mon.clamp(0, 11) as usize];
     format!("{} {month} {:02}:{:02}", tm.tm_mday, tm.tm_hour, tm.tm_min)
 }
@@ -758,7 +785,7 @@ impl App {
                 m.one("\u{25cf}", 8.0, *colour, true, (left + 6.0 * u, y), 40.0 * u, ch * 2.0, false);
                 let soft = (160, 142, 214);
                 let (n, new) = (e.notes.len() + e.whole.len(), e.drafts());
-                let says = if new > 0 { format!("{new} to send") } else if n == 1 { "1 comment".into() } else if n > 1 { format!("{n} comments") } else { String::new() };
+                let says = if new > 0 { format!("{new} to send") } else if let Some(mine) = e.mine() { mine } else if n == 1 { "1 comment".into() } else if n > 1 { format!("{n} comments") } else { String::new() };
                 let loud = if new > 0 { self.theme.lead[2] } else { DIM };
                 // From the right: how long, whose, and what he wrote or his yes or no. The title has all that is left.
                 let mut end = right - 6.0 * u;
@@ -802,7 +829,7 @@ impl App {
                 }
                 if narrow {
                     under.insert(if g == 0 { 1 } else { 0 }, e.project.clone());
-                    if !says.is_empty() && new > e.picks() {
+                    if !says.is_empty() && (new > e.picks() || e.mine().is_some()) {
                         under.push(says);
                     }
                 }
@@ -902,7 +929,7 @@ impl App {
         let (n, own) = (e.notes.len() + e.whole.len(), e.drafts() - e.picks());
         let many = |n: usize| if n == 1 { "1 comment".to_string() } else { format!("{n} comments") };
         let picked = e.picks() > 0;
-        for (says, ink) in [(if own > 0 { format!("{} to send", many(own)) } else if n > 0 { many(n) } else { String::new() }, if own > 0 { pink } else { DIM }), (if picked { "o sends it".into() } else if e.each.is_empty() { String::new() } else { format!("{} things", e.each.len()) }, if picked { pink } else { DIM })] {
+        for (says, ink) in [(if own > 0 { format!("{} to send", many(own)) } else if let Some(mine) = e.mine() { mine } else if n > 0 { many(n) } else { String::new() }, if own > 0 { pink } else { DIM }), (if picked { "o sends it".into() } else if e.each.is_empty() { String::new() } else { format!("{} things", e.each.len()) }, if picked { pink } else { DIM })] {
             if !says.is_empty() && at < end {
                 at += m.one(&says, 11.5, ink, ink == pink, (at, title), end - at, one, false) + 12.0 * u;
             }
@@ -1266,11 +1293,8 @@ impl App {
         }
         let t = &mut self.typed;
         if k.chars().count() != 1 || k.chars().any(char::is_control) {
-            let was = std::mem::take(t);
-            if was.held.is_some() {
-                self.says = "Not sent, since another key came right behind: o sends".into();
-            }
-            return was.held.is_some();
+            self.typed = Typed::default();
+            return false;
         }
         let last = t.last.replace((Instant::now(), k.into()));
         let quick = last.as_ref().is_some_and(|l| l.0.elapsed() < if t.word { 2 * WORD } else { WORD });
@@ -1300,13 +1324,14 @@ impl App {
         }
         if sends {
             t.held = Some((Instant::now(), k.into()));
+            self.says = "sending".into();
         }
         sends
     }
 
-    /// The key that was held back, once no word has gone on behind it.
-    fn held(&mut self) -> bool {
-        let Some((_, k)) = self.typed.held.take_if(|h| h.0.elapsed() >= WORD) else { return false };
+    /// The key that was held back, once no word has gone on behind it, or a key comes that no word has in it.
+    fn held(&mut self, now: bool) -> bool {
+        let Some((_, k)) = self.typed.held.take_if(|h| now || h.0.elapsed() >= WORD) else { return false };
         self.typed = Typed::default();
         self.act(&k);
         true
@@ -1470,6 +1495,7 @@ impl App {
         self.entries.iter().filter(|e| e.group() < LIST).flat_map(|e| &e.parts).for_each(|p| one(&self.dir.join(&p.1)));
         one(&self.dir.with_file_name("tasks.md"));
         one(&self.dir.join(".waiting"));
+        one(&self.dir.join(asks::WROTE));
         one(&self.dir.join(".work"));
         h.finish()
     }
@@ -1521,6 +1547,13 @@ impl App {
                 (e.notes, e.whole) = (std::mem::take(&mut old.notes), std::mem::take(&mut old.whole));
             }
         }
+        let wrote = asks::wrote(&self.dir);
+        for e in cards.iter_mut().filter(|e| e.ask) {
+            if let Some(at) = wrote.get(&asks::mark(e)) {
+                (e.state, e.holds, e.top, e.wrote) = ("progress".into(), false, 0, *at);
+            }
+        }
+        cards.sort_by_key(Entry::group);
         self.entries = cards;
         self.forget();
         let fresh = self.entries.iter().filter(|e| e.group() < 3 && !was.iter().any(|w| w.0 == e.id && w.1 < 3)).map(|e| format!("new: {}", e.title)).next();
@@ -1627,6 +1660,10 @@ impl App {
     /// All that is new on an entry goes to the phantom. Then the list is there, at the next open one, or that one as a page.
     fn send(&mut self, was: usize, on: bool) {
         self.hear();
+        if self.entries[was].only_dots() {
+            self.says = "not sent: only a dot. Write a word, or y or n".into();
+            return;
+        }
         if self.entries[was].ask {
             return self.ask_send(was);
         }
@@ -1666,9 +1703,9 @@ impl App {
             }
         }
         // What asks for several things stays until each has its answer.
-        // One that is answered in a session stays open for that, whatever they wrote to the phantom before.
-        if e.state == "open" && (e.go.is_empty() || !e.asks()) && (e.each.is_empty() || e.each.iter().all(|q| q.said.is_none()) || !e.asks()) {
-            (e.state, e.holds, e.top) = ("progress".into(), false, 0);
+        // One that is answered in a session leaves the open ones too, and its yes counts there as before.
+        if e.state == "open" && (e.each.is_empty() || e.each.iter().all(|q| q.said.is_none()) || !e.asks()) {
+            (e.state, e.holds, e.top, e.wrote) = ("progress".into(), false, 0, t);
         }
         self.job(Job::Send(id.clone(), keys));
         self.places.remove(&id);
@@ -1683,7 +1720,7 @@ impl App {
             Some(n) if !on => {
                 self.sel = n;
                 self.entry = false;
-                self.says = "with the phantom".into();
+                self.says = format!("you answered {}", clock(t));
                 self.settle();
             }
             Some(n) => {
@@ -1848,7 +1885,7 @@ impl App {
 
     fn key(&mut self, k: &str) {
         // On a busy Mac the next key can be read before the one that was held back long enough.
-        self.held();
+        self.held(k.chars().count() != 1 || k.chars().any(char::is_control));
         if !self.words(k) {
             self.act(k);
         }
@@ -2060,7 +2097,7 @@ impl App {
                 if self.hidden(i) {
                     continue;
                 }
-                let group = ["Top 5", "blocking", "open", "in progress", "to read"][e.group()];
+                let group = format!("{}{}", ["Top 5", "blocking", "open", "in progress", "to read"][e.group()], e.mine().map_or(String::new(), |m| format!(", {m}")));
                 out += &format!("{} {:3} {group}, {}: {} ({} comments, {} not sent)\n", if i == self.sel { ">" } else { " " }, e.short, e.label(), e.title, e.notes.len() + e.whole.len(), e.drafts());
             }
             for g in 1..LIST {
@@ -2229,7 +2266,7 @@ impl App {
                 }
             }
             let events = self.tty.events();
-            if events.is_empty() && self.held() {
+            if events.is_empty() && self.held(false) {
                 (self.moved, at, more) = (Instant::now(), Instant::now(), true);
                 self.step(14.0);
                 self.draw();
