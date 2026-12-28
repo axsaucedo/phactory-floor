@@ -10,6 +10,9 @@ const BOX: Rgb = (27, 17, 48);
 const EDGE: Rgb = (168, 112, 255);
 const WORDS: Rgb = (187, 181, 204);
 
+/// What the pointer finds: words, and the point of the day that they are of, if it is not the number.
+type Found = (Vec<String>, Option<(f64, f64)>);
+
 #[derive(Default)]
 pub(super) struct Pace {
     pub on: bool,
@@ -120,8 +123,7 @@ impl App {
         }
     }
 
-    /// The words at the pointer, and the point of the day that they are of.
-    fn pace_words(&self) -> Option<(Vec<String>, Option<(f64, f64)>)> {
+    fn pace_words(&self) -> Option<Found> {
         let (say, x) = (self.pace.say.as_ref()?, self.pace.at?.0);
         let num = |j: &J, k: &str| j.get(k).num().unwrap_or(-1.0);
         let words = |j: &J| j.get("words").arr().iter().map(|w| w.str().to_string()).collect::<Vec<_>>();
