@@ -1,5 +1,5 @@
 #!/bin/sh
-# The board beside the phantom. Alone it shows itself, which ph does in the phantom's tab (ph phantom panel=COMMAND).
+# The board beside the phantom. Alone it shows itself, which ph does in the phantom's tab (ph set panel=COMMAND, or panel=floor for the one that ph brings along).
 # With a command it is for the phantom: board add, board end, board ls. Nothing is built here: make build does that.
 HERE=$(cd "$(dirname "$0")/.." && pwd)
 export BOARD_STORE="$HERE/store.py"

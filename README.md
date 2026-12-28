@@ -34,7 +34,7 @@ You need [Rust](https://rustup.rs), `git`, Python 3 and a Mac with [Ghostty](htt
 
 ```sh
 make build
-ph phantom panel=$PWD/bin/board    # the floor stands beside the phantom
+ph set panel=$PWD/bin/board    # the floor stands beside the phantom
 make plugin                        # the command ph work
 ```
 
