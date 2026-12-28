@@ -210,7 +210,7 @@ def hand_over(text):
     """To ph, which knows whether a key of the host user was seen on our pane. If it cannot take it, into the file, so nothing is lost."""
     notes = os.environ.get('PH_NOTES')
     if notes:
-        try: r = subprocess.run([os.environ.get('PH_BIN', 'ph'), 'floor'], input=text, capture_output=True, text=True, timeout=3)
+        try: r = subprocess.run([os.environ.get('PH_BIN', 'ph'), 'floor'], input=text, capture_output=True, text=True, timeout=10)
         except (OSError, subprocess.TimeoutExpired): r = None
         if r and r.returncode == 0 and r.stdout.strip() in ('typed', 'not typed'): return
     with open(notes or DIR / 'sent-to-the-phantom.txt', 'a') as f: f.write(text)

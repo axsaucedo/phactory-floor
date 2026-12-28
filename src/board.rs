@@ -772,7 +772,7 @@ impl App {
             sum.push((count(3), "in progress"));
         }
         let sum: Vec<String> = sum.iter().filter(|s| s.0 > 0).map(|s| format!("{} {}", s.0, s.1)).collect();
-        m.one(&sum.join("   \u{b7}   "), 12.0, DIM, false, (right, ch * 0.75), w * 0.6, ch, true);
+        m.one(&self.beside("\u{3c6}actory Floor", sum), 12.0, DIM, false, (right, ch * 0.75), w * 0.6, ch, true);
         let (mut y, mut rows, mut hits) = (ch * 2.0, Vec::new(), Vec::new());
         if (0..LIST).all(|g| count(g) == 0) {
             m.one("Nothing waits for you.", 15.5, DIM, false, (left, y + ch), w, ch * 2.0, false);
@@ -816,7 +816,7 @@ impl App {
                 m.one("\u{25cf}", 8.0, *colour, true, (left + 6.0 * u, y), 40.0 * u, ch * 2.0, false);
                 let soft = (160, 142, 214);
                 let (n, new) = (e.notes.len() + e.whole.len(), e.drafts());
-                let says = if new > 0 { format!("{new} to send") } else if let Some(mine) = e.mine() { mine } else if n == 1 { "1 comment".into() } else if n > 1 { format!("{n} comments") } else { String::new() };
+                let says = if new > 0 { format!("{new} to send") } else if let Some(mine) = e.mine() { self.brief(mine) } else if n == 1 { "1 comment".into() } else if n > 1 { format!("{n} comments") } else { String::new() };
                 let loud = if new > 0 { self.theme.lead[2] } else { DIM };
                 // From the right: how long, whose, and what he wrote or his yes or no. The title has all that is left.
                 let mut end = right - 6.0 * u;
@@ -960,7 +960,7 @@ impl App {
         let (n, own) = (e.notes.len() + e.whole.len(), e.drafts() - e.picks());
         let many = |n: usize| if n == 1 { "1 comment".to_string() } else { format!("{n} comments") };
         let picked = e.picks() > 0;
-        for (says, ink) in [(if own > 0 { format!("{} to send", many(own)) } else if let Some(mine) = e.mine() { mine } else if n > 0 { many(n) } else { String::new() }, if own > 0 { pink } else { DIM }), (if picked { "o sends it".into() } else if e.each.is_empty() { String::new() } else { format!("{} things", e.each.len()) }, if picked { pink } else { DIM })] {
+        for (says, ink) in [(if own > 0 { format!("{} to send", many(own)) } else if let Some(mine) = e.mine() { self.brief(mine) } else if n > 0 { many(n) } else { String::new() }, if own > 0 { pink } else { DIM }), (if picked { "o sends it".into() } else if e.each.is_empty() { String::new() } else { format!("{} things", e.each.len()) }, if picked { pink } else { DIM })] {
             if !says.is_empty() && at < end {
                 at += m.one(&says, 11.5, ink, ink == pink, (at, title), end - at, one, false) + 12.0 * u;
             }
@@ -971,6 +971,22 @@ impl App {
         let frame = if e.holds { colour } else { (quiet(colour.0), quiet(colour.1), quiet(colour.2)) };
         m.ground(Rect { x: x0, y: y + 3.0 * u, w: x1 - x0, h: high - 6.0 * u }, (self.theme.lead[0], 0.08), frame, 9.0 * u);
         high
+    }
+
+    /// What stands at the right of the name of a screen: all of it, or in a narrow pane what there is room for, or nothing.
+    fn beside(&self, name: &str, mut all: Vec<String>) -> String {
+        let (u, w, ch) = self.dims();
+        let mut m = self.blank();
+        let room = w - 74.0 * u - m.one(name, 23.0, WHITE, true, (0.0, 0.0), w * 2.0, ch * 1.4, false);
+        while !all.is_empty() && m.one(&all.join("   \u{b7}   "), 12.0, DIM, false, (0.0, 0.0), w * 2.0, ch, false) > room {
+            all.pop();
+        }
+        all.join("   \u{b7}   ")
+    }
+
+    /// In a narrow pane only when they answered, and not who is on it.
+    fn brief(&self, mine: String) -> String {
+        if self.size.cols < 60 { mine.split(", the phantom").next().unwrap_or("").into() } else { mine }
     }
 
     /// Where the mark of the chosen entry belongs.

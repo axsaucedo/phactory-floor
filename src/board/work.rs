@@ -116,7 +116,7 @@ impl App {
         let blue = self.theme.lead[1];
         m.words("\u{3c6}actory Work", 23.0, WHITE, true, (left, ch * 0.55), w, ch * 1.4, true);
         let (open, ready) = self.sum();
-        m.one(&if wide { format!("{open}   \u{b7}   {ready}") } else { open }, 12.0, DIM, false, (right, ch * 0.75), w * 0.6, ch, true);
+        m.one(&self.beside("\u{3c6}actory Work", if wide { vec![open, ready.clone()] } else { vec![open] }), 12.0, DIM, false, (right, ch * 0.75), w * 0.6, ch, true);
         let mut y = ch * 2.0;
         if !wide {
             m.one(&ready, 12.5, blue, true, (left, y + ch * 0.4), right - left, ch, false);
