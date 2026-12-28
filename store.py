@@ -17,6 +17,8 @@
                  If it is about several things, each is an --ask: they can be answered by one yes, or each by itself.
                  The summary is its first part, at most 8 lines: what it is and why now, what a yes gains and costs,
                  the real alternatives, and the advice with its reason. The text does not say it again.
+       board add ID ... --gives PANE --ends "WHERE IT ENDS" --guess MINUTES: a yes makes the piece of work by itself, with the words and
+                 the card as its source, and gives it to that session. With --work ID in place of it the yes goes to that piece. You hear it in one line
   board top ID [PLACE]   into the Top 5, at place 1 to 5 or behind the others. The sixth goes down to its section. 0 takes it out
   board end ID "WHY"      it is settled: it goes from the list, and stands under Done
   board ls                what is open, and what the owner has written and not sent is not shown
@@ -121,9 +123,13 @@ def stands_still(pane):
     try: return any(w.get('pane') == pane and w.get('group') == 'holds' for w in json.loads(subprocess.run([os.environ.get('PH_BIN', 'ph'), 'waiting', '--json'], capture_output=True, text=True, timeout=20).stdout))
     except (OSError, ValueError, AttributeError, subprocess.TimeoutExpired): return False
 
+def is_there(pane):
+    try: return any(p.get('pane') == pane for p in json.loads(subprocess.run([os.environ.get('PH_BIN', 'ph'), 'ls', '--json'], capture_output=True, text=True, timeout=20).stdout))
+    except (OSError, ValueError, AttributeError, subprocess.TimeoutExpired): return False
+
 def add(v):
     p = argparse.ArgumentParser(prog='board add'); p.add_argument('id'); p.add_argument('--title', required=True); p.add_argument('--project', required=True); p.add_argument('--summary', default=''); p.add_argument('--kind', default=''); p.add_argument('--step', default='')
-    p.add_argument('--yes', default=''); p.add_argument('--no', default=''); p.add_argument('--ask', action='append', default=[]); p.add_argument('--holds', metavar='PANE'); p.add_argument('--blocks', action='store_true'); p.add_argument('--checked', default=''); p.add_argument('--work', default=''); p.add_argument('--from', metavar='PANE', dest='of', default=''); p.add_argument('--enter', nargs=3, metavar=('PANE', 'YES', 'NO'), default=('', '', '')); p.add_argument('--new', metavar='PATH', default=''); p.add_argument('--file', action='append', default=[], metavar='NAME=PATH')
+    p.add_argument('--yes', default=''); p.add_argument('--no', default=''); p.add_argument('--ask', action='append', default=[]); p.add_argument('--holds', metavar='PANE'); p.add_argument('--blocks', action='store_true'); p.add_argument('--checked', default=''); p.add_argument('--work', default=''); p.add_argument('--from', metavar='PANE', dest='of', default=''); p.add_argument('--gives', metavar='PANE', default=''); p.add_argument('--ends', default=''); p.add_argument('--guess', type=int, default=0); p.add_argument('--enter', nargs=3, metavar=('PANE', 'YES', 'NO'), default=('', '', '')); p.add_argument('--new', metavar='PATH', default=''); p.add_argument('--file', action='append', default=[], metavar='NAME=PATH')
     a = p.parse_args(v); f = file(a.id); text = '' if sys.stdin.isatty() else sys.stdin.read().strip()
     if not f.exists() and re.fullmatch(rf'[{SIGNS}]{{3}}', a.id) and re.search(r'\d', a.id): refuse(f'there is no entry {a.id}. A new one gets its three signs by itself')
     if a.id.startswith('tasks-'): refuse('IDs that begin with tasks- are for the list of tasks')
@@ -141,6 +147,9 @@ def add(v):
     if len(a.ask) == 1 or len(a.ask) > 6: refuse('--ask is for 2 to 6 things that one card asks for')
     if a.step not in (*STEPS, '') or a.kind == 'review' and not a.step: refuse('--step is Research, ADRs or Verification, and a review needs one')
     if a.work and not (DIR.parent / 'work' / f'{a.work}.md').exists(): refuse(f'there is no work {a.work}. ph work lists it')
+    if a.gives and (go or a.work): refuse('--gives makes a new piece of work out of the yes: a card that enters its answer in a session, or that has its --work, needs none')
+    if bool(a.gives) != bool(a.ends.strip()) or bool(a.gives) != (a.guess > 0): refuse('--gives PANE, --ends "WHERE IT ENDS" and --guess MINUTES go together')
+    if a.gives and not is_there(a.gives): refuse(f'there is no session {a.gives} to give it to')
     if a.checked and not (a.step == STEPS[2] and re.fullmatch(r'\d+ of \d+', a.checked)): refuse('--checked is as "2 of 4", and only for a Verification')
     brief = a.summary.strip(); lines = [l for l in brief.splitlines() if l.strip()]; seen = re.sub(r'\]\([^)]*\)', ']', brief)
     if not a.new and len(brief) < 40: refuse('--summary is missing: what it is and why now, what a yes gains and costs, the real alternatives, and the advice with its reason')
@@ -162,7 +171,7 @@ def add(v):
             for k in ('comments', 'whole'): old['before'] = old.get('before', []) + [c for c in old[k] if c.get('sent')]; old[k] = [c for c in old[k] if not c.get('sent')]
         dump(w, old)
     if not a.new: put(DIR / f'{a.id}.summary.md', brief + '\n'); put(DIR / f'{a.id}.md', text + '\n')
-    dump(f, {'id': a.id, 'short': was.get('short', ''), 'project': a.project, 'title': a.title, 'asked': time.time(), 'holds': bool(a.holds or a.blocks), 'go': go, 'stays': bool(go and not a.holds), 'enter': enter, 'enter_no': enter_no, 'pane': a.holds or go or a.of or was.get('pane', ''), 'state': 'open', 'top': was.get('top', 0), 'kind': a.kind, 'step': a.step, 'checked': a.checked, 'work': a.work, 'parts': parts, 'yes': a.yes, 'no': a.no, 'asks': a.ask})
+    dump(f, {'id': a.id, 'short': was.get('short', ''), 'project': a.project, 'title': a.title, 'asked': time.time(), 'holds': bool(a.holds or a.blocks), 'go': go, 'stays': bool(go and not a.holds), 'enter': enter, 'enter_no': enter_no, 'pane': a.holds or go or a.of or was.get('pane', ''), 'state': 'open', 'top': was.get('top', 0), 'kind': a.kind, 'step': a.step, 'checked': a.checked, 'work': a.work, 'gives': a.gives, 'ends': a.ends.strip(), 'guess': a.guess, 'parts': parts, 'yes': a.yes, 'no': a.no, 'asks': a.ask})
     shorts(); print(f'{json.loads(f.read_text())["short"]} {a.id} is on the Phactory Floor' + (', opened again' if was else ''))
 def set_top(es, tops):
     for e in es:
@@ -224,6 +233,14 @@ def send(id, keys):
     got = [bool(x) for x in each]   # what asks for several things stays until each has its answer
     if file(id).exists() and not left and not (any(got) and not all(got)) and not (e.get('go') and not a['yes']): d = json.loads(file(id).read_text()); dump(file(id), {**d, 'state': 'progress', 'holds': False, 'top': 0}); es = all_of_them(); set_top(es, tops(es))
 
+def goes_on(id):
+    """A yes that was just sent goes into the accepted work by itself: a new piece for the session that the card names, or the next step of the one it is about."""
+    e = load(id); a = e['answer']; said = [x for x in [a['yes'], *(a.get('each') or [])] if x and x.get('sent')]
+    if not (e.get('gives') or e.get('work')) or not os.environ.get('PH_NOTES') or not any(x.get('is') != 'no' for x in said): return
+    try: r = subprocess.run([sys.executable, str(pathlib.Path(__file__).with_name('work.py')), 'card', e['short']], capture_output=True, text=True, timeout=60, env={**os.environ, 'WORK_BOARD': str(DIR)}); line = '; '.join((r.stdout if r.returncode == 0 else r.stderr).split('\n')).strip('; ')
+    except subprocess.TimeoutExpired: line = 'nothing came back for a minute'
+    if line: subprocess.run([os.environ.get('PH_BIN', 'ph'), 'tell', 'phantom', f'ph work, by the yes on card {e["short"]}: {line}'], capture_output=True)
+
 def show():
     for e in all_of_them():
         if e['state'] != 'done': print(f'{e.get("top") or " "} {e["short"]} {e["id"]:20} {"holds up work" if e["holds"] else e["state"]:14} {e["project"]}: {e["title"]}')
@@ -237,9 +254,11 @@ if __name__ == '__main__':
         if cmd == 'cards': print(json.dumps(listed(), ensure_ascii=False))
         elif cmd == 'save': save(a[0], json.load(sys.stdin))
         elif cmd == 'tell': hand_over(sys.stdin.read())
-        elif cmd == 'send': given = '' if sys.stdin.isatty() else sys.stdin.read().strip(); send(a[0], json.loads(given or '{}'))
+        elif cmd == 'send': before = load(a[0])['answer']; given = '' if sys.stdin.isatty() else sys.stdin.read().strip(); send(a[0], json.loads(given or '{}'))
         elif cmd == 'add': add(a)
         elif cmd == 'end' and a: end(*a[:2]); print(f'{a[0]} is settled')
         elif cmd == 'top' and a: top(*a[:2])
         elif cmd == 'ls': show()
         else: sys.exit(__doc__)
+    # Not under the lock: the next comment must not wait for ph.
+    if cmd == 'send' and [load(a[0])['answer'].get(k) for k in ('yes', 'each')] != [before.get(k) for k in ('yes', 'each')]: goes_on(a[0])

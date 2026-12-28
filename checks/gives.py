@@ -1,0 +1,65 @@
+#!/usr/bin/env python3
+"""A yes on a card makes its piece of work by itself, played with real keys: the piece, its words, its source and what the session is told.
+A stand-in for ph keeps what it is told. Each case has a made-up board, a made-up list of work and a program of its own, and they run side by side."""
+import json, shutil, subprocess, sys, time
+from concurrent.futures import ThreadPoolExecutor
+import hand
+GIVES = ('--gives', 'painter', '--ends', 'all twelve are blue, with a picture', '--guess', '40')
+
+class Shop:
+    def __init__(self, name):
+        self.name, self.good = name, True; self.D = D = hand.TMP / f'gives-{name}'; shutil.rmtree(D, ignore_errors=True); self.B, self.W = D / 'phantom/board', D / 'phantom/work'; self.B.mkdir(parents=True); self.told, self.floor = D / 'told', D / 'floor'; self.told.write_text(''); self.floor.write_text(''); self.there('painter')
+        ph = D / 'ph-stand-in'; ph.write_text(f'#!/bin/sh\n[ "$1" = ls ] && cat {D}/ls.json && exit\n[ "$1" = floor ] && {{ cat >> {self.floor}; echo typed; exit; }}\n[ "$1" = tell ] && {{ printf "%s|" "$@"; echo; }} >> {self.told}\n'); ph.chmod(0o755); self.more = {'PH_BIN': str(ph), 'PH_NOTES': str(D / 'notes'), 'PH_DIR': str(D)}
+    def there(self, *panes): (self.D / 'ls.json').write_text(json.dumps([{'pane': p, 'state': 'idle', 'about': ''} for p in panes]))
+    def ok(self, what, good, more=''):
+        print('ok  ' if good else 'FAIL', what, '' if good else more, flush=True); self.good &= bool(good)
+    def add(self, title, *a, id='card', kind='decision'):
+        return hand.store(self.B, 'add', id, '--title', title, '--project', 'shop', '--kind', kind, '--summary', 'The shop has twelve lanterns. A yes costs an hour, a no costs nothing.', '--yes', 'All twelve lanterns are painted blue.', '--no', 'They stay as they are.', *a, inp='Twelve lanterns are there, and the paint too.', **self.more)
+    def pieces(self): return [f.read_text() for f in sorted(self.W.glob('???.md'))] if self.W.exists() else []
+    def heard(self, who): return [l for l in self.told.read_text().split('\n') if l.startswith(f'tell|{who}|')]
+    def short(self): return json.loads((self.B / 'card.json').read_text())['short']
+    def play(self, done, *keys, comment=''):
+        """The card is opened, a comment is written, and these are the keys after it. Then its message is waited for."""
+        h = hand.Hand(self.B, 100, 40, pictures=False, **self.more)
+        def until(f, s=20):
+            end = time.time() + s
+            while not f() and time.time() < end: h.take(100, quiet=100)
+            return bool(f())
+        h.does('\r'); until(lambda: h.state().get('screen') == 'entry')
+        if comment: h.does('\r'); until(lambda: h.state().get('editing') == '1'); h.does(comment); h.does('\r'); until(lambda: h.state().get('drafts') == '1' and h.state().get('editing') == '0'); time.sleep(.7)
+        for k in keys: h.does(k, 500)
+        h.does('o'); good = until(done); h.take(1000, quiet=1000); h.kill(); return good
+    def mine(self, word): return any(word in l for l in self.heard('phantom'))
+
+def refusals(s):
+    r = s.add('Paint the lanterns blue?', '--gives', 'nobody', *GIVES[2:]); s.ok('a session that is not there is refused', r.returncode == 1 and 'no session nobody' in r.stderr, r.stderr)
+    r = s.add('Paint the lanterns blue?', *GIVES[:2]); s.ok('so is a card that does not say where it ends', r.returncode == 1 and '--ends' in r.stderr, r.stderr); s.ok('and no card is there', not (s.B / 'card.json').exists())
+def a_yes(s):
+    s.add('Paint the lanterns blue?', *GIVES); c = s.short(); s.ok('a yes makes the piece', s.play(lambda: s.mine('is with painter'), 'y') and len(s.pieces()) == 1, (s.told.read_text(), s.pieces())); page = (s.pieces() or [''])[0]
+    s.ok('with the words, the source, the end and the guess', all(x in page for x in ('yes: All twelve lanterns are painted blue.', f'source: card {c}', 'ends: all twelve are blue, with a picture', 'thought: 40', 'session: painter', 'state: going', 'title: Paint the lanterns blue?')), page)
+    s.ok('the session gets one message, and the phantom one line', len(s.heard('painter')) == len(s.heard('phantom')) == 1 and page[4:7] in s.heard('painter')[0] and f'card {c}' in s.heard('phantom')[0], s.told.read_text())
+    s.told.write_text(''); hand.store(s.B, 'send', 'card', inp='{"yes": "yes"}', **s.more); s.ok('the same yes once more makes no second one', len(s.pieces()) == 1 and not s.told.read_text(), s.told.read_text())
+def a_no(s): s.add('Paint the door green?', *GIVES); s.ok('a no makes nothing', s.play(lambda: 'No:' in s.floor.read_text(), 'n') and not s.pieces() and not s.told.read_text(), s.told.read_text())
+def only_a_comment(s): s.add('Paint the small lanterns?', *GIVES); s.ok('only a comment makes nothing', s.play(lambda: 'which ones' in s.floor.read_text(), comment='which ones do you mean') and not s.pieces() and not s.told.read_text(), (s.floor.read_text(), s.told.read_text()))
+def with_a_comment(s):
+    s.add('Paint the gate red?', *GIVES); s.ok('a yes with a comment goes to the session all the same', s.play(lambda: s.mine('is with painter'), 'y', comment='yes, but only the left wing') and len(s.pieces()) == 1, s.told.read_text()); m = (s.heard('painter') or [''])[0]
+    s.ok('the comment stands in the message to the letter, before the rest, and what to do about it', 0 < m.find('"yes, but only the left wing"') < m.find('ask the phantom before you begin') < m.find('It ends when'), m); s.ok('and on the page of the piece', 'only the left wing' in ''.join(s.pieces()), s.pieces())
+def a_permission(s): s.add('Put the lamp into the window for all to see?', *GIVES, kind='permission'); s.ok('a permission with a comment waits for the phantom', s.play(lambda: s.mine('it waits for you'), 'y', comment='not the old one') and len(s.pieces()) == 1 and 'state: next' in s.pieces()[0] and not s.heard('painter') and s.mine('not the old one'), s.told.read_text())
+def a_plain_permission(s): s.add('Put the bell into the window too?', *GIVES, kind='permission'); s.ok('and without a comment it does not', s.play(lambda: s.mine('is with painter'), 'y') and len(s.heard('painter')) == 1, s.told.read_text())
+def several(s):
+    s.add('Which of them shall be cleaned?', *GIVES, '--ask', 'The lamps', '--ask', 'The door', '--ask', 'The bell')
+    hand.store(s.B, 'send', 'card', inp=json.dumps({'yes': None, 'each': ['yes', None, None], 'asked_as': hand.entry(s.B, 'card')['asked_as']}), **s.more); s.ok('while one of several things has no answer nothing begins', 'Yes, The lamps' in s.floor.read_text() and not s.pieces(), s.floor.read_text())
+    hand.store(s.B, 'send', 'card', inp=json.dumps({'yes': None, 'each': [None, 'no', 'yes'], 'asked_as': hand.entry(s.B, 'card')['asked_as']}), **s.more); s.ok('then those with a yes are in one piece', len(s.pieces()) == 1 and 'yes: The lamps ... The bell\n' in s.pieces()[0] and len(s.heard('painter')) == 1, (s.pieces(), s.told.read_text()))
+def the_next_step(s):
+    s.add('The plan for the shop: shall it be built?', *GIVES, '--step', 'Research', kind='review'); s.ok('a yes to the Research begins with the ADRs', s.play(lambda: s.mine('is with painter'), 'y') and 'step: ADRs' in s.pieces()[0] and 'steps: R A V' in s.pieces()[0], s.pieces()); w = s.pieces()[0][4:7]
+    hand.store(s.B, 'end', 'card', **s.more); s.told.write_text(''); s.add('The three decisions: like this?', '--work', w, '--step', 'ADRs', id='second', kind='review')
+    s.ok('a card of a piece that is there makes no new one, and its next step begins', s.play(lambda: s.mine('painter was told'), 'y') and len(s.pieces()) == 1 and 'step: Verification' in s.pieces()[0], (s.told.read_text(), s.pieces())); s.ok('and the session hears it once', len(s.heard('painter')) == 1 and w in s.heard('painter')[0] and 'Verification' in s.heard('painter')[0], s.told.read_text())
+def gone(s): s.add('Hang the lanterns up again?', *GIVES); s.there('phantom'); s.ok('if the session has gone the piece is there under next, and the phantom hears it', s.play(lambda: s.mine('is not there'), 'y') and not s.heard('painter') and 'state: next' in ''.join(s.pieces()), s.told.read_text())
+def plain(s): s.add('Is the shop open on Sunday?'); s.ok('a card without these words does what it did', s.play(lambda: 'Yes:' in s.floor.read_text(), 'y') and not s.pieces() and not s.told.read_text(), s.told.read_text())
+CASES = {f.__name__: f for f in (a_yes, the_next_step, with_a_comment, a_permission, only_a_comment, a_no, a_plain_permission, gone, plain, several, refusals)}
+if __name__ == '__main__':
+    # A process for each, since the state file of a program is named by the process that began it.
+    if len(sys.argv) > 1: s = Shop(sys.argv[1]); CASES[sys.argv[1]](s); sys.exit(not s.good)
+    def one(n): r = subprocess.run([sys.executable, __file__, n], capture_output=True, text=True); print((r.stdout + r.stderr[-900:]).strip(), flush=True); return n if r.returncode else None
+    with ThreadPoolExecutor(4) as pool: bad = [b for b in pool.map(one, CASES) if b]
+    print('failed:', ', '.join(bad) or 'none'); sys.exit(bool(bad))
