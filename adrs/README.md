@@ -35,6 +35,7 @@ The Phactory Floor stands in ph beside the phantom. It shows what needs the host
 **The keys**
 
 - Each key does one thing: Tab the card and the parts, Down and Up the links, Backspace one step back, Escape the end of typing or marking, `o` sends and goes to the list, `O` sends and opens the next. `y` and `n` answer in every mode of the reader. `checks/keys.py`.
+- **A word is never a command.** Enter ends a comment, and a click on the way back leaves the card, so somebody may go on writing there. With a comment that is not sent, letters less than 0.3 s apart count as a word: they send nothing, answer nothing and delete nothing. So `o` alone sends 0.3 s after the key. `checks/typed.py`.
 - `v` shows lines in place of cards, `m` the graph in place of the board, `C` comments on the whole card, `w` shows the work. Beside the phantom `q` goes over to the talk.
 
 **The list**

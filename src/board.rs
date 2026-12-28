@@ -415,6 +415,23 @@ fn clock(t: f64) -> String {
     format!("{} {month} {:02}:{:02}", tm.tm_mday, tm.tm_hour, tm.tm_min)
 }
 
+/// Letters that follow each other this quickly are a word and no keys.
+const WORD: Duration = Duration::from_millis(300);
+
+#[derive(Default)]
+struct Typed {
+    last: Option<(Instant, String)>,
+    /// How many different ones came in a row, and whether one of them is a key of the board.
+    n: usize,
+    key: bool,
+    /// The answers as they were before the first of them.
+    before: Vec<Option<(bool, Option<f64>)>>,
+    /// A key that cannot be taken back, until it is clear that no word goes on behind it.
+    held: Option<(Instant, String)>,
+    /// They are a word: all that come right behind it belong to it.
+    word: bool,
+}
+
 /// The last row: what it says, its picture, and where each key in it can be clicked.
 type Foot = (String, Rc<Canvas>, Vec<(f64, f64, &'static str)>);
 
@@ -457,6 +474,8 @@ struct App {
     otop_to: i64,
     osel: f64,
     foot: Option<Foot>,
+    /// The letters that come one right after the other outside of a comment (words).
+    typed: Typed,
     /// The foot of the reader as it was written last, and where the cursor is in it.
     line: (String, Option<usize>),
     head: Option<Head>,
@@ -564,7 +583,7 @@ pub fn run(mut tty: Tty, store: PathBuf, dir: PathBuf, size: Size) -> Result<(),
     tty.write("\x1b[2J");
     let mut a = App {
         tty, size, left, theme, dir, entries, pics: HashMap::new(), picked: Default::default(), next: 1, stamp: 0, tmp, old: Vec::new(), out: String::new(), after: String::new(), last: Vec::new(), made: false, uid: Cell::new(1),
-        at_work: false, other: String::new(), over: None, over_hits: Vec::new(), sel: 0, cards, wide: std::array::from_fn(|g| kept.contains(&g.to_string())), otop: 0.0, otop_to: 0, osel: 0.0, foot: None, line: (String::new(), None), head: None, yes: HashMap::new(), bare: None, open: None, at: At::Page, spare: (None, None), entry: false, trans: None, places: HashMap::new(), says: String::new(), moved: Instant::now(),
+        at_work: false, other: String::new(), over: None, over_hits: Vec::new(), sel: 0, cards, wide: std::array::from_fn(|g| kept.contains(&g.to_string())), otop: 0.0, otop_to: 0, osel: 0.0, foot: None, typed: Typed::default(), line: (String::new(), None), head: None, yes: HashMap::new(), bare: None, open: None, at: At::Page, spare: (None, None), entry: false, trans: None, places: HashMap::new(), says: String::new(), moved: Instant::now(),
         jobs: Some(jobs), pending, errs, lists, written: 0, files: 0, news: None, asks: Vec::new(), asks_due: false, answered: Vec::new(), words: Vec::new(), asked: String::new(), wholes: Default::default(), enters, refused: None,
         graph: std::env::var("PH_GRAPH").ok().filter(|g| !g.trim().is_empty()), beside: std::env::var_os("PH_NOTES").is_some(), state_file: std::env::var_os("BOARD_STATE").map(PathBuf::from), shown: String::new(),
     };
@@ -1222,6 +1241,63 @@ impl App {
         }
     }
 
+    /// Enter or a click ends a comment, a click on the way back leaves the entry too, and whoever has not seen that goes on writing: then an o in the next word sent it, half
+    /// written, and an n said no. So with a comment that is not sent, letters that come as a word do nothing. True if this was one.
+    fn words(&mut self, k: &str) -> bool {
+        let e = if self.entry { self.open.as_ref().filter(|o| !o.typing()).map(|o| o.e) } else { Some(self.sel) };
+        let Some((e, en)) = e.and_then(|e| Some((e, self.entries.get(e)?))) else { return false };
+        if !en.notes.iter().chain(&en.whole).any(|n| n.sent.is_none()) {
+            self.typed = Typed::default();
+            return false;
+        }
+        let t = &mut self.typed;
+        if k.chars().count() != 1 || k.chars().any(char::is_control) {
+            let was = std::mem::take(t);
+            if was.held.is_some() {
+                self.says = "Not sent, since another key came right behind: o sends".into();
+            }
+            return was.held.is_some();
+        }
+        let last = t.last.replace((Instant::now(), k.into()));
+        let quick = last.as_ref().is_some_and(|l| l.0.elapsed() < if t.word { 2 * WORD } else { WORD });
+        let same = last.as_ref().is_some_and(|l| l.1 == k);
+        if !quick {
+            (t.n, t.key, t.word, t.held) = (0, false, false, None);
+            t.before = std::iter::once(en.said).chain(en.each.iter().map(|q| q.said)).collect();
+        } else if t.word || same && t.held.is_some() {
+            return true;
+        }
+        t.n += (!quick || !same) as usize;
+        t.key |= matches!(k, "o" | "O" | "y" | "n" | "t");
+        let sends = matches!(k, "o" | "O") || k == "t" && !en.go.is_empty();
+        // Only an answer and the o behind it are as quick.
+        let alone = t.n == 1 || t.n == 2 && last.is_some_and(|l| matches!(l.1.as_str(), "y" | "n"));
+        // The second d or x deletes a comment, and "add" has two.
+        if t.held.is_some() || t.key && t.n > 2 || sends && !alone || matches!(k, "d" | "x") && t.n > 1 {
+            (t.word, t.held) = (true, None);
+            let en = &mut self.entries[e];
+            let old = std::mem::take(&mut t.before);
+            let changed = std::iter::once(&mut en.said).chain(en.each.iter_mut().map(|q| &mut q.said)).zip(old).fold(false, |c, (s, o)| std::mem::replace(s, o) != o || c);
+            if changed {
+                self.decided(e);
+            }
+            self.says = "Your comment had ended, so these words are not in it. Nothing was sent: o alone sends".into();
+            return true;
+        }
+        if sends {
+            t.held = Some((Instant::now(), k.into()));
+        }
+        sends
+    }
+
+    /// The key that was held back, once no word has gone on behind it.
+    fn held(&mut self) -> bool {
+        let Some((_, k)) = self.typed.held.take_if(|h| h.0.elapsed() >= WORD) else { return false };
+        self.typed = Typed::default();
+        self.act(&k);
+        true
+    }
+
     /// The board takes its own keys while one only reads, and the reader has all others. Its own count from
     /// everywhere but where one types or has selected something. Only Backspace goes back, one step.
     fn entry_key(&mut self, k: &str) {
@@ -1754,6 +1830,14 @@ impl App {
 
 
     fn key(&mut self, k: &str) {
+        // On a busy Mac the next key can be read before the one that was held back long enough.
+        self.held();
+        if !self.words(k) {
+            self.act(k);
+        }
+    }
+
+    fn act(&mut self, k: &str) {
         if self.entry { self.entry_key(k) } else { self.over_key(k) }
     }
 
@@ -2092,6 +2176,7 @@ impl App {
             let wait = if moving { 7 } else if more { rest } else if self.pending.load(Relaxed) > 0 { 100 } else if !self.old.is_empty() { 2100 } else { 1000 };
             // The page or its comments may be written by somebody else.
             let wait = if self.entry { wait.min(500) } else { wait };
+            let wait = if self.typed.held.is_some() { wait.min(20) } else { wait };
             if !self.tty.wait(wait) {
                 break;
             }
@@ -2112,6 +2197,12 @@ impl App {
                 }
             }
             let events = self.tty.events();
+            if events.is_empty() && self.held() {
+                (self.moved, at, more) = (Instant::now(), Instant::now(), true);
+                self.step(14.0);
+                self.draw();
+                continue;
+            }
             if events.is_empty() {
                 if moving {
                     self.step(at.elapsed().as_secs_f64() * 1000.0);
