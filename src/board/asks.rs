@@ -95,7 +95,8 @@ impl Ask {
     }
     /// A question that ph reads from the screen of the session, and not one that it holds.
     fn on_screen(&self) -> bool {
-        !self.keys.0.is_empty()
+        // Each has a no. One that is cut has no yes here.
+        !self.keys.1.is_empty()
     }
     /// Whose it is and what it does, in one line. What matters most in the command goes before the words of the session: those
     /// could leave it out.
@@ -244,7 +245,7 @@ fn card(asks: &[&Ask], words: Option<&Words>, whole: bool) -> Entry {
     if first.cut {
         page += &format!("**{} itself has cut this,** so not all of it stands here. {}\n\n", first.who(), if e.in_tab { "Here you can only say no. The yes is in its own tab, where you can read it whole: `t` goes there." } else { "`t` goes to its tab." });
     }
-    let keys = if first.on_screen() && !first.gone { format!(" A yes presses `{}` there, a no `{}`.", first.keys.0, first.keys.1) } else { String::new() };
+    let keys = if e.in_tab { String::new() } else if first.on_screen() && !first.gone { format!(" A yes presses `{}` there, a no `{}`.", first.keys.0, first.keys.1) } else { String::new() };
     // What cannot be taken back is shown to the last letter, and never in short.
     let act = first.command.as_deref().is_some_and(|c| acts(&all).first().is_some_and(|a| a.weight < 4) || held(c));
     let whole = whole || act;
