@@ -215,7 +215,7 @@ impl Entry {
             "decision" => "Decision".into(),
             "permission" => "Permission".into(),
             "waits" | "asks" if self.mine().is_some() => String::new(),
-            "waits" | "asks" if self.over && asks::still(&self.failed_as) => "nobody knows whether your answer counted: look in its tab".into(),
+            "waits" | "asks" if self.over && asks::still(&self.failed_as) => "not sure your answer arrived: look in its tab".into(),
             "waits" | "asks" if !self.failed_as.is_empty() => asks::failed(&self.go, &self.failed_as),
             "waits" | "asks" if self.over => "Its question is over, o sends your words to the phantom".into(),
             "asks" if self.past => format!("refused at {}, the session went on", clock(self.asked)),
