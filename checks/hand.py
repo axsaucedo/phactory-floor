@@ -27,6 +27,12 @@ def store(d, *a, inp='', **extra):
 def entries(d): return json.loads(store(d, 'cards').stdout)
 def entry(d, id): return next(e for e in entries(d) if e['id'] == id)
 
+def until(h, what, secs=20):
+    """Until that is so, while the program goes on being read. On a busy Mac everything comes later, and only what never comes is a fault."""
+    end = time.time() + secs
+    while not what() and time.time() < end: h.take(80, quiet=80)
+    return bool(what())
+
 class Ph:
     """Stands in for ph's socket: keeps what it is told and by which process, and answers with `reply`."""
     def __init__(self, path):

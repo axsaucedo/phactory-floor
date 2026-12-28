@@ -22,7 +22,8 @@ def case(name):
     def add(title='Which lamp comes next?', text='The shop needs one more lamp, and three are there.'): r = hand.store(d, 'add', 'lamp', '--project', 'shop', '--title', title, '--kind', 'review', '--step', 'ADRs', '--summary', 'The shop has room for one more lamp. A yes costs an hour, a no costs nothing.', '--yes', 'It is bought.', '--no', 'The place stays empty.', '--file', f'Lamps={p}', '--file', f'Again={q}', inp=text); assert not r.returncode, r.stderr
     add(); h = hand.Hand(d, 100, 40, pictures=False); h.does('\r', 700); h.does('/lamp is green\r'); h.does('\x0c\r'); h.does('why green?'); h.does('\r')
     time.sleep(.5); first = hand.entry(d, 'lamp')['answer']['comments']
-    if 'send' in does: h.does('y'); h.does('o', 700)
+    gone = lambda words: hand.until(h, lambda: out.exists() and words in out.read_text())   # at low priority that takes some seconds, and nobody ends the board before
+    if 'send' in does: h.does('y'); h.does('o', 700); gone('why green?')
     else: h.does('\x7f', 500)
     for x in does:
         if x == 'add': add()
@@ -37,7 +38,7 @@ def case(name):
     if not was_sent: h.does('gg'); h.does(']c'); w = h.state(); shown = w['part'] == '3' and (not line or int(w['line']) == line)
     good = len(first) == 1 and shown and ', Review: ADRs: Which' in words and '**ADRs**, step 2 of 3' in (d / '.pages/lamp.md').read_text() and f', {"sent" if was_sent else "not sent"}\n' in words.split('part 3')[1].split('part 4')[0] and 'why green' not in words and len(c) == 1 and c[0]['text'] == 'why green?' and bool(c[0]['sent']) == bool(was_sent)
     if good and was_sent and 'add' in does:   # Another comment goes out alone, and the first is not sent again.
-        h.does('C'); h.does('and soon'); h.does('\r'); h.does('o', 700); time.sleep(.5); t = out.read_text(); good = t.count('why green?') == 1 and t.count('and soon') == 1
+        h.does('C'); h.does('and soon'); h.does('\r'); h.does('o', 700); gone('and soon'); time.sleep(.5); t = out.read_text(); good = t.count('why green?') == 1 and t.count('and soon') == 1
     h.shot(hand.TMP / 'again' / f'case{list(CASES).index(name)}.png'); h.kill(); return name, good, (len(first), at, s, c)
 if __name__ == '__main__':
     with get_context('spawn').Pool(6) as p: all = p.map(case, list(CASES), 1)
