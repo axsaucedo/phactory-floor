@@ -1,0 +1,51 @@
+"""A ph of our own, and a window of it that does what Ghostty does with a picture: it opens the file when the picture is sent.
+For checks inside ph. The owner's ph is not touched: folder, socket and the stand-in named ph are ours, and the daemon is ended by its id."""
+import base64, json, os, pathlib, re, select, shutil, signal, socket, subprocess, sys, time
+import hand
+P = pathlib.Path(hand.TMP) / 'p'
+PH = shutil.which('ph')
+
+class House:
+    def __init__(self, cols=130, rows=50):
+        shutil.rmtree(P, ignore_errors=True); P.mkdir(parents=True)
+        self.sock = pathlib.Path('/tmp') / f'floor-{os.getpid()}.s' if len(str(P / 's')) > 100 else P / 's'
+        self.env = {k: v for k, v in os.environ.items() if not k.startswith('PH_')} | {'PH_DIR': str(P), 'PH_SOCK': str(self.sock), 'PH_NOTIFY_DRY': str(P / 'banners'), 'PH_CAFFEINATE': '/usr/bin/true', 'PH_DEFAULT_CMD': '/bin/sh', 'PH_VIEW_OPEN': str(P / 'open')}
+        (P / 'open').write_text(f'#!/bin/sh\necho "$1" >> "{P}/opened"\n'); (P / 'open').chmod(0o755)
+        # A new ph starts its phantom, which is a real session. Here there is none, and if one came it would be a program that only waits.
+        (P / 'settings.json').write_text('{"phantom": "off"}'); (P / 'bin').mkdir()
+        (P / 'bin/claude').write_text('#!/bin/sh\nexec cat\n'); (P / 'bin/claude').chmod(0o755); self.env['PATH'] = f'{P / "bin"}:{self.env["PATH"]}'
+        self.before()
+        self.daemon = subprocess.Popen([PH, 'daemon', str(self.sock), str(P / 'layout.json'), str(P / 'log.jsonl')], env=self.env, cwd=P, stdin=subprocess.DEVNULL, stdout=open(P / 'daemon.log', 'w'), stderr=subprocess.STDOUT)
+        for _ in range(100):
+            if self.sock.exists(): break
+            time.sleep(0.1)
+        self.s = socket.socket(socket.AF_UNIX); self.s.connect(str(self.sock))
+        facts = {'fg': '', 'bg': '', 'cursor': '', 'palette': [], 'cell_w': 16, 'cell_h': 33}
+        self.frame(b'J', json.dumps({'op': 'ui', 'cols': cols, 'rows': rows, 'pane': '', 'ascii': False, 'kitty': True, 'shader': False, 'other_shader': False, 'pictures': True, 'tty': '', 'hint': None, 'cwd': str(P), 'facts': facts, 'v': 5}).encode())
+        self.buf = b''; self.window(1)
+
+    def before(self): """Something more before ph starts."""
+    def frame(self, kind, b): self.s.sendall(kind + len(b).to_bytes(4, 'big') + b)
+    def types(self, keys, wait=0.6): self.frame(b'I', keys if isinstance(keys, bytes) else keys.encode()); return self.window(wait)
+    def ph(self, *a): return subprocess.run([PH, *a], env=self.env, cwd=P, capture_output=True, text=True)
+
+    def window(self, seconds):
+        """Read what the window gets for so long, and open the file of each picture as it comes: how many came, and how many had no file."""
+        end = time.time() + seconds; came = gone = 0
+        while (left := end - time.time()) > 0:
+            if not select.select([self.s], [], [], left)[0]: break
+            b = self.s.recv(1 << 16)
+            if not b: break
+            self.buf += b; last = 0
+            for m in re.finditer(rb'\x1b_G([^;\x1b]*);([^\x1b]*)\x1b\\', self.buf):
+                last = m.end(); keys = m[1].split(b',')
+                if b't=f' in keys and b'a=T' in keys:
+                    came += 1; gone += not os.path.exists(base64.b64decode(m[2]).decode())
+            self.buf = self.buf[last:][-20000:]
+        return came, gone
+
+    def close(self):
+        self.daemon.send_signal(signal.SIGTERM)
+        try: self.daemon.wait(5)
+        except subprocess.TimeoutExpired: self.daemon.kill()
+        self.sock.unlink(missing_ok=True)

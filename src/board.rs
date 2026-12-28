@@ -1,0 +1,2153 @@
+// The board: the list of the entries, the head of an entry with its yes or no, sending, and the moves between them. The
+// page of an entry is md-editor's reader (entry.rs). All of it is pictures, one for each row of the screen. A picture is
+// made from what its row shows and kept under that, so a row that only moves is placed again and not drawn again.
+mod acts;
+mod asks;
+mod work;
+
+use crate::draw::*;
+use crate::entry::Open;
+use crate::json::{self, J};
+use crate::place::place;
+use md_editor::term::{self, In, Tty, b64};
+use md_editor::{Size, page};
+use std::cell::Cell;
+use std::collections::{HashMap, VecDeque};
+use std::hash::{Hash, Hasher};
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed};
+use std::sync::{Arc, mpsc};
+use std::time::{Duration, Instant};
+
+const WHITE: Rgb = (255, 255, 255);
+const SOFT: Rgb = (236, 233, 246);
+const ORANGE: Rgb = (255, 158, 66);
+const GREEN: Rgb = (104, 222, 150);
+/// Rows of the head of an entry.
+const HEAD: i64 = 3;
+/// Wider than this a line is hard to read: in a whole window the board stands in the middle.
+const WIDEST: usize = 112;
+/// How long an entry takes to open, and to make room for the next one, in ms.
+const OPENS: f64 = 190.0;
+const SWIPE: f64 = 240.0;
+/// A row of the screen: a picture, or two while one pushes the other out to the left, and by how many columns.
+type Row = (u32, u32, usize);
+
+struct Canvas {
+    uid: u64,
+    md: Sheet,
+}
+type Hits = Vec<(Rect, &'static str)>;
+/// The head of an entry: what it was made for, and where its parts can be clicked.
+type Head = (String, Rc<Canvas>, Vec<(f64, f64, usize)>);
+
+pub struct Note {
+    /// The file of the part, or the whole path of a page that a link led to.
+    pub part: String,
+    pub line: usize,
+    pub quote: String,
+    pub text: String,
+    pub at: f64,
+    pub sent: Option<f64>,
+}
+
+/// How many groups the list has: the Top 5, what is blocking, what is open and what is in progress.
+const LIST: usize = 4;
+/// A piece of the Phactory Work. It stands on the screen of its own.
+const WORK: usize = LIST;
+/// So many rows a section shows while it is closed.
+const FEW: usize = 5;
+
+/// What a click on the yes or the no of one of several things says. store.py takes six at most.
+const EACH: [(&str, &str); 6] = [("y0", "n0"), ("y1", "n1"), ("y2", "n2"), ("y3", "n3"), ("y4", "n4"), ("y5", "n5")];
+
+/// The way of a piece of research, as store.py knows it too.
+const STEPS: [&str; 3] = ["Research", "ADRs", "Verification"];
+
+/// One of several things that a card asks for.
+pub struct Ask {
+    name: String,
+    said: Option<(bool, Option<f64>)>,
+    was: Option<bool>,
+}
+
+pub struct Entry {
+    pub id: String,
+    /// Three signs to name it by. What only waits has none.
+    short: String,
+    kind: String,
+    /// Where its research stands: one of STEPS, or nothing.
+    pub step: String,
+    /// How much of a Verification is proven, as "2 of 4".
+    pub checked: String,
+    project: String,
+    pub title: String,
+    /// It is no card but a session that waits in its tab, and this is its pane.
+    go: String,
+    /// It is no card of the phantom, but what Claude Code asks itself (asks.rs).
+    ask: bool,
+    /// What a yes and a no enter in that session, to the letter.
+    enter: (String, String),
+    /// Of a session that waits: what it works on, its question in full, and what it says that a yes and a no change.
+    about: String,
+    message: String,
+    does: (String, String),
+    asked: f64,
+    holds: bool,
+    /// Its place in the Top 5, or 0.
+    top: usize,
+    state: String,
+    /// Name and file.
+    pub parts: Vec<(String, String)>,
+    yes: String,
+    no: String,
+    each: Vec<Ask>,
+    pub notes: Vec<Note>,
+    pub whole: Vec<Note>,
+    /// They said yes (or no), and when it was sent. Not sent, it is a key or a click in this program.
+    said: Option<(bool, Option<f64>)>,
+    /// One that is only in the file, where any program can write it: it is shown, and is none until the key comes again.
+    was: Option<bool>,
+    /// What the card asks, as a number from store.py.
+    asked_as: String,
+    /// The page of one that is in no file: what Claude Code asks, or what a session waits for.
+    pub text: String,
+    /// The questions of ph that it is about.
+    of: Vec<String>,
+    /// The piece of work that it is, or the ID of the one that a card belongs to.
+    work: Option<work::Work>,
+    work_id: String,
+}
+
+impl Entry {
+    fn read(j: &J) -> Entry {
+        let s = |k: &str| j.get(k).str().to_string();
+        let note = |c: &J| Note { part: c.get("part").str().into(), line: c.get("line").num().unwrap_or(0.0) as usize, quote: c.get("quote").str().into(), text: c.get("text").str().into(), at: c.get("at").num().unwrap_or(0.0), sent: c.get("sent").num() };
+        let a = j.get("answer");
+        let said = |x: &J| x.yes().then(|| (x.get("is").str() != "no", x.get("sent").num()));
+        let sent = |s: Option<(bool, Option<f64>)>| s.filter(|s| s.1.is_some());
+        let was = |s: Option<(bool, Option<f64>)>| s.filter(|s| s.1.is_none()).map(|s| s.0);
+        let yes = said(a.get("yes"));
+        // The card shows the words that are sent, and not what a file says about them.
+        let enters = |k: &str| (!j.get("parts").arr().is_empty() && !s(k).is_empty()).then(|| format!("enters in {}: {}", s("go"), asks::plain(&s(k))));
+        Entry {
+            id: s("id"), short: s("short"), kind: s("kind"), step: s("step"), checked: s("checked"), project: s("project"), title: s("title"), go: s("go"), ask: false, enter: (s("enter"), s("enter_no")), about: s("about"), message: s("message"), does: (s("does"), s("does_no")), asked: j.get("asked").num().unwrap_or(0.0), holds: j.get("holds").yes(), top: j.get("top").num().unwrap_or(0.0) as usize, state: s("state"), yes: enters("enter").unwrap_or(s("yes")), no: enters("enter_no").unwrap_or(s("no")),
+            each: j.get("asks").arr().iter().enumerate().map(|(i, name)| { let s = a.get("each").arr().get(i).and_then(said); Ask { name: name.str().into(), said: sent(s), was: was(s) } }).collect(),
+            parts: j.get("parts").arr().iter().map(|p| (p.get("name").str().into(), p.get("file").str().into())).collect(),
+            notes: a.get("comments").arr().iter().map(note).collect(),
+            whole: a.get("whole").arr().iter().map(note).collect(),
+            said: sent(yes),
+            was: was(yes),
+            asked_as: s("asked_as"),
+            text: String::new(),
+            of: Vec::new(),
+            work: (s("state") == "work").then(|| work::Work::read(j.get("work"))),
+            work_id: s("work"),
+        }
+    }
+    /// 0 holds up work, 1 open, 2 in progress, 4 on the screen of the work.
+    pub fn group(&self) -> usize {
+        match self.state.as_str() {
+            "work" => WORK,
+            "progress" => 3,
+            _ if self.top > 0 || !self.of.is_empty() => 0,
+            _ if self.holds => 1,
+            _ => 2,
+        }
+    }
+    /// What it wants of them.
+    fn label(&self) -> String {
+        match self.kind.as_str() {
+            "review" => format!("Review: {}", self.step),
+            "decision" => "Decision".into(),
+            "permission" => "Permission".into(),
+            "waits" => "Waits for you".into(),
+            "asks" => format!("{} asks", self.step),
+            _ => String::new(),
+        }
+    }
+    /// In the Top 5 it says from which section it is.
+    fn tag(&self) -> &'static str {
+        if self.holds { "Blocking" } else { "Open" }
+    }
+    /// The steps of a research, with whether one is the present one. Empty for all others.
+    pub fn steps(&self) -> Vec<(&'static str, bool)> {
+        if STEPS.contains(&self.step.as_str()) { STEPS.iter().map(|s| (*s, *s == self.step)).collect() } else { Vec::new() }
+    }
+    /// It asks for a yes or no, and has not got it.
+    pub fn asks(&self) -> bool {
+        !self.yes.is_empty() && if self.each.is_empty() { !matches!(self.said, Some((_, Some(_)))) } else { self.each.iter().any(|q| !matches!(q.said, Some((_, Some(_))))) }
+    }
+    fn drafts(&self) -> usize {
+        self.notes.iter().chain(&self.whole).filter(|n| n.sent.is_none() && !n.text.trim().is_empty()).count() + self.picks()
+    }
+    /// The answers that are picked and not sent.
+    fn picks(&self) -> usize {
+        matches!(self.said, Some((_, None))) as usize + self.each.iter().filter(|q| matches!(q.said, Some((_, None)))).count()
+    }
+    /// The answer to all of it: its own, or that of all the things it asks for when they have the same.
+    fn all_said(&self) -> Option<(bool, Option<f64>)> {
+        let Some(first) = self.each.first() else { return self.said };
+        let same = self.each.iter().all(|q| q.said.map(|s| (s.0, s.1.is_some())) == first.said.map(|s| (s.0, s.1.is_some())));
+        first.said.filter(|_| same)
+    }
+    /// What is picked, in words, and whether it still has to be sent.
+    fn answered(&self) -> Option<(String, bool)> {
+        let word = |yes| if yes { "Yes" } else { "No" };
+        if let Some((yes, sent)) = self.all_said() {
+            return Some((sent.map_or(format!("{} is picked, o sends it", word(yes)), |t| format!("{}, sent {}", word(yes), clock(t))), sent.is_none()));
+        }
+        let n = self.each.iter().filter(|q| q.said.is_some()).count();
+        if n > 0 {
+            return Some((format!("{n} of {} answered{}", self.each.len(), if self.picks() > 0 { ", o sends it" } else { "" }), self.picks() > 0));
+        }
+        self.early().map(|yes| (format!("{} from before: press {} again", word(yes), if yes { "y" } else { "n" }), true))
+    }
+    /// An answer that is only in the file.
+    fn early(&self) -> Option<bool> {
+        self.was.or_else(|| self.each.iter().find_map(|q| q.was))
+    }
+    /// The same card as before keeps what was pressed here, if its file still says so and it asks the same.
+    fn keep(&mut self, old: &Entry) {
+        if self.asked_as != old.asked_as || self.each.len() != old.each.len() {
+            return;
+        }
+        let of = old.each.iter().map(|q| q.said);
+        for ((said, was), old) in std::iter::once((&mut self.said, &mut self.was)).chain(self.each.iter_mut().map(|q| (&mut q.said, &mut q.was))).zip(std::iter::once(old.said).chain(of)) {
+            if let Some((yes, None)) = old && *was == Some(yes) {
+                (*said, *was) = (old, None);
+            }
+        }
+    }
+    /// What was pressed for this card, as store.py send takes it.
+    fn keys(&self) -> String {
+        let word = |s: Option<(bool, Option<f64>)>| match s { Some((true, None)) => "\"yes\"", Some((false, None)) => "\"no\"", _ => "null" };
+        format!("{{\"asked_as\":{},\"yes\":{},\"each\":[{}]}}", json::quote(&self.asked_as), word(self.said), self.each.iter().map(|q| word(q.said)).collect::<Vec<_>>().join(","))
+    }
+    /// What is not sent yet, as store.py save takes it.
+    fn answer(&self) -> String {
+        let new = |n: &&Note| n.sent.is_none();
+        let c: Vec<String> = self.notes.iter().filter(new).map(|n| format!("{{\"part\":{},\"line\":{},\"quote\":{},\"text\":{},\"at\":{}}}", json::quote(&n.part), n.line, json::quote(&n.quote), json::quote(&n.text), n.at)).collect();
+        let w: Vec<String> = self.whole.iter().filter(new).map(|n| format!("{{\"text\":{},\"at\":{}}}", json::quote(&n.text), n.at)).collect();
+        let word = |s: Option<(bool, Option<f64>)>| match s { None => "false", Some((true, _)) => "true", _ => "\"no\"" };
+        let each: Vec<&str> = self.each.iter().map(|q| word(q.said.or(q.was.map(|w| (w, None))))).collect();
+        format!("{{\"comments\":[{}],\"whole\":[{}],\"yes\":{},\"each\":[{}]}}", c.join(","), w.join(","), word(self.said.or(self.was.map(|w| (w, None)))), each.join(","))
+    }
+}
+
+/// Where Tab has gone to in an entry: the page itself, or one of the things that one can do there. Enter does it.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum At {
+    Page,
+    Yes,
+    No,
+    /// One of several things, and its yes or no.
+    Each(usize, bool),
+    Part(usize),
+    Whole,
+    Send,
+}
+
+/// An entry in the list: which one, where it begins and how high it is, and of its title the left, the middle and the size.
+struct Listed {
+    e: usize,
+    y: f64,
+    high: f64,
+    title: (f64, f64, f64),
+}
+
+/// From one screen to another: 0 an entry opens out of its row and its title becomes the head, 1 the way back, 2 the next entry pushes this one out to the left.
+struct Trans {
+    kind: u8,
+    since: Instant,
+    row: i64,
+    /// How many rows it has there.
+    high: i64,
+    /// Where the title is in the list: from the left, its middle from the top of the screen, and how large.
+    title: (f64, f64, f64),
+    old: Vec<u32>,
+}
+
+/// The title of an entry as it stands in its head, to be drawn at any size and place: how light each point of it is.
+struct Title {
+    wide: usize,
+    high: usize,
+    light: Vec<f32>,
+}
+
+impl Title {
+    /// Over the picture of a row, with its top left at `at`.
+    fn over(&self, px: &mut [u8], wide: usize, at: (f64, f64), size: f64) {
+        let high = px.len() / 4 / wide;
+        let light = |x: i64, y: i64| if x < 0 || y < 0 || x >= self.wide as i64 || y >= self.high as i64 { 0.0 } else { self.light[y as usize * self.wide + x as usize] };
+        let span = |from: f64, long: usize, most: usize| (from.max(0.0) as usize).min(most)..((from + long as f64 * size).ceil().max(0.0) as usize).min(most);
+        for y in span(at.1, self.high, high) {
+            let sy = (y as f64 + 0.5 - at.1) / size - 0.5;
+            let (y0, fy) = (sy.floor() as i64, (sy - sy.floor()) as f32);
+            for x in span(at.0, self.wide, wide) {
+                let sx = (x as f64 + 0.5 - at.0) / size - 0.5;
+                let (x0, fx) = (sx.floor() as i64, (sx - sx.floor()) as f32);
+                let row = |y: i64| light(x0, y) * (1.0 - fx) + light(x0 + 1, y) * fx;
+                let a = row(y0) * (1.0 - fy) + row(y0 + 1) * fy;
+                if a > 0.0 {
+                    px[(y * wide + x) * 4..][..4].iter_mut().for_each(|v| *v = (*v as f32 + (255.0 - *v as f32) * a) as u8);
+                }
+            }
+        }
+    }
+}
+
+enum Job {
+    Save(String, String),
+    /// The entry, and what was pressed for it.
+    Send(String, String),
+    /// Words for the phantom that belong to no file.
+    Tell(String),
+    /// All entries as they are now. The number is how much had been written when it was asked for.
+    List(u64),
+}
+
+fn store_run(store: &Path, dir: &Path, args: &[&str], input: &str) -> Result<String, String> {
+    use std::process::{Command, Stdio};
+    let mut c = Command::new("python3").arg(store).args(args).env("BOARD_DIR", dir).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(|e| format!("python3: {e}"))?;
+    if let Some(mut i) = c.stdin.take() {
+        let _ = i.write_all(input.as_bytes());
+    }
+    let out = c.wait_with_output().map_err(|e| e.to_string())?;
+    if out.status.success() { Ok(String::from_utf8_lossy(&out.stdout).into_owned()) } else { Err(String::from_utf8_lossy(&out.stderr).trim().to_string()) }
+}
+
+fn ph() -> std::process::Command {
+    let mut c = std::process::Command::new(std::env::var("PH_BIN").unwrap_or("ph".into()));
+    c.stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
+    c
+}
+
+fn focus(pane: &str) {
+    if let Ok(mut c) = ph().args(["focus", pane]).spawn() {
+        std::thread::spawn(move || c.wait());
+    }
+}
+
+/// What ph has waiting for the host user goes into a file beside the entries when it changes, and store.py makes rows of it.
+fn waiting(dir: PathBuf, store: PathBuf) {
+    let (mut last, mut work, mut turn) = (String::new(), String::new(), 0);
+    loop {
+        // The accepted work, every 12 seconds: ph work looks at ph's log for it.
+        let phantom = dir.parent().unwrap_or(&dir);
+        if turn % 3 == 0 && phantom.join("work").is_dir() {
+            let mut c = std::process::Command::new("python3");
+            c.arg(store.with_file_name("work.py")).args(["ls", "--json"]).env("PH_DIR", phantom.parent().unwrap_or(phantom)).stderr(std::process::Stdio::null());
+            if let Some(now) = c.output().ok().filter(|o| o.status.success()).map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).filter(|now| *now != work) {
+                let new = dir.join(".work.new");
+                if std::fs::write(&new, &now).is_ok() && std::fs::rename(&new, dir.join(".work")).is_ok() {
+                    work = now;
+                }
+            }
+        }
+        turn += 1;
+        let ask = |a: &[&str]| ph().args(a).stdout(std::process::Stdio::piped()).output().ok().filter(|o| o.status.success()).and_then(|o| json::parse(&String::from_utf8_lossy(&o.stdout)));
+        if let Some((all, ls)) = ask(&["waiting", "--json"]).zip(ask(&["ls", "--json"])) {
+            let row = |w: &J, group: &str| {
+                let words: Vec<String> = ["pane", "who", "state", "kind", "message", "about", "yes", "no"].iter().zip(["pane", "who", "state", "kind", "message", "about", "does", "does_no"]).map(|(k, to)| format!("\"{to}\":{}", json::quote(w.get(k).str()))).collect();
+                format!("{{{},\"group\":{},\"n\":{},\"waiting_since\":{}}}", words.join(","), json::quote(group), w.get("n").num().unwrap_or(0.0), w.get("waiting_since").num().unwrap_or(0.0))
+            };
+            // ph has a session in its list only after a while. For a card that leads to its tab it counts at once.
+            let still = ls.arr().iter().filter(|p| p.get("state").str() == "blocked" || !p.get("needs").str().is_empty());
+            let now = format!("[{}]", all.arr().iter().map(|w| row(w, w.get("group").str())).chain(still.map(|p| row(p, "still"))).collect::<Vec<_>>().join(","));
+            let new = dir.join(".waiting.new");
+            if now != last && std::fs::write(&new, &now).is_ok() && std::fs::rename(&new, dir.join(".waiting")).is_ok() {
+                last = now;
+            }
+        }
+        std::thread::sleep(Duration::from_secs(4));
+    }
+}
+
+/// What is written goes through store.py, beside the board: no key waits for Python.
+fn worker(rx: mpsc::Receiver<Job>, store: PathBuf, dir: PathBuf, pending: Arc<AtomicUsize>, errs: mpsc::Sender<String>, lists: mpsc::Sender<(u64, String)>) {
+    let mut queue: VecDeque<Job> = VecDeque::new();
+    loop {
+        if queue.is_empty() {
+            match rx.recv() {
+                Ok(j) => queue.push_back(j),
+                Err(_) => return,
+            }
+        }
+        queue.extend(rx.try_iter());
+        let Some(job) = queue.pop_front() else { continue };
+        // A newer draft of the same entry comes right after: this one is old.
+        let stale = matches!((&job, queue.front()), (Job::Save(a, _), Some(Job::Save(b, _))) if a == b);
+        let done = match &job {
+            _ if stale => Ok(String::new()),
+            Job::Save(id, answer) => store_run(&store, &dir, &["save", id], answer),
+            Job::Send(id, keys) => store_run(&store, &dir, &["send", id], keys),
+            Job::Tell(text) => store_run(&store, &dir, &["tell"], text),
+            Job::List(n) => store_run(&store, &dir, &["cards"], "").inspect(|all| drop(lists.send((*n, all.clone())))),
+        };
+        if let Err(e) = done {
+            let _ = errs.send(e);
+        }
+        pending.fetch_sub(1, Relaxed);
+    }
+}
+
+pub fn now() -> f64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0.0, |d| d.as_secs_f64())
+}
+
+fn age(asked: f64) -> String {
+    let s = (now() - asked).max(0.0);
+    if s < 3600.0 { format!("{} min", (s / 60.0) as i64) } else if s < 48.0 * 3600.0 { format!("{} h", (s / 3600.0) as i64) } else { format!("{} d", (s / 86400.0) as i64) }
+}
+
+fn clock(t: f64) -> String {
+    let t = t as libc::time_t;
+    // SAFETY: a tm is plain data that the call fills.
+    let tm = unsafe {
+        let mut tm: libc::tm = std::mem::zeroed();
+        libc::localtime_r(&t, &mut tm);
+        tm
+    };
+    let month = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][tm.tm_mon.clamp(0, 11) as usize];
+    format!("{} {month} {:02}:{:02}", tm.tm_mday, tm.tm_hour, tm.tm_min)
+}
+
+/// The last row: what it says, its picture, and where each key in it can be clicked.
+type Foot = (String, Rc<Canvas>, Vec<(f64, f64, &'static str)>);
+
+struct App {
+    tty: Tty,
+    /// The part of the window that the board has: no wider than a page reads well.
+    size: Size,
+    /// The columns that are left free before it, in a wide window.
+    left: usize,
+    theme: Theme,
+    dir: PathBuf,
+    entries: Vec<Entry>,
+    // The pictures: what a row shows, the number of its picture and when it was last in view.
+    pics: HashMap<u64, (u32, u64)>,
+    /// Those of them that show something selected.
+    picked: std::collections::HashSet<u32>,
+    next: u32,
+    stamp: u64,
+    tmp: PathBuf,
+    old: Vec<(Instant, PathBuf)>,
+    out: String,
+    after: String,
+    last: Vec<Row>,
+    made: bool,
+    uid: Cell<u64>,
+    // The overview: its canvas, the entry and place of each of its rows, and how high it is.
+    /// Of each row also where its title is: the middle of it, and how large.
+    over: Option<(Rc<Canvas>, Vec<Listed>, f64)>,
+    /// Its buttons for yes and no.
+    over_hits: Vec<(Rect, usize, &'static str)>,
+    sel: usize,
+    /// Cards, or lines: the key v, and kept for the next start.
+    cards: bool,
+    /// Which sections show all of their rows: Tab, and kept for the next start.
+    wide: [bool; LIST],
+    /// The work is on the screen and not the floor, and which entry was chosen on the other one.
+    at_work: bool,
+    other: String,
+    otop: f64,
+    otop_to: i64,
+    osel: f64,
+    foot: Option<Foot>,
+    /// The foot of the reader as it was written last, and where the cursor is in it.
+    line: (String, Option<usize>),
+    head: Option<Head>,
+    /// The yes or no of entries, by what they show: the picture and how high it is.
+    yes: HashMap<String, (Rc<Canvas>, f64, Hits)>,
+    /// The head without its title, and the title, for the way between the list and an entry.
+    bare: Option<(String, Rc<Canvas>, Title)>,
+    open: Option<Open>,
+    /// What Tab has chosen in it.
+    at: At,
+    /// The entry that comes after this one is sent, ready beforehand, and its head.
+    spare: (Option<Open>, Option<Head>),
+    /// An entry is on the screen, and not the overview.
+    entry: bool,
+    trans: Option<Trans>,
+    /// The line of the page one was at in each entry.
+    places: HashMap<String, usize>,
+    says: String,
+    moved: Instant,
+    jobs: Option<mpsc::Sender<Job>>,
+    pending: Arc<AtomicUsize>,
+    errs: mpsc::Receiver<String>,
+    lists: mpsc::Receiver<(u64, String)>,
+    /// How much was written so far, what the files were like when they were read last, and a list that waits.
+    written: u64,
+    files: u64,
+    news: Option<J>,
+    /// What Claude Code asks now, whether the list has it yet, and the one that is open.
+    asks: Vec<asks::Ask>,
+    asks_due: bool,
+    answered: Vec<String>,
+    /// The words of the phantom for them, what of both was seen last, and the cards that show all of their question.
+    words: Vec<asks::Words>,
+    asked: String,
+    wholes: std::collections::HashSet<String>,
+    /// ph can enter an answer in a session, and why it did not take the last one of an entry.
+    enters: bool,
+    refused: Option<(String, String)>,
+    /// The program behind the key m, and whether ph has us beside the phantom, where nobody closes us.
+    graph: Option<String>,
+    beside: bool,
+    state_file: Option<PathBuf>,
+    /// What stood in .shown.txt last.
+    shown: String,
+}
+
+static RESIZED: AtomicBool = AtomicBool::new(false);
+static STOP: AtomicBool = AtomicBool::new(false);
+
+extern "C" fn on_signal(s: libc::c_int) {
+    if s != libc::SIGINT {
+        if s == libc::SIGWINCH { &RESIZED } else { &STOP }.store(true, Relaxed);
+    }
+}
+
+/// The screen of its own, the mouse in pixels, pastes and kitty keys, and all of it back.
+const BEGIN: &str = "\x1b[?1049h\x1b[?25l\x1b[?1002h\x1b[?1006h\x1b[?1016h\x1b[?2004h\x1b[>1u";
+const END: &str = "\x1b[<u\x1b[?2004l\x1b[?1016l\x1b[?1006l\x1b[?1002l\x1b[?25h\x1b[?1049l";
+
+fn in_order(all: &J) -> Vec<Entry> {
+    let mut entries: Vec<Entry> = all.arr().iter().map(Entry::read).collect();
+    entries.sort_by(|a, b| (a.group(), a.top, a.asked).partial_cmp(&(b.group(), b.top, b.asked)).unwrap_or(std::cmp::Ordering::Equal));
+    entries
+}
+
+pub fn run(mut tty: Tty, store: PathBuf, dir: PathBuf, size: Size) -> Result<(), String> {
+    for s in [libc::SIGWINCH, libc::SIGHUP, libc::SIGTERM, libc::SIGINT] {
+        // SAFETY: the handler only sets a flag.
+        unsafe { libc::signal(s, on_signal as *const () as libc::sighandler_t) };
+    }
+    // What an earlier start wrote down there is old by now, and a card may end by it.
+    let _ = std::fs::remove_file(dir.join(".waiting"));
+    let all = json::parse(&store_run(&store, &dir, &["cards"], "")?).ok_or("store.py gave no JSON")?;
+    let entries = in_order(&all);
+    // The pictures of a board that was killed are still there.
+    for d in std::fs::read_dir(std::env::temp_dir()).into_iter().flatten().flatten() {
+        let pid = d.file_name().to_str().and_then(|n| n.strip_prefix("board-")?.parse::<i32>().ok());
+        // SAFETY: signal 0 only asks whether there is such a process.
+        if pid.is_some_and(|p| unsafe { libc::kill(p, 0) } != 0) {
+            let _ = std::fs::remove_dir_all(d.path());
+        }
+    }
+    let tmp = std::env::temp_dir().join(format!("board-{}", std::process::id()));
+    std::fs::create_dir_all(&tmp).map_err(|e| format!("{}: {e}", tmp.display()))?;
+    let (jobs, rx) = mpsc::channel();
+    let (err_tx, errs) = mpsc::channel();
+    let (list_tx, lists) = mpsc::channel();
+    let pending = Arc::new(AtomicUsize::new(0));
+    let w = {
+        let (pending, dir, store) = (pending.clone(), dir.clone(), store.clone());
+        std::thread::spawn(move || worker(rx, store, dir, pending, err_tx, list_tx))
+    };
+    asks::ready();
+    let enters = asks::enters();
+    if std::env::var_os("PH_NOTES").is_some() {
+        let (dir, store) = (dir.clone(), store.clone());
+        std::thread::spawn(move || waiting(dir, store));
+    }
+    tty.write(BEGIN);
+    let theme = Theme { lead: page::lead() };
+    let cards = !std::fs::read_to_string(dir.join(".view")).is_ok_and(|v| v.trim() == "lines");
+    let kept = std::fs::read_to_string(dir.join(".wide")).unwrap_or_default();
+    let left = size.cols.saturating_sub(WIDEST) / 2;
+    let size = Size { cols: size.cols.min(WIDEST), ..size };
+    tty.write("\x1b[2J");
+    let mut a = App {
+        tty, size, left, theme, dir, entries, pics: HashMap::new(), picked: Default::default(), next: 1, stamp: 0, tmp, old: Vec::new(), out: String::new(), after: String::new(), last: Vec::new(), made: false, uid: Cell::new(1),
+        at_work: false, other: String::new(), over: None, over_hits: Vec::new(), sel: 0, cards, wide: std::array::from_fn(|g| kept.contains(&g.to_string())), otop: 0.0, otop_to: 0, osel: 0.0, foot: None, line: (String::new(), None), head: None, yes: HashMap::new(), bare: None, open: None, at: At::Page, spare: (None, None), entry: false, trans: None, places: HashMap::new(), says: String::new(), moved: Instant::now(),
+        jobs: Some(jobs), pending, errs, lists, written: 0, files: 0, news: None, asks: Vec::new(), asks_due: false, answered: Vec::new(), words: Vec::new(), asked: String::new(), wholes: Default::default(), enters, refused: None,
+        graph: std::env::var("PH_GRAPH").ok().filter(|g| !g.trim().is_empty()), beside: std::env::var_os("PH_NOTES").is_some(), state_file: std::env::var_os("BOARD_STATE").map(PathBuf::from), shown: String::new(),
+    };
+    a.osel = a.osel_to();
+    let end = a.run();
+    // What he wrote last is on its way to the file: wait for it.
+    a.jobs = None;
+    let _ = w.join();
+    let gone: String = a.pics.values().map(|p| term::delete(p.0)).collect();
+    a.tty.write(&(gone + END));
+    let _ = std::fs::remove_dir_all(&a.tmp);
+    end
+}
+
+impl App {
+    /// A unit of the page in pixels, the width of the screen and the height of a row.
+    fn dims(&self) -> (f64, f64, f64) {
+        (self.size.unit(), (self.size.cols * self.size.cell.0) as f64, self.size.cell.1 as f64)
+    }
+    fn blank(&self) -> Sheet {
+        Sheet::new(self.size.unit(), self.theme)
+    }
+    fn keep(&self, md: Sheet) -> Rc<Canvas> {
+        self.uid.set(self.uid.get() + 1);
+        Rc::new(Canvas { uid: self.uid.get(), md })
+    }
+    // ---- pictures ----
+
+    /// The picture of a row that shows these parts of these canvases, with these colours over it.
+    fn pict(&mut self, parts: &[(Rc<Canvas>, f64, f64, f64)], tints: &[(Rect, Rgb)]) -> u32 {
+        self.pict_with(parts, tints, None)
+    }
+    /// The same, with the title over it: from the left, from the top of the row, and how large.
+    fn pict_with(&mut self, parts: &[(Rc<Canvas>, f64, f64, f64)], tints: &[(Rect, Rgb)], title: Option<(f64, f64, f64)>) -> u32 {
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        for p in parts {
+            (p.0.uid, (p.1 * 4.0).round() as i64, p.2 as i64, p.3 as i64).hash(&mut h);
+        }
+        for t in tints {
+            (t.0.x as i64, t.0.y as i64, t.0.w as i64, t.0.h as i64, t.1).hash(&mut h);
+        }
+        if let Some(t) = title {
+            (t.0 as i64, t.1 as i64, (t.2 * 1000.0) as i64).hash(&mut h);
+        }
+        let key = h.finish();
+        if let Some(p) = self.pics.get_mut(&key) {
+            p.1 = self.stamp;
+            return p.0;
+        }
+        let (wide, high) = (self.size.cols * self.size.cell.0, self.size.cell.1);
+        let refs: Vec<(&Sheet, f64, f64, f64)> = parts.iter().map(|p| (&p.0.md, p.1, p.2, p.3)).collect();
+        let mut px = compose(wide, high, &refs);
+        for t in tints {
+            tint(&mut px, wide, &t.0, t.1);
+        }
+        if let (Some(t), Some(b)) = (title, &self.bare) {
+            b.2.over(&mut px, wide, (t.0, t.1), t.2);
+        }
+        straight(&mut px);
+        self.store(key, px)
+    }
+
+    fn store(&mut self, key: u64, px: Vec<u8>) -> u32 {
+        let (wide, high) = (self.size.cols * self.size.cell.0, self.size.cell.1);
+        let id = self.next;
+        self.next += 1;
+        let file = self.tmp.join(format!("{id}.rgba"));
+        if let Err(e) = std::fs::write(&file, px) {
+            self.says = format!("cannot write a picture: {e}");
+        }
+        self.out += &format!("\x1b_Ga=T,U=1,t=f,f=32,s={wide},v={high},i={id},c={},r=1,q=2;{}\x1b\\", self.size.cols, b64(file.to_string_lossy().as_bytes()));
+        // ph sends a picture to its window only when it comes into view, and again when it comes back: its file stays as long as we may show it.
+        self.pics.insert(key, (id, self.stamp));
+        self.made = true;
+        id
+    }
+
+    /// A row of one canvas.
+    fn plain(&mut self, c: &Rc<Canvas>, y: f64) -> u32 {
+        let ch = self.size.cell.1 as f64;
+        self.pict(&[(c.clone(), y, 0.0, ch)], &[])
+    }
+
+    /// The mark of what is chosen, as far as it is in the row that begins at y.
+    fn mark(&self, at: (f64, f64), y: f64, c: Rgb) -> Vec<(Rect, Rgb)> {
+        let (u, w, ch) = self.dims();
+        if at.0 >= y + ch || at.0 + at.1 <= y || at.1 <= 0.0 {
+            return Vec::new();
+        }
+        let r = Rect { x: 14.0 * u, y: (at.0 - y).round(), w: w - 28.0 * u, h: at.1.round() };
+        vec![(Rect { w: 3.0 * u, ..r }, c)]
+    }
+
+    // ---- the overview ----
+
+    fn overview(&mut self) -> (Rc<Canvas>, f64) {
+        if let Some((c, _, high)) = &self.over {
+            return (c.clone(), *high);
+        }
+        if self.at_work {
+            return self.work_drawn();
+        }
+        // What is chosen is never out of sight.
+        if self.hidden(self.sel) && self.entries[self.sel].group() < LIST {
+            self.wide[self.entries[self.sel].group()] = true;
+        }
+        let (u, w, ch) = self.dims();
+        let mut m = self.blank();
+        let (left, right) = (30.0 * u, w - 30.0 * u);
+        m.words("\u{3c6}actory Floor", 23.0, WHITE, true, (left, ch * 0.55), w, ch * 1.4, true);
+        let narrow = self.size.cols < 95;
+        let names = [("Top 5", self.theme.lead[1]), ("blocking", ORANGE), ("open", self.theme.lead[0]), ("in progress", self.theme.lead[1])];
+        let count = |g: usize| self.entries.iter().filter(|e| e.group() == g).count();
+        let of = |f: fn(&Entry) -> bool| self.entries.iter().filter(|e| f(e)).count();
+        let mut sum = vec![(of(|e| e.group() < 3 && e.holds), "blocking"), (of(|e| e.group() < 3 && !e.holds), "open")];
+        if self.size.cols >= 75 {
+            sum.push((count(3), "in progress"));
+        }
+        let sum: Vec<String> = sum.iter().filter(|s| s.0 > 0).map(|s| format!("{} {}", s.0, s.1)).collect();
+        m.one(&sum.join("   \u{b7}   "), 12.0, DIM, false, (right, ch * 0.75), w * 0.6, ch, true);
+        let (mut y, mut rows, mut hits) = (ch * 2.0, Vec::new(), Vec::new());
+        if (0..LIST).all(|g| count(g) == 0) {
+            m.one("Nothing waits for you.", 15.5, DIM, false, (left, y + ch), w, ch * 2.0, false);
+            y += ch * 3.0;
+        }
+        for (g, (name, colour)) in names.iter().enumerate() {
+            if count(g) == 0 {
+                continue;
+            }
+            let mut wide = m.one(&name.to_uppercase(), 10.5, *colour, true, (left, y + ch * 0.9), w, ch, false);
+            if g > 0 {
+                wide += 8.0 * u + m.one(&count(g).to_string(), 10.5, *colour, false, (left + wide + 8.0 * u, y + ch * 0.9), w, ch, false);
+            }
+            m.fill(Rect { x: left + wide + 12.0 * u, y: y + ch * 1.4, w: right - left - wide - 12.0 * u, h: u }, LINE, 0.0);
+            y += ch * 2.0;
+            let colour = &if g == 0 { self.theme.lead[0] } else { *colour };
+            for (i, e) in self.entries.iter().enumerate().filter(|(i, e)| e.group() == g && !self.hidden(*i)) {
+                let colour = if e.holds { &ORANGE } else { colour };
+                if self.lines(g) {
+                    if rows.last().is_none_or(|r: &Listed| self.entries[r.e].group() != g) {
+                        m.ground(Rect { x: left, y: y - 1.0 * u, w: right - left, h: count(g) as f64 * ch + 5.0 * u }, (self.theme.lead[0], 0.08), ORANGE, 9.0 * u);
+                    }
+                    let (x, end) = (left + 12.0 * u, right - 12.0 * u);
+                    let long = m.one(&age(e.asked), 11.5, ORANGE, false, (end, y + 1.0 * u), 80.0 * u, ch, true) + 10.0 * u;
+                    let loud = e.drafts() > 0;
+                    let says = if loud { e.answered().map_or(format!("{} to send", e.drafts()), |a| a.0) } else { String::new() };
+                    let long = if loud { long + m.one(&says, 11.5, self.theme.lead[2], true, (end - long, y + 1.0 * u), 200.0 * u, ch, true) + 10.0 * u } else { long };
+                    let sign = if !e.of.is_empty() { String::new() } else if e.short.is_empty() { e.project.clone() } else { format!("#{}", e.short) };
+                    let at = if sign.is_empty() { x } else { x + m.one(&sign, 11.5, self.theme.lead[1], true, (x, y + 1.0 * u), 120.0 * u, ch, false) + 9.0 * u };
+                    m.one(&e.title, 13.0, WHITE, true, (at, y + 1.0 * u), end - long - at, ch, false);
+                    rows.push(Listed { e: i, y, high: ch, title: (at, y + ch / 2.0, 13.0) });
+                    y += ch;
+                    continue;
+                }
+                if self.cards {
+                    let high = self.card(&mut m, e, *colour, y, &mut |r, k| hits.push((r, i, k)));
+                    rows.push(Listed { e: i, y, high, title: (left + 12.0 * u, y + 32.2 * u, 15.5) });
+                    y += high;
+                    continue;
+                }
+                m.one("\u{25cf}", 8.0, *colour, true, (left + 6.0 * u, y), 40.0 * u, ch * 2.0, false);
+                let soft = (160, 142, 214);
+                let (n, new) = (e.notes.len() + e.whole.len(), e.drafts());
+                let says = if new > 0 { format!("{new} to send") } else if n == 1 { "1 comment".into() } else if n > 1 { format!("{n} comments") } else { String::new() };
+                let loud = if new > 0 { self.theme.lead[2] } else { DIM };
+                // From the right: how long, whose, and what he wrote or his yes or no. The title has all that is left.
+                let mut end = right - 6.0 * u;
+                // Three signs name it, at the end of its row as at the top right of its page.
+                m.one(&format!("#{}", e.short), 12.5, self.theme.lead[1], true, (end, y), 44.0 * u, if narrow { 19.0 * u } else { ch * 2.0 }, true);
+                end -= 38.0 * u;
+                // In half a window it stands beside the title, over the buttons.
+                m.one(&age(e.asked), 12.5, if e.holds { ORANGE } else { DIM }, false, (end, y), 80.0 * u, if narrow { 19.0 * u } else { ch * 2.0 }, true);
+                end -= 64.0 * u;
+                if !narrow {
+                    m.one(&e.project, 12.5, soft, false, (end, y), 130.0 * u, ch * 2.0, true);
+                    end -= 140.0 * u;
+                }
+                let mut below = right - 6.0 * u;
+                if e.asks() {
+                    for (k, word, yes) in [("n", "no", false), ("y", "yes", true)] {
+                        // In half a window the title has the whole first line, and they are under it.
+                        let r = if narrow { Rect { x: below - 38.0 * u, y: y + 17.5 * u, w: 38.0 * u, h: 15.0 * u } } else { Rect { x: end - 42.0 * u, y: y + ch - 10.0 * u, w: 42.0 * u, h: 20.0 * u } };
+                        let on = matches!(e.all_said(), Some((s, _)) if s == yes);
+                        let ink = if yes { GREEN } else { self.theme.lead[2] };
+                        m.fill(r, if on { ink } else { (62, 52, 96) }, r.h / 2.0);
+                        m.one(word, if narrow { 10.0 } else { 11.5 }, if on { DARK } else { SOFT }, true, (r.x + if yes { 11.0 } else { 13.5 } * u, r.y), r.w, r.h, false);
+                        hits.push((if narrow { r } else { Rect { y, h: ch * 2.0, ..r } }, i, k));
+                        *if narrow { &mut below } else { &mut end } -= if narrow { 43.0 } else { 48.0 } * u;
+                    }
+                } else if !narrow && !says.is_empty() {
+                    end -= m.one(&says, 12.5, loud, new > 0, (end, y), 110.0 * u, ch * 2.0, true) + 12.0 * u;
+                }
+                // A second line under the title: what the yes does, and in a narrow window what has no column there.
+                let mut under: Vec<String> = Vec::new();
+                match e.answered() {
+                    _ if e.yes.is_empty() => {}
+                    None => under.push(format!("yes: {}", e.yes)),
+                    Some((says, _)) => under.push(says),
+                }
+                if !e.label().is_empty() {
+                    under.insert(0, e.label());
+                }
+                if g == 0 {
+                    under.insert(0, e.tag().into());
+                }
+                if narrow {
+                    under.insert(if g == 0 { 1 } else { 0 }, e.project.clone());
+                    if !says.is_empty() && new > e.picks() {
+                        under.push(says);
+                    }
+                }
+                let (x, wide) = (left + 28.0 * u, (end - 12.0 * u - left - 28.0 * u).max(60.0 * u));
+                let ink = SOFT;
+                let mid = if under.is_empty() { (y + ch, 15.5) } else { (y + 10.0 * u, 15.0) };
+                if under.is_empty() {
+                    m.one(&e.title, 15.5, ink, e.holds, (x, y), wide, ch * 2.0, false);
+                } else {
+                    m.one(&e.title, 15.0, ink, e.holds, (x, y + 1.0 * u), wide, 18.0 * u, false);
+                    m.one(&under.join("   \u{b7}   "), 11.0, if new > 0 { loud } else { DIM }, false, (x, y + 18.0 * u), if narrow { below - x - 8.0 * u } else { wide }, 13.0 * u, false);
+                }
+                rows.push(Listed { e: i, y, high: ch * 2.0, title: (x, mid.0, mid.1) });
+                y += ch * 2.0;
+            }
+            // How many more there are, and the way to them and back.
+            if g > 0 && count(g) > FEW && !self.lines(g) {
+                let first = self.first(g);
+                let unsent = (first + FEW..first + count(g)).filter(|i| self.hidden(*i) && self.entries[*i].drafts() > 0).count();
+                let says = if self.wide[g] { if g == 1 && self.cards { "one line each".into() } else { format!("only {FEW}") } } else if unsent > 0 { format!("and {} more, {unsent} of them not sent", count(g) - FEW) } else { format!("and {} more", count(g) - FEW) };
+                let long = m.one(&says, 12.5, if unsent > 0 { self.theme.lead[2] } else { self.theme.lead[1] }, true, (left + 14.0 * u, y), w, ch * 2.0, false);
+                m.one("tab", 11.0, DIM, false, (left + 26.0 * u + long, y), w, ch * 2.0, false);
+                hits.push((Rect { x: left, y, w: right - left, h: ch * 2.0 }, first + FEW - 1, "\t"));
+                y += ch * 2.0;
+            }
+        }
+        self.over_hits = hits;
+        let c = self.keep(m);
+        self.over = Some((c.clone(), rows, y + ch));
+        (c, y + ch)
+    }
+
+    fn kind_colour(&self, e: &Entry) -> Rgb {
+        match e.kind.as_str() {
+            "review" => self.theme.lead[1],
+            "permission" => self.theme.lead[2],
+            "waits" | "asks" => ORANGE,
+            _ => self.theme.lead[0],
+        }
+    }
+
+    /// An entry as a card, in the colour of its section: its signs, what it wants and since when; the title in full; whose it
+    /// is and the two answers. What an answer does stands on its page. How high it is, in whole rows.
+    fn card(&self, m: &mut Sheet, e: &Entry, colour: Rgb, y: f64, hit: &mut dyn FnMut(Rect, &'static str)) -> f64 {
+        let (u, w, ch) = self.dims();
+        let (x0, x1) = (30.0 * u, w - 30.0 * u);
+        let (x, right) = (x0 + 12.0 * u, x1 - 12.0 * u);
+        let (blue, pink, one) = (self.theme.lead[1], self.theme.lead[2], 16.0 * u);
+        let line = y + 6.0 * u;
+        let mut at = x;
+        if !e.short.is_empty() {
+            at += m.one(&format!("#{}", e.short), 11.5, blue, true, (at, line), right - at, one, false) + 9.0 * u;
+        }
+        if e.holds {
+            let long = m.one("Blocking", 10.5, DARK, true, (at + 7.0 * u, line), 80.0 * u, one, false) + 14.0 * u;
+            m.ground(Rect { x: at, y: line + 0.5 * u, w: long, h: 15.0 * u }, (ORANGE, 1.0), ORANGE, 7.5 * u);
+            at += long + 9.0 * u;
+        }
+        // For a research the three letters of RAV with the present one lit, and its word.
+        let (label, steps) = (e.label(), e.steps());
+        let word = if steps.is_empty() { label.as_str() } else { label.split(':').next().unwrap_or_default() };
+        at += m.one(word, 11.5, self.kind_colour(e), true, (at, line), right - at, one, false) + 10.0 * u;
+        for (step, now) in &steps {
+            let side = 15.0 * u;
+            if *now {
+                m.fill(Rect { x: at, y: line + 0.5 * u, w: side, h: side }, blue, 4.0 * u);
+            }
+            m.one(&step[..1], 11.5, if *now { (0, 0, 0) } else { DIM }, *now, (at + side / 2.0 - 4.0 * u, line), side, one, false);
+            at += side + 1.0 * u;
+        }
+        if !steps.is_empty() {
+            let word = if e.checked.is_empty() { e.step.clone() } else { format!("{}, {} checked", e.step, e.checked) };
+            m.one(&word, 11.5, blue, true, (at + 6.0 * u, line), right - at - 60.0 * u, one, false);
+        }
+        m.one(&age(e.asked), 11.5, if e.holds { ORANGE } else { DIM }, false, (right, line), 80.0 * u, one, true);
+        let title = m.words(&e.title, 15.5, WHITE, true, (x, line + 17.0 * u), right - x, 18.5 * u, false);
+        // The last line ends with the two answers, or with the one that was given.
+        let mut end = right;
+        if let Some((says, new)) = e.answered().filter(|s| !s.1 || e.all_said().is_none()) {
+            end -= m.one(&says, 11.5, if new { pink } else { GREEN }, true, (end, title), right - x, one, true) + 12.0 * u;
+        } else if e.asks() && e.go.is_empty() {
+            for (key, word, yes) in [("n", "No", false), ("y", "Yes", true)] {
+                let (on, ink) = (matches!(e.all_said(), Some((s, _)) if s == yes), if yes { GREEN } else { pink });
+                let long = 21.0 * u + m.one(word, 11.5, if on { WHITE } else { ink }, true, (end - 7.0 * u, title), 40.0 * u, one, true) + 7.0 * u;
+                let r = Rect { x: end - long, y: title, w: long, h: one };
+                m.one(if on { "\u{25cf}" } else { "\u{25cb}" }, 10.5, if on { ink } else { DIM }, true, (r.x + 6.0 * u, title), 20.0 * u, one, false);
+                if on {
+                    m.ground(r, (ink, 0.25), ink, 7.0 * u);
+                }
+                hit(r, key);
+                end -= long + 3.0 * u;
+            }
+            end -= 9.0 * u;
+        }
+        let whose = if e.work_id.is_empty() { e.project.clone() } else { format!("{}, work #{}", e.project, e.work_id) };
+        let mut at = x + m.one(&whose, 11.5, (160, 142, 214), false, (x, title), end - x, one, false) + 12.0 * u;
+        let (n, own) = (e.notes.len() + e.whole.len(), e.drafts() - e.picks());
+        let many = |n: usize| if n == 1 { "1 comment".to_string() } else { format!("{n} comments") };
+        let picked = e.picks() > 0;
+        for (says, ink) in [(if own > 0 { format!("{} to send", many(own)) } else if n > 0 { many(n) } else { String::new() }, if own > 0 { pink } else { DIM }), (if picked { "o sends it".into() } else if e.each.is_empty() { String::new() } else { format!("{} things", e.each.len()) }, if picked { pink } else { DIM })] {
+            if !says.is_empty() && at < end {
+                at += m.one(&says, 11.5, ink, ink == pink, (at, title), end - at, one, false) + 12.0 * u;
+            }
+        }
+        let high = ((title + 22.0 * u - y) / ch).ceil() * ch;
+        // What holds up work has the whole colour, and the others a quiet one.
+        let quiet = |v: u8| (v as f64 * 0.45) as u8;
+        let frame = if e.holds { colour } else { (quiet(colour.0), quiet(colour.1), quiet(colour.2)) };
+        m.ground(Rect { x: x0, y: y + 3.0 * u, w: x1 - x0, h: high - 6.0 * u }, (self.theme.lead[0], 0.08), frame, 9.0 * u);
+        high
+    }
+
+    /// Where the mark of the chosen entry belongs.
+    fn osel_to(&mut self) -> f64 {
+        self.overview();
+        let sel = self.sel;
+        self.over.as_ref().and_then(|o| o.1.iter().find(|r| r.e == sel)).map_or(0.0, |r| r.y)
+    }
+
+    /// How high the chosen entry is there.
+    fn osel_high(&self) -> f64 {
+        self.over.as_ref().and_then(|o| o.1.iter().find(|r| r.e == self.sel)).map_or(self.size.cell.1 as f64 * 2.0, |r| r.high)
+    }
+
+    fn over_row(&mut self, y: i64) -> u32 {
+        if y == self.size.rows as i64 - 1 {
+            return self.foot_row();
+        }
+        let (c, _) = self.overview();
+        let ch = self.size.cell.1 as f64;
+        let top = (self.otop.round() as i64 + y) as f64 * ch;
+        let tints = self.mark((self.osel + 3.0, self.osel_high() - 6.0), top, self.theme.lead[0]);
+        self.pict(&[(c, top, 0.0, ch)], &tints)
+    }
+
+    // ---- the keys at the foot, and the head of an entry ----
+
+    /// The keys at the foot of the list. An entry has the foot of the reader.
+    fn foot_row(&mut self) -> u32 {
+        let (u, w, ch) = self.dims();
+        // The last number is how soon it goes when the window is too narrow for all: the lowest first.
+        let mut items: Vec<(&str, &str, &'static str, u8)> = vec![("enter", "open", "\r", 9)];
+        if let Some(wide) = self.folds() {
+            let one = self.cards && self.entries[self.sel].group() == 1;
+            items.insert(0, ("tab", if wide { if one { "as lines" } else { "only 5" } } else if one { "as cards" } else { "show all" }, "\t", 4));
+        }
+        if let Some(e) = self.entries.get(self.sel) {
+            if e.asks() && e.go.is_empty() {
+                items.extend([("y", "yes", "y", 6), ("n", "no", "n", 6)]);
+            }
+            if e.drafts() > 0 {
+                items.extend([("o", "send", "o", 8), ("O", "and next", "O", 5)]);
+            }
+        }
+        if self.entries.get(self.sel).is_some_and(|e| !e.go.is_empty()) {
+            items.push(("t", "its tab", "t", 2));
+        }
+        if !self.at_work {
+            items.push(("v", if self.cards { "lines" } else { "cards" }, "v", 3));
+        }
+        items.push(("w", if self.at_work { "the floor" } else { "the work" }, "w", 7));
+        if self.graph.is_some() {
+            items.push(("m", "the graph", "m", 5));
+        }
+        if !self.at_work {
+            items.push(("q", if self.beside { "to the phantom" } else { "close" }, "q", if self.beside { 2 } else { 7 }));
+        }
+        let key = format!("{items:?}|{}", self.says);
+        if let Some((k, c, _)) = &self.foot && *k == key {
+            let c = c.clone();
+            return self.plain(&c, 0.0);
+        }
+        let mut m = self.blank();
+        m.fill(Rect { x: 0.0, y: 0.0, w, h: u }, LINE, 0.0);
+        let (mut x, mut hits) = (30.0 * u, Vec::new());
+        let right = m.one(&self.says, 11.5, self.theme.lead[2], false, (w - 30.0 * u, 0.0), w * 0.5, ch, true);
+        let mut scratch = self.blank();
+        let mut wide = |t: &(&str, &str, &str, u8)| scratch.one(t.0, 11.5, DIM, true, (0.0, 0.0), w, ch, false) + scratch.one(t.1, 11.5, DIM, false, (0.0, 0.0), w, ch, false) + 24.0 * u;
+        let mut all: Vec<f64> = items.iter().map(&mut wide).collect();
+        while all.iter().sum::<f64>() > w - 70.0 * u - right && items.len() > 1 {
+            let i = (0..items.len()).min_by_key(|i| items[*i].3).unwrap_or(0);
+            items.remove(i);
+            all.remove(i);
+        }
+        for (k, what, sends, _) in items {
+            let from = x;
+            x += m.one(k, 11.5, self.theme.lead[1], true, (x, 0.0), w, ch, false) + 6.0 * u;
+            x += m.one(what, 11.5, DIM, false, (x, 0.0), w, ch, false);
+            hits.push((from - 6.0 * u, x + 6.0 * u, sends));
+            x += 18.0 * u;
+        }
+        let c = self.keep(m);
+        self.foot = Some((key, c.clone(), hits));
+        self.plain(&c, 0.0)
+    }
+
+    /// How large the title is in the head of an entry.
+    fn large(&self) -> f64 {
+        if self.size.cols < 75 { 16.0 } else { 19.0 }
+    }
+
+    /// A row of the head. With `title` the head is on its way: how far from the left its title is, how many pixels under the row the head begins, and how large the title is.
+    fn head_row(&mut self, y: i64, title: Option<(f64, f64, f64)>) -> u32 {
+        let (u, w, ch) = self.dims();
+        let Some(o) = &self.open else { return 0 };
+        let e = &self.entries[o.e];
+        let part = o.place(o.r.line()).map_or(e.parts.len(), |p| p.0);
+        let key = format!("{}|{}|{part}|{}|{}|{}", e.id, e.short, e.drafts(), e.state, self.says);
+        if let Some(t) = title {
+            if let Some((k, c, _)) = &self.bare && *k == key {
+                let c = c.clone();
+                let top = y as f64 * ch - t.1;
+                return self.pict_with(&[(c, top, 0.0, ch)], &[], Some((t.0, 16.0 * u - 13.0 * u * t.2 - top, t.2)));
+            }
+        } else if let Some((k, c, _)) = &self.head && *k == key {
+            let c = c.clone();
+            return self.plain(&c, y as f64 * ch);
+        }
+        let mut m = self.blank();
+        let (left, right) = (30.0 * u, w - 30.0 * u);
+        m.one("\u{2039}", 24.0, DIM, false, (left - 16.0 * u, 2.0 * u), 30.0 * u, 26.0 * u, false);
+        // In half a window the title has all of it: how long it waits stands on its card.
+        let about = if self.size.cols < 75 { String::new() } else if e.asked == 0.0 { e.project.clone() } else { format!("{}   \u{b7}   asked {} ago", e.project, age(e.asked)) };
+        let short = if e.short.is_empty() { 0.0 } else { m.one(&format!("#{}", e.short), 13.5, self.theme.lead[1], true, (right, 7.0 * u), 60.0 * u, 18.0 * u, true) + 12.0 * u };
+        let taken = short + m.one(&about, 12.0, DIM, false, (right - short, 8.0 * u), 240.0 * u, 18.0 * u, true);
+        let wide = right - left - taken - 24.0 * u;
+        let mut alone = None;
+        if title.is_none() {
+            m.one(&e.title, self.large(), WHITE, true, (left + 4.0 * u, 3.0 * u), wide, 26.0 * u, false);
+        } else {
+            let mut t = self.blank();
+            let long = (t.one(&e.title, self.large(), WHITE, true, (0.0, 0.0), wide, 26.0 * u, false) + 2.0).min(w) as usize;
+            let (all, high) = (w as usize, (26.0 * u) as usize);
+            let px = compose(all, high, &[(&t, 0.0, 0.0, high as f64)]);
+            let light = (0..high).flat_map(|y| px[y * all * 4..][..long * 4].chunks_exact(4)).map(|p| p[3] as f32 / 255.0).collect();
+            alone = Some(Title { wide: long, high, light });
+        }
+        let new = e.drafts();
+        let (says, ink) = match (new, e.group()) {
+            // What the board has to say comes first.
+            _ if !self.says.is_empty() && self.size.cols < 75 && e.parts.len() > 1 => (self.says.split(". ").next().unwrap_or_default().into(), self.theme.lead[2]),
+            _ if !self.says.is_empty() => (self.says.clone(), self.theme.lead[2]),
+            (1.., _) => (format!("{new} not sent yet   \u{b7}   o sends, O and next"), self.theme.lead[2]),
+            (_, 0..=2) if e.holds => ("Blocking".into(), ORANGE),
+            (_, 0..=2) if !e.label().is_empty() => (e.label(), self.kind_colour(e)),
+            (_, 0..=2) => ("open".into(), self.theme.lead[0]),
+            (_, 3) => ("in progress".into(), self.theme.lead[1]),
+            _ => ("to read".into(), DIM),
+        };
+        let room = right - 20.0 * u - m.one(&says, 12.0, ink, true, (right, 29.0 * u), 300.0 * u, 16.0 * u, true);
+        // Names of parts that do not fit: only the one he is in has its name, and the others their number.
+        let mut scratch = self.blank();
+        let mut wide = |t: &str| scratch.one(t, 12.5, DIM, true, (0.0, 0.0), 1e6, 16.0 * u, false) + 22.0 * u;
+        let short = left + e.parts.iter().enumerate().map(|(i, p)| wide(&format!("{}  {}", i + 1, p.0))).sum::<f64>() > room;
+        let (mut x, mut tabs) = (left + 4.0 * u, Vec::new());
+        for (i, (name, _)) in e.parts.iter().enumerate().filter(|_| e.parts.len() > 1) {
+            let t = if short && i != part { format!("{}", i + 1) } else { format!("{}  {name}", i + 1) };
+            if x + 12.0 * u > room {
+                break;
+            }
+            let wide = m.one(&t, 12.5, if i == part { WHITE } else { DIM }, i == part, (x, 29.0 * u), room - x, 16.0 * u, false);
+            if i == part {
+                m.fill(Rect { x, y: 46.5 * u, w: wide, h: 2.0 * u }, self.theme.lead[1], u);
+            }
+            tabs.push((x - 9.0 * u, x + wide + 9.0 * u, i));
+            x += wide + 22.0 * u;
+        }
+        m.fill(Rect { x: 0.0, y: HEAD as f64 * ch - u, w, h: u }, LINE, 0.0);
+        let c = self.keep(m);
+        if let Some(t) = alone {
+            self.bare = Some((key, c, t));
+            return self.head_row(y, title);
+        }
+        self.head = Some((key, c.clone(), tabs));
+        self.plain(&c, y as f64 * ch)
+    }
+
+    // ---- an entry as a page ----
+
+    /// The box for a yes or no to the whole entry, under its head: the picture, how high it is, and its buttons.
+    fn yes_box(&self, e: &Entry, at: At, leads: Option<&str>) -> (Sheet, f64, Hits) {
+        let (u, w, ch) = self.dims();
+        let mut m = self.blank();
+        let (x0, x1, pink) = (30.0 * u, w - 30.0 * u, self.theme.lead[2]);
+        let (says, ink) = match e.answered() {
+            _ if e.asks() && leads == Some("Enter") => ("Enter ends the comment, then y or n".to_string(), pink),
+            _ if e.asks() && leads.is_some() => ("Escape first, then y or n".to_string(), pink),
+            None => (if e.each.is_empty() { "your answer: y or n, or the arrows and Enter" } else { "one answer for all, or each by itself: y or n, or the arrows and Enter" }.to_string(), DIM),
+            Some((says, new)) => (says, if new { pink } else { GREEN }),
+        };
+        let (says, ink) = match &self.refused {
+            Some((id, why)) if *id == e.id => (why.clone(), pink),
+            _ if !e.go.is_empty() && !self.enters && e.asks() && e.of.is_empty() => (asks::NOT_YET.to_string(), ORANGE),
+            _ => (says, ink),
+        };
+        m.one(&says, 10.5, ink, e.answered().is_some(), (x0 + 2.0 * u, 7.0 * u), x1 - x0, 15.0 * u, false);
+        // What an arrow or Tab has chosen has a white frame. What the answer does stands there in full, however long it is.
+        let (mut y, mut hits) = (26.0 * u, Vec::new());
+        for (key, word, does, yes) in [("y", "Yes", &e.yes, true), ("n", "No", &e.no, false)] {
+            let on = matches!(e.all_said(), Some((s, _)) if s == yes);
+            let ink = if yes { GREEN } else { pink };
+            let here = at == if yes { At::Yes } else { At::No };
+            m.one(if on { "\u{25cf}" } else { "\u{25cb}" }, 13.0, if on { ink } else { DIM }, true, (x0 + 13.0 * u, y + 6.0 * u), 30.0 * u, 21.0 * u, false);
+            m.one(key, 13.0, self.theme.lead[1], true, (x0 + 34.0 * u, y + 6.0 * u), 30.0 * u, 21.0 * u, false);
+            m.one(word, 14.5, if on { WHITE } else { SOFT }, true, (x0 + 52.0 * u, y + 6.0 * u), 50.0 * u, 21.0 * u, false);
+            let end = if e.ask {
+                // Two rows at most, since the page has it in full.
+                let most = ((x1 - x0 - 98.0 * u) / (6.6 * u)) as usize * 2 - 6;
+                let does = if does.chars().count() > most { format!("{}\u{2026}", does.chars().take(most).collect::<String>().trim_end()) } else { does.clone() };
+                m.words(&does, 13.0, if on { WHITE } else { SOFT }, false, (x0 + 86.0 * u, y + 7.0 * u), x1 - x0 - 98.0 * u, 18.0 * u, false).max(y + 25.0 * u)
+            } else if does.is_empty() { y + 27.0 * u } else { m.words(does, 14.0, if on { WHITE } else { SOFT }, false, (x0 + 86.0 * u, y + 6.0 * u), x1 - x0 - 98.0 * u, 21.0 * u, false) };
+            let r = Rect { x: x0, y, w: x1 - x0, h: end + 6.0 * u - y };
+            m.ground(r, if on { (ink, 0.16) } else { (self.theme.lead[0], 0.05) }, if here { WHITE } else if on { ink } else { LINE }, 9.0 * u);
+            hits.push((r, key));
+            y += r.h + 5.0 * u;
+        }
+        for (i, (q, keys)) in e.each.iter().zip(EACH).enumerate() {
+            let end = m.words(&q.name, 13.5, SOFT, false, (x0 + 13.0 * u, y + 3.0 * u), x1 - x0 - 130.0 * u, 20.0 * u, false);
+            for (key, word, yes, x) in [(keys.0, "yes", true, x1 - 102.0 * u), (keys.1, "no", false, x1 - 50.0 * u)] {
+                let on = matches!(q.said, Some((s, _)) if s == yes);
+                let ink = if yes { GREEN } else { pink };
+                let r = Rect { x, y: y + 3.0 * u, w: 46.0 * u, h: 20.0 * u };
+                m.ground(r, if on { (ink, 0.45) } else { (self.theme.lead[0], 0.12) }, if at == At::Each(i, yes) { WHITE } else if on { ink } else { LINE }, 10.0 * u);
+                m.one(word, 11.5, if on { WHITE } else { SOFT }, true, (r.x + if yes { 13.0 } else { 16.0 } * u, r.y), r.w, r.h, false);
+                hits.push((r, key));
+            }
+            y = end.max(y + 23.0 * u) + 4.0 * u;
+        }
+        if !e.go.is_empty() && !e.ask {
+            y = m.words(&format!("ph adds: {}", asks::given(&e.short)), 11.0, DIM, false, (x0 + 4.0 * u, y), x1 - x0 - 8.0 * u, 16.0 * u, false);
+        }
+        (m, ((y + 2.0 * u) / ch).ceil() * ch, hits)
+    }
+
+    /// The same, kept as long as it shows the same. None where there is nothing to say yes to, or no room.
+    fn strip(&mut self, e: usize) -> Option<(Rc<Canvas>, f64, Hits)> {
+        let en = &self.entries[e];
+        if en.yes.is_empty() || self.size.rows < 16 {
+            return None;
+        }
+        // Only the entry on the screen has something chosen, and not the next one that is made ready.
+        let here = self.open.as_ref().filter(|o| self.entry && o.e == e);
+        let (at, leads) = here.map_or((At::Page, None), |o| (self.at, o.leads()));
+        let key = format!("{:?}{}|{}|{}|{:?}{:?}|{:?}|{:?}{leads:?}", self.refused, en.no, en.id, en.yes, en.said, en.early(), en.each.iter().map(|q| q.said).collect::<Vec<_>>(), if matches!(at, At::Yes | At::No | At::Each(..)) { at } else { At::Page });
+        if !self.yes.contains_key(&key) {
+            let (m, high, hits) = self.yes_box(en, at, leads);
+            let made = (self.keep(m), high, hits);
+            self.yes.insert(key.clone(), made);
+        }
+        self.yes.get(&key).cloned()
+    }
+
+    /// The rows over the page of an entry: its head, and the yes or no.
+    fn over_page(&mut self, e: usize) -> i64 {
+        let ch = self.size.cell.1 as f64;
+        HEAD + self.strip(e).map_or(0, |s| (s.1 / ch) as i64)
+    }
+
+    /// The reader has all the rows that are left, and its own foot.
+    fn room(&mut self, e: usize) -> Size {
+        Size { rows: (self.size.rows as i64 - self.over_page(e)).max(2) as usize, ..self.size }
+    }
+
+    /// The box for yes or no may be higher once one has said it.
+    fn fit(&mut self) {
+        let Some(e) = self.open.as_ref().map(|o| o.e) else { return };
+        let size = self.room(e);
+        if let Some(o) = self.open.as_mut().filter(|o| o.size != size) {
+            o.r.resize(size);
+            o.size = size;
+        }
+    }
+
+    /// Open an entry in the reader, without showing it. False when it was there already.
+    fn prepare(&mut self, e: usize) -> bool {
+        if self.open.as_ref().is_some_and(|o| o.id == self.entries[e].id && !o.closed) {
+            return false;
+        }
+        let size = self.room(e);
+        let entry = &self.entries[e];
+        match Open::new(e, entry, &self.dir, size, self.places.get(&entry.id).copied()) {
+            Ok(o) => {
+                self.open = Some(o);
+                self.head = None;
+                true
+            }
+            Err(why) => {
+                (self.open, self.says) = (None, why);
+                false
+            }
+        }
+    }
+
+    /// The same entry once more, at the same place, since what stands on it has changed.
+    fn reopen(&mut self, e: usize) {
+        if let Some(o) = self.open.take_if(|o| o.e == e) {
+            self.places.insert(o.id.clone(), o.r.line());
+            self.prepare(e);
+        }
+    }
+
+    /// A row of the reader, from the first one in view on. Those above and below are for later. It says with a number what a
+    /// row shows, which costs next to nothing, so only what we have no picture of is drawn.
+    fn page_row(&mut self, y: i64) -> u32 {
+        let Some(o) = &self.open else { return 0 };
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        ("page", o.r.sign(y as usize, 1)).hash(&mut h);
+        let key = h.finish();
+        if let Some(p) = self.pics.get_mut(&key) {
+            p.1 = self.stamp;
+            return p.0;
+        }
+        let (px, picked) = (o.r.picture(y as usize, 1), o.r.picked(y as usize, 1));
+        let id = self.store(key, px);
+        if picked {
+            self.picked.insert(id);
+        }
+        id
+    }
+
+    /// A row of the screen. The last one is the foot of the reader, which is text: 0.
+    fn entry_row(&mut self, y: i64) -> u32 {
+        let Some(e) = self.open.as_ref().map(|o| o.e) else { return 0 };
+        let over = self.over_page(e);
+        if y == self.size.rows as i64 - 1 {
+            0
+        } else if y < HEAD {
+            self.head_row(y, None)
+        } else if y < over {
+            let ch = self.size.cell.1 as f64;
+            self.strip(e).map_or(0, |s| self.plain(&s.0, (y - HEAD) as f64 * ch))
+        } else {
+            self.page_row(y - over)
+        }
+    }
+
+    /// Take over what was written in the reader, and what it has for the clipboard.
+    fn hear(&mut self) {
+        let Some(o) = self.open.as_mut().filter(|_| self.entry) else { return };
+        if let Some(words) = o.r.copied() {
+            self.after += &format!("\x1b]52;c;{}\x1b\\", b64(words));
+        }
+        let e = o.e;
+        if o.hear(&mut self.entries[e]) {
+            self.over = None;
+            self.save(e);
+        }
+    }
+
+    /// The board takes its own keys while one only reads, and the reader has all others. Its own count from
+    /// everywhere but where one types or has selected something. Only Backspace goes back, one step.
+    fn entry_key(&mut self, k: &str) {
+        self.says.clear();
+        let Some(o) = &mut self.open else { return };
+        let e = o.e;
+        let at = std::mem::replace(&mut self.at, At::Page);
+        // The arrows go between the answers once one is there, and to them from the top of the page.
+        let chosen = matches!(at, At::Yes | At::No | At::Each(..));
+        let arrow = self.entries[e].asks() && match k {
+            "\x1b[A" => chosen || o.at_home() && o.r.line() == 1,
+            "\x1b[C" | "\x1b[D" => true,
+            "\x1b[B" => chosen,
+            _ => false,
+        };
+        let own = match k {
+            _ if arrow => o.leads().is_none(),
+            "\r" if chosen => true,
+            "\t" | "\x1b[Z" | "o" | "O" | "C" => o.leads().is_none(),
+            "t" if !self.entries[e].go.is_empty() => o.leads().is_none(),
+            "f" if !self.entries[e].of.is_empty() => o.leads().is_none(),
+            "y" | "n" => self.entries[e].asks() && o.leads().is_none(),
+            "\x7f" | "q" => !o.typing(),
+            _ => false,
+        } && o.calm();
+        match k {
+            "\x03" => STOP.store(true, Relaxed),
+            _ if !own && !o.r.reading(k) => {
+                o.closed = o.r.key(k);
+                if o.closed {
+                    return self.back();
+                }
+            }
+            // First to the links of the paragraph one is at. Where it has none left, on to the answers and the parts.
+            "\t" | "\x1b[Z" if at == At::Page && o.r.tab(k == "\t") => self.says.clear(),
+            "\t" | "\x1b[Z" => self.tab(at, k == "\t"),
+            // Enter does what Tab has chosen, and one stays there. On the last line it is the reader's.
+            "t" => focus(&self.entries[e].go),
+            "f" => self.ask_whole(e),
+            "\r" if chosen => {
+                match at {
+                    At::Each(i, yes) => self.decide_one(e, i, yes),
+                    _ => self.decide(e, at == At::Yes),
+                }
+                self.at = at;
+            }
+            "\r" if at == At::Send => return self.send(e, false),
+            "o" | "O" => return self.send(e, k == "O"),
+            "y" | "n" => {
+                if let At::Each(i, _) = at {
+                    self.decide_one(e, i, k == "y");
+                    self.at = at;
+                } else {
+                    self.decide(e, k == "y");
+                }
+            }
+            _ if arrow => self.at = self.arrow(e, at, k),
+            // Escape ends what is typed or marked, which the reader does. Here only the marks of a search are left.
+            "\x1b" => o.closed = o.r.key("\x0c"),
+            "q" => self.says = "Backspace goes back".into(),
+            // On a page that a link led to, Backspace is the way back to the entry.
+            "\x7f" if o.at_home() => return self.back(),
+            "C" => {
+                o.r.go(o.whole);
+                o.r.key("\r");
+            }
+            _ => o.closed = o.r.key(k),
+        }
+        self.hear();
+    }
+
+    /// Tab: on to the next thing that one can do in this entry, and round at the end.
+    fn tab(&mut self, at: At, on: bool) {
+        let Some(o) = &mut self.open else { return };
+        let e = &self.entries[o.e];
+        let mut all = vec![At::Page];
+        if e.asks() {
+            all.extend([At::Yes, At::No]);
+            all.extend((0..e.each.len()).flat_map(|i| [At::Each(i, true), At::Each(i, false)]));
+        }
+        // The parts are not on a page that a link led to.
+        let home = o.at_home();
+        if home && e.parts.len() > 1 {
+            all.extend((0..e.parts.len()).map(At::Part));
+        }
+        if home {
+            all.push(At::Whole);
+        }
+        if e.drafts() > 0 {
+            all.push(At::Send);
+        }
+        let i = all.iter().position(|a| *a == at).unwrap_or(0);
+        self.at = all[(i + if on { 1 } else { all.len() - 1 }) % all.len()];
+        let says = match self.at {
+            At::Page => {
+                if home {
+                    o.r.go(1);
+                }
+                ""
+            }
+            At::Yes | At::Each(_, true) => "Enter picks yes",
+            At::No | At::Each(_, false) => "Enter picks no",
+            At::Part(p) => {
+                o.r.go(o.starts[p]);
+                ""
+            }
+            At::Whole => {
+                o.r.go(o.whole);
+                "Enter comments on all of it"
+            }
+            At::Send => "Enter sends it to the phantom",
+        };
+        self.says = says.into();
+    }
+
+    /// Where an arrow leads among the answers: yes, no, and the things of a card that asks for several.
+    fn arrow(&mut self, e: usize, at: At, k: &str) -> At {
+        let n = self.entries[e].each.len();
+        match (at, k) {
+            (At::Each(i, _), "\x1b[C") => At::Each(i, false),
+            (At::Each(i, _), "\x1b[D") => At::Each(i, true),
+            (At::Each(0, _), "\x1b[A") => At::No,
+            (At::Each(i, yes), "\x1b[A") => At::Each(i - 1, yes),
+            (At::Each(i, yes), _) if i + 1 < n => At::Each(i + 1, yes),
+            (At::No, "\x1b[B") if n > 0 => At::Each(0, true),
+            (At::Yes, "\x1b[A") | (At::No, "\x1b[B") | (At::Each(..), _) => At::Page,
+            (At::Yes, "\x1b[B" | "\x1b[C") | (At::No, "\x1b[C") => At::No,
+            _ => At::Yes,
+        }
+    }
+
+    /// To a part, or to the line for the whole entry after the last one.
+    fn part(&mut self, p: usize) {
+        if let Some(o) = &mut self.open {
+            o.r.go(o.starts.get(p).copied().unwrap_or(o.whole));
+        }
+    }
+
+    fn save(&mut self, e: usize) {
+        let e = &self.entries[e];
+        // What is only in memory has no file. Its comments are in the notes of the reader.
+        if e.ask {
+            return;
+        }
+        self.job(Job::Save(e.id.clone(), e.answer()));
+    }
+
+    /// A number for how the files are now: the entries, their parts and the list of tasks.
+    fn look(&self) -> u64 {
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        let mut one = |p: &Path| (p, p.metadata().ok().and_then(|m| Some((m.modified().ok()?, m.len())))).hash(&mut h);
+        let mut all: Vec<PathBuf> = std::fs::read_dir(&self.dir).into_iter().flatten().flatten().map(|f| f.path()).collect();
+        all.retain(|p| p.to_str().is_some_and(|p| p.ends_with(".json") && !p.ends_with(".answer.json")));
+        all.sort();
+        all.iter().for_each(|p| one(p));
+        self.entries.iter().filter(|e| e.group() < LIST).flat_map(|e| &e.parts).for_each(|p| one(&self.dir.join(&p.1)));
+        one(&self.dir.with_file_name("tasks.md"));
+        one(&self.dir.join(".waiting"));
+        one(&self.dir.join(".work"));
+        h.finish()
+    }
+
+    /// Once a second: whether the phantom has put up or changed something. True when there is something new to draw.
+    fn watch(&mut self) -> bool {
+        let files = self.look();
+        if files != self.files {
+            self.files = files;
+            self.job(Job::List(self.written));
+        }
+        while let Ok((written, all)) = self.lists.try_recv() {
+            // One wrote meanwhile: this list does not have it.
+            if written == self.written { self.news = json::parse(&all) } else { self.job(Job::List(self.written)) }
+        }
+        if self.hear_asks() {
+            self.asks_due = true;
+            // What waits in its tab is not there twice, and is back when it is over here.
+            self.job(Job::List(self.written));
+        }
+        // While a comment is typed, the page stays as it is.
+        if self.news.is_none() && !self.asks_due || self.trans.is_some() || self.entry && self.open.as_ref().is_some_and(|o| !o.r.reading("j")) {
+            return false;
+        }
+        self.asks_due = false;
+        let was: Vec<(String, usize)> = self.entries.iter().map(|e| (e.id.clone(), e.group())).collect();
+        let before = std::mem::take(&mut self.entries);
+        // What is only in memory keeps from the old list what they picked and wrote.
+        let (mut new, mut old): (Vec<Entry>, Vec<Entry>) = match self.news.take() {
+            Some(all) => {
+                let mut new = in_order(&all);
+                for e in &mut new {
+                    if let Some(old) = before.iter().find(|o| o.id == e.id && !o.ask) {
+                        e.keep(old);
+                    }
+                }
+                (new, before.into_iter().filter(|e| e.ask).collect())
+            }
+            None => before.into_iter().partition(|e| e.of.is_empty()),
+        };
+        // The row of a session goes while its dialog has a card. A card of the phantom that is answered there is another question.
+        new.retain(|e| e.of.is_empty() && !((e.ask || e.parts.is_empty()) && self.asks.iter().any(|a| a.pane == e.go)));
+        new.iter_mut().filter(|e| !e.ask && !e.go.is_empty() && e.parts.is_empty()).for_each(asks::wait_card);
+        let mut cards = self.ask_cards();
+        cards.extend(new);
+        for e in cards.iter_mut().filter(|e| e.ask) {
+            if let Some(old) = old.iter_mut().find(|o| o.id == e.id) {
+                e.said = old.said.filter(|_| e.asked_as == old.asked_as);
+                (e.notes, e.whole) = (std::mem::take(&mut old.notes), std::mem::take(&mut old.whole));
+            }
+        }
+        self.entries = cards;
+        self.forget();
+        let fresh = self.entries.iter().filter(|e| e.group() < 3 && !was.iter().any(|w| w.0 == e.id && w.1 < 3)).map(|e| format!("new: {}", e.title)).next();
+        let place = |id: &str| self.entries.iter().position(|e| e.id == id);
+        self.sel = was.get(self.sel).and_then(|w| place(&w.0)).unwrap_or(self.sel.min(self.entries.len().saturating_sub(1)));
+        if !self.entry && self.hidden(self.sel) {
+            let near = (0..self.entries.len()).find(|i| !self.hidden(*i)).unwrap_or(self.sel);
+            self.sel = if self.at_work || self.entries[self.sel].group() == WORK { near } else { self.first(self.entries[self.sel].group()) + FEW - 1 };
+        }
+        self.over = None;
+        self.spare = (None, None);
+        if let Some(mut o) = self.open.take() {
+            let line = o.r.line();
+            match place(&o.id) {
+                Some(e) if !o.stale(&self.entries[e], &self.dir) => {
+                    o.e = e;
+                    self.open = Some(o);
+                    self.fit();
+                }
+                Some(e) if self.entry => {
+                    self.places.insert(o.id.clone(), line);
+                    self.prepare(e);
+                    self.says = "this entry has changed".into();
+                }
+                None if self.entry => {
+                    self.entry = false;
+                    self.says = "that entry is settled".into();
+                }
+                _ => {}
+            }
+            self.entry &= self.open.is_some();
+        }
+        if let Some(says) = fresh {
+            self.says = says;
+            // Nobody is at it: then it stands at the top, where what holds up work is, and not on what was there before.
+            if !self.entry && self.moved.elapsed() > Duration::from_secs(10) {
+                self.sel = 0;
+            }
+        }
+        self.settle();
+        (self.otop, self.osel) = (self.otop_to as f64, self.osel_to());
+        true
+    }
+
+    fn job(&mut self, j: Job) {
+        self.written += !matches!(j, Job::List(_)) as u64;
+        if let Some(jobs) = &self.jobs {
+            self.pending.fetch_add(1, Relaxed);
+            let _ = jobs.send(j);
+        }
+    }
+
+    /// Yes or no to the whole entry, as a draft. The same key again takes it back.
+    fn decide(&mut self, e: usize, yes: bool) {
+        let en = &mut self.entries[e];
+        if en.yes.is_empty() {
+            self.says = "nothing to say yes or no to here: write a comment".into();
+        } else if !en.asks() {
+            self.says = "that was sent already: write a comment".into();
+        } else if en.each.is_empty() {
+            en.said = if en.said == Some((yes, None)) { None } else { Some((yes, None)) };
+            en.was = None;
+        } else {
+            // One answer for all that has none yet, or has not sent it.
+            let left = || |q: &&mut Ask| !matches!(q.said, Some((_, Some(_))));
+            let to = if en.each.iter_mut().filter(left()).all(|q| q.said == Some((yes, None))) { None } else { Some((yes, None)) };
+            en.each.iter_mut().filter(left()).for_each(|q| (q.said, q.was) = (to, None));
+        }
+        self.decided(e);
+    }
+
+    /// Yes or no to one of several things.
+    fn decide_one(&mut self, e: usize, i: usize, yes: bool) {
+        let Ask { said, was, .. } = &mut self.entries[e].each[i];
+        *was = None;
+        match said {
+            Some((_, Some(_))) => self.says = "that was sent already: write a comment".into(),
+            _ => *said = if *said == Some((yes, None)) { None } else { Some((yes, None)) },
+        }
+        self.decided(e);
+    }
+
+    fn decided(&mut self, e: usize) {
+        self.refused = None;
+        self.over = None;
+        self.fit();
+        self.save(e);
+    }
+
+    /// A click on an answer: y or n, or one of those in EACH.
+    fn pick(&mut self, e: usize, k: &str) {
+        match EACH.iter().position(|q| q.0 == k || q.1 == k) {
+            Some(i) => self.decide_one(e, i, EACH[i].0 == k),
+            None => self.decide(e, k == "y"),
+        }
+    }
+
+    /// The entry that comes once this one is sent.
+    fn after(&self, was: usize) -> Option<usize> {
+        let n = self.entries.len();
+        (was + 1..n).chain(0..was).find(|i| self.entries[*i].state == "open" && self.entries[*i].go.is_empty() && !self.entries[*i].ask)
+    }
+
+    /// All that is new on an entry goes to the phantom. Then the list is there, at the next open one, or that one as a page.
+    fn send(&mut self, was: usize, on: bool) {
+        self.hear();
+        if self.entries[was].ask {
+            return self.ask_send(was);
+        }
+        let mut entered = None;
+        if self.entries[was].drafts() == 0 {
+            self.says = if self.entries[was].early().is_some() { "that answer is from before: press y or n once more, then o" } else { "nothing new to send" }.into();
+            return;
+        }
+        let e = &self.entries[was];
+        if let (false, Some((yes, None))) = (e.go.is_empty(), e.said) {
+            let words = if yes { &e.enter.0 } else { &e.enter.1 };
+            let done = if self.enters { asks::enter(&e.go, &e.short, yes, &e.title, words) } else { Err(asks::NOT_YET.into()) };
+            match done {
+                Ok(how) => entered = Some(how),
+                // It stays picked and not sent, and the next o tries again.
+                Err(why) => {
+                    self.refused = Some((e.id.clone(), why.clone()));
+                    self.says = why;
+                    self.fit();
+                    return;
+                }
+            }
+        }
+        self.refused = None;
+        self.save(was);
+        let next = if self.at_work { Some(self.entries[was].id.clone()) } else { self.after(was).map(|n| self.entries[n].id.clone()) };
+        let on = on && !self.at_work;
+        let (e, t) = (&mut self.entries[was], now());
+        let (id, keys) = (e.id.clone(), e.keys());
+        for list in [&mut e.notes, &mut e.whole] {
+            list.retain(|n| n.sent.is_some() || !n.text.trim().is_empty());
+            list.iter_mut().filter(|n| n.sent.is_none()).for_each(|n| n.sent = Some(t));
+        }
+        for said in std::iter::once(&mut e.said).chain(e.each.iter_mut().map(|q| &mut q.said)) {
+            if let Some((_, sent @ None)) = said {
+                *sent = Some(t);
+            }
+        }
+        // What asks for several things stays until each has its answer.
+        // One that is answered in a session stays open for that, whatever they wrote to the phantom before.
+        if e.state == "open" && (e.go.is_empty() || !e.asks()) && (e.each.is_empty() || e.each.iter().all(|q| q.said.is_none()) || !e.asks()) {
+            (e.state, e.holds, e.top) = ("progress".into(), false, 0);
+        }
+        self.job(Job::Send(id.clone(), keys));
+        self.places.remove(&id);
+        // It has left the open ones, so the one that came after it has its place now.
+        let moved = self.entries.remove(was);
+        let to = self.entries.iter().position(|e| e.group() > moved.group() || (e.group() == moved.group() && e.asked > moved.asked)).unwrap_or(self.entries.len());
+        self.entries.insert(to, moved);
+        (self.over, self.open, self.head) = (None, None, None);
+        let next = next.and_then(|id| self.entries.iter().position(|e| e.id == id));
+        let (spare, head) = std::mem::take(&mut self.spare);
+        match next {
+            Some(n) if !on => {
+                self.sel = n;
+                self.entry = false;
+                self.says = "with the phantom".into();
+                self.settle();
+            }
+            Some(n) => {
+                self.sel = n;
+                if let Some(mut o) = spare.filter(|o| o.id == self.entries[n].id) {
+                    o.e = n;
+                    (self.open, self.head) = (Some(o), head);
+                }
+                self.show(n, if self.entry { 2 } else { 0 });
+                self.says = "with the phantom. This is the next open entry".into();
+            }
+            None => {
+                self.sel = to;
+                self.entry = false;
+                self.says = "with the phantom. Nothing else is open".into();
+                self.settle();
+            }
+        }
+        if let Some(how) = entered {
+            self.says = how;
+        }
+    }
+
+    /// The overview with the chosen entry in view, and all of it where it belongs.
+    fn settle(&mut self) {
+        let ch = self.size.cell.1 as f64;
+        let rows = self.size.rows as i64 - 1;
+        let to = self.osel_to();
+        let high = self.over.as_ref().map_or(0.0, |o| o.2);
+        let row = (to / ch) as i64;
+        if row < self.otop_to + 2 {
+            self.otop_to = row - 3;
+        }
+        let below = row + (self.osel_high() / ch) as i64;
+        if below > self.otop_to + rows - 1 {
+            self.otop_to = below + 2 - rows;
+        }
+        self.otop_to = self.otop_to.clamp(0, ((high / ch) as i64 - rows).max(0));
+    }
+
+    /// The row of the screen that the chosen entry has in the overview.
+    fn sel_row(&mut self) -> i64 {
+        (self.osel_to() / self.size.cell.1 as f64) as i64 - self.otop_to
+    }
+
+    /// Where the title of the chosen entry is on the screen, in the list.
+    fn listed(&mut self) -> (f64, f64, f64) {
+        let (u, _, ch) = self.dims();
+        self.overview();
+        let t = self.over.as_ref().and_then(|o| o.1.iter().find(|r| r.e == self.sel)).map_or((58.0 * u, ch, 15.5), |r| r.title);
+        (t.0, t.1 - self.otop_to as f64 * ch, t.2 / self.large())
+    }
+
+    fn show(&mut self, e: usize, kind: u8) {
+        while self.prepare(e) {}
+        if self.open.is_none() {
+            self.entry = false;
+            return self.settle();
+        }
+        (self.entry, self.at) = (true, At::Page);
+        // For the next entry the list is not on the screen, and not laid out for it.
+        let (row, title) = if kind == 2 { (0, (0.0, 0.0, 1.0)) } else { (self.sel_row(), self.listed()) };
+        let old = self.last.iter().map(|r| if r.2 > 0 { r.1 } else { r.0 }).collect();
+        let high = (self.osel_high() / self.size.cell.1 as f64) as i64;
+        self.trans = Some(Trans { kind, since: Instant::now(), row, high, title, old });
+    }
+
+    /// The first entry of a section.
+    fn first(&self, g: usize) -> usize {
+        self.entries.iter().position(|e| e.group() == g).unwrap_or(0)
+    }
+    /// What is blocking is one line each until Tab opens it: all of it is seen, and it stays short.
+    fn lines(&self, g: usize) -> bool {
+        g == 1 && self.cards && !self.wide[1]
+    }
+    /// Whether it is behind "and N more".
+    fn hidden(&self, i: usize) -> bool {
+        let work = self.entries.get(i).is_some_and(|e| e.group() == WORK);
+        if self.at_work || work {
+            return self.at_work != work;
+        }
+        self.entries.get(i).map(Entry::group).is_some_and(|g| g > 0 && g < LIST && !self.wide[g] && !self.lines(g) && i >= self.first(g) + FEW)
+    }
+    /// Whether the section one is in shows all, if it has more than a few.
+    fn folds(&self) -> Option<bool> {
+        if self.at_work {
+            return None;
+        }
+        let g = self.entries.get(self.sel)?.group();
+        (g > 0 && g < LIST && (g == 1 && self.cards || self.entries.iter().filter(|e| e.group() == g).count() > FEW)).then(|| self.wide[g])
+    }
+
+    fn over_key(&mut self, k: &str) {
+        self.says.clear();
+        let n = self.entries.len().max(1);
+        match k {
+            "w" => self.show_work(!self.at_work),
+            "\x7f" | "q" if self.at_work => self.show_work(false),
+            "v" if self.at_work => {}
+            // Beside the phantom nobody closes it: q goes over to the talk.
+            "q" | "\x03" if self.beside => {
+                focus("phantom");
+            }
+            "q" | "\x03" => STOP.store(true, Relaxed),
+            "m" if self.graph.is_some() => {
+                let command = self.graph.clone().unwrap_or_default();
+                self.tty.write(END);
+                let done = self.tty.lend(&command);
+                self.tty.write(BEGIN);
+                if !done.is_ok_and(|d| d.success()) {
+                    self.says = "the graph did not start".into();
+                }
+                // The window may have another size by now, and nothing of ours is on it.
+                RESIZED.store(true, Relaxed);
+            }
+            "v" => {
+                self.cards = !self.cards;
+                self.over = None;
+                let _ = std::fs::write(self.dir.join(".view"), if self.cards { "cards" } else { "lines" });
+            }
+            // The section one is in shows all of its rows, or few again.
+            "\t" => {
+                if let Some(wide) = self.folds() {
+                    let g = self.entries[self.sel].group();
+                    self.wide[g] = !wide;
+                    if wide {
+                        self.sel = self.sel.min(self.first(g) + FEW - 1);
+                    }
+                    self.over = None;
+                    let kept: String = (0..LIST).filter(|g| self.wide[*g]).map(|g| g.to_string()).collect();
+                    let _ = std::fs::write(self.dir.join(".wide"), kept);
+                }
+            }
+            // Half a screen, and the entry that is there.
+            "\x04" | "\x15" => {
+                let by = self.size.rows as f64 / 2.0 * self.size.cell.1 as f64;
+                let to = self.osel_to() + if k == "\x04" { by } else { -by };
+                let near = self.over.as_ref().and_then(|o| o.1.iter().min_by(|a, b| (a.y - to).abs().total_cmp(&(b.y - to).abs()))).map(|r| r.e);
+                self.sel = near.unwrap_or(self.sel);
+            }
+            "j" | "\x1b[B" => self.sel = (self.sel + 1..n).find(|i| !self.hidden(*i)).unwrap_or(self.sel),
+            "k" | "\x1b[A" => self.sel = (0..self.sel).rfind(|i| !self.hidden(*i)).unwrap_or(self.sel),
+            "g" | "\x1b[H" => self.sel = (0..n).find(|i| !self.hidden(*i)).unwrap_or(0),
+            "G" | "\x1b[F" => self.sel = (0..n).rfind(|i| !self.hidden(*i)).unwrap_or(0),
+            "t" if self.entries.get(self.sel).is_some_and(|e| !e.go.is_empty()) => {
+                focus(&self.entries[self.sel].go);
+                self.says = "to its tab".into();
+            }
+            "\r" | "l" | "\x1b[C" if !self.entries.is_empty() => return self.show(self.sel, 0),
+            // It is answered only where all of it stands.
+            "y" | "n" | "o" | "O" if self.entries.get(self.sel).is_some_and(|e| e.ask || !e.go.is_empty()) => return self.show(self.sel, 0),
+            "y" | "n" if !self.entries.is_empty() => self.decide(self.sel, k == "y"),
+            "o" | "O" if !self.entries.is_empty() => return self.send(self.sel, k == "O"),
+            _ => {}
+        }
+        self.settle();
+    }
+
+
+    fn key(&mut self, k: &str) {
+        if self.entry { self.entry_key(k) } else { self.over_key(k) }
+    }
+
+    fn back(&mut self) {
+        self.hear();
+        if let Some(o) = &self.open {
+            self.places.insert(o.id.clone(), o.r.line());
+        }
+        self.entry = false;
+        self.spare = (None, None);
+        self.settle();
+        (self.otop, self.osel) = (self.otop_to as f64, self.osel_to());
+        let row = self.sel_row();
+        let high = (self.osel_high() / self.size.cell.1 as f64) as i64;
+        self.trans = Some(Trans { kind: 1, since: Instant::now(), row, high, title: self.listed(), old: Vec::new() });
+    }
+
+    fn mouse(&mut self, b: u32, x: f64, y: f64, press: bool) {
+        let (u, _, ch) = self.dims();
+        let x = x - (self.left * self.size.cell.0) as f64;
+        let row = (y / ch) as i64;
+        if let Some(e) = self.open.as_ref().filter(|_| self.entry).map(|o| o.e) {
+            let over = self.over_page(e);
+            // The page has the mouse whole: moves with the button down, letting go, the wheel both ways.
+            if row >= over || b != 0 || !press {
+                if let Some(o) = &mut self.open {
+                    o.r.mouse(b, x, y - over as f64 * ch, press);
+                }
+                return self.hear();
+            }
+            if row >= HEAD {
+                let hit = self.strip(e).and_then(|s| s.2.iter().find(|h| h.0.has(x, y - HEAD as f64 * ch)).map(|h| h.1));
+                return hit.map_or((), |k| self.pick(e, k));
+            }
+            let tab = self.head.as_ref().and_then(|h| h.2.iter().find(|t| x >= t.0 && x < t.1)).map(|t| t.2);
+            if row >= 1 && let Some(p) = tab {
+                self.part(p);
+            } else if x < 60.0 * u {
+                self.back();
+            }
+            return;
+        }
+        if b == 64 || b == 65 {
+            self.otop_to += if b == 64 { -1 } else { 1 };
+            self.overview();
+            let high = self.over.as_ref().map_or(0.0, |o| o.2);
+            self.otop_to = self.otop_to.clamp(0, ((high / ch) as i64 - (self.size.rows as i64 - 1)).max(0));
+            self.otop = self.otop_to as f64;
+            return;
+        }
+        if !press || b != 0 {
+            return;
+        }
+        if row == self.size.rows as i64 - 1 {
+            let key = self.foot.as_ref().and_then(|f| f.2.iter().find(|h| x >= h.0 && x < h.1)).map(|h| h.2);
+            return key.map_or((), |k| self.key(k));
+        }
+        let at = y + self.otop.round() * ch;
+        if let Some((i, k)) = self.over_hits.iter().find(|h| h.0.has(x, at)).map(|h| (h.1, h.2)) {
+            self.sel = i;
+            return self.over_key(k);
+        }
+        let hit = self.over.as_ref().and_then(|o| o.1.iter().find(|r| at >= r.y && at < r.y + r.high)).map(|r| r.e);
+        if let Some(i) = hit {
+            self.sel = i;
+            self.osel = self.osel_to();
+            self.show(i, 0);
+        }
+    }
+
+    // ---- movement ----
+
+    fn moving(&mut self) -> bool {
+        let to = if self.entry { self.osel } else { self.osel_to() };
+        self.trans.is_some() || self.otop != self.otop_to as f64 || self.osel != to
+    }
+
+    /// The list goes a part of its way, by how long it is since the last picture. After 180 ms it is there.
+    fn step(&mut self, ms: f64) {
+        let part = if self.moved.elapsed() > Duration::from_millis(180) { 1.0 } else { 1.0 - (-ms / 28.0).exp() };
+        let ease = |v: &mut f64, to: f64, near: f64| {
+            *v += (to - *v) * part;
+            if (to - *v).abs() < near {
+                *v = to;
+            }
+        };
+        let to = if self.entry { self.osel } else { self.osel_to() };
+        ease(&mut self.otop, self.otop_to as f64, 0.5);
+        ease(&mut self.osel, to, 1.0);
+    }
+
+    /// The pictures of all rows of the screen.
+    fn frame(&mut self) -> Vec<Row> {
+        let (rows, cols) = (self.size.rows as i64, self.size.cols);
+        let (u, _, ch) = self.dims();
+        // The first picture after the key shows that it moves already.
+        let p = self.trans.as_ref().map_or(1.0, |t| (t.since.elapsed().as_secs_f64() * 1000.0 + 14.0) / if t.kind == 2 { SWIPE } else { OPENS });
+        if p >= 1.0 || self.trans.as_ref().is_some_and(|t| t.kind == 2 && t.old.len() != rows as usize) {
+            self.trans = None;
+        }
+        let Some(t) = &self.trans else { return (0..rows).map(|y| (if self.entry { self.entry_row(y) } else { self.over_row(y) }, 0, 0)).collect() };
+        let (kind, row, high, title, old) = (t.kind, t.row, t.high, t.title, t.old.clone());
+        let e = 1.0 - (1.0 - p).powi(3);
+        if kind == 2 {
+            let d = (cols as f64 * e).round() as usize;
+            return (0..rows).map(|y| if y == rows - 1 || d == cols { (self.entry_row(y), 0, 0) } else { (old[y as usize], self.entry_row(y), d) }).collect();
+        }
+        // What is above the row of the entry leaves upwards, what is under it downwards, and the page is between. Its
+        // head goes up from that row by pixels, and the title in it grows from its size in the list.
+        let e = if kind == 1 { 1.0 - e } else { e };
+        let top = (title.1 - 16.0 * u).max(0.0) * (1.0 - e);
+        let a = (top / ch) as i64;
+        let b = ((row + high) as f64 + (rows - row - high) as f64 * e).round() as i64;
+        let between = |from: f64, to: f64| from + (to - from) * e;
+        let at = (between(title.0, 34.0 * u), (top - a as f64 * ch).round(), between(title.2, 1.0));
+        let mut all = Vec::with_capacity(rows as usize);
+        for y in 0..rows {
+            let id = if y == rows - 1 {
+                if self.entry { 0 } else { self.foot_row() }
+            } else if y < a {
+                self.over_row(y + row - a)
+            } else if y >= b {
+                self.over_row(y - (b - row - high))
+            } else if y - a < HEAD + (at.1 > 0.0) as i64 {
+                self.head_row(y - a, Some(at))
+            } else {
+                self.entry_row(y)
+            };
+            all.push((id, 0, 0));
+        }
+        all
+    }
+
+    fn draw(&mut self) {
+        self.stamp += 1;
+        let rows = self.frame();
+        let mut f = String::new();
+        let cols = self.size.cols;
+        // The foot of the reader is text, and has the cursor while one searches.
+        let foot = self.open.as_ref().filter(|_| self.entry).map_or((String::new(), None), |o| (o.r.foot().0.to_string(), o.r.foot().1));
+        // ph's shader looks for what is selected only in rows whose cells are bold, which no cell of a picture shows.
+        let put = |id: u32, from: usize, n: usize| if self.picked.contains(&id) { format!("\x1b[1m{}\x1b[22m", place(id, from, n)) } else { place(id, from, n) };
+        for (y, r) in rows.iter().enumerate() {
+            let text = y + 1 == rows.len() && r.0 == 0;
+            if self.last.get(y) == Some(r) && !(text && foot != self.line) {
+                continue;
+            }
+            f += &format!("\x1b[{};{}H", y + 1, self.left + 1);
+            f += &if text { format!("\x1b[0m{} \x1b[0m\x1b[K", foot.0) } else { put(r.0, r.2, cols - r.2) + &put(r.1, 0, r.2) };
+        }
+        if let Some(x) = foot.1.filter(|_| !f.is_empty()) {
+            f += &format!("\x1b[{};{}H\x1b[?25h", rows.len(), self.left + x + 1);
+        }
+        self.line = foot;
+        if !f.is_empty() || !self.after.is_empty() {
+            let s = format!("{}\x1b[?2026h\x1b[?25l{f}\x1b[39m\x1b[?2026l{}", std::mem::take(&mut self.out), std::mem::take(&mut self.after));
+            self.tty.write(&s);
+        }
+        self.last = rows;
+        // Pictures that were long out of view go, the oldest first.
+        if self.pics.len() > 520 {
+            let mut by_age: Vec<(u64, u64, u32)> = self.pics.iter().map(|(k, v)| (v.1, *k, v.0)).collect();
+            by_age.sort();
+            let held = self.trans.as_ref().map_or(Vec::new(), |t| t.old.clone());
+            let shown: Vec<u32> = self.last.iter().flat_map(|r| [r.0, r.1]).chain(held).collect();
+            for (_, key, id) in by_age.into_iter().take(160).filter(|p| !shown.contains(&p.2)) {
+                if let Some((id, _)) = self.pics.remove(&key) {
+                    self.picked.remove(&id);
+                }
+                self.after += &term::delete(id);
+                self.old.push((Instant::now(), self.tmp.join(format!("{id}.rgba"))));
+            }
+        }
+        self.tidy();
+        let shown = self.in_words();
+        if shown != self.shown {
+            let _ = std::fs::write(self.dir.join(".shown.txt"), &shown);
+            self.shown = shown;
+        }
+        if let Some(f) = &self.state_file {
+            let s = match self.open.as_ref().filter(|_| self.entry) {
+                Some(o) => {
+                    let (e, (p, line)) = (&self.entries[o.e], o.place(o.r.line()).unwrap_or((o.starts.len(), 0)));
+                    let at = match self.at { At::Page => "page".into(), At::Yes => "yes".into(), At::No => "no".into(), At::Each(i, yes) => format!("{}{i}", if yes { "yes" } else { "no" }), At::Part(p) => format!("part{p}"), At::Whole => "whole".into(), At::Send => "send".to_string() };
+                    format!("screen=entry id={} at={at} home={} part={} line={line} editing={} drafts={} comments={} pick={} refused={} leads={} pics={}\n", e.id, o.at_home() as u8, p + 1, o.foot().contains(" COMMENT") as u8, e.drafts(), e.notes.len() + e.whole.len(), e.all_said().map_or("nothing", |s| if s.0 { "yes" } else { "no" }), self.refused.as_ref().is_some_and(|r| r.0 == e.id) as u8, o.leads().unwrap_or("none"), self.pics.len())
+                }
+                None => format!("screen={} id={} entries={}\n", if self.at_work { "work" } else { "overview" }, self.entries.get(self.sel).map_or("", |e| &e.id), self.entries.len()),
+            };
+            let _ = std::fs::write(f, s);
+        }
+    }
+
+    /// What is on the screen, in words, for sessions: they cannot read pictures. Of a comment only its line and whether it
+    /// was sent, since what is not sent yet is nobody's business.
+    fn in_words(&self) -> String {
+        let mut out = format!("program {} of {}\n", std::process::id(), env!("CARGO_PKG_VERSION"));
+        let Some(o) = self.open.as_ref().filter(|_| self.entry) else {
+            if self.at_work {
+                return out + &self.work_words();
+            }
+            out += "the list\n";
+            for (i, e) in self.entries.iter().enumerate() {
+                if self.hidden(i) {
+                    continue;
+                }
+                let group = ["Top 5", "blocking", "open", "in progress", "to read"][e.group()];
+                out += &format!("{} {:3} {group}, {}: {} ({} comments, {} not sent)\n", if i == self.sel { ">" } else { " " }, e.short, e.label(), e.title, e.notes.len() + e.whole.len(), e.drafts());
+            }
+            for g in 1..LIST {
+                let more = (0..self.entries.len()).filter(|i| self.entries[*i].group() == g && self.hidden(*i)).count();
+                if more > 0 {
+                    out += &format!("section {g}: and {more} more\n");
+                }
+            }
+            return out;
+        };
+        let (e, (p, line)) = (&self.entries[o.e], o.place(o.r.line()).unwrap_or((o.starts.len(), 0)));
+        // Whoever wants to start ph anew looks here first.
+        if o.foot().contains(" COMMENT") {
+            out += "a comment is open for typing\n";
+        }
+        out += &format!("entry {} {}, {}: {}\nat part {} of {}, line {line}\n", e.short, e.id, e.label(), e.title, p + 1, e.parts.len());
+        for (i, (name, file)) in e.parts.iter().enumerate() {
+            out += &format!("part {}: {name}\n", i + 1);
+            for n in e.notes.iter().filter(|n| n.part == *file) {
+                out += &format!("  comment on line {}, {}\n", n.line, if n.sent.is_some() { "sent" } else { "not sent" });
+            }
+        }
+        out + &format!("on the whole: {} comments\n", e.whole.len())
+    }
+
+    /// The files of pictures that are not shown any more.
+    fn tidy(&mut self) {
+        let now = Instant::now();
+        self.old.retain(|(at, f)| {
+            let keep = now.duration_since(*at) < Duration::from_secs(2);
+            if !keep {
+                let _ = std::fs::remove_file(f);
+            }
+            keep
+        });
+    }
+
+    /// With nothing to do: get ready what one may want next. In the list the entry one is at, in an entry the rows near the
+    /// ones in view and the entry that comes next. One thing at a time; false when there was nothing.
+    fn ahead(&mut self) -> bool {
+        self.made = false;
+        let rows = self.size.rows as i64;
+        if !self.entry {
+            // A session that waits has no page.
+            if self.entries.get(self.sel).is_none_or(|e| e.parts.is_empty()) {
+                return false;
+            }
+            if self.prepare(self.sel) {
+                return true;
+            }
+            // The head without its title, for the way there.
+            self.head_row(0, Some((0.0, 0.0, 1.0)));
+            for y in (0..rows - 1).take_while(|_| self.open.is_some()).collect::<Vec<_>>() {
+                if !self.made {
+                    self.entry_row(y);
+                }
+            }
+        } else if let Some(body) = self.open.as_ref().map(|o| o.r.rows() as i64) {
+            for d in 0..body {
+                // First what is near, then the entry that comes after this one, then what is far.
+                if d == body / 2 && self.prepare_next() {
+                    if self.made {
+                        break;
+                    }
+                    return true;
+                }
+                for y in [body + d, -1 - d] {
+                    if !self.made {
+                        self.page_row(y);
+                    }
+                }
+                if self.made {
+                    break;
+                }
+            }
+        }
+        if self.made {
+            let s = std::mem::take(&mut self.out);
+            self.tty.write(&s);
+        }
+        self.made
+    }
+
+    /// One step of getting the next entry ready. False when it is.
+    fn prepare_next(&mut self) -> bool {
+        let Some(n) = self.open.as_ref().and_then(|o| self.after(o.e)) else { return false };
+        std::mem::swap(&mut self.open, &mut self.spare.0);
+        std::mem::swap(&mut self.head, &mut self.spare.1);
+        let more = self.prepare(n);
+        if !more && self.open.is_some() {
+            for y in 0..self.size.rows as i64 - 1 {
+                if !self.made {
+                    self.entry_row(y);
+                }
+            }
+        }
+        std::mem::swap(&mut self.open, &mut self.spare.0);
+        std::mem::swap(&mut self.head, &mut self.spare.1);
+        more || self.made
+    }
+
+    fn resize(&mut self, size: Size) {
+        self.left = size.cols.saturating_sub(WIDEST) / 2;
+        self.size = Size { cols: size.cols.min(WIDEST), ..size };
+        // Before the new picture, not after it: that left the board black until the next key.
+        self.out += "\x1b[2J";
+        for (id, _) in std::mem::take(&mut self.pics).into_values() {
+            self.after += &term::delete(id);
+            self.old.push((Instant::now(), self.tmp.join(format!("{id}.rgba"))));
+        }
+        self.last.clear();
+        self.yes.clear();
+        self.spare = (None, None);
+        (self.over, self.head, self.bare, self.foot, self.trans) = (None, None, None, None, None);
+        // The reader keeps the line one is at, and what is being typed.
+        self.fit();
+        self.settle();
+        (self.otop, self.osel) = (self.otop_to as f64, self.osel_to());
+    }
+
+    fn run(&mut self) -> Result<(), String> {
+        self.settle();
+        self.draw();
+        let (mut more, mut at, mut idle, mut seen) = (true, Instant::now(), Instant::now(), Instant::now());
+        self.files = self.look();
+        while !STOP.load(Relaxed) {
+            let moving = self.moving();
+            // What is got ready ahead waits until he has rested a moment: it must not stand in the way of his next key.
+            let rest = 120 - self.moved.elapsed().as_millis().min(120) as i32;
+            let wait = if moving { 7 } else if more { rest } else if self.pending.load(Relaxed) > 0 { 100 } else if !self.old.is_empty() { 2100 } else { 1000 };
+            // The page or its comments may be written by somebody else.
+            let wait = if self.entry { wait.min(500) } else { wait };
+            if !self.tty.wait(wait) {
+                break;
+            }
+            if RESIZED.swap(false, Relaxed) {
+                let (size, _) = self.tty.ask();
+                self.resize(size);
+                self.draw();
+            }
+            if let Ok(e) = self.errs.try_recv() {
+                self.says = format!("not written: {e}");
+                self.draw();
+            }
+            if seen.elapsed() >= Duration::from_secs(1) || self.news.is_some() {
+                seen = Instant::now();
+                if self.watch() {
+                    more = true;
+                    self.draw();
+                }
+            }
+            let events = self.tty.events();
+            if events.is_empty() {
+                if moving {
+                    self.step(at.elapsed().as_secs_f64() * 1000.0);
+                    at = Instant::now();
+                    self.draw();
+                    more = true;
+                } else if more && rest == 0 {
+                    more = self.ahead();
+                } else {
+                    self.tidy();
+                }
+                if self.entry && idle.elapsed() >= Duration::from_millis(500) {
+                    idle = Instant::now();
+                    if self.open.as_mut().is_some_and(|o| o.r.idle()) {
+                        self.hear();
+                        self.draw();
+                    }
+                }
+                continue;
+            }
+            for e in events {
+                match e {
+                    In::Key(k) => self.key(&k),
+                    In::Paste(t) => {
+                        if let Some(o) = self.open.as_mut().filter(|_| self.entry) {
+                            o.r.paste(&t);
+                        }
+                        self.hear();
+                    }
+                    In::Mouse(b, x, y, press) => self.mouse(b, x, y, press),
+                }
+            }
+            (self.moved, at, more) = (Instant::now(), Instant::now(), true);
+            self.step(14.0);
+            self.draw();
+        }
+        if STOP.load(Relaxed) { Ok(()) } else { Err("the terminal is gone".into()) }
+    }
+}

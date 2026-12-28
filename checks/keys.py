@@ -1,0 +1,77 @@
+#!/usr/bin/env python3
+"""One key for each thing, and the yes and no of the card in every state of an entry. Each case has a board of its own, six at a time."""
+import subprocess, sys, time, zlib
+from multiprocessing import get_context
+import hand
+def px(b, col, row, end='M'): return f'\x1b[<{b};{col * 16};{row * 33}{end}'
+DRAG = [px(0, 10, 16), px(32, 40, 18), px(0, 40, 18, 'm')]
+# What was pressed before, and whether the y and the n are the card's then. Where not, the card says which key leads there.
+STATES = {'at once': ([], 1), 'after w, l and other keys that go sideways': (['w', 'l', '$'], 1), 'after a search': (['/', 'lantern', '\r'], 1), 'after a comment': (['\r', 'abc', '\r'], 1),
+    'after a comment on a selection': (['v', 'j', '\r', 'abc', '\r'], 1), 'after a comment on a drag': (DRAG + ['\r', 'abc', '\r'], 1), 'after a click': ([px(0, 10, 16), px(0, 10, 16, 'm')], 1),
+    'on a page behind a link': (['\x1b[B', '\r'], 1), 'after Tab': (['\t', '\t'], 1), 'with something selected': (['v', 'j'], 'Escape'), 'with something dragged over': (DRAG, 'Escape'),
+    'after half a command': (['g'], 1), 'after half a command in normal mode': (['w', 'f'], 1), 'while a comment is typed': (['\r', 'ab'], 'Enter'), 'while a search is typed': (['/', 'cr'], 'Escape')}
+LINKS = {'Tab goes only to what the card and the head have': 'tab', 'Down and Up go from link to link, and Tab only chooses one': 'down', 'the last row says so': 'foot', 'and in half a window it has O, Tab and Backspace': 'narrow', 'after a key that goes sideways Tab does the same, and in the paragraph with links it chooses those': 'normal', 'on a page behind a link Tab stays off its links': 'away'}
+
+# Keys, and then the screen, whether one is on the entry's own page, and how many of its comments and marks are left.
+BACK = {'Backspace goes back to the list': (['\x7f'], 'overview'), 'and from normal mode': (['w', '\x7f'], 'overview'), 'and with something selected': (['v', 'j', '\x7f'], 'overview'),
+    'from a page behind a link it goes to the entry first': (['\x1b[B', '\r', '\x7f'], 'entry 1'), 'also from normal mode there': (['\x1b[B', '\r', 'w', '\x7f'], 'entry 1'), 'and then to the list': (['\x1b[B', '\r', '\x7f', '\x7f'], 'overview'),
+    'while one types it takes a letter': (['\r', 'abc', '\x7f'], 'entry 1'), 'and in a search too': (['/', 'cra', '\x7f', '\x1b'], 'entry 1'),
+    'Escape does nothing when nothing is typed or marked': (['\x1b', '\x1b'], 'entry 1'), 'on a page behind a link too': (['\x1b[B', '\r', '\x1b', '\x1b'], 'entry 0'), 'Escape ends a selection and stays': (['v', 'j', '\x1b', '\x1b', '\x1b'], 'entry 1'),
+    'Escape ends a search and stays': (['/', 'la', '\x1b', '\x1b'], 'entry 1'), 'and after a search too': (['/', 'lantern', '\r', '\x1b', '\x1b'], 'entry 1'), 'Escape ends an empty comment and stays': (['\r', '\x1b', '\x1b'], 'entry 1'), 'q does not go back': (['q', 'w', 'q'], 'entry 1')}
+SEND = {'o sends and returns to the list': (['y', 'o'], 'overview'), 'O sends and opens the next one': (['y', 'O'], 'entry'), 'o from normal mode too': (['y', 'w', 'o'], 'overview'), 'in the list o stays there': (['\x7f', 'y', 'o'], 'overview'), 'and O opens the next one': (['\x7f', 'y', 'O'], 'entry'), 'Tab to send and Enter does as o': (['y', '\x1b[Z', '\r'], 'overview')}
+
+def board(name, cols=100):
+    d = hand.TMP / 'keys' / str(zlib.crc32(name.encode())) / 'board'
+    subprocess.run([sys.executable, str(hand.HERE / 'demo.py'), str(d)], check=True)
+    (d / 'logo.md').write_text('# Which lantern?\n\nTake [the one](other.md) or [the other lantern](third.md).\n\nmore lantern\n\nlast\n'); (d / 'other.md').write_text('# The one\n\nIt is [here](third.md).\n')
+    h = hand.Hand(d, cols, 40, pictures=False); h.does('\r', 700); return d, h
+def more(h):
+    got = b''
+    while hand.select.select([h.fd], [], [], 0.6)[0]: got += hand.os.read(h.fd, 1 << 16)
+    return hand.re.sub(r'\x1b\[[0-9;?]*[A-Za-z]', '', got.decode(errors='replace')).split('READING')[-1]
+def said(d, want):
+    for _ in range(30):
+        a = hand.entry(d, 'logo')['answer']['yes']
+        if a and a['is'] == want: return True
+        time.sleep(0.1)
+    return False
+def state(case):
+    name, k = case; keys, free = STATES[name]; d, h = board(name + k); want = 'yes' if k == 'y' else 'no'
+    for x in keys: h.does(x, 250)
+    leads = h.state().get('leads')
+    if free != 1:
+        if leads != free: h.kill(); return f'{k} {name}', False, f'the card says {leads}, not {free}'
+        h.does('\x1b' if free == 'Escape' else '\r', 250)
+    h.does(k, 250); good = said(d, want) and h.state()['screen'] == 'entry'; more = h.state(); h.kill(); return f'{k} {name}', good, more
+def back(name):
+    keys, want = BACK[name]; d, h = board(name)
+    for x in keys: h.does(x, 350)
+    s = h.state(); h.kill(); return name, (s['screen'] + (' ' + s['home'] if s['screen'] == 'entry' else '')) == want, s
+def send(name):
+    keys, want = SEND[name]; d, h = board(name); out = d / 'sent-to-the-phantom.txt'
+    for x in keys: h.does(x, 350)
+    end = time.time() + 4
+    while time.time() < end and not out.exists(): time.sleep(0.1)
+    s = h.state(); h.kill(); return name, s['screen'] == want and s['id'] not in ('', 'logo') and out.exists() and 'Yes: Lantern 2' in out.read_text(), s
+def link(name):
+    d, h = board(name, 160 if LINKS[name] == 'foot' else 73 if LINKS[name] == 'narrow' else 100); at = lambda: h.state().get('at'); foot = lambda: h.state().get('foot', '')
+    kind = LINKS[name]; got = []
+    if kind in ('tab', 'normal'):
+        for _ in range(5): h.does(('w' if kind == 'normal' else '') + '\t', 250); got.append(at())
+        good = got == (['yes', 'no', 'whole', 'page', 'yes'] if kind == 'tab' else ['yes', 'yes', 'page', 'page', 'page']) and h.state().get('home') == '1'
+    elif kind == 'down':
+        h.does('\x1b[B\x1b[B\x1b[A', 250); h.does('\r', 500); got.append(h.state().get('home')); h.does('\x7f', 400)
+        [h.does('\t', 250) for _ in range(6) if at() != 'no']; h.does('\r', 400); got += [h.state().get('home'), said(d, 'no')]; good = got == ['0', '1', True]
+    elif kind == 'away':
+        h.does('\x1b[B', 250); h.does('\r', 500)
+        for _ in range(3): h.does('\t', 250); got.append((at(), h.state().get('home')))
+        good = got == [('yes', '0'), ('no', '0'), ('page', '0')]
+    else: more(h); h.send('j'); got = more(h); good = all(w in got for w in (['Down next link', 'o send'] if kind == 'foot' else []) + ['O and next', 'Tab yes, no', 'Backspace back']) and not any(w in got for w in ('Tab, then', 'Tab next link', 'q closes'))
+    h.kill(); return name, good, got
+
+if __name__ == '__main__':
+    with get_context('spawn').Pool(6) as p:
+        a, b = p.map_async(state, [(n, k) for n in STATES for k in 'yn'], 1), p.map_async(link, list(LINKS), 1)
+        c, e = p.map_async(back, list(BACK), 1), p.map_async(send, list(SEND), 1); all = a.get() + b.get() + c.get() + e.get()
+    for name, good, more in all: print('ok  ' if good else 'FAIL', name, '' if good else more)
+    bad = [a[0] for a in all if not a[1]]; print('failed:', ', '.join(bad) or 'none'); sys.exit(bool(bad))

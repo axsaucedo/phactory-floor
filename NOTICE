@@ -1,0 +1,6 @@
+phactory-floor
+Copyright 2026 Alejandro Saucedo
+
+The pages of the cards are drawn by md-editor (https://github.com/axsaucedo/md-editor), which has in it the Vim engine rustvim
+(https://github.com/axsaucedo/rustvim) and the diagrams of micro-mermaid (https://github.com/axsaucedo/micro-mermaid), all three
+under the Apache License 2.0. make setup fetches them, and they are built in. All other crates and their versions are in Cargo.lock.

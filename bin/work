@@ -1,0 +1,3 @@
+#!/bin/sh
+# ph work, by the plugin in plugin/work.
+exec python3 "$(cd "$(dirname "$0")/.." && pwd)/work.py" "$@"

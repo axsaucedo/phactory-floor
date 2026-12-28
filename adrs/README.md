@@ -1,0 +1,66 @@
+# How the floor is, and why
+
+The Phactory Floor stands in ph beside the phantom. It shows what needs the host user, who is the person that the sessions work for: cards to answer, to comment on and to allow. On `w` it shows the Phactory Work, the accepted work that `ph work` keeps.
+
+## Where it is
+
+- `bin/board` is the floor, and the phantom's command for cards ([for-the-phantom.md](../docs/for-the-phantom.md), with how to write one). `make build`, `make test`, `make try` (made-up cards, nothing is sent).
+- `src/board.rs`: the list, cards, head, moves and sending. `src/entry.rs`: one page of all parts of a card, and its comments. `src/draw.rs`: the few things that we draw. `store.py`: the files.
+- `src/board/asks.rs`: what a session asks on its screen, as a page, and the answer to it. `src/board/acts.rs`: what a command does, in words.
+- `bin/work` and `work.py`: `ph work`, called by the plugin in `plugin/work`. `src/board/work.rs`: its screen.
+- All text of a card is drawn by `md-editor`, as a library, which `make setup` fetches at one commit.
+
+## What is open
+
+- The floor becomes a plugin of ph, after the editor.
+- Reports of `ph work` wake the phantom one by one. ph will collect them.
+- Twice a waiting session was missing from the list in `checks/answers.py`, and not again in more than 20 runs. The cause is not known. If it comes back, it goes first.
+
+## How the work goes
+
+- **Nothing real goes into this repository:** no card, comment or word of a person, also not in a commit message, a test or a picture. Checks use made-up work.
+- **Before a card is changed or ended,** look whether something unsent is on it. It stays, and nobody is told what it says.
+- **Checks** are in `checks/`, and each ends with "failed: none". `panel`, `beside`, `work` and `shader` share a folder, so they run one after the other. The others may run beside them. They never reach the ph that is in use: a stand-in for `ph` comes first in PATH, and a ph of our own has its phantom off.
+- **What the floor shows is pictures,** so `ph read` gives nothing. The program writes it in words to `.shown.txt` beside the cards: the list or the card, its parts, the line, and where comments are, never what an unsent one says. Its first line has the process ID.
+
+## Rules of the design
+
+**The look**
+
+- **The editor stays as it is.** The list, cards, buttons, the head and all movements are the board's. What the board needs from the editor is a general feature that `ph view` can use too, or it is not built.
+- **No ground of our own.** The terminal's background stays wherever nothing has to stand out, so a wallpaper shows as in the pane beside it.
+- **A row with a selection has bold cells,** else ph's shader does not look there and the selection has no look. `checks/shader.py` runs the floor through ph's real shader.
+- **Speed:** at most 5 of 100 keys over 16 ms. Measure in turns with an older build, and not on an idle Mac, which lowers its clock.
+
+**The keys**
+
+- Each key does one thing: Tab the card and the parts, Down and Up the links, Backspace one step back, Escape the end of typing or marking, `o` sends and goes to the list, `O` sends and opens the next. `y` and `n` answer in every mode of the reader. `checks/keys.py`.
+- `v` shows lines in place of cards, `m` the graph in place of the board, `C` comments on the whole card, `w` shows the work. Beside the phantom `q` goes over to the talk.
+
+**The list**
+
+- The Top 5, which the phantom chooses, then Blocking, Open and what is in progress. Each card stands in one place only. All but the first show five rows and how many more there are, and Tab opens and closes a section. `checks/top.py`.
+- A card in the list is four rows: its ID, the pill "Blocking", its kind with the step and the age; the title in full; the project; Yes and No. What an answer does stands on the page.
+- **Blocking is only a permission that approved work needs,** or a dialog on a session's screen. Reviews and proposals are Open, also when their session waits.
+- Sessions that wait come by themselves, from `ph waiting`: a dialog as Blocking, a question as Open.
+
+**The card**
+
+- First a summary that is enough to decide, then the question, then the pages. Three signs such as `6w2` name it.
+- It is a question with Yes and No to pick, and both say what happens then. A card for several things (`--ask`) takes one answer for all, or one for each. `checks/answers.py`.
+- What was sent stays at its line in green, also when the card is asked anew or its page changes. `checks/again.py`.
+- The steps are RAV: Research, ADRs, Verification. V closes its own loop: build a piece, check it against the real thing, mend, check again until it passes. A person is one check, at the end.
+
+**The yes**
+
+- **A yes on a card is the permission** for exactly what the card says, and it does whatever is needed. `--enter PANE YES NO` has ph enter the very words of the card in that session. No card sends anybody to a tab to type. What ph refuses stays picked and not sent.
+- **Only a yes that was pressed in the running floor goes out.** One that is just in the file, where any program can write it, is shown and wants the key again, also after a new start or when the card has changed since. What is sent goes through `ph floor`, which notes whether a key was seen on our pane.
+- **What a coding agent asks itself is a card that only a key on it answers.** ph holds the question (`PH_ASKS`), and the floor answers from its own process with the very text of the card. No file is read for it, since any program can change a file. `checks/asks.py`.
+- Such a permission is a page like every card: what it does step by step, why it asks, and last the command. The phantom's words come from `asks/PANE.md` beside the cards and stand on top, marked as its own.
+
+**The work**
+
+- `ph work` keeps a page for each accepted piece. The phantom adds, orders and ends, the session that has a piece reports. `checks/work.py` plays it with a stand-in for ph and at the end in a real one.
+- The screen is the list of the floor in a second mode, so moving, opening, comments and the way back are the same. `checks/screen.py`.
+
+**The names on the screen:** the Phactory Floor is what needs a person, the Phactory Work what they accepted, and the Phactory Backlog what is not decided. In code and file names the word board stays.

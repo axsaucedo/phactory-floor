@@ -1,0 +1,317 @@
+#!/usr/bin/env python3
+"""ph work: the accepted work, a page for each piece in ~/.ph/phantom/work, with the source of its yes, its steps and its proof.
+
+  ph work                       what waits for the host user, what stands still, what is at work and what is next (ls --json for a program)
+  ph work ID                    the page of a piece
+
+Of the session that has the piece:
+  ph work ID going "COMMENT"        a step began or is done, or the plan changed. It wakes nobody
+  ph work ID review "COMMENT"       the page of the step is ready for the host user
+  ph work ID question "COMMENT"     you cannot go on without an answer: the question with your advice
+  ph work ID stuck "COMMENT"        you cannot go on, and why
+  ph work ID done "COMMENT"         all of it is finished, with what shows it
+  ph work ID piece "WHAT: ITS CHECK"    one more piece of the Verification
+  ph work ID checked N "PROOF"      piece N has passed its check against the real thing
+  ph work ID failed N "WHY"         its check fails, so it is open again
+
+Of the phantom alone:
+  ph work add --title T --project P --yes "THE WORDS" --source SOURCE --ends "WHERE" --guess MINUTES
+              [--steps V] [--begins V] [--piece "WHAT: ITS CHECK"]... [--after ID] [--found-in ID]
+              SOURCE is where the yes can be looked up: "ledger 2026-12-28 14:08:09", "card dm7", "log 28 14:08" or "note FILE:LINE",
+              each in quotes. The time of the yes is taken from there
+              --steps V is for small work that never had the others. --begins V is for work whose ADRs have their yes already: it keeps
+              R and A as steps that are behind it, with this yes
+              MINUTES is what you think. The guess is that times what the last ten pieces took of it
+  ph work import FILE           many at once: a line for each, as add and skip take them, and # before a remark. add ... --as NAME gives a piece a
+                                name that --after and --found-in of other lines may use. Every line is looked at first, and then all are written
+                                or none
+  ph work yes ID "THE WORDS" SOURCE     other words of the yes, or another source for them
+  ph work first ID              it is the next one
+  ph work give ID PANE          to a session, which gets one message with the page
+  ph work step ID STEP PAGE     Research, ADRs or Verification, and the page to look at
+  ph work approved ID STEP "THE WORDS" SOURCE    the next step begins
+  ph work end ID PROOF WHO [--why "REASON"]      PROOF is commit REPO SHA, file PATH or page ADDRESS. WHO has looked at it, and is not the
+              session that did it. A commit has to be in main. The reason is asked for if the guess was far off
+  ph work drop ID "REASON"      SOURCE of a later no, or the ID that replaces it
+  ph work check                 whether each source has its words and each proof is there, each yes has its piece, also one in a comment, on a page
+                                or in the chat, and what stands still. Sentences that are only perhaps a yes are counted; check --all lists them
+  ph work skip SOURCE "WHY"     that yes needs no piece, or it was none"""
+import argparse, json, os, pathlib, random, re, shlex, statistics, subprocess, sys, time
+
+PH = pathlib.Path(os.environ.get('PH_DIR') or pathlib.Path.home() / '.ph'); WORK, BOARD, LEDGER, LOG = PH / 'phantom/work', PH / 'phantom/board', PH / 'mandate-ledger.md', PH / 'phantom/log.md'
+ME = os.environ.get('PH_PANE', ''); NOW = float(os.environ.get('WORK_NOW') or time.time())
+STEPS = {'R': 'Research', 'A': 'ADRs', 'V': 'Verification'}; SIGNS = 'abcdefghjkmnpqrstuvwxyz23456789'   # as on the cards
+HEAD = ('id', 'title', 'project', 'state', 'session', 'steps', 'step', 'page', 'checked', 'ends', 'yes', 'yes at', 'source', 'thought', 'guess', 'after', 'found in', 'order', 'started', 'ended', 'took', 'rest', 'imported', 'why', 'proof', 'seen by', 'replaced by')
+OPEN = ('next', 'going')
+
+def refuse(why): sys.exit(f'work: refused, {why}')
+def stamp(t=None): return time.strftime('%Y-%m-%d %H:%M', time.gmtime(NOW if t is None else t))
+def when(s): return time.mktime(time.strptime(s, '%Y-%m-%d %H:%M')) - time.timezone if s else None
+def ph(*a, quiet=False):
+    r = subprocess.run([os.environ.get('PH_BIN', 'ph'), *a], capture_output=True, text=True)
+    if r.returncode and not quiet: print(f'work: ph {a[0]} said: {(r.stderr or r.stdout).strip()}', file=sys.stderr)
+    return r
+def one_line(s): return ' '.join(str(s).split())
+
+# ---- the pages
+def load(id):
+    f = WORK / f'{id}.md'
+    if not re.fullmatch(f'[{SIGNS}]{{3}}', id) or not f.exists(): refuse(f'there is no work {id}. ph work lists it')
+    head, _, rest = f.read_text().partition('\n\n'); w = {k: '' for k in HEAD} | dict(l.split(': ', 1) if ': ' in l else (l.rstrip(':'), '') for l in head.split('\n')); w['id'] = id
+    pieces, _, reports = rest.partition('## Reports\n'); w['pieces'] = [(m[1] == 'x', m[2], m[3] or '') for m in re.finditer(r'^- \[(.)\] (.*?)(?:\. Proof: (.*))?$', pieces, re.M)]; w['reports'] = [l[2:] for l in reports.strip().split('\n') if l.startswith('- ')]; return w
+def save(w):
+    n = sum(p[0] for p in w['pieces']); w['checked'] = f"{n} of {len(w['pieces'])}" if w['pieces'] and w['step'] == STEPS['V'] else ''
+    text = '\n'.join(f'{k}: {one_line(w[k])}'.rstrip() for k in HEAD if w.get(k) not in ('', None)) + '\n\n## Pieces, each with its check\n\n'
+    text += '\n'.join(f"- [{'x' if d else ' '}] {what}" + (f'. Proof: {p}' if p else '') for d, what, p in w['pieces']) + '\n\n## Reports\n\n' + '\n'.join(f'- {r}' for r in w['reports']) + '\n'
+    WORK.mkdir(parents=True, exist_ok=True); f = WORK / f"{w['id']}.md"; new = f.with_suffix('.new'); new.write_text(text); new.replace(f)
+def all_work(): return [load(f.stem) for f in sorted(WORK.glob('???.md'))]
+def report(w, word, text): w['reports'].append(f'{stamp()} {word}: {one_line(text)}')
+def cards(): return [json.loads(f.read_text()) for f in BOARD.glob('*.json') if not f.name.endswith('.answer.json')]
+def new_id(more=()):
+    taken = {c.get('short') for c in cards()} | {*more} | {f.stem for f in WORK.glob('???.md')}
+    while True:
+        s = ''.join(random.choice(SIGNS) for _ in range(3))
+        if s not in taken and any(c.isdigit() for c in s): return s
+
+# ---- what can be looked up again
+def source(s):
+    """Why this source of a yes does not hold, or nothing."""
+    if m := re.fullmatch(r'ledger (\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)', s): return None if LEDGER.exists() and f'- {m[1]} UTC' in LEDGER.read_text() else f'{s} is not there'
+    if m := re.fullmatch(r'card (\w{3})', s): return None if any(c.get('short') == m[1] for c in cards()) else f'{s} is not there'
+    if m := re.fullmatch(r'log (?:\d{4}-\d\d-)?(\d\d \d\d:\d\d)', s): return None if LOG.exists() and re.search(rf'^- \d{{4}}-\d\d-{m[1]} UTC', LOG.read_text(), re.M) else f'{s} is not there'
+    if m := re.fullmatch(r'note (.+):(\d+)', s):
+        f = PH / 'notes' / os.path.expanduser(m[1]); return None if f.is_file() and len(f.read_text().split('\n')) >= int(m[2]) else f'{s} is not there'
+    return 'a source is as: ledger 2026-12-28 14:08:09, card dm7, log 28 14:08, or note FILE:LINE'
+flat = lambda s: ' '.join(re.sub(r'\\+n|\\+(?=")', ' ', s).lower().split())
+def words_at(s):
+    """All that they said at that place."""
+    if m := re.fullmatch(r'ledger (.*)', s): return re.search(rf'^- {m[1]} UTC.*(?:\n(?!- ).*)*', LEDGER.read_text(), re.M)[0]
+    if m := re.fullmatch(r'log (?:\d{4}-\d\d-)?(.*)', s): return '\n'.join(x[0] for x in re.finditer(rf'^- \d{{4}}-\d\d-{m[1]} UTC.*(?:\n(?!- ).*)*', LOG.read_text(), re.M))
+    if m := re.fullmatch(r'note (.+):(\d+)', s): l = (PH / 'notes' / os.path.expanduser(m[1])).read_text().split('\n'); n = int(m[2]); return '\n'.join(l[n - 1:n + 12])
+    c = next(c for c in cards() if c.get('short') == s[5:]); f = BOARD / f"{c['id']}.answer.json"; a = json.loads(f.read_text()) if f.exists() else {}; said = [a.get('yes'), *(a.get('each') or []), *(a.get('past') or [])]
+    return '\n'.join([x['text'] for k in ('comments', 'whole', 'before') for x in a.get(k) or [] if x.get('sent')] + ['Yes: ' + c.get('yes', '') + ' ' + c.get('enter', '') + ' ' + ' '.join(c.get('asks') or []) for x in said if x and x.get('sent') and x.get('is') != 'no'])
+def says(words, s):
+    """Why these are not their words there. Parts of them with ... between are all looked for."""
+    there = flat(words_at(s)); gone = [p for p in re.split(r'\.\.\.|\u2026', flat(words)) if p.strip() and p.strip() not in there]; return f'the words "{gone[0].strip()[:60]}" do not stand in {s}' if gone else None
+def said_at(s):
+    """When they said it, by the source and not by when somebody wrote it down here."""
+    if m := re.fullmatch(r'ledger (.{16}):\d\d', s): return m[1]
+    if m := re.fullmatch(r'log (?:\d{4}-\d\d-)?(.*)', s): return re.search(rf'^- (\d{{4}}-\d\d-{m[1]}) UTC', LOG.read_text(), re.M)[1]
+    if m := re.fullmatch(r'card (.*)', s):
+        c = next(c for c in cards() if c.get('short') == m[1]); f = BOARD / f"{c['id']}.answer.json"; a = json.loads(f.read_text()) if f.exists() else {}
+        all = [x['sent'] for x in [a.get('yes'), *(a.get('each') or []), *(a.get('past') or []), *a.get('comments', []), *a.get('whole', [])] if x and x.get('sent')]; return stamp(max(all)) if all else ''
+    return stamp((PH / 'notes' / os.path.expanduser(re.fullmatch(r'note (.+):\d+', s)[1])).stat().st_mtime)
+def in_main(repo, sha):
+    """A commit on a branch that nobody merged is no proof: approved work was lost that way."""
+    git = lambda *a: subprocess.run(['git', '-C', repo, *a], capture_output=True, text=True)
+    if git('cat-file', '-e', sha + '^{commit}').returncode: return f'commit {repo} {sha} is not there'
+    main = next((b for b in ('main', 'master', 'origin/main', 'origin/master') if git('rev-parse', '-q', '--verify', b).returncode == 0), None)
+    if not main: return f'{repo} has no main'
+    return None if any(git('merge-base', '--is-ancestor', sha, b).returncode == 0 for b in (main, f'origin/{main}')) else f'commit {sha} is not in {main} of {repo}'
+def proof(s):
+    if m := re.fullmatch(r'commit (.+) ([0-9a-f]{7,40})', s): return in_main(os.path.expanduser(m[1]), m[2])
+    if m := re.fullmatch(r'file (/.+|~/.+)', s): return None if pathlib.Path(os.path.expanduser(m[1])).exists() else f'{s} is not there'
+    if re.fullmatch(r'page https?://\S+', s): return None
+    return 'a proof is as: commit REPO SHA, file /WHOLE/PATH, or page ADDRESS'
+
+# ---- what ph knows by itself
+STATES = {}
+def log_of(pane):
+    """When its state changed, and to what. The log is long, so it is read once for all of them."""
+    if not STATES:
+        STATES[''] = []
+        try: lines = open(PH / 'log.jsonl')
+        except OSError: return []
+        for l in lines:
+            if '"state"' not in l or '"op"' in l: continue
+            try: e = json.loads(l)
+            except ValueError: continue
+            if e.get('state'): STATES.setdefault(e.get('pane'), []).append((e['t'] / 1000, e['state']))
+    return STATES.get(pane, [])
+def took(w):
+    """How long its session was in a turn since it has the piece, and how long not, in minutes."""
+    a = when(w['started']); work, at, busy = 0, a, False
+    for t, s in log_of(w['session']):
+        if t > NOW: break
+        if t > at: work += (t - at) if busy else 0; at = t
+        busy = s == 'working'
+    work += (NOW - at) if busy else 0; return round(work / 60), max(0, round((NOW - a - work) / 60))
+def standing(w, panes, floor):
+    """Where it is, by what can be seen and not by what anybody wrote."""
+    if w['state'] not in OPEN: return w['state'], ''
+    if card := next((c for c in floor if c.get('work') == w['id'] and c['state'] == 'open'), None): return 'waits for the host user', card.get('short', '')
+    if w['state'] == 'next': return 'next', ''
+    p = next((p for p in panes if p['pane'] == w['session']), None)
+    if not p or p.get('exit'): return 'stands still', ''
+    if p['state'] == 'blocked' or p.get('needs'): return 'waits for the host user', ''
+    log = log_of(w['session']); rests = p['state'] != 'working' and NOW - max([t for t, _ in log if t <= NOW] or [0], default=0) > 600
+    return 'stands still' if rests else 'at work', ''
+def rest_since(w, panes):
+    log = [t for t, _ in log_of(w['session']) if t <= NOW]; m = round((NOW - max(log)) / 60) if log else 0; long = f'{m} min' if m < 60 else f'{m // 60} h'
+    return f"{long}, its session {'rests' if any(p['pane'] == w['session'] for p in panes) else 'was closed'}"
+def factor(): return statistics.median([int(w['took'] or 0) / int(w['thought']) for w in sorted((w for w in all_work() if w['state'] == 'done' and w['took'] and not w['imported']), key=lambda w: w['ended'])[-10:]] or [1 / 3])
+
+# ---- the commands
+def made(v, before=(), names={}):
+    """A new piece out of the words of add, looked at and not written yet. BEFORE are those that will be written with it."""
+    p = argparse.ArgumentParser(prog='ph work add'); p.error = lambda why: refuse(f'{why}. Words with a blank in them go in quotes, as --source "card dd5"')
+    for k in ('title', 'project', 'yes', 'source', 'ends'): p.add_argument(f'--{k}', default='')
+    p.add_argument('--begins', default=''); p.add_argument('--as', dest='name', default='')
+    p.add_argument('--guess', type=int, default=0); p.add_argument('--steps', default='RAV'); p.add_argument('--piece', action='append', default=[]); p.add_argument('--after', default=''); p.add_argument('--found-in', default='')
+    a = p.parse_args(v)
+    for k, what in (('yes', 'the words of the host user, without which nothing is accepted'), ('source', 'where these words can be looked up'), ('title', 'what it is'), ('project', 'which project'), ('ends', 'where it ends'), ('guess', 'how many minutes of work you think it takes')):
+        if not getattr(a, k): refuse(f'--{k} is missing: {what}')
+    if why := source(a.source) or says(a.yes, a.source): refuse(why)
+    steps = [s for s in 'RAV' if s in a.steps.upper().replace(' ', '')]
+    if 'V' not in steps: refuse('--steps is RAV, or fewer of them, and V is always there')
+    a.after, a.found_in = names.get(a.after, a.after), names.get(a.found_in, a.found_in); there = all_work() + list(before)
+    for id in (a.after, a.found_in): id and id not in [w['id'] for w in before] and load(id)
+    if same := next((w for w in there if flat(w['title']) == flat(a.title) and w['source'] == a.source), None): refuse(f"{same['id']} has this title and this source already")
+    at = a.begins[:1].upper() or steps[0]
+    if at not in steps: refuse(f"--begins is one of its steps, {' '.join(steps)}")
+    w = dict.fromkeys(HEAD, '') | {'id': new_id([w['id'] for w in before]), 'title': a.title, 'project': a.project, 'state': 'next', 'steps': ' '.join(steps), 'step': STEPS[at], 'ends': a.ends, 'yes': a.yes, 'yes at': said_at(a.source), 'source': a.source, 'thought': a.guess, 'guess': max(1, round(a.guess * factor())), 'after': a.after, 'found in': a.found_in, 'order': max([int(x['order'] or 0) for x in there] or [0]) + 1, 'pieces': [(False, one_line(x), '') for x in a.piece], 'reports': []}
+    for s in steps[:steps.index(at)]: report(w, f'{STEPS[s]} approved', f'{a.yes} ({a.source})')
+    return w, a.name
+def add(v): w, _ = made(v); save(w); print(f"{w['id']} is accepted: {w['title']}, a guess of {w['guess']} min")
+def bring(file):
+    try: lines = pathlib.Path(os.path.expanduser(file)).read_text().split('\n')
+    except OSError as e: refuse(f'{file}: {e.strerror}')
+    new, names, skips, bad = [], {}, [], []
+    for n, l in enumerate(lines, 1):
+        if not l.strip() or l.lstrip().startswith('#'): continue
+        try:
+            v = shlex.split(l)
+            if v[0] == 'add':
+                w, name = made(v[1:], new, names)
+                if name in names: refuse(f'--as {name} is there twice')
+                new.append(w); name and names.update({name: w['id']})
+            elif v[0] == 'skip' and len(v) == 3: skips.append((v[1], v[2])); (why := source(v[1])) and refuse(why)
+            else: refuse('a line is: add ..., or skip "SOURCE" "WHY"')
+        except ValueError as e: bad.append(f'line {n}: {e}, so a quote is missing')
+        except SystemExit as e: bad.append(f"line {n}: {str(e).removeprefix('work: refused, ')}")
+    for w in new: w['imported'] = 'yes'   # when it began was not seen, so its time says nothing
+    if bad: print('\n'.join(bad)); refuse(f'{len(bad)} of {len(new) + len(bad) + len(skips)} lines are not right, so nothing is written')
+    done = []
+    try:
+        for w in new: save(w); done.append(w)
+        for s in skips: skip(*s)
+    except OSError as e:
+        for w in done: (WORK / f"{w['id']}.md").unlink(missing_ok=True)
+        refuse(f'{e}, so nothing is written')
+    print('\n'.join(f"{w['id']} {w['title']}" for w in new)); print(f'{len(new)} pieces and {len(skips)} yeses that need none are written')
+def reword(id, words='', *src):
+    w = load(id); src = ' '.join(src)
+    if not words or not src: refuse('it needs THE WORDS and their SOURCE')
+    if why := source(src) or says(words, src): refuse(why)
+    report(w, 'the yes is', f"now {words} ({src}), and was {w['yes']} ({w['source']})"); w.update({'yes': words, 'source': src, 'yes at': said_at(src)}); save(w); print(f'{id}: {words} ({src})')
+def give(id, pane):
+    w = load(id); panes = [p['pane'] for p in json.loads(ph('ls', '--json').stdout or '[]')]
+    if w['state'] not in OPEN: refuse(f"{id} is {w['state']}")
+    if pane not in panes: refuse(f'there is no session {pane}')
+    w.update(session=pane, state='going', started=w['started'] or stamp()); report(w, 'given', f'to {pane}'); save(w)
+    ph('tell', pane, f"From the phantom, a piece of work for you, {id}: {w['title']}. It ends when: {w['ends']}. Its page: {WORK / (id + '.md')} . Report with: ph work {id} going, review, question, stuck or done, and your words behind it; ph work {id} piece \"WHAT: ITS CHECK\" for what you build, and ph work {id} checked N \"PROOF\" once a piece has passed its check against the real thing."); print(f'{id} is with {pane}')
+def step(id, name, page):
+    w = load(id); full = STEPS.get(name[:1].upper()); full in [STEPS[s] for s in w['steps'].split()] or refuse(f"{id} has the steps {w['steps']}")
+    w.update(step=full, page=page); report(w, 'step', f'{full}, {page}'); save(w)
+def approved(id, name, words='', *src):
+    src = ' '.join(src)
+    w = load(id); full = STEPS.get(name[:1].upper()); mine = w['steps'].split()
+    if full not in [STEPS[s] for s in mine]: refuse(f"{id} has the steps {w['steps']}")
+    if not words or not src: refuse('a yes to a step needs its words and their source')
+    if why := source(src) or says(words, src): refuse(why)
+    i = [STEPS[s] for s in mine].index(full); report(w, f'{full} approved', f'{words} ({src})')
+    if i + 1 < len(mine): w.update(step=STEPS[mine[i + 1]], page='')
+    save(w); print(f"{id}: {w['step']}")
+def end(id, what='', who='', *more):
+    w = load(id); why = more[1] if len(more) > 1 and more[0] == '--why' else ''; n = sum(p[0] for p in w['pieces'])
+    parts = w['state'] == 'next' and w['pieces'] and n == len(w['pieces'])   # its parts were with several sessions, and all passed
+    if w['state'] != 'going' and not parts: refuse(f"{id} is {w['state']}" + (f", and {n} of {len(w['pieces'])} pieces have passed their check" if w['pieces'] else ''))
+    if not what or not who: refuse('an end needs its PROOF, and WHO has looked at it')
+    if bad := proof(what): refuse(bad)
+    if who == w['session']: refuse(f'{who} did it, so somebody else has to look at the proof')
+    if n < len(w['pieces']): refuse(f"{n} of {len(w['pieces'])} pieces have passed their check")
+    guess = int(w['guess']); untimed = w['imported'] or not w['started']; work, rest = ('', '') if untimed else took(w)
+    if not untimed and (work > 2 * guess or work < guess / 2) and not why: refuse(f"it took {work} min and the guess was {guess}: say why with --why \"REASON\", and write what it teaches into kb/learnings/how-long-work-takes.md")
+    w.update(state='done', ended=stamp(), took=work, rest=rest, why=why, proof=what, **{'seen by': who}); report(w, 'ended', what); save(w); print(f'{id} is done' + ('' if untimed else f': {work} min of work, {rest} min of rest, a guess of {guess}'))
+def drop(id, why=''):
+    w = load(id); why or refuse('dropping needs a REASON: the SOURCE of a later no, or the ID that replaces it')
+    if re.fullmatch(f'[{SIGNS}]{{3}}', why): load(why)
+    elif bad := source(why): refuse(bad)
+    w.update(state='dropped', ended=stamp(), **{'replaced by': why}); report(w, 'dropped', why); save(w)
+def first(id): w = load(id); w['order'] = min(int(x['order'] or 0) for x in all_work()) - 1; save(w)
+def hear(id, word, *a):
+    w = load(id)
+    if word not in ('going', 'review', 'question', 'stuck', 'done', 'piece', 'checked', 'failed'): refuse(f'{word} is no report: going, review, question, stuck, done, piece, checked or failed')
+    if ME != 'phantom' and ME != w['session']: refuse(f"{w['session'] or 'nobody'} has it, and only that session reports on it")
+    if word in ('checked', 'failed'):
+        n = int(a[0]) if a and a[0].isdigit() else 0
+        if not 1 <= n <= len(w['pieces']): refuse(f"which piece? {id} has {len(w['pieces'])}")
+        if not a[1:]: refuse('a check needs its PROOF, or WHY it fails')
+        w['pieces'][n - 1] = (word == 'checked', w['pieces'][n - 1][1], one_line(a[1]) if word == 'checked' else ''); report(w, f'{word} {n}', a[1])
+    else:
+        if not a or not a[0].strip(): refuse('a report needs its COMMENT')
+        if word == 'piece': w['pieces'].append((False, one_line(a[0]), ''))
+        report(w, word, a[0])
+    save(w); say = f"{id} {w['title']}: {one_line(a[-1])}"
+    if ME == 'phantom': return
+    if word in ('question', 'stuck'): ph('needs', say)
+    else: ph('needs', '--done', quiet=True)
+    # Until ph collects the reports itself, a review and an end are told to the phantom.
+    if word in ('review', 'done'): ph('tell', 'phantom', f'ph work, {word}: {say}')
+    if word == 'done': ph('done', say)
+def rows():
+    panes, floor = json.loads(ph('ls', '--json').stdout or '[]'), cards(); out = []
+    for w in all_work():
+        where, card = standing(w, panes, floor); t = took(w) if w['state'] == 'going' else (w['took'] or 0, w['rest'] or 0); out.append({**{k: w[k] for k in HEAD}, 'is': where, 'card': card, 'took': t[0], 'rest': t[1], 'last': one_line((w['reports'] or [''])[-1])[17:], 'since': rest_since(w, panes) if where == 'stands still' else ''})
+    ended = {r['id'] for r in out if r['state'] not in OPEN}
+    for r in out: r['ready'] = r['is'] == 'next' and (not r['after'] or r['after'] in ended)
+    place = lambda r: (['waits for the host user', 'stands still', 'at work', 'next', 'done', 'dropped'].index(r['is']), int(r['order'] or 0)); return sorted(out, key=place)
+def show(as_json=False):
+    rs = rows()
+    if as_json: return print(json.dumps(rs, ensure_ascii=False, indent=1))
+    ready = sum(int(r['guess']) for r in rs if r['ready']); print(f"{ready // 60} h {ready % 60} min of work is ready and needs nothing from the host user"); was = ''
+    for r in rs:
+        if r['is'] == 'dropped' or r['is'] == 'done' and not r['ended'].startswith(stamp()[:10]): continue
+        if r['is'] != was: was = r['is']; print(f'\n{was}')
+        steps = ' '.join(s.lower() if STEPS[s] != r['step'] else s for s in r['steps'].split()); print(f"  {r['id']}  {steps:<6}{', ' + r['checked'] + ' checked' if r['checked'] else ''}  {r['project']}: {r['title']}  ({'' if r['imported'] else str(r['took']) + ' of '}{r['guess']} min{', ' + r['session'] if r['session'] else ''}{', card ' + r['card'] if r['card'] else ''})  {r['last'][:93]}")
+def check(whole=False):
+    bad, perhaps, all = [], [], all_work(); skips = WORK / 'skipped.txt'; skipped = skips.read_text() if skips.exists() else ''; known = {w['source'] for w in all} | {m for w in all for r in w['reports'] for m in re.findall(r'\(((?:ledger|card|log|note) [^)]*)\)', r)}
+    for w in all:
+        if why := source(w['source']) or says(w['yes'], w['source']): bad.append(f"{w['id']}: {why}")
+        if w['state'] == 'done' and (why := proof(w['proof'])): bad.append(f"{w['id']}: {why}")
+    first_day = min([w['yes at'] for w in all] or [stamp()])[:10]
+    for m in re.finditer(r'^- (\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) UTC: the host user answered (.*(?:\n(?!- ).*)*)', LEDGER.read_text() if LEDGER.exists() else '', re.M):
+        card = re.search(r'Phactory Floor, (\w{3}) ', m[2])
+        if m[1][:10] < first_day or not re.search(r'(?:\\n|\n)\s*Yes\b', m[2]): continue
+        if f'ledger {m[1]}' not in known and f'ledger {m[1]}' not in skipped and not (card and f'card {card[1]}' in known): bad.append(f"ledger {m[1]}: a yes{' on card ' + card[1] if card else ''} without a piece of work, and no line why not")
+    # An ok in their own words, on a card, on a page or in the chat. Which of them are a yes only somebody who reads them can say.
+    OK = r'\b(yes|ye?p|yeah|ok|okay|approved?|agreed?|lgtm|do it|go ahead|looks? good|sounds good|let\'?s (?:do|go))\b'; mark = lambda s, text: s not in known and s not in skipped and perhaps.append(f'{s}: perhaps a yes, "{one_line(text)[:90]}"')
+    for m in re.finditer(r'^- (\d{4}-\d\d-)(\d\d \d\d:\d\d) UTC, (?:the host user|he) said: (.*)', LOG.read_text() if LOG.exists() else '', re.M):
+        if (m[1] + m[2])[:10] >= first_day and re.search(OK, m[3], re.I) and not re.match(r'On ("|the (Phactory )?[Ff]loor)', m[3]): mark(f'log {m[2]}', m[3])
+    for f in sorted((PH / 'notes').glob('*.txt')):
+        if stamp(f.stat().st_mtime)[:10] < first_day: continue
+        for n, l in enumerate(f.read_text(errors='replace').split('\n'), 1):
+            if re.match(r'\S+:\d+: ', l) and re.search(OK, l.split(': ', 1)[1], re.I): mark(f'note {f.name}:{n}', l.split(': ', 1)[1])
+    for c in cards():
+        f = BOARD / f"{c['id']}.answer.json"; a = json.loads(f.read_text()) if f.exists() else {}; hit = next((x['text'] for k in ('comments', 'whole', 'before') for x in a.get(k) or [] if x.get('sent') and stamp(x['sent'])[:10] >= first_day and re.search(OK, x['text'], re.I)), None)
+        if hit and c.get('short'): mark(f"card {c['short']}", hit)
+    bad += [f"{r['id']}: stands still, {r['title']} ({r['session'] or 'no session'})" for r in rows() if r['is'] == 'stands still']
+    print('\n'.join(bad) or f'{len(all)} pieces: each source and each proof is there, and each yes in the ledger has its piece')
+    if perhaps: print('\n'.join(['', *perhaps]) if whole else f'\n{len(perhaps)} sentences are perhaps a yes: ph work check --all lists them')
+    sys.exit(bool(bad))
+def skip(src, why=''):
+    if bad := source(src): refuse(bad)
+    why or refuse('WHY does that yes need no piece?'); WORK.mkdir(parents=True, exist_ok=True); open(WORK / 'skipped.txt', 'a').write(f'{src}: {one_line(why)}\n')
+
+if __name__ == '__main__':
+    a = sys.argv[1:]; mine = {'add': lambda *v: add(list(v)), 'first': first, 'give': give, 'step': step, 'approved': approved, 'end': end, 'drop': drop, 'skip': skip, 'import': bring, 'yes': reword}
+    try:
+        if not a or a[0] == 'ls': show('--json' in a)
+        elif a[0] in ('help', '--help', '-h'): print(__doc__)
+        elif a[0] == 'check': check('--all' in a)
+        elif a[0] in mine:
+            if ME != 'phantom': refuse('only the phantom adds, orders, hands out and ends work. Report with: ph work ID going "COMMENT"')
+            mine[a[0]](*a[1:])
+        elif len(a) == 1: load(a[0]); print((WORK / f'{a[0]}.md').read_text(), end='')
+        else: hear(*a)
+    except TypeError: refuse(f'that is not how it goes. ph work help tells: {shlex.join(a)[:80]}')

@@ -1,0 +1,491 @@
+//! What Claude Code itself asks before something that cannot be taken back. ph holds the question and writes it into PH_ASKS. The
+//! answer goes from this very process to ph's socket, and only a key or a click on the open card gives it. Nothing of it goes into
+//! a file, and the card is drawn from what is in memory: the reader follows files, and those any program can change.
+//!
+//! A session that waits for the host user without that has the same card. There a yes or no is entered in the session as words.
+use super::acts::{acts, commands, short, steps};
+use super::*;
+use std::io::Read;
+use std::os::unix::net::UnixStream;
+
+#[derive(Clone, PartialEq)]
+pub(super) struct Ask {
+    code: String,
+    pub pane: String,
+    name: String,
+    about: String,
+    folder: String,
+    asks: String,
+    text: String,
+    since: f64,
+    /// The keys that ph presses for a yes and a no, where a dialog stands on the session's screen.
+    keys: (String, String),
+    /// Claude Code has cut what it shows, so not all of it is here.
+    cut: bool,
+    /// The words of the session for its command. It writes them itself, so they can be wrong.
+    says: String,
+    /// The command of a shell, if that is what it asks about, and what Claude Code says about why.
+    command: Option<String>,
+    why: String,
+    /// It has left the screen: a yes lets Claude Code try it once more, from its list of what was stopped.
+    gone: bool,
+    /// A yes is remembered, and there is no other.
+    lasting: bool,
+}
+
+impl Ask {
+    fn read(j: &J) -> Ask {
+        let s = |k: &str| j.get(k).str().to_string();
+        Ask { code: s("code"), pane: s("pane"), name: s("name"), about: s("about"), folder: s("folder"), asks: s("asks"), text: s("text"), since: j.get("since").num().unwrap_or(0.0), keys: if s("kind") == "dialog" { (s("yes"), s("no")) } else { Default::default() }, cut: j.get("cut").yes(), says: s("says"), command: None, why: String::new(), gone: j.get("gone").yes(), lasting: j.get("lasting").yes() }.with_command(s("kind") == "dialog")
+    }
+    /// ph uses its codes again.
+    fn id(&self) -> String {
+        format!("ask-{}-{}", self.code, self.since)
+    }
+    /// The command out of what ph gave: by its name in a question that ph holds, or as Claude Code draws it on a screen. There the
+    /// rows are broken, so a new row in a command cannot be told from a long one. What is answered is always the whole text.
+    fn with_command(mut self, screen: bool) -> Ask {
+        if !screen {
+            self.command = self.text.find("command: ").filter(|at| *at == 0 || self.text[..*at].ends_with('\n')).map(|at| self.text[at + 9..].to_string());
+            return self;
+        }
+        let rows: Vec<&str> = self.text.lines().collect();
+        let first = rows.iter().position(|r| !r.trim().is_empty()).unwrap_or(0);
+        let head = rows.get(first).map_or("", |r| r.trim_start_matches(['\u{256d}', '\u{2500}', ' ']).trim());
+        let bar = |r: &str| r.trim_start().strip_prefix('\u{2502}').map(|r| r.strip_prefix(' ').unwrap_or(r).trim_end_matches(['\u{2502}']).to_string());
+        let rule = |r: &&str| r.trim_start().starts_with('\u{254c}');
+        let (command, says, why): (String, String, String) = if let Some(why) = head.strip_prefix("Run anyway?") {
+            let (says, command): (Vec<String>, Vec<String>) = rows.iter().filter_map(|r| bar(r)).partition(|r| r.starts_with("Claude says: "));
+            (command.concat(), says.concat().replacen("Claude says: ", "", 1), why.trim().into())
+        } else if head.ends_with("command") {
+            let after = &rows[first + 1..];
+            let end = after.iter().position(|r| r.trim_start().starts_with("Do you want")).unwrap_or(after.len());
+            let (command, says, why) = if let Some(from) = after[..end].iter().position(rule) {
+                let to = after[from + 1..end].iter().position(rule).map_or(end, |n| from + 1 + n);
+                (after[from + 1..to].iter().map(|r| bar(r).unwrap_or_default()).collect::<String>(), after[..from].join(" "), &after[(to + 1).min(end)..end])
+            } else {
+                // The command stands in, and under it in the same way the words of the session.
+                let from = after[..end].iter().position(|r| r.starts_with("   ")).unwrap_or(end);
+                let to = after[from..end].iter().position(|r| !r.starts_with("   ")).map_or(end, |n| from + n);
+                let last = if to - from > 1 { to - 1 } else { to };
+                (after[from..last].iter().map(|r| r[3..].to_string()).collect(), after[last..to].join(" "), &after[to..end])
+            };
+            let why: Vec<String> = why.iter().filter(|r| !r.trim_start().starts_with('/')).map(|r| bar(r).unwrap_or(r.to_string()).trim().to_string()).filter(|r| !r.is_empty()).collect();
+            (command, says, why.join(" "))
+        } else {
+            Default::default()
+        };
+        self.command = Some(command.trim().to_string()).filter(|c| !c.is_empty());
+        self.why = why;
+        if self.says.is_empty() {
+            self.says = says.split_whitespace().collect::<Vec<_>>().join(" ");
+        }
+        // Another question on a screen: its first row, and for a folder which one.
+        if self.command.is_none() {
+            let folder = rows.iter().map(|r| r.trim()).find(|r| r.starts_with('/'));
+            self.asks = folder.filter(|_| head.starts_with("Trust")).map_or(head.to_string(), |f| format!("trust the folder {f}"));
+        }
+        self
+    }
+    /// A question that ph reads from the screen of the session, and not one that it holds.
+    fn on_screen(&self) -> bool {
+        !self.keys.0.is_empty()
+    }
+    /// Whose it is and what it does, in one line. What matters most in the command goes before the words of the session: those
+    /// could leave it out.
+    fn title(&self) -> String {
+        let flat = |s: &str| plain(s).split_whitespace().collect::<Vec<_>>().join(" ");
+        let all = self.command.as_deref().map_or(Vec::new(), commands);
+        let what = match (acts(&all).first(), self.said()) {
+            (Some(a), _) => a.short.clone(),
+            (None, Some(says)) => says.trim_end_matches(['.', '?']).into(),
+            (None, None) if all.is_empty() => self.asks.trim_end_matches('?').into(),
+            (None, None) => format!("run {}", all[0].name()),
+        };
+        let what = flat(&what);
+        format!("{}: {}?", self.name, if what.chars().count() > 70 { format!("{}\u{2026}", what.chars().take(69).collect::<String>().trim_end()) } else { what })
+    }
+    /// What the session says that the command does, if it says something.
+    fn said(&self) -> Option<&str> {
+        Some(self.says.trim()).filter(|s| s.split_whitespace().count() > 1 && !["run shell command", "run command", "run a command", "shell command"].contains(&s.to_lowercase().trim_end_matches('.')))
+    }
+    /// All that has to stay the same for an answer to count.
+    fn same(&self) -> String {
+        format!("{}|{}|{}|{}", self.id(), self.keys.0, self.gone, self.text)
+    }
+    /// What Claude Code gives, to the letter, as rows of code. Only what cannot be seen has its number.
+    fn letters(&self) -> String {
+        let text: String = match (&self.command, self.on_screen()) {
+            (Some(c), false) => commands(c).iter().map(|x| format!("{}\n", c[x.at.clone()].trim_end())).collect(),
+            // Without the frame that is drawn round it. Every word stays.
+            _ => {
+                let frame = |c: char| ('\u{2500}'..='\u{257f}').contains(&c);
+                let rows = self.text.trim_end().lines().filter(|r| r.trim().is_empty() || !r.chars().all(|c| frame(c) || c == ' '));
+                rows.map(|r| format!("{}\n", r.trim_start().strip_prefix(frame).map_or(r, |r| r.strip_prefix(' ').unwrap_or(r)))).collect()
+            }
+        };
+        fence(&plain(&text))
+    }
+}
+
+/// Rows of code that nothing in them can end.
+fn fence(text: &str) -> String {
+    let longest = text.split(|c| c != '`').map(str::len).max().unwrap_or(0).max(2);
+    let f = "`".repeat(longest + 1);
+    format!("{f}sh\n{text}{f}\n")
+}
+
+/// The words of the phantom for a question that ph made, from a file of its own. Of its form only what stands before the
+/// command is taken: that comes from ph.
+pub(super) struct Words {
+    panes: Vec<String>,
+    at: f64,
+    text: String,
+}
+
+/// They stand in asks/PANE.md, or in asks/PANE+PANE.md for several that are one question.
+fn words(dir: &Path) -> Vec<Words> {
+    let files = std::fs::read_dir(dir.join("asks")).into_iter().flatten().flatten().map(|f| f.path());
+    let mut all: Vec<Words> = files.filter(|p| p.extension().is_some_and(|e| e == "md")).filter_map(|p| {
+        let at = p.metadata().ok()?.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs_f64();
+        Some(Words { panes: p.file_stem()?.to_str()?.split('+').map(String::from).collect(), at, text: std::fs::read_to_string(&p).ok()? })
+    }).collect();
+    all.sort_by(|a, b| b.panes.len().cmp(&a.panes.len()).then(b.at.total_cmp(&a.at)));
+    all
+}
+
+/// A card for one question, or for several that the phantom has put together. It is a page as every card has one.
+fn card(asks: &[&Ask], words: Option<&Words>, whole: bool) -> Entry {
+    let first = asks[0];
+    let mut e = Entry::read(&J::Null);
+    let all = first.command.as_deref().map_or(Vec::new(), commands);
+    let body = words.map(|w| w.text.split("\n**Command").next().unwrap_or("").trim().to_string());
+    let line = |start: &str| body.as_deref().and_then(|b| b.lines().find_map(|l| l.trim().strip_prefix(start))).map(|l| plain(l.trim()));
+    e.title = line("# ").unwrap_or_else(|| first.title());
+    let (yes, no) = if first.gone {
+        ("Claude Code may try it once more, and its check looks at it again.", "nothing happens, and it stays stopped.")
+    } else if first.command.is_some() {
+        ("it runs, this once. The next time it asks again.", "nothing of it runs.")
+    } else if first.lasting {
+        ("the session goes on, and this yes is remembered.", "it is not trusted, and the session does not go on there.")
+    } else {
+        ("the session goes on, this once.", "it does not do it.")
+    };
+    (e.yes, e.no) = (line("- **Yes:**").unwrap_or(yes.into()), line("- **No:**").unwrap_or(no.into()));
+    let names = asks.iter().map(|a| plain(&a.name)).collect::<Vec<_>>().join(", ");
+    let mut page = String::new();
+    if let Some(b) = &body {
+        page += &format!("{}\n\n", b.trim_end_matches(['-', '\n', ' ']));
+        page += "*The words above are the phantom's. What follows comes from the session's own screen or command, and that is what a yes is for.*\n\n";
+    } else {
+        page += &format!("# {}\n\n`Permission` `Blocking` \u{b7} {names}\n\n", e.title);
+        if !first.about.is_empty() {
+            page += &format!("The session works on: {}\n\n", plain(&first.about));
+        }
+        if let Some(says) = first.said() {
+            page += &format!("Its own words for this: \"{}\"\n\n", plain(says));
+        }
+        page += &format!("**Question: {}**\n\n- **Yes:** {}\n- **No:** {}\n\n", if first.command.is_some() { "may it run?" } else { "shall it go on?" }, e.yes, e.no);
+        let steps = steps(&all);
+        if !steps.is_empty() {
+            page += "**What it does**\n\n";
+            steps.iter().enumerate().for_each(|(i, s)| page += &format!("{}. {}\n", i + 1, plain(s)));
+            page += "\n";
+        }
+        let why = if !first.why.is_empty() {
+            format!("Claude Code says: {}", plain(&first.why))
+        } else if acts(&all).first().is_some_and(|a| a.weight < 4) {
+            "this is one of the acts that always need your own yes.".into()
+        } else if first.command.is_some() {
+            "Claude Code did not let it through by itself. It gives no reason.".into()
+        } else {
+            String::new()
+        };
+        if !why.is_empty() {
+            page += &format!("**Why it asks:** {why}\n\n");
+        }
+    }
+    if first.gone {
+        page += "**The question has left its screen,** and the session went on without it.\n\n";
+    }
+    if first.lasting {
+        page += "**A yes is remembered** for this folder, and it does not ask again. There is no yes for just this once.\n\n";
+    }
+    if first.cut {
+        page += "**Claude Code itself has cut this,** so not all of it stands here. `t` goes to its tab.\n\n";
+    }
+    let keys = if first.on_screen() && !first.gone { format!(" A yes presses `{}` there, a no `{}`.", first.keys.0, first.keys.1) } else { String::new() };
+    match (whole, first.command.is_some()) {
+        (false, true) => page += &format!("**Command** (shortened, `f` shows everything)\n\n{}\n", fence(&plain(&short(&all)))),
+        (true, true) => page += &format!("**Command**, all of it (`f` shortens it).{keys}\n\n"),
+        _ => page += &format!("**On the screen of {}**, all its words.{keys}\n\n", if asks.len() > 1 { "each session" } else { "the session" }),
+    }
+    if whole || first.command.is_none() {
+        for a in asks {
+            if asks.len() > 1 {
+                page += &format!("{}, in `{}`:\n\n", plain(&a.name), plain(&a.folder).replace('`', "'"));
+            }
+            page += &format!("{}\n", a.letters());
+        }
+    }
+    // The page is what they read, and the text of each question what they answer.
+    // An answer counts for both: other words of the phantom need another key.
+    e.asked_as = asks.iter().map(|a| a.same()).chain(body).collect();
+    e.text = page;
+    (e.id, e.kind, e.state) = (if asks.len() > 1 { format!("asks-{}", asks.iter().map(|a| a.pane.as_str()).collect::<Vec<_>>().join("-")) } else { first.id() }, "asks".into(), "open".into());
+    e.parts = vec![("The question".into(), e.id.clone())];
+    // Whose it is stands in the title that is made here, so under it stands what that session works on.
+    e.project = if words.is_some() || first.about.is_empty() { names } else { plain(&first.about).replace('\n', " ") };
+    (e.asked, e.holds, e.ask, e.go) = (asks.iter().map(|a| a.since).fold(f64::MAX, f64::min), true, true, first.pane.clone());
+    // Who asks, by what stands in its question.
+    e.step = if asks.iter().any(|a| a.text.contains("Codex")) { "Codex" } else { "Claude Code" }.into();
+    e.of = asks.iter().map(|a| a.id()).collect();
+    e
+}
+
+/// The text with what one cannot see: a sign that turns the direction or has no width stands there by its number.
+pub(super) fn plain(text: &str) -> String {
+    let mut out = String::new();
+    for c in text.chars() {
+        match c {
+            '\n' => out.push(c),
+            '\t' => out += "    ",
+            '\u{ad}' | '\u{34f}' | '\u{61c}' | '\u{115f}' | '\u{1160}' | '\u{17b4}' | '\u{17b5}' | '\u{180b}'..='\u{180f}' | '\u{2000}'..='\u{200f}' | '\u{2028}'..='\u{202f}' | '\u{205f}'..='\u{206f}' | '\u{3000}' | '\u{3164}' | '\u{fe00}'..='\u{fe0f}' | '\u{feff}' | '\u{ffa0}' | '\u{fff0}'..='\u{fffb}' | '\u{e0000}'..='\u{e0fff}' | '\u{a0}' => out += &format!("<U+{:04X}>", c as u32),
+            c if c.is_control() => out += &format!("<U+{:04X}>", c as u32),
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+/// One request to ph and its reply: the byte J, the length in 4 bytes, and JSON.
+fn request(json: &str, secs: u64) -> Result<String, String> {
+    let sock = std::env::var_os("PH_SOCK").ok_or("ph has no socket here")?;
+    let go = || -> std::io::Result<Vec<u8>> {
+        let mut s = UnixStream::connect(sock)?;
+        s.set_read_timeout(Some(Duration::from_secs(secs)))?;
+        s.set_write_timeout(Some(Duration::from_secs(3)))?;
+        s.write_all(&[b"J".as_slice(), &(json.len() as u32).to_be_bytes(), json.as_bytes()].concat())?;
+        let mut head = [0; 5];
+        s.read_exact(&mut head)?;
+        let mut all = Vec::new();
+        s.take(u32::from_be_bytes([head[1], head[2], head[3], head[4]]) as u64).read_to_end(&mut all)?;
+        Ok(all)
+    };
+    let all = go().map_err(|e| format!("ph did not answer, so look at the tab of the session: {e}"))?;
+    let j = json::parse(&String::from_utf8_lossy(&all)).ok_or("ph said something that is no answer")?;
+    if j.get("ok").yes() { Ok(j.get("text").str().into()) } else { Err(j.get("err").str().into()) }
+}
+
+/// What ph puts under the words, so that the session knows where they come from. It is entered too, so the card shows it, to the
+/// letter of ph (src/core/tell.rs there). CARD is its three signs, or nothing where a session waits without a card of the phantom.
+pub(super) fn given(card: &str) -> String {
+    let card = if card.is_empty() { "the card of this session".into() } else { format!("card {card}") };
+    format!("(Given by the host user with their own key on {card} of the Phactory Floor.)")
+}
+
+/// Whether ph can enter an answer in a session. An older one cannot, and the card says so.
+pub(super) fn enters() -> bool {
+    std::env::var_os("PH_ASKS").is_some() && request("{\"op\":\"enter\",\"text\":\"ready\",\"v\":5}", 3).is_ok()
+}
+
+/// These very words into that session, as an answer of the host user. ph takes it only from this process and right after a key here.
+pub(super) fn enter(pane: &str, card: &str, yes: bool, title: &str, words: &str) -> Result<String, String> {
+    let json = format!("{{\"op\":\"enter\",\"v\":5,\"pane\":{},\"name\":{},\"text\":\"{}\",\"title\":{},\"data\":\"{}\"}}", json::quote(pane), json::quote(card), if yes { "yes" } else { "no" }, json::quote(title), b64(words));
+    request(&json, 3).map(|how| if how == "queued" { format!("{pane} is at work and gets it next") } else { format!("{pane} has it") })
+}
+
+pub(super) const NOT_YET: &str = "ph cannot pass your answer on yet. Its next version does, and until then t goes to the tab";
+
+/// ph holds a question only once we have said that we can answer. One that does not know this asks in the tabs, as ever.
+pub(super) fn ready() {
+    if std::env::var_os("PH_ASKS").is_some() {
+        let _ = request("{\"op\":\"answer\",\"text\":\"ready\",\"v\":5}", 3);
+    }
+}
+
+/// A session that waits without a dialog: its question as a page, with what a yes and a no enter there.
+pub(super) fn wait_card(e: &mut Entry) {
+    let about = if e.about.is_empty() { String::new() } else { format!("The session works on: {}\n\n", plain(&e.about)) };
+    let mut page = format!("# {}\n\n`Waits for you` \u{b7} {}\n\n{about}**Question**\n\n", plain(&e.title).trim(), plain(&e.project));
+    page += &plain(&e.message).lines().map(|l| format!("> {l}\n")).collect::<String>();
+    if e.enter.0.is_empty() {
+        page += "\n**This takes a key in its own tab today,** and `t` goes there. A comment here goes to the phantom.\n";
+    } else {
+        let more = |s: &str| if s.is_empty() { String::new() } else { format!(" {}", plain(s)) };
+        (e.yes, e.no) = (format!("enters \"{}\" in the session.{}", e.enter.0, more(&e.does.0)), format!("enters \"{}\" in the session.{}", e.enter.1, more(&e.does.1)));
+        page += &format!("\n- **Yes:** {}\n- **No:** {}\n\nYour comments go in behind it, and ph adds: {}\n", e.yes, e.no, given(""));
+    }
+    e.asked_as = format!("{}|{}", e.message, e.enter.0);
+    (e.text, e.ask, e.parts) = (page, true, vec![("The question".into(), e.id.clone())]);
+}
+
+/// Their comments on such a page as one line, since that is what a session gets.
+fn comments(e: &Entry) -> String {
+    let flat = |s: &str| s.split_whitespace().collect::<Vec<_>>().join(" ");
+    let new = |n: &&Note| n.sent.is_none() && !n.text.trim().is_empty();
+    let on = e.notes.iter().filter(new).map(|n| if n.quote.trim().is_empty() { flat(&n.text) } else { format!("on \"{}\": {}", flat(&n.quote).chars().take(80).collect::<String>(), flat(&n.text)) });
+    on.chain(e.whole.iter().filter(new).map(|n| flat(&n.text))).collect::<Vec<_>>().join("; ")
+}
+
+impl App {
+    /// Once a second: what is asked now, and what the phantom says to it. True when that is something else.
+    pub(super) fn hear_asks(&mut self) -> bool {
+        let all = std::env::var_os("PH_ASKS").and_then(|f| std::fs::read_to_string(f).ok()).and_then(|t| json::parse(&t));
+        let Some(all) = all else { return false };
+        // One that has its answer may stand in the file for a moment longer.
+        let new: Vec<Ask> = all.arr().iter().map(Ask::read).filter(|a| !self.answered.contains(&a.same())).collect();
+        let words = words(&self.dir);
+        let now = format!("{:?}{:?}", new.iter().map(Ask::same).collect::<Vec<_>>(), words.iter().map(|w| (&w.panes, w.at.to_bits())).collect::<Vec<_>>());
+        if now == self.asked {
+            return false;
+        }
+        (self.asks, self.words, self.asked) = (new, words, now);
+        true
+    }
+
+    /// The cards for all that is asked now. Several questions are one card only where the phantom has said so.
+    pub(super) fn ask_cards(&self) -> Vec<Entry> {
+        let mut left: Vec<&Ask> = self.asks.iter().collect();
+        let mut out = Vec::new();
+        for w in &self.words {
+            // Words that are older than the question were for another one.
+            let (its, rest): (Vec<&Ask>, Vec<&Ask>) = left.iter().partition(|a| w.panes.contains(&a.pane) && w.at > a.since);
+            if !its.is_empty() {
+                out.push(self.ask_card(&its, Some(w)));
+                left = rest;
+            }
+        }
+        out.extend(left.iter().map(|a| self.ask_card(&[*a], None)));
+        out.sort_by(|a, b| a.asked.total_cmp(&b.asked));
+        out
+    }
+
+    fn ask_card(&self, asks: &[&Ask], words: Option<&Words>) -> Entry {
+        let e = card(asks, words, false);
+        if self.wholes.contains(&e.id) { card(asks, words, true) } else { e }
+    }
+
+    /// f: all of what it asks, or the short form again.
+    pub(super) fn ask_whole(&mut self, e: usize) {
+        let id = self.entries[e].id.clone();
+        if !self.wholes.remove(&id) {
+            self.wholes.insert(id);
+        }
+        self.asks_due = true;
+    }
+
+    /// The answer goes to ph with the very text of each question, right after their key here. What they wrote goes to the
+    /// session along with it, and without an answer to the phantom, while the question stays.
+    pub(super) fn ask_send(&mut self, was: usize) {
+        let e = &self.entries[was];
+        let (id, title, pane, words) = (e.id.clone(), e.title.clone(), e.go.clone(), comments(e));
+        let refuse = |app: &mut App, why: String| {
+            app.refused = Some((id.clone(), why.clone()));
+            app.says = why;
+            app.fit();
+        };
+        let Some((yes, None)) = e.said else {
+            if words.is_empty() {
+                return refuse(self, "y or n first, or a comment".into());
+            }
+            let text = format!("On the Phactory Floor, on the question \"{title}\" (session {pane}, it still waits), the owner says:\n    {words}\n    Answer it on the card: asks/{pane}.md beside the cards.\n");
+            self.job(Job::Tell(text));
+            self.sent_words(was);
+            self.says = "with the phantom. The question stays open".into();
+            return;
+        };
+        // They have read the page, so it has to be the one that was made here: a file any program can change.
+        let page = self.dir.join(".pages").join(format!("{id}.md"));
+        if self.open.as_ref().is_some_and(|o| self.entry && o.e == was) && std::fs::read_to_string(page).unwrap_or_default() != self.open.as_ref().map_or("", |o| &o.text) {
+            return refuse(self, "another program has changed this page: Backspace, open it again, and read it".into());
+        }
+        if self.entries[was].of.is_empty() {
+            let word = if yes { &self.entries[was].enter.0 } else { &self.entries[was].enter.1 };
+            let line = if words.is_empty() { word.clone() } else { format!("{word}. {words}") };
+            if !self.enters {
+                return refuse(self, NOT_YET.into());
+            }
+            match enter(&pane, &pane, yes, &title, &line) {
+                Ok(how) => self.says = how,
+                Err(why) => return refuse(self, why),
+            }
+            return self.ask_done(was);
+        }
+        let its: Vec<Ask> = self.asks.iter().filter(|a| self.entries[was].of.contains(&a.id())).cloned().collect();
+        let (mut done, mut bad) = (Vec::new(), Vec::new());
+        for a in &its {
+            // A question that ph holds takes the words of a no itself.
+            let held = !yes && !a.on_screen();
+            let json = format!("{{\"op\":\"answer\",\"v\":5,\"name\":{},\"text\":\"{}\",\"title\":{},\"data\":\"{}\"}}", json::quote(&a.code), if yes { "yes" } else { "no" }, json::quote(if held { &words } else { "" }), b64(&a.text));
+            // What has left the screen is looked up in a list first, and that takes ph some seconds.
+            match request(&json, if a.gone { 10 } else { 3 }) {
+                Ok(_) => {
+                    self.answered.push(a.same());
+                    done.push(a.name.clone());
+                    if !words.is_empty() && !held {
+                        self.ask_follow(a.pane.clone(), title.clone(), yes, words.clone());
+                    }
+                }
+                Err(why) => bad.push(if its.len() > 1 { format!("{}: {why}", a.name) } else { why }),
+            }
+        }
+        self.asks.retain(|a| !self.answered.contains(&a.same()));
+        self.asks_due = true;
+        if !bad.is_empty() {
+            let some = if done.is_empty() { String::new() } else { format!("{} of {} have it. ", done.len(), its.len()) };
+            return refuse(self, format!("{some}{}", bad.join("; ")));
+        }
+        self.says = format!("{} has your {}", done.join(", "), if yes { "yes" } else { "no" });
+        self.ask_done(was);
+    }
+
+    /// Their words go in behind the answer, as soon as the session can take them. If it cannot, the phantom has them.
+    fn ask_follow(&self, pane: String, title: String, yes: bool, words: String) {
+        let Some(jobs) = self.jobs.clone() else { return };
+        self.pending.fetch_add(1, Relaxed);
+        let pending = self.pending.clone();
+        std::thread::spawn(move || {
+            let line = format!("To your question that I have just answered with {}: {words}", if yes { "yes" } else { "no" });
+            let end = Instant::now() + Duration::from_secs(4);
+            while enter(&pane, &pane, yes, &title, &line).is_err() {
+                if Instant::now() > end {
+                    let _ = jobs.send(Job::Tell(format!("On the Phactory Floor, on the question \"{title}\" (session {pane}, answered with {}), the owner says:\n    {words}\n    The session could not take these words, so please give them to it.\n", if yes { "yes" } else { "no" })));
+                    return;
+                }
+                std::thread::sleep(Duration::from_millis(400));
+            }
+            pending.fetch_sub(1, Relaxed);
+        });
+    }
+
+    fn sent_words(&mut self, was: usize) {
+        let t = now();
+        let e = &mut self.entries[was];
+        e.notes.iter_mut().chain(e.whole.iter_mut()).filter(|n| n.sent.is_none()).for_each(|n| n.sent = Some(t));
+        (self.refused, self.over) = (None, None);
+        self.reopen(was);
+    }
+
+    /// The pages of questions that are over go, with what was written on them: they are nobody's to keep.
+    pub(super) fn forget(&self) {
+        for f in std::fs::read_dir(self.dir.join(".pages")).into_iter().flatten().flatten() {
+            let name = f.file_name().to_string_lossy().into_owned();
+            let id = name.split('.').next().unwrap_or("");
+            if ["ask-", "asks-", "wait-"].iter().any(|s| id.starts_with(s)) && !self.entries.iter().any(|e| e.id == id) && self.open.as_ref().is_none_or(|o| o.id != id) {
+                let _ = std::fs::remove_file(f.path());
+            }
+        }
+    }
+
+    /// It is answered: back to the list, and its card is gone.
+    fn ask_done(&mut self, was: usize) {
+        let id = self.entries.remove(was).id;
+        (self.refused, self.over, self.open, self.spare, self.entry, self.at) = (None, None, None, (None, None), false, At::Page);
+        self.places.remove(&id);
+        self.wholes.remove(&id);
+        self.sel = was.min(self.entries.len().saturating_sub(1));
+        self.forget();
+        self.settle();
+    }
+}

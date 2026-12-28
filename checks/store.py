@@ -1,0 +1,62 @@
+#!/usr/bin/env python3
+"""What the phantom does with the board: put up, change, end, and what is refused. A stand-in ph says which session waits."""
+import json, os, shutil, sys, time
+import hand
+d = hand.TMP / 'store' / 'board'; shutil.rmtree(d.parent, ignore_errors=True); d.parent.mkdir(parents=True); bad = []
+def ok(what, good, more=''):
+    print('ok  ' if good else 'FAIL', what, '' if good else more)
+    if not good: bad.append(what)
+ph = d.parent / 'ph'; ph.write_text('#!/bin/sh\necho \'[{"pane":"shop","state":"working","needs":""},{"pane":"docs","state":"blocked","needs":""},{"pane":"cart","state":"working","needs":"a yes"}]\'\n'); ph.chmod(0o755)
+notes = d.parent / 'notes.txt'; X = {'PH_BIN': str(ph), 'PH_NOTES': str(notes)}
+text = 'The shop needs a second lantern. **I would take the red one.**\n\n- red\n- green\n'
+brief = 'The shop has room for one more.\n\n**Yes:** it is bought, for an hour of work.\n\n**My advice:** yes, since it is dark.'
+add = lambda id, *a, inp=text, brief=brief: hand.store(d, 'add', id, '--project', 'shop', '--kind', 'review', '--step', 'ADRs', '--summary', brief, '--no', 'It stays dark.', *([] if '--yes' in a else ['--yes', 'It is taken.']), *a, inp=inp, **X)
+r = add('lantern', '--title', 'Which lantern comes next?', '--yes', 'The red one goes into the shop.', '--kind', 'permission', '--holds', 'docs'); ok('an entry goes up, and holds up work where the session waits', r.returncode == 0 and hand.entry(d, 'lantern')['holds'], r.stderr)
+ok('also where a session said that it needs something', add('cart', '--title', 'May the cart open today?', '--kind', 'permission', '--holds', 'cart').returncode == 0)
+r = add('nope', '--title', 'Does this hold up work?', '--kind', 'permission', '--holds', 'shop'); ok('--holds is refused for a session that works', r.returncode and 'does not wait' in r.stderr, r.stderr)
+ok('and for one that is not there', 'no session' in add('nope', '--title', 'Does this hold up work?', '--kind', 'permission', '--holds', 'gone').stderr)
+ok('a review is never Blocking', all('only a permission' in add('nope', '--title', 'Does this hold up work?', *x).stderr for x in (('--holds', 'docs'), ('--blocks',)))); ok('a permission is, also where no session stands still', add('push', '--title', 'May the push go out?', '--kind', 'permission', '--blocks').returncode == 0 and hand.entry(d, 'push')['holds']); [f.unlink() for f in d.glob('push.*')]
+ok('refused without a summary, and with one that is too long', all('summary' in add('nope', '--title', 'Is this an entry?', brief=b).stderr for b in ('', 'Too short.', 'One more line.\n' * 9, 'word ' * 300)) and add('long', '--title', 'Is this an entry?', brief='[a page](/' + 'far/' * 400 + ') is all there is.\n' * 1 + 'It says what is asked.').returncode == 0)
+for f in d.glob('long.*'): f.unlink()
+ok('refused without a text', 'text is missing' in add('nope', '--title', 'Is this an entry?', inp='').stderr)
+ok('refused with a title of one word, or with a bad ID', 'title' in add('nope', '--title', 'Read').stderr and 'ID' in add('../x', '--title', 'Is this an entry?').stderr)
+ok('refused with a file that is not there', '--file' in add('nope', '--title', 'Is this an entry?', '--file', 'Plan=/not/there.md').stderr and not any(e['id'] == 'nope' for e in hand.entries(d)))
+hand.store(d, 'save', 'lantern', inp=json.dumps({'comments': [{'part': 'lantern.md', 'line': 3, 'quote': 'red', 'text': 'how red?\nas a tomato?'}], 'whole': [{'text': 'soon please'}], 'yes': True}))
+keys = lambda id: json.dumps({'asked_as': hand.entry(d, id)['asked_as'], 'yes': 'yes', 'each': []})   # what was pressed in the floor
+ok('sent to the phantom', hand.store(d, 'send', 'lantern', inp=keys('lantern'), **X).returncode == 0)
+got = notes.read_text() if notes.exists() else ''; lines = got.splitlines()
+ok('one message, whose first line alone is not set in', len(lines) == 5 and not lines[0].startswith(' ') and all(l.startswith('    ') for l in lines[1:]), got)
+ok('with the entry, the answer, and each comment with its line', all(w in got for w in ('Which lantern comes next?', 'entry lantern', 'Yes: The red one goes into the shop.', 'line 3, on "red": how red?', 'On the whole: soon please')), got)
+ok('the summary is the first part, before the question', [p['name'] for p in hand.entry(d, 'lantern')['parts']] == ['Summary', 'The question'] and (d / 'lantern.summary.md').read_text().strip() == brief)
+e = hand.entry(d, 'lantern'); ok('then it is in progress and holds up nothing', e['state'] == 'progress' and not e['holds'])
+ok('nothing is sent twice', 'nothing new' in hand.store(d, 'send', 'lantern', **X).stderr and notes.read_text() == got)
+add('lantern', '--title', 'Red, but how large?', '--yes', 'The large one.'); e = hand.entry(d, 'lantern')
+ok('asked anew it is open, wants its own yes, and still has what was sent', e['state'] == 'open' and e['answer']['yes'] is None and [(c['text'][:8], bool(c['sent'])) for c in e['answer']['comments'] + e['answer']['whole']] == [('how red?', True), ('soon ple', True)], e)
+short = hand.entry(d, 'lantern')['short']; ok('it has three signs, without those that look alike', len(short) == 3 and not set(short) & set('0o1li') and any(c.isdigit() for c in short), short)
+ok('which stand in the message and in ls', f'On the Phactory Floor, {short} "Which lantern' in got and hand.store(d, 'ls').stdout.count(short) == 1, got)
+r = add(short, '--title', 'Red, but how very large?'); ok('they change the entry in place of its ID, and stay the same', r.returncode == 0 and hand.entry(d, 'lantern')['short'] == short and hand.entry(d, 'lantern')['title'].endswith('very large?'), r.stderr)
+a = json.loads((d / 'lantern.json').read_text()); del a['short']; (d / 'lantern.json').write_text(json.dumps(a)); hand.entries(d); short = hand.entry(d, 'lantern')['short']; ok('one from before gets its own, once', len(short) == 3 and hand.entry(d, 'lantern')['short'] == short)
+hand.store(d, 'end', short, 'bought'); add('lantern', '--title', 'And one for the garden?'); ok('it is ended by them, and has the same when it comes back', hand.entry(d, 'lantern')['short'] == short and hand.entry(d, 'lantern')['state'] == 'open')
+(d.parent / 'work').mkdir(exist_ok=True); import random; signs = 'abcdefghjkmnpqrstuvwxyz23456789'; few = [(d.parent / 'work' / f'{x}{y}{z}.md').touch() for x in signs for y in signs for z in signs if any(c.isdigit() for c in x + y + z) and x + y + z != 'zz9']; add('pool', '--title', 'And one more in the shop?'); ok('no card gets an ID that a piece of work has', hand.entry(d, 'pool')['short'] == 'zz9' or hand.entry(d, 'pool')['short'] not in {f.stem for f in (d.parent / 'work').glob('*.md')}, hand.entry(d, 'pool')['short']); shutil.rmtree(d.parent / 'work'); [f.unlink() for f in d.glob('pool.*')]
+ok('a new entry cannot take three signs as its ID', 'no entry' in add('a2b', '--title', 'Is this an entry?').stderr)
+ok('refused without a kind, and a review without its step', all(w in add('nope', '--title', 'Is this an entry?', *k).stderr for w, k in (('--kind', ('--kind', '')), ('--kind', ('--kind', 'other')), ('--step', ('--step', '')), ('--step', ('--step', 'Plan')))) and add('lantern', '--title', 'And one for the garden?', '--kind', 'decision', '--step', '').returncode == 0)
+# A card that comes back after comments shows only what is new.
+hand.store(d, 'save', 'lantern', inp=json.dumps({'comments': [{'part': 'lantern.md', 'line': 3, 'quote': 'red', 'text': 'not yet sent'}], 'whole': []})); page = d.parent / 'new.md'; page.write_text('# Only what is new\n\nThe lantern is blue now.\n'); K = ('--title', 'It is blue now. Shall it hang?', '--kind', 'review', '--step', 'Verification', '--project', 'shop', '--yes', 'It hangs.', '--no', 'It does not.')
+r = hand.store(d, 'add', 'lantern', *K, '--new', str(page)); a = hand.entry(d, 'lantern'); w = json.loads((d / 'lantern.answer.json').read_text())
+ok('one that comes back with --new has that page alone', r.returncode == 0 and [p['file'] for p in a['parts']] == [str(page)] and a['state'] == 'open', r.stderr)
+ok('what was sent is put aside and not lost, and a draft stays', [c['text'] for c in a['answer']['comments'] + a['answer']['whole']] == ['not yet sent'] and [c['text'][:8] for c in w['before']] == ['how red?', 'soon ple'], w)
+ok('--new is refused for a new card, with a summary, and without its page', all('--new' in hand.store(d, 'add', i, *K, '--new', n, *m).stderr for i, n, m in (('nope', str(page), ()), ('lantern', str(page), ('--summary', brief)), ('lantern', '/not/there.md', ()))))
+hand.store(d, 'save', 'lantern', inp=json.dumps({'comments': [], 'whole': []}))
+add('lantern2', '--title', 'And one for the cellar?'); add('lantern3', '--title', 'And one for the roof?'); hand.store(d, 'top', 'lantern3')
+for f in (*d.glob('lantern2.*'), *d.glob('lantern3.*')): f.unlink()
+hand.store(d, 'end', 'cart', 'it is open since noon'); ok('one that is settled goes from the list, and keeps the why', 'cart' not in {e['id'] for e in hand.entries(d)} and json.loads((d / 'cart.json').read_text())['why'] == 'it is open since noon')
+ok('ls names what is open, for the phantom', 'lantern' in (o := hand.store(d, 'ls').stdout) and 'tasks' not in o, o)
+# ph takes what is sent, since it knows whether a key was pressed here. What it does not take goes into the file as before.
+def through(id, says, code):
+    ph.write_text(f'#!/bin/sh\n[ "$1" = floor ] && {{ cat > {d.parent}/took; echo "{says}"; exit {code}; }}\necho "[]"\n'); before = notes.read_text(); add(id, '--title', 'One more?', '--yes', 'ph becomes public.')
+    hand.store(d, 'save', id, inp=json.dumps({'comments': [], 'whole': [], 'yes': True})); r = hand.store(d, 'send', id, inp=keys(id), **X); return (d.parent / 'took').read_text(), notes.read_text()[len(before):], r.returncode
+took, more, code = through('one', 'typed', 0); ok('ph takes the answer, with what the yes does, and the file gets nothing', 'Yes: ph becomes public.' in took and 'One more?' in took and took.count('\n') == took.count('\n    ') + 1 and not more and not code, (took, more))
+took, more, code = through('two', 'not typed', 0); ok('also when it saw no key', took and not more and not code, more)
+took, more, code = through('three', 'unknown', 1); ok('if ph fails, it is in the file and not lost', more == took and more and not code, more)
+r = hand.store(d, 'add', 'bare', '--title', 'And this?', '--project', 'shop', '--kind', 'decision', '--summary', brief, '--yes', 'It is taken.', inp=text); ok('a card without a no is refused', r.returncode and '--no' in r.stderr, r.stderr)
+print('failed:', ', '.join(bad) or 'none'); sys.exit(bool(bad))

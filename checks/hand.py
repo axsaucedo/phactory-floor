@@ -1,0 +1,121 @@
+"""A terminal of our own: sends it what a terminal sends, reads what it draws, and can put the
+pictures of its rows together into one PNG, which is what a terminal would show. All checks use it.
+Nothing here reaches a real ph: a stand-in named ph is first in PATH for all that is started."""
+import base64, fcntl, json, os, pathlib, pty, re, select, signal, socket, struct, subprocess, sys, termios, threading, time
+
+HERE = pathlib.Path(__file__).resolve().parent
+ROOT = HERE.parent
+TMP = ROOT / 'tmp' / 'checks'
+BOARD = ROOT / 'bin' / 'board'
+ANSWERS = b'\x1b[6;33;16t\x1b_Gi=1;OK\x1b\\\x1b[?62;22c'   # a cell of 16 by 33 pixels, and pictures are shown
+END = b'\x1b[?2026l'
+MARKS = [c for a, b in re.findall(r'\((0x[0-9a-f]+), (0x[0-9a-f]+)\)', (ROOT / 'src/place.rs').read_text()) for c in range(int(a, 16), int(b, 16) + 1)]
+PLACE, MARK = '\U0010eeee'.encode(), rb'(?:[\xc0-\xdf].|[\xe0-\xef]..|[\xf0-\xf7]...)'
+SAYS = re.compile(rb'\x1b_G(?P<keys>[^;\x1b]*);?(?P<data>[^\x1b]*)\x1b\\|(?P<clear>\x1b\[2J)|\x1b\[(?P<y>\d+);(?P<x>\d+)H|\x1b\[38;2;(?P<r>\d+);(?P<g>\d+);(?P<b>\d+)m' + PLACE + MARK + rb'(?P<col>' + MARK + rb')(?P<more>' + PLACE + rb'(?:\x1b\[(?P<again>\d+)b)?)?', re.S)
+
+def env(d, extra=None):
+    """The surroundings of everything we start: a ph that is not ph, and folders of our own."""
+    b = TMP / 'bin'; b.mkdir(parents=True, exist_ok=True); p = b / 'ph'
+    p.write_text('#!/bin/sh\necho "stand-in ph, not the real one: $*" >&2\nexit 1\n'); p.chmod(0o755)
+    t = TMP / 't'; t.mkdir(parents=True, exist_ok=True)
+    e = {k: v for k, v in os.environ.items() if not k.startswith('PH_')}
+    return {**e, 'PATH': f'{b}:{e["PATH"]}', 'BOARD_DIR': str(d), 'TMPDIR': str(t), **(extra or {})}
+
+def store(d, *a, inp='', **extra):
+    """A command of the phantom, or of the board itself. Never through the real ph."""
+    return subprocess.run([str(BOARD), *a], input=inp, capture_output=True, text=True, env=env(d, extra))
+def entries(d): return json.loads(store(d, 'cards').stdout)
+def entry(d, id): return next(e for e in entries(d) if e['id'] == id)
+
+class Ph:
+    """Stands in for ph's socket: keeps what it is told and by which process, and answers with `reply`."""
+    def __init__(self, path):
+        self.slow = 0; self.got, self.by, self.reply = [], [], {'ok': True, 'text': ''}; path.unlink(missing_ok=True); self.s = socket.socket(socket.AF_UNIX); self.s.bind(str(path)); self.s.listen(); threading.Thread(target=self.run, daemon=True).start()
+    def run(self):
+        while True:
+            c, _ = self.s.accept(); h = c.recv(5, socket.MSG_WAITALL); b = c.recv(struct.unpack('>I', h[1:])[0], socket.MSG_WAITALL); self.by.append(struct.unpack('i', c.getsockopt(0, 2, 4))[0]); self.got.append((h[:1], json.loads(b)))
+            time.sleep(self.slow); r = json.dumps(self.reply).encode(); c.sendall(b'J' + struct.pack('>I', len(r)) + r); c.close()
+
+class Hand:
+    def __init__(self, d, cols=100, rows=55, command=None, pictures=True, **extra):
+        self.size, self.pictures, self.buf, self.images, self.rows = (cols, rows), pictures, b'', {}, {}
+        self.state_file = TMP / f'state-{os.getpid()}'
+        self.state_file.unlink(missing_ok=True)   # that of the program before says nothing of this one
+        self.pid, self.fd = pty.fork()
+        if self.pid == 0:
+            os.execvpe((command or [str(BOARD)])[0], command or [str(BOARD)], env(d, {'BOARD_STATE': str(self.state_file), **extra}))
+        fcntl.ioctl(self.fd, termios.TIOCSWINSZ, struct.pack('HHHH', rows, cols, 0, 0))
+        os.kill(self.pid, signal.SIGWINCH)
+        self.take(3000, until=b'\x1b[c'); self.send(ANSWERS); self.settle()
+
+    def send(self, s):
+        os.write(self.fd, s if isinstance(s, bytes) else s.encode())
+
+    def take(self, ms, until=None, quiet=None):
+        """Read until these bytes came, or nothing has come for so long, or the time is over. True if they came."""
+        end, got = time.time() + ms / 1000, b''
+        while time.time() < end:
+            r, _, _ = select.select([self.fd], [], [], (quiet or ms) / 1000 if until is None else max(0, end - time.time()))
+            if not r:
+                if until is None: break
+                continue
+            try: b = os.read(self.fd, 1 << 16)
+            except OSError: break
+            got += b
+            if b'\x1b[c' in b and until != b'\x1b[c': self.send(ANSWERS)   # it asks again after its window changed
+            if until and until in got: break
+        self.buf += got
+        if self.pictures: self.read()
+        else: self.buf = b''
+        return bool(until) and until in got
+
+    def read(self):
+        """Take the pictures and the rows out of what came: of each row its pieces, as picture, column on the screen, first column of the picture and how many."""
+        last = 0
+        for m in SAYS.finditer(self.buf):
+            last = m.end()
+            if m['keys'] is not None:
+                k = dict(p.split(b'=') for p in m['keys'].split(b',') if b'=' in p)
+                if k.get(b'a') == b'T':
+                    try: self.images[int(k[b'i'])] = (int(k[b's']), int(k[b'v']), pathlib.Path(base64.b64decode(m['data']).decode()).read_bytes())
+                    except OSError: pass
+                elif k.get(b'a') == b'd': self.images.pop(int(k.get(b'i', 0)), None)
+            elif m['clear']: self.rows = {}
+            elif m['y']: self.y, self.x = int(m['y']), int(m['x']); self.rows[self.y] = []
+            else:
+                n = 1 if not m['more'] else 2 + int(m['again'] or 0)
+                self.rows[self.y].append((int(m['r']) << 16 | int(m['g']) << 8 | int(m['b']), self.x, MARKS.index(ord(m['col'].decode())), n)); self.x += n
+        self.buf = self.buf[last:]
+
+    def settle(self, ms=450):
+        """Until it has drawn nothing for so long: a movement is over then."""
+        self.take(8000, quiet=ms)
+
+    def does(self, keys, ms=450):
+        self.send(keys); self.settle(ms)
+
+    def state(self):
+        try: return dict(p.split('=', 1) for p in self.state_file.read_text().split())
+        except OSError: return {}
+
+    def shot(self, file, under=None):
+        """What the terminal would show: the pictures with their alpha over its ground, or over a picture as the wallpaper."""
+        from PIL import Image
+        cols, rows = self.size
+        out = Image.new('RGBA', (cols * 16, rows * 33), (0, 0, 0, 255)) if under is None else under.convert('RGBA').resize((cols * 16, rows * 33))
+        for y in range(1, rows + 1):
+            for id, x, first, n in self.rows.get(y, []):
+                i = self.images.get(id)
+                if i: out.alpha_composite(Image.frombytes('RGBA', (i[0], i[1]), i[2]).crop((first * 16, 0, (first + n) * 16, 33)), ((x - 1) * 16, (y - 1) * 33))
+        pathlib.Path(file).parent.mkdir(parents=True, exist_ok=True)
+        out.convert('RGB').save(file, optimize=True)
+
+    def kill(self, sig=signal.SIGKILL):
+        os.kill(self.pid, sig); os.close(self.fd); os.waitpid(self.pid, 0)   # the terminal first: a program ends only once what it wrote is read or gone
+
+    def close(self):
+        self.send('\x7f'); self.settle(300); self.send('q')
+        for _ in range(50):
+            if os.waitpid(self.pid, os.WNOHANG)[0]: return
+            self.take(100, quiet=100)
+        self.kill()

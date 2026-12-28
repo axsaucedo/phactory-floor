@@ -1,0 +1,10 @@
+#!/bin/sh
+# The board beside the phantom. Alone it shows itself, which ph does in the phantom's tab (ph phantom panel=COMMAND).
+# With a command it is for the phantom: board add, board end, board ls. Nothing is built here: make build does that.
+HERE=$(cd "$(dirname "$0")/.." && pwd)
+export BOARD_STORE="$HERE/store.py"
+export BOARD_DIR="${BOARD_DIR:-${PH_DIR:-$HOME/.ph}/phantom/board}"
+if [ $# -gt 0 ]; then exec python3 "$BOARD_STORE" "$@"; fi
+BIN=${BOARD_BIN:-$HERE/target/release/board}
+if [ ! -x "$BIN" ]; then echo "Phactory Floor is not built: make -C $HERE build" >&2; exit 1; fi
+exec "$BIN"

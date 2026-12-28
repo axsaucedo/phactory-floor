@@ -1,0 +1,7 @@
+tmp/
+.github/worktrees/
+.venv/
+__pycache__/
+.DS_Store
+target/
+deps/
