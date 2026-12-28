@@ -57,7 +57,8 @@ h.does('\x7f', 700); ok('Backspace comes back from there to the entry', S(h, 'ho
 h.does('\r', 900); h.does('gg'); h.does('\r'); h.does('abc'); h.does('\x7f'); h.does('\r'); ok('in a comment Backspace only takes a letter', until(lambda: [c['text'] for c in notes('logo')] == ['ab']) and on(h) == ('entry', 'logo'), notes('logo'))
 h.does('gg'); h.does('\x1b[Z'); ok('from a paragraph without a link shift with Tab leads to send', S(h, 'at') == 'send', h.state()); h.does('\r', 900); ok('and Enter sends', until(lambda: 'Yes: Lantern 2' in sent()), sent()); h.kill()
 
-h = new(); h.does('\r', 900); h.does('\r'); h.does('not lost'); h.kill(); ok('a board that is killed in the middle of a comment has kept it', [c['text'] for c in notes('logo')] == ['not lost'], notes('logo'))
+h = new(); h.does('\r', 900); h.does('\r'); h.does('not lost'); kept = until(lambda: [c['text'] for c in notes('logo')] == ['not lost']); typing = S(h, 'editing') == '1'; h.kill()   # each draft is written by a program of its own, which a busy Mac starts late
+ok('a board that is killed in the middle of a comment has kept it', kept and typing and [c['text'] for c in notes('logo')] == ['not lost'], notes('logo'))
 h = hand.Hand(d, 100, 40, pictures=False); h.does('\r', 900); ok('and shows it after a new start', S(h, 'drafts') == '1', h.state()); h.kill()
 
 h = new(); h.does('j'); r = hand.store(d, 'add', 'lamp', '--title', 'Which lamp comes next?', '--project', 'shop', '--kind', 'decision', '--summary', 'The shop has room for one more lamp. A yes costs an hour, a no costs nothing.', '--yes', 'It is bought.', '--no', 'The place stays empty.', inp='The shop needs a second lamp, and the red one is there.')
@@ -75,9 +76,13 @@ ok('very small and very large windows one after the other', on(h) == ('entry', '
 
 h = new(73, 47); h.pictures = True; h.read(); full = lambda: sum(bool(h.rows.get(y)) for y in range(1, h.size[1] + 1)); h.does('j'); size(h, 147, 47)
 ok('after a change of size every row is there at once', full() == 47, full()); h.does('\r', 900); size(h, 73, 47); ok('in an entry too, whose last row is text', full() == 46, full())
-h.does('C'); h.does('fine'); h.does('\r', 600); time.sleep(1.5); h.settle(); h.send('O'); seen = []
-while h.take(300, until=hand.END): seen.append({(p[1], p[2], p[3]) for y, r in h.rows.items() if y < 47 for p in r})
-two = [s for s in seen if len(s) == 2]; edge = [next(p[2] for p in s if p[0] == 1) for s in two]
+for i in range(4):   # a busy Mac draws too few pictures of the way: then once more, and whatever is seen has to go to the left
+    if i: h.kill(); h = new(73, 47); h.pictures = True; h.read(); h.does('j'); h.does('\r', 900)
+    h.does('C'); h.does('fine'); h.does('\r', 600); time.sleep(1.5); h.settle(); h.send('O'); seen, end = [], time.time() + 6
+    while time.time() < end and not (seen and seen[-1] == {(1, 0, 73)} and any(len(s) == 2 for s in seen)):
+        if h.take(300, until=hand.END): seen.append({(p[1], p[2], p[3]) for y, r in h.rows.items() if y < 47 for p in r})
+    two = [s for s in seen if len(s) == 2]; edge = [next(p[2] for p in s if p[0] == 1) for s in two]
+    if len(two) >= 4 or edge != sorted(edge, reverse=True): break
 ok('after O the entry goes out to the left while the next one comes in', len(two) >= 4 and edge == sorted(edge, reverse=True), edge); ok('and it stands there in the end', seen and seen[-1] == {(1, 0, 73)} and S(h, 'id') == 'logo', (seen[-1:], h.state())); h.kill()
 
 g = d.parent / 'graph'; g.write_text(f'#!/bin/sh\necho seen >> {d.parent}/graph.txt\nread x\n'); g.chmod(0o755); (d.parent / 'graph.txt').unlink(missing_ok=True)
