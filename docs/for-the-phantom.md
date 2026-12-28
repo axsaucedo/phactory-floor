@@ -59,10 +59,10 @@ BOARD ls
 
 ## One key for an act, and no card before it
 
-**Making public, pushing by force, deleting a repository, releasing, merging:** put up no card before one of these. The session gets everything ready and runs the act, ph holds it, and that is the one card. Your page for it goes on top, as `asks/PANE.md` beside the cards. So the host user presses one key, and not two.
+**Who can see a repository, creating a public one, deleting one, a release, a push by force:** put up no card before one of these five, since ph holds each by itself. Anything else, as a merge or an ordinary push, ph does not hold, so it needs its card. The session gets everything ready and runs the act, ph holds it, and that is the one card. Your page for it goes on top, as `asks/PANE.md` beside the cards. So the host user presses one key, and not two.
 
 - **Several of the same kind go in one call,** joined by `&&`: one card and one yes for all. If one fails, those behind it do not run.
-- **Each command names its target itself:** `gh repo edit OWNER/REPO`, `gh pr merge 12 -R OWNER/REPO`, `git push` with the whole address. A name that stands for an address can be changed after the yes.
+- **Each command names its target itself:** `gh repo edit OWNER/REPO`, `gh release create v1 -R OWNER/REPO`, `git push` with the whole address. A name that stands for an address can be changed after the yes.
 - A question before that, whether it shall be public at all, is a card as any other.
 
 ## The accepted work: ph work
