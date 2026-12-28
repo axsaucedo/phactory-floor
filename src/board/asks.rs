@@ -386,7 +386,8 @@ pub(super) fn enter(pane: &str, card: &str, yes: bool, title: &str, words: &str,
     let id = if name.is_empty() || !known() { String::new() } else { format!(",\"id\":{}", json::quote(name)) };
     let json = format!("{{\"op\":\"enter\",\"v\":5,\"pane\":{},\"name\":{},\"text\":\"{}\",\"title\":{},\"data\":\"{}\"{id}}}", json::quote(pane), json::quote(card), if yes { "yes" } else { "no" }, json::quote(title), b64(words));
     // With an ID the same answer goes in only once, so what ph did not confirm is asked again.
-    let mut how = request(&json, 3);
+    // Without one ph is heard out: it says within 4 s whether the words went in, and a second time they would stand there twice.
+    let mut how = request(&json, if id.is_empty() { 10 } else { 3 });
     for _ in 0..if id.is_empty() { 0 } else { 2 } {
         if !how.as_ref().is_err_and(|e| e.starts_with(SILENT)) {
             break;
@@ -738,13 +739,16 @@ impl App {
             }
             Reply::Job(id, Err(why)) => self.not_sent(&id, why),
             Reply::Asks { id, done, bad, yes, words, title } => {
+                self.asks.retain(|a| !done.iter().any(|d| d.0.same() == a.same()));
                 for (a, _) in &done {
-                    self.answered.push(a.same());
+                    // With others that were refused it has no row of its own, so ph alone says whether it still waits.
+                    if bad.is_empty() {
+                        self.answered.push(a.same());
+                    }
                     if !words.is_empty() && (yes || a.on_screen()) {
                         self.ask_follow(a.pane.clone(), title.clone(), yes, words.clone());
                     }
                 }
-                self.asks.retain(|a| !self.answered.contains(&a.same()));
                 if bad.is_empty() {
                     let at = self.away.remove(&id).map_or_else(now, |a| a.at);
                     // A ph that says nothing of it in its file does not know IDs here.
