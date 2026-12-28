@@ -415,6 +415,13 @@ fn clock(t: f64) -> String {
     format!("{} {month} {:02}:{:02}", tm.tm_mday, tm.tm_hour, tm.tm_min)
 }
 
+/// The metrics are asked whether they can run here.
+fn can() -> Option<(std::process::Child, Instant)> {
+    use std::process::{Command, Stdio};
+    let path = std::env::var_os("BOARD_METRICS").filter(|p| !p.is_empty())?;
+    Command::new(path).arg("can").stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().ok().map(|c| (c, Instant::now()))
+}
+
 /// Letters that follow each other this quickly are a word and no keys.
 const WORD: Duration = Duration::from_millis(300);
 
@@ -516,6 +523,10 @@ struct App {
     refused: Option<(String, String)>,
     /// The program behind the key m, and whether ph has us beside the phantom, where nobody closes us.
     graph: Option<String>,
+    /// The screen that says how the sessions do now, a program of its own. bin/board looks where it is.
+    metrics: Option<String>,
+    /// It is asked at the start whether it can run, since it needs an engine too. Until it says yes its key is not there.
+    can: Option<(std::process::Child, Instant)>,
     beside: bool,
     state_file: Option<PathBuf>,
     /// What stood in .shown.txt last.
@@ -585,7 +596,7 @@ pub fn run(mut tty: Tty, store: PathBuf, dir: PathBuf, size: Size) -> Result<(),
         tty, size, left, theme, dir, entries, pics: HashMap::new(), picked: Default::default(), next: 1, stamp: 0, tmp, old: Vec::new(), out: String::new(), after: String::new(), last: Vec::new(), made: false, uid: Cell::new(1),
         at_work: false, other: String::new(), over: None, over_hits: Vec::new(), sel: 0, cards, wide: std::array::from_fn(|g| kept.contains(&g.to_string())), otop: 0.0, otop_to: 0, osel: 0.0, foot: None, typed: Typed::default(), line: (String::new(), None), head: None, yes: HashMap::new(), bare: None, open: None, at: At::Page, spare: (None, None), entry: false, trans: None, places: HashMap::new(), says: String::new(), moved: Instant::now(),
         jobs: Some(jobs), pending, errs, lists, written: 0, files: 0, news: None, asks: Vec::new(), asks_due: false, answered: Vec::new(), words: Vec::new(), asked: String::new(), wholes: Default::default(), enters, refused: None,
-        graph: std::env::var("PH_GRAPH").ok().filter(|g| !g.trim().is_empty()), beside: std::env::var_os("PH_NOTES").is_some(), state_file: std::env::var_os("BOARD_STATE").map(PathBuf::from), shown: String::new(),
+        graph: std::env::var("PH_GRAPH").ok().filter(|g| !g.trim().is_empty()), metrics: None, can: can(), beside: std::env::var_os("PH_NOTES").is_some(), state_file: std::env::var_os("BOARD_STATE").map(PathBuf::from), shown: String::new(),
     };
     a.osel = a.osel_to();
     let end = a.run();
@@ -955,6 +966,9 @@ impl App {
         items.push(("w", if self.at_work { "the floor" } else { "the work" }, "w", 7));
         if self.graph.is_some() {
             items.push(("m", "the graph", "m", 5));
+        }
+        if self.metrics.is_some() {
+            items.push(("s", "the metrics", "s", 7));
         }
         if !self.at_work {
             items.push(("q", if self.beside { "to the phantom" } else { "close" }, "q", if self.beside { 2 } else { 7 }));
@@ -1762,6 +1776,18 @@ impl App {
         (g > 0 && g < LIST && (g == 1 && self.cards || self.entries.iter().filter(|e| e.group() == g).count() > FEW)).then(|| self.wide[g])
     }
 
+    /// Another program in our place, until it ends. Nothing of ours is there meanwhile, and all of it is again afterwards.
+    fn lend(&mut self, command: Option<String>, failed: &str) {
+        self.tty.write(END);
+        let done = self.tty.lend(&command.unwrap_or_default());
+        self.tty.write(BEGIN);
+        if !done.is_ok_and(|d| d.success()) {
+            self.says = failed.into();
+        }
+        // The window may have another size by now, and nothing of ours is on it.
+        RESIZED.store(true, Relaxed);
+    }
+
     fn over_key(&mut self, k: &str) {
         self.says.clear();
         let n = self.entries.len().max(1);
@@ -1774,17 +1800,8 @@ impl App {
                 focus("phantom");
             }
             "q" | "\x03" => STOP.store(true, Relaxed),
-            "m" if self.graph.is_some() => {
-                let command = self.graph.clone().unwrap_or_default();
-                self.tty.write(END);
-                let done = self.tty.lend(&command);
-                self.tty.write(BEGIN);
-                if !done.is_ok_and(|d| d.success()) {
-                    self.says = "the graph did not start".into();
-                }
-                // The window may have another size by now, and nothing of ours is on it.
-                RESIZED.store(true, Relaxed);
-            }
+            "m" if self.graph.is_some() => self.lend(self.graph.clone(), "the graph did not start"),
+            "s" if self.metrics.is_some() => self.lend(self.metrics.clone(), "the metrics did not start"),
             "v" => {
                 self.cards = !self.cards;
                 self.over = None;
@@ -2188,6 +2205,21 @@ impl App {
             if let Ok(e) = self.errs.try_recv() {
                 self.says = format!("not written: {e}");
                 self.draw();
+            }
+            if let Some((mut child, since)) = self.can.take() {
+                match child.try_wait() {
+                    Ok(None) if since.elapsed() < Duration::from_secs(3) => self.can = Some((child, since)),
+                    Ok(Some(done)) if done.success() => {
+                        self.metrics = std::env::var("BOARD_METRICS").ok().map(|m| format!("'{}' floor", m.replace('\'', "'\\''")));
+                        self.draw();
+                    }
+                    Ok(Some(_)) => {}
+                    // One that does not know the question has begun its screen, where nobody sees it.
+                    _ => {
+                        let _ = child.kill();
+                        let _ = child.wait();
+                    }
+                }
             }
             if seen.elapsed() >= Duration::from_secs(1) || self.news.is_some() {
                 seen = Instant::now();

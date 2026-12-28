@@ -87,6 +87,14 @@ ok('after O the entry goes out to the left while the next one comes in', len(two
 
 g = d.parent / 'graph'; g.write_text(f'#!/bin/sh\necho seen >> {d.parent}/graph.txt\nread x\n'); g.chmod(0o755); (d.parent / 'graph.txt').unlink(missing_ok=True)
 h = new(73, 47, PH_GRAPH=str(g)); h.pictures = True; h.does('m', 600); ok('m runs the graph in its place', (d.parent / 'graph.txt').exists()); h.does('\r', 900); ok('and when that ends the board is there again, every row', full() == 47 and S(h, 'screen') == 'overview', (full(), h.state())); h.kill()
+now = d.parent / "now it's"; seen = lambda: (d.parent / 'graph.txt').exists()   # the metrics: s is there once they said that they can run
+def metrics(can, floor):
+    (d.parent / 'graph.txt').unlink(missing_ok=True); now.write_text(f'#!/bin/sh\n[ "$1" = can ] && {{ {can}; }}\n[ "$1" = floor ] && {{ echo seen >> {d.parent}/graph.txt; {floor}; }}\n'); now.chmod(0o755); h = new(65, 40, BOARD_METRICS=str(now)); time.sleep(1.5); h.settle(); return h
+h = metrics('exit 0', 'read x; exit 0'); h.does('s', 600); ok('s runs the metrics in its place', until(seen)); h.does('\r', 900); ok('and the board is there again', S(h, 'screen') == 'overview', h.state()); h.does('\r', 700); ok('and its keys work', S(h, 'screen') == 'entry', h.state()); h.kill()
+h = metrics('exit 0', 'exit 1'); h.does('s', 600); ok('metrics that do not start leave the board as it was', until(seen) and S(h, 'screen') == 'overview', h.state()); h.does('\r', 700); ok('and its keys work too', S(h, 'screen') == 'entry', h.state()); h.kill()
+h = metrics('exit 1', 'exit 0'); h.does('s', 600); ok('without their engine there is no key', not seen() and S(h, 'screen') == 'overview', h.state()); h.kill()
+h = metrics('exec sleep 60', 'exit 0'); time.sleep(3); h.settle(); h.does('s', 600); ok('nor with one that does not know the question, which is ended', not seen() and not subprocess.run(['pgrep', '-P', str(h.pid)], capture_output=True, text=True).stdout.strip(), h.state()); h.kill()
+h = new(65, 40, BOARD_METRICS='/no/such/now'); h.does('s', 600); ok('nor where nothing is', S(h, 'screen') == 'overview', h.state()); h.kill()
 h = new(73, 47, PH_NOTES=str(d.parent / 'n.txt'), PH_BIN='/usr/bin/true'); h.does('q', 600); ok('beside the phantom q does not close it', os.waitpid(h.pid, os.WNOHANG)[0] == 0); h.kill()
 h = new(); h.does('q', 300); time.sleep(0.6); ok('alone it does', os.waitpid(h.pid, os.WNOHANG)[0] == h.pid)
 print('failed:', ', '.join(bad) or 'none'); sys.exit(bool(bad))

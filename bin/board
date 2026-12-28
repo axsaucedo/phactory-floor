@@ -5,6 +5,11 @@ HERE=$(cd "$(dirname "$0")/.." && pwd)
 export BOARD_STORE="$HERE/store.py"
 export BOARD_DIR="${BOARD_DIR:-${PH_DIR:-$HOME/.ph}/phantom/board}"
 if [ $# -gt 0 ]; then exec python3 "$BOARD_STORE" "$@"; fi
+# The metrics, if their program stands beside this folder. In a worktree that is beside the main folder.
+MAIN=$(dirname "$(git -C "$HERE" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || echo "$HERE/.git")")
+for m in "$MAIN"/../phactory-metrics/now "$MAIN"/../factory-metrics/now; do
+  if [ -z "$BOARD_METRICS" ] && [ -x "$m" ]; then export BOARD_METRICS="$m"; fi
+done
 BIN=${BOARD_BIN:-$HERE/target/release/board}
 if [ ! -x "$BIN" ]; then echo "Phactory Floor is not built: make -C $HERE build" >&2; exit 1; fi
 exec "$BIN"
