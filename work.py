@@ -40,7 +40,7 @@ Of the phantom alone:
                                 or in the chat, what stands still, what has nothing new for an hour while its session works, and what is
                                 under next though a session says it is at it. Sentences that are only perhaps a yes are counted; check --all lists them
   ph work skip SOURCE "WHY"     that yes needs no piece, or it was none"""
-import argparse, gzip, json, os, pathlib, random, re, shlex, statistics, subprocess, sys, time
+import argparse, gzip, json, os, pathlib, random, re, shlex, statistics, subprocess, sys, time, zlib
 
 PH = pathlib.Path(os.environ.get('PH_DIR') or pathlib.Path.home() / '.ph'); BOARDS = pathlib.Path(os.environ.get('WORK_BOARD') or PH / 'phantom/board')
 WORK, BOARD, LEDGER, LOG = BOARDS.parent / 'work', BOARDS, PH / 'mandate-ledger.md', PH / 'phantom/log.md'
@@ -124,13 +124,13 @@ STATES = {}
 def log_lines():
     """The log of ph, back over two weeks. Only today is in log.jsonl; each day before has a file of its own, by UTC, and is packed a moment after."""
     first = time.strftime('%Y-%m-%d', time.gmtime(NOW - 14 * 86400)); days = {}
-    try: today = [open(PH / 'log.jsonl')]   # before the days are listed: what ph moves meanwhile is then read twice and not missed
+    try: today = [open(PH / 'log.jsonl', errors='replace')]   # before the days are listed: what ph moves meanwhile is then read twice and not missed
     except OSError: today = []
     for f in sorted(PH.glob('log-*.jsonl.gz')) + sorted(PH.glob('log-*.jsonl')): days[f.name[4:14]] = f   # one that is not packed yet is whole, and the other may not be
     for day in sorted(d for d in days if d >= first):
         try:
-            with (gzip.open if days[day].suffix == '.gz' else open)(days[day], 'rt') as lines: yield from lines
-        except (OSError, EOFError): pass   # it was packed just now, or it is broken: the other days still count
+            with (gzip.open if days[day].suffix == '.gz' else open)(days[day], 'rt', errors='replace') as lines: yield from lines
+        except (OSError, EOFError, zlib.error): pass   # it was packed just now, or it is broken: the other days still count
     for f in today:
         with f: yield from f
 def log_of(pane):
