@@ -321,8 +321,9 @@ impl Answers {
         let (state, why, before, pane) = self.all.get(id)?;
         Some(match state.as_str() {
             _ if self.stuck(id) && state == "arrived" => format!("no effect yet: {why}"),
-            "pressed" => format!("{pane} has it, ph looks what comes of it"),
-            "done" => format!("done: {why}"),
+            "pressed" => format!("sent to {pane}, checking that it worked"),
+            "done" if why == "its session goes on" => format!("{pane} goes on"),
+            "done" => "the question is closed".into(),
             "read" => "the phantom has it".into(),
             "arrived" if !pane.is_empty() => format!("{pane} gets it next"),
             "arrived" if *before > 0 => format!("yours is number {}", before + 1),
@@ -448,6 +449,16 @@ pub(super) fn fault(why: &str) -> &'static str {
     if went_in.iter().any(|w| why.starts_with(w)) { "had no effect" } else { "did not get in" }
 }
 
+/// The same as a sentence for its row. They are asked to answer again only where the same question stands there and no key waits for it, so
+/// that a second one cannot count twice. ph looks at both once more before it presses.
+pub(super) fn failed(pane: &str, why: &str) -> String {
+    if why == "the keys were pressed, and the question still stands on its screen" {
+        let who = if pane.is_empty() { "the session" } else { pane };
+        return format!("your answer did not get through, {who} still asks: please answer again");
+    }
+    format!("your answer {}: {why}", fault(why))
+}
+
 /// What became of an answer that was on its way.
 pub(super) enum Reply {
     /// The words for a session.
@@ -533,8 +544,8 @@ impl App {
                 // The question may stand there again, and another try is another answer.
                 self.answered.retain(|a| !g.same.contains(a));
                 *self.tries.entry(id.clone()).or_insert(0) += 1;
-                self.says = format!("your answer {}: {why}", fault(&why));
                 if let Some(e) = self.entries.iter_mut().find(|e| e.id == id) {
+                    self.says = failed(&e.go, &why);
                     e.failed_as = why;
                 }
             }
@@ -551,7 +562,7 @@ impl App {
     pub(super) fn show_given(&self, cards: &mut [Entry]) {
         for e in cards {
             if let Some(g) = self.given.get(&e.id) {
-                (e.state, e.holds, e.top, e.wrote, e.past) = ("progress".into(), false, 0, g.at, false);
+                (e.state, e.holds, e.top, e.wrote, e.past, e.given) = ("progress".into(), false, 0, g.at, false, true);
                 // The one that is least far.
                 let least = g.ids.iter().find(|i| !self.states.done(i)).or(g.ids.first());
                 e.how = least.and_then(|i| self.states.words(i)).unwrap_or_default();

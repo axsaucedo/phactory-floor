@@ -137,6 +137,8 @@ pub struct Entry {
     /// It was refused, and its session went on. And why their answer to it did not get in.
     past: bool,
     failed_as: String,
+    /// Its answer is with ph, which looks whether it worked.
+    given: bool,
     /// Its yes can only be given in its own tab, since not all of the command is here.
     in_tab: bool,
 }
@@ -174,6 +176,7 @@ impl Entry {
             past: false,
             in_tab: false,
             failed_as: String::new(),
+            given: false,
         }
         .heard()
     }
@@ -204,7 +207,7 @@ impl Entry {
         if self.away {
             return Some(format!("{}, {}", if now() - self.wrote > 3.0 { "ph has not confirmed yet, it is tried again" } else { "sending" }, clock(self.wrote)));
         }
-        (self.state == "progress" && self.wrote > 0.0).then(|| if self.how.is_empty() { format!("you answered {}{on}", clock(self.wrote)) } else { format!("you answered {}, {}", clock(self.wrote), self.how) })
+        (self.state == "progress" && self.wrote > 0.0).then(|| if self.given { format!("answered {}, {}", clock(self.wrote), self.how) } else if self.how.is_empty() { format!("you answered {}{on}", clock(self.wrote)) } else { format!("you answered {}, {}", clock(self.wrote), self.how) })
     }
     fn label(&self) -> String {
         match self.kind.as_str() {
@@ -212,7 +215,7 @@ impl Entry {
             "decision" => "Decision".into(),
             "permission" => "Permission".into(),
             "waits" | "asks" if self.mine().is_some() => String::new(),
-            "waits" | "asks" if !self.failed_as.is_empty() => format!("your answer {}: {}", asks::fault(&self.failed_as), self.failed_as),
+            "waits" | "asks" if !self.failed_as.is_empty() => asks::failed(&self.go, &self.failed_as),
             "waits" | "asks" if self.over => "Its question is over, o sends your words to the phantom".into(),
             "asks" if self.past => format!("refused at {}, the session went on", clock(self.asked)),
             "waits" => "Waits for you".into(),
