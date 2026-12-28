@@ -125,6 +125,8 @@ pub struct Entry {
     wrote: f64,
     /// How far that is, by what ph says.
     how: String,
+    /// It is there and nothing comes of it, so it waits for them again.
+    stuck: bool,
     away: bool,
     /// It did not go out.
     failed: bool,
@@ -163,6 +165,7 @@ impl Entry {
             work_id: s("work"),
             wrote: 0.0,
             how: String::new(),
+            stuck: false,
             away: false,
             failed: false,
             over: false,
@@ -182,6 +185,7 @@ impl Entry {
     pub fn group(&self) -> usize {
         match self.state.as_str() {
             "work" => WORK,
+            _ if self.stuck => 2,
             "progress" => 3,
             _ if self.top > 0 || !self.of.is_empty() && !self.past => 0,
             _ if self.holds => 1,
@@ -206,7 +210,7 @@ impl Entry {
             "decision" => "Decision".into(),
             "permission" => "Permission".into(),
             "waits" | "asks" if self.mine().is_some() => String::new(),
-            "waits" | "asks" if !self.failed_as.is_empty() => format!("your answer did not get in: {}", self.failed_as),
+            "waits" | "asks" if !self.failed_as.is_empty() => format!("your answer {}: {}", asks::fault(&self.failed_as), self.failed_as),
             "waits" | "asks" if self.over => "Its question is over, o sends your words to the phantom".into(),
             "asks" if self.past => format!("refused at {}, the session went on", clock(self.asked)),
             "waits" => "Waits for you".into(),
@@ -602,6 +606,8 @@ struct App {
     later: HashMap<String, Job>,
     /// What ph says of the answers, and how often one was refused.
     states: asks::Answers,
+    /// Answers to questions of agents that ph has pressed, until something has come of them.
+    given: HashMap<String, asks::Given>,
     tries: HashMap<String, u32>,
     /// The program behind the key m, and whether ph has us beside the phantom, where nobody closes us.
     graph: Option<String>,
@@ -684,7 +690,7 @@ pub fn run(mut tty: Tty, store: PathBuf, dir: PathBuf, size: Size) -> Result<(),
     let mut a = App {
         pace, tty, size, left: 0, theme, dir, entries, pics: HashMap::new(), picked: Default::default(), next: 1, stamp: 0, tmp, old: Vec::new(), out: String::new(), after: String::new(), last: Vec::new(), made: false, uid: Cell::new(1),
         at_work: false, other: String::new(), over: None, over_hits: Vec::new(), sel: 0, cards, wide: std::array::from_fn(|g| kept.contains(&g.to_string())), otop: 0.0, otop_to: 0, osel: 0.0, foot: None, typed: Typed::default(), line: (String::new(), None), head: None, yes: HashMap::new(), bare: None, open: None, at: At::Page, spare: (None, None), entry: false, trans: None, places: HashMap::new(), says: String::new(), moved: Instant::now(),
-        jobs: Some(jobs), pending, errs, lists, away: HashMap::new(), replies: (rep_tx, rep_rx), later: HashMap::new(), states: asks::Answers::default(), tries: HashMap::new(), written: 0, files: 0, news: None, read_at: 0, asks: Vec::new(), asks_due: false, answered: Vec::new(), words: Vec::new(), asked: String::new(), wholes: Default::default(), enters, refused: None,
+        jobs: Some(jobs), pending, errs, lists, away: HashMap::new(), replies: (rep_tx, rep_rx), later: HashMap::new(), states: asks::Answers::default(), given: HashMap::new(), tries: HashMap::new(), written: 0, files: 0, news: None, read_at: 0, asks: Vec::new(), asks_due: false, answered: Vec::new(), words: Vec::new(), asked: String::new(), wholes: Default::default(), enters, refused: None,
         graph: std::env::var("PH_GRAPH").ok().filter(|g| !g.trim().is_empty()), metrics: None, can: can(), row_was: String::new(), helping: false, asked_from: String::new(), beside: std::env::var_os("PH_NOTES").is_some(), state_file: std::env::var_os("BOARD_STATE").map(PathBuf::from), shown: String::new(),
     };
     a.fit_in(size);
@@ -1611,7 +1617,7 @@ impl App {
             None => before.into_iter().partition(|e| e.of.is_empty()),
         };
         // What was only here for its words or its answer goes once they are sent and read.
-        new.retain(|e| !e.over || e.unsent() > 0 || !e.failed_as.is_empty());
+        new.retain(|e| !e.over || e.unsent() > 0 || !e.failed_as.is_empty() || self.given.contains_key(&e.id));
         // The row of a session goes while its dialog has a card. A card of the phantom that is answered there is another question.
         new.retain(|e| e.of.is_empty() && !((e.ask || e.parts.is_empty()) && self.asks.iter().any(|a| a.pane == e.go)));
         new.iter_mut().filter(|e| !e.ask && !e.go.is_empty() && e.parts.is_empty()).for_each(asks::wait_card);
@@ -1626,7 +1632,7 @@ impl App {
         // A question that is over goes from the list, but not what they wrote on it: that stays until it is sent or taken away.
         let there: Vec<String> = cards.iter().map(|e| e.id.clone()).collect();
         let failed = self.refused.as_ref().filter(|r| r.1.starts_with("not sent")).cloned();
-        for mut o in old.into_iter().filter(|o| !there.contains(&o.id) && (o.unsent() > 0 || !o.failed_as.is_empty() || self.away.contains_key(&o.id) || failed.as_ref().is_some_and(|f| f.0 == o.id))) {
+        for mut o in old.into_iter().filter(|o| !there.contains(&o.id) && (o.unsent() > 0 || !o.failed_as.is_empty() || self.away.contains_key(&o.id) || self.given.contains_key(&o.id) || failed.as_ref().is_some_and(|f| f.0 == o.id))) {
             // An answer that did not get in is said on its card, also when ph has let go of the question.
             if let Some(f) = failed.as_ref().filter(|f| f.0 == o.id) {
                 o.failed_as = f.1.trim_start_matches("not sent: ").split(". Your words are kept").next().unwrap_or("").into();
@@ -1652,9 +1658,10 @@ impl App {
         self.states = asks::Answers::read();
         for e in cards.iter_mut().filter(|e| e.state == "progress" && !e.away) {
             if let Some((_, id)) = wrote.get(&asks::mark(e)) {
-                e.how = self.states.words(id).unwrap_or_default();
+                (e.how, e.stuck) = (self.states.words(id).unwrap_or_default(), self.states.stuck(id));
             }
         }
+        self.show_given(&mut cards);
         cards.sort_by_key(Entry::group);
         self.entries = cards;
         self.forget();

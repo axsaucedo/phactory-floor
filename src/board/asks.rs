@@ -237,7 +237,8 @@ fn card(asks: &[&Ask], words: Option<&Words>, whole: bool) -> Entry {
         page += "**The question has left its screen:** Claude Code's own check refused this, and the session went on without it. It is not needed any more, unless you want it tried again.\n\n";
     }
     if !e.failed_as.is_empty() {
-        page += &format!("**Your answer did not get in:** {}. Nothing was run.\n\n", e.failed_as.trim_end_matches('.'));
+        let (how, why) = (fault(&e.failed_as), e.failed_as.trim_end_matches('.'));
+        page += &format!("**Your answer {how}:** {why}. {}\n\n", if how == "did not get in" { "Nothing was run." } else { "Nothing is pressed again without your key." });
     }
     if first.lasting {
         page += "**A yes is remembered** for this folder, and it does not ask again. There is no yes for just this once.\n\n";
@@ -317,8 +318,11 @@ impl Answers {
     }
     /// How far it is, in words behind "you answered 14:05". Nothing where ph says nothing of it.
     pub(super) fn words(&self, id: &str) -> Option<String> {
-        let (state, _, before, pane) = self.all.get(id)?;
+        let (state, why, before, pane) = self.all.get(id)?;
         Some(match state.as_str() {
+            _ if self.stuck(id) && state == "arrived" => format!("no effect yet: {why}"),
+            "pressed" => format!("{pane} has it, ph looks what comes of it"),
+            "done" => format!("done: {why}"),
             "read" => "the phantom has it".into(),
             "arrived" if !pane.is_empty() => format!("{pane} gets it next"),
             "arrived" if *before > 0 => format!("yours is number {}", before + 1),
@@ -329,11 +333,18 @@ impl Answers {
             _ => return None,
         })
     }
+    /// It is there and nothing comes of it, or nobody knows: so it waits for them again. It is not theirs to send anew, since it may still count.
+    pub(super) fn stuck(&self, id: &str) -> bool {
+        self.all.get(id).is_some_and(|(state, why, ..)| state == "not known" || state == "arrived" && !why.is_empty())
+    }
+    fn done(&self, id: &str) -> bool {
+        self.all.get(id).is_some_and(|a| a.0 == "done")
+    }
     /// Why it does not count, if it does not.
     pub(super) fn wrong(&self, id: &str) -> Option<String> {
         let (state, why, ..) = self.all.get(id)?;
         match state.as_str() {
-            "not entered" => Some(why.clone()),
+            "not entered" | "no effect" => Some(why.clone()),
             "read" if !why.is_empty() => Some("ph has no proof that it was your key".into()),
             _ => None,
         }
@@ -417,13 +428,30 @@ pub(super) fn wait_card(e: &mut Entry) {
     (e.text, e.ask, e.parts) = (page, true, vec![("The question".into(), e.id.clone())]);
 }
 
+/// The answer to a question of an agent, once ph has it: the IDs that ph knows it by, and what the questions were. Its row stays until
+/// something has come of it, and for a minute after their key.
+pub(super) struct Given {
+    pub at: f64,
+    ids: Vec<String>,
+    same: Vec<String>,
+}
+
+/// So long after their key it says what came of it, in seconds, also if ph says nothing any more.
+const MINUTE: f64 = 60.0;
+
+/// What a yes that did not count is called: where keys were pressed, it did get in.
+pub(super) fn fault(why: &str) -> &'static str {
+    let went_in = ["the keys were pressed", "Claude Code has it", "ph stopped", "ph has not said", "its session ended before"];
+    if went_in.iter().any(|w| why.starts_with(w)) { "had no effect" } else { "did not get in" }
+}
+
 /// What became of an answer that was on its way.
 pub(super) enum Reply {
     /// The words for a session.
     Entered(String, String, Result<String, String>),
     /// What store.py sends.
     Job(String, Result<String, String>),
-    Asks { id: String, done: Vec<Ask>, bad: Vec<String>, yes: bool, words: String, title: String },
+    Asks { id: String, done: Vec<(Ask, String)>, bad: Vec<String>, yes: bool, words: String, title: String },
 }
 
 /// What they wrote to the phantom on a row that is in no file: which question it was, and when.
@@ -478,6 +506,52 @@ fn comments(e: &Entry) -> String {
 impl App {
     /// Once a second: what is asked now, and what the phantom says to it. True when that is something else.
     pub(super) fn hear_asks(&mut self) -> bool {
+        let came = self.what_came();
+        self.new_asks() || came
+    }
+
+    /// What has come of the answers that ph has pressed. True when a row changes by it.
+    fn what_came(&mut self) -> bool {
+        if self.given.is_empty() {
+            return false;
+        }
+        let states = Answers::read();
+        let mut changed = false;
+        for (id, g) in std::mem::take(&mut self.given) {
+            let late = now() - g.at > MINUTE;
+            let done = g.ids.iter().all(|i| states.done(i));
+            let why = g.ids.iter().find_map(|i| states.wrong(i)).or((late && !done).then(|| "ph has not said what came of it".into()));
+            if why.is_none() && !(late && done) {
+                self.given.insert(id, g);
+                continue;
+            }
+            changed = true;
+            if let Some(why) = why {
+                // The question may stand there again, and another try is another answer.
+                self.answered.retain(|a| !g.same.contains(a));
+                *self.tries.entry(id.clone()).or_insert(0) += 1;
+                self.says = format!("your answer {}: {why}", fault(&why));
+                if let Some(e) = self.entries.iter_mut().find(|e| e.id == id) {
+                    e.failed_as = why;
+                }
+            }
+        }
+        changed
+    }
+
+    /// The rows of the answers that ph has pressed: how far each is.
+    pub(super) fn show_given(&self, cards: &mut [Entry]) {
+        for e in cards {
+            if let Some(g) = self.given.get(&e.id) {
+                (e.state, e.holds, e.top, e.wrote, e.past) = ("progress".into(), false, 0, g.at, false);
+                // The one that is least far.
+                let least = g.ids.iter().find(|i| !self.states.done(i)).or(g.ids.first());
+                e.how = least.and_then(|i| self.states.words(i)).unwrap_or_default();
+            }
+        }
+    }
+
+    fn new_asks(&mut self) -> bool {
         let all = std::env::var_os("PH_ASKS").and_then(|f| std::fs::read_to_string(f).ok()).and_then(|t| json::parse(&t));
         let Some(all) = all else { return false };
         // One that has its answer may stand in the file for a moment longer.
@@ -566,16 +640,33 @@ impl App {
         }
         let its: Vec<Ask> = self.asks.iter().filter(|a| self.entries[was].of.contains(&a.id())).cloned().collect();
         let to = self.replies.0.clone();
+        let name = self.name(was, if yes { "yes" } else { "no" });
         std::thread::spawn(move || {
             let (mut done, mut bad) = (Vec::new(), Vec::new());
             let several = its.len() > 1;
-            for a in its {
+            for (i, a) in its.into_iter().enumerate() {
+                let one = format!("{name}-{i}");
+                let id = if known() { format!(",\"id\":{}", json::quote(&one)) } else { String::new() };
                 // A question that ph holds takes the words of a no itself.
                 let held = !yes && !a.on_screen();
-                let json = format!("{{\"op\":\"answer\",\"v\":5,\"name\":{},\"text\":\"{}\",\"title\":{},\"data\":\"{}\"}}", json::quote(&a.code), if yes { "yes" } else { "no" }, json::quote(if held { &words } else { "" }), b64(&a.text));
+                let json = format!("{{\"op\":\"answer\",\"v\":5,\"name\":{},\"text\":\"{}\",\"title\":{},\"data\":\"{}\"{id}}}", json::quote(&a.code), if yes { "yes" } else { "no" }, json::quote(if held { &words } else { "" }), b64(&a.text));
                 // What has left the screen is looked up in a list first, and that takes ph some seconds.
-                match request(&json, if a.gone { 10 } else { 3 }) {
-                    Ok(_) => done.push(a),
+                // With an ID ph presses nothing twice, so what it did not confirm is asked again, and it says what became of it.
+                let wait = if a.gone { 10 } else { 3 };
+                let mut how = request(&json, wait);
+                for _ in 0..if id.is_empty() { 0 } else { 2 } {
+                    if !how.as_ref().is_err_and(|e| e.starts_with(SILENT)) {
+                        break;
+                    }
+                    std::thread::sleep(Duration::from_millis(500));
+                    how = request(&json, wait);
+                }
+                let how = how.and_then(|h| match h.split_once(": ") {
+                    Some(("not entered" | "no effect" | "not known", why)) => Err(why.to_string()),
+                    _ => Ok(h),
+                });
+                match how {
+                    Ok(_) => done.push((a, one)),
                     Err(why) => bad.push(if several { format!("{}: {why}", a.name) } else { why }),
                 }
             }
@@ -640,7 +731,7 @@ impl App {
             }
             Reply::Job(id, Err(why)) => self.not_sent(&id, why),
             Reply::Asks { id, done, bad, yes, words, title } => {
-                for a in &done {
+                for (a, _) in &done {
                     self.answered.push(a.same());
                     if !words.is_empty() && (yes || a.on_screen()) {
                         self.ask_follow(a.pane.clone(), title.clone(), yes, words.clone());
@@ -648,8 +739,14 @@ impl App {
                 }
                 self.asks.retain(|a| !self.answered.contains(&a.same()));
                 if bad.is_empty() {
-                    self.away.remove(&id);
-                    self.says = format!("{} has your {}", done.iter().map(|a| a.name.clone()).collect::<Vec<_>>().join(", "), if yes { "yes" } else { "no" });
+                    let at = self.away.remove(&id).map_or_else(now, |a| a.at);
+                    // A ph that says nothing of it in its file does not know IDs here.
+                    self.states = Answers::read();
+                    if done.iter().all(|d| self.states.all.contains_key(&d.1)) {
+                        let (same, ids) = done.iter().map(|(a, i)| (a.same(), i.clone())).unzip();
+                        self.given.insert(id, Given { at, ids, same });
+                    }
+                    self.says = format!("{} has your {}", done.iter().map(|a| a.0.name.clone()).collect::<Vec<_>>().join(", "), if yes { "yes" } else { "no" });
                 } else {
                     let some = if done.is_empty() { String::new() } else { format!("{} of {} have it. ", done.len(), done.len() + bad.len()) };
                     self.not_sent(&id, format!("{some}{}", bad.join("; ")));
