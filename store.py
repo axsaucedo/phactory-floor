@@ -210,7 +210,7 @@ def hand_over(text):
     """To ph, which knows whether a key of the host user was seen on our pane. If it cannot take it, into the file, so nothing is lost."""
     notes = os.environ.get('PH_NOTES')
     if notes:
-        try: r = subprocess.run([os.environ.get('PH_BIN', 'ph'), 'floor'], input=text, capture_output=True, text=True, timeout=10)
+        try: r = subprocess.run([os.environ.get('PH_BIN', 'ph'), 'floor'], input=text, capture_output=True, text=True, timeout=3)
         except (OSError, subprocess.TimeoutExpired): r = None
         if r and r.returncode == 0 and r.stdout.strip() in ('typed', 'not typed'): return
     with open(notes or DIR / 'sent-to-the-phantom.txt', 'a') as f: f.write(text)
@@ -233,6 +233,8 @@ def send(id, keys):
     for c in a['whole']:
         if not c['sent']: out.append(f'On the whole: {c["text"]}'); c['sent'] = now
     if not out: refuse('the card has changed since: press y or n once more' if left else 'nothing new to send')
+    # If this cannot be written down as sent, it is not sent: else it would go out twice.
+    probe = DIR / '.can-write'; probe.write_text(''); probe.unlink()
     lines = [f'On the Phactory Floor, {e["short"] + " " if e.get("short") else ""}"{e["title"]}" ({e["project"]}, entry {id}), the owner says:'] + [l for o in out for l in o.splitlines()]
     hand_over('\n    '.join(lines) + '\n')
     # What was not pressed stays as it was found: the floor shows it, and wants the key.
@@ -252,7 +254,7 @@ def show():
     for e in all_of_them():
         if e['state'] != 'done': print(f'{e.get("top") or " "} {e["short"]} {e["id"]:20} {"holds up work" if e["holds"] else e["state"]:14} {e["project"]}: {e["title"]}')
 
-if __name__ == '__main__':
+def main():
     cmd, *a = sys.argv[1:] or ['help']; DIR.mkdir(parents=True, exist_ok=True)
     with open(DIR / '.lock', 'w') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
@@ -270,3 +272,7 @@ if __name__ == '__main__':
         else: sys.exit(__doc__)
     # Not under the lock: the next comment must not wait for ph.
     if cmd == 'send' and [load(a[0])['answer'].get(k) for k in ('yes', 'each')] != [before.get(k) for k in ('yes', 'each')]: goes_on(a[0])
+
+if __name__ == '__main__':
+    try: main()
+    except OSError as e: refuse(f'{e.strerror}: {e.filename}')

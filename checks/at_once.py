@@ -1,0 +1,61 @@
+#!/usr/bin/env python3
+"""Each key of the board changes something on the screen within 100 ms, also while ph does not answer. The time is from the key to the first
+letter that comes back. A busy Mac makes single ones slow, so each is pressed three times and the quickest counts: work that stands in the way of
+the screen is slow each time."""
+import json, os, pathlib, re, shutil, subprocess, sys, time
+from concurrent.futures import ThreadPoolExecutor
+import hand
+LIMIT = 100
+# What was pressed before, and the key that is measured.
+KEYS = {'down in the list': ([], 'j'), 'open a card': ([], '\r'), 'yes in the list': ([], 'y'), 'no in the list': ([], 'n'), 'send in the list': (['y'], 'o'), 'all of a section': ([], '\t'), 'lines for cards': ([], 'v'), 'the work': ([], 'w'),
+    'down on a card': (['\r'], 'j'), 'half a page down': (['\r'], '\x04'), 'Tab on a card': (['\r'], '\t'), 'yes on a card': (['\r'], 'y'), 'a comment begins': (['\r'], '\r'), 'a letter of a comment': (['\r', '\r', 'ab'], 'c'), 'a comment ends': (['\r', '\r', 'ab'], '\r'),
+    'send on a card': (['\r', 'y'], 'o'), 'send a comment': (['\r', '\r', 'ab', '\r'], 'o'), 'send and the next one': (['\r', 'y'], 'O'), 'back to the list': (['\r'], '\x7f'), 'a search begins': (['\r'], '/'), 'a click on a card': ([], '\x1b[<0;500;160M\x1b[<0;500;160m')}
+def first(h, key):
+    """ms from the key to the first thing that comes back."""
+    while hand.select.select([h.fd], [], [], 0.25)[0]: os.read(h.fd, 1 << 16)
+    t = time.time(); h.send(key); r = hand.select.select([h.fd], [], [], 5)[0]; return round((time.time() - t) * 1000) if r else 5000
+def board(name): d = hand.TMP / 'at-once' / name / 'board'; shutil.rmtree(d.parent, ignore_errors=True); subprocess.run([sys.executable, str(hand.HERE / 'demo.py'), str(d)], check=True); return d
+def plain(name):
+    before, key = KEYS[name]; took = []
+    for i in range(3):
+        h = hand.Hand(board(f'{list(KEYS).index(name)}'), 100, 40, pictures=False)
+        for k in before: h.does(k, 300)
+        took.append(first(h, key)); h.kill()
+        if took[-1] <= LIMIT: break
+    return min(took)
+# The way of an answer is broken, each time for the question of an agent, a card that is answered in a session, and a comment to the phantom.
+# The board goes on at once, says in a sentence what became of it, keeps the words, and in the end exactly one has arrived.
+def way(name):
+    what, how = name.split(', '); d = board('way-' + re.sub(r'\W', '-', name)); base = d.parent; sock = pathlib.Path(f'/tmp/floor-once-{os.getpid()}.s'); ph = hand.Ph(sock); asks, floor, hang = base / 'asks.json', base / 'floor', base / 'hang'; asks.write_text('[]'); floor.write_text('')
+    cli = base / 'ph'; cli.write_text(f'#!/bin/sh\n[ "$1" = ls ] && echo \'[{{"pane":"shop","state":"blocked","needs":"x"}}]\' && exit\n[ "$1" = waiting ] && echo "[]" && exit\n[ "$1" = floor ] && {{ [ -e {hang} ] && exec sleep 20; cat >> {floor}; echo typed; }}\nexit 0\n'); cli.chmod(0o755)
+    more = {'PH_SOCK': str(sock), 'PH_ASKS': str(asks), 'PH_BIN': str(cli), 'PH_NOTES': str(base / 'notes'), 'PH_DIR': str(base)}
+    if what == 'a question': asks.write_text(json.dumps([{'code': 's1', 'pane': 'shop', 'name': 'the shop', 'kind': 'held', 'asks': 'approve Bash: ls', 'text': 'tool: Bash\nfolder: /shop\ncommand: gh repo edit x/lamps --visibility public', 'since': int(time.time()) - 60, 'yes': '', 'no': '', 'about': '', 'why': '', 'says': '', 'gone': False, 'cut': False, 'lasting': False}]))
+    if what == 'a card': r = hand.store(d, 'add', 'sign', '--title', 'Shall the sign be hung?', '--project', 'shop', '--kind', 'permission', '--enter', 'shop', 'yes, hang it', 'no, wait', '--summary', 'The shop has a new sign. A yes costs an hour, a no costs nothing.', inp='The sign is there, and the hooks too.', **more); assert not r.returncode, r.stderr; hand.store(d, 'top', 'sign', '1')
+    h = hand.Hand(d, 100, 40, pictures=False, **more); shown = lambda: (d / '.shown.txt').read_text(); title = {'a question': 'x/lamps', 'a card': 'Shall the sign', 'a comment': 'Which lantern'}[what]; row = lambda: next((l for l in shown().split('\n') if title in l and not l.startswith('entry')), '')
+    def until(f, s=15):
+        end = time.time() + s
+        while not f() and time.time() < end: h.take(100, quiet=100)
+        return bool(f())
+    until(lambda: title in shown()); h.does('g\r', 700); until(lambda: h.state().get('screen') == 'entry'); before = len(ph.got); sent = lambda: floor.read_text().count('hang it high') + sum(1 for l in ((base / 'notes').read_text() if (base / 'notes').exists() else '').split('\n') if 'hang it high' in l) if what == 'a comment' else sum(1 for g in ph.got[before:] if g[1].get('text') == 'yes' and ph.reply['ok'] and not g[1].get('data', '').startswith('VG8g'))
+    if what == 'a comment': h.does('C', 400); h.does('hang it high'); h.does('\r', 700)
+    else: h.does('y', 400)
+    if how == 'slow': ph.slow = 2; hang.write_text('') if what == 'a comment' else None
+    if how == 'refused': ph.reply = {'ok': False, 'err': 'there is no session shop'}; d.chmod(0o555) if what == 'a comment' else None
+    if how == 'gone': sock.rename(sock.with_suffix('.away'))
+    o = first(h, 'o'); time.sleep(.4); j = first(h, 'j'); out = [o, j]; said = ''
+    if how in ('refused', 'gone'):
+        ok = until(lambda: 'not sent' in row()); said = row(); ph.reply = {'ok': True, 'text': ''}; d.chmod(0o755); sock.with_suffix('.away').rename(sock) if how == 'gone' else None; before = len(ph.got)
+        h.does('g', 300); h.does('\r', 700); until(lambda: h.state().get('screen') == 'entry'); kept = until(lambda: h.state().get('drafts') == '1', 5); h.does('o', 500)
+    else: ok = kept = True
+    came = until(lambda: sent() == 1); until(lambda: 'sending' not in row()); h.take(2500, quiet=2500); once = sent() == 1; left = 'to send' not in row() and 'not sent, o' not in row() and ('progress' in row() or what == 'a question' and not row()); h.kill(); ph.s.close(); sock.unlink(missing_ok=True)
+    return out, [n for n, g in (('it says that it is not sent', ok), ('the words are kept', kept), ('it arrives', came), ('once', once), ('and leaves what waits', left)) if not g], said, row()
+WAYS = [f'{a}, {b}' for a, b in (('a question', 'slow'), ('a card', 'slow'), ('a comment', 'slow'), ('a question', 'refused'), ('a card', 'refused'), ('a comment', 'refused'), ('a question', 'gone'), ('a card', 'gone'))]
+if __name__ == '__main__':
+    if len(sys.argv) > 1: print(json.dumps(plain(sys.argv[1]) if sys.argv[1] in KEYS else way(sys.argv[1]))); sys.exit()
+    def one(n): r = subprocess.run([sys.executable, __file__, n], capture_output=True, text=True); return n, json.loads(r.stdout.strip().split('\n')[-1]) if r.returncode == 0 else r.stderr[-500:]
+    with ThreadPoolExecutor(4) as pool: all = list(pool.map(one, [*WAYS, *KEYS]))
+    bad = []
+    for n, t in all:
+        good = isinstance(t, int) and t <= LIMIT or isinstance(t, list) and max(t[0]) <= LIMIT and not t[1]; bad += [] if good else [n]
+        print('ok  ' if good else 'FAIL', n, f'{t} ms' if isinstance(t, int) else t if isinstance(t, str) else f'{t[0][0]} ms, the next key {t[0][1]} ms' + ('' if good else f', wrong: {t[1:]}'))
+    print('failed:', ', '.join(bad) or 'none'); sys.exit(bool(bad))

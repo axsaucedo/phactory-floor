@@ -330,6 +330,15 @@ pub(super) fn wait_card(e: &mut Entry) {
     (e.text, e.ask, e.parts) = (page, true, vec![("The question".into(), e.id.clone())]);
 }
 
+/// What became of an answer that was on its way.
+pub(super) enum Reply {
+    /// The words for a session.
+    Entered(String, Result<String, String>),
+    /// What store.py sends.
+    Job(String, Result<(), String>),
+    Asks { id: String, done: Vec<Ask>, bad: Vec<String>, yes: bool, words: String, title: String },
+}
+
 /// What they wrote to the phantom on a row that is in no file: which question it was, and when.
 pub(super) const WROTE: &str = ".wrote";
 
@@ -350,6 +359,17 @@ fn write_down(dir: &Path, mark: &str, at: f64) -> std::io::Result<()> {
     let mut all = wrote(dir);
     all.retain(|_, t| at - *t < 172800.0);
     all.insert(mark.into(), at);
+    put(dir, &all)
+}
+
+/// It was not sent, so it has no answer.
+fn strike(dir: &Path, mark: &str) -> std::io::Result<()> {
+    let mut all = wrote(dir);
+    all.remove(mark);
+    put(dir, &all)
+}
+
+fn put(dir: &Path, all: &HashMap<String, f64>) -> std::io::Result<()> {
     let new = dir.join(format!("{WROTE}.new"));
     std::fs::write(&new, all.iter().map(|(m, t)| format!("{m} {t}\n")).collect::<String>())?;
     std::fs::rename(new, dir.join(WROTE))
@@ -425,25 +445,13 @@ impl App {
                 return refuse(self, "y or n first, or a comment".into());
             }
             let text = format!("On the Phactory Floor, on the question \"{title}\" (session {pane}, it still waits), the owner says:\n    {words}\n    Answer it on the card: asks/{pane}.md beside the cards.\n");
-            self.job(Job::Tell(text));
-            self.sent_words(was);
-            // It leaves what waits for them, and comes back with a new question, new words of the phantom, or board back.
-            let (e, at) = (&mut self.entries[was], now());
-            (e.state, e.holds, e.top, e.wrote) = ("progress".into(), false, 0, at);
-            let (id, mark) = (e.id.clone(), mark(e));
-            if let Err(why) = write_down(&self.dir, &mark, at) {
-                return refuse(self, format!("sent, but not written down here: {why}"));
+            let at = now();
+            if let Err(why) = write_down(&self.dir, &mark(&self.entries[was]), at) {
+                return refuse(self, format!("not sent: {why}. Your words are kept, o tries again"));
             }
-            (self.refused, self.over, self.open, self.spare, self.entry, self.at) = (None, None, None, (None, None), false, At::Page);
-            self.places.remove(&id);
-            self.entries.sort_by_key(Entry::group);
-            self.sel = was.min(self.entries.len().saturating_sub(1));
-            if self.hidden(self.sel) {
-                self.sel = (0..self.entries.len()).find(|i| !self.hidden(*i)).unwrap_or(0);
-            }
-            self.says = format!("you answered {}, the phantom is on it", clock(at));
-            self.settle();
-            return;
+            self.sent_words(was, at);
+            self.job(Job::Tell(id.clone(), text));
+            return self.leave(was, at);
         };
         // They have read the page, so it has to be the one that was made here: a file any program can change.
         let page = self.dir.join(".pages").join(format!("{id}.md"));
@@ -456,38 +464,121 @@ impl App {
             if !self.enters {
                 return refuse(self, NOT_YET.into());
             }
-            match enter(&pane, &pane, yes, &title, &line) {
-                Ok(how) => self.says = how,
-                Err(why) => return refuse(self, why),
-            }
-            return self.ask_done(was);
+            let to = self.replies.0.clone();
+            std::thread::spawn(move || drop(to.send(Reply::Entered(id, enter(&pane, &pane, yes, &title, &line)))));
+            return self.leave(was, now());
         }
         let its: Vec<Ask> = self.asks.iter().filter(|a| self.entries[was].of.contains(&a.id())).cloned().collect();
-        let (mut done, mut bad) = (Vec::new(), Vec::new());
-        for a in &its {
-            // A question that ph holds takes the words of a no itself.
-            let held = !yes && !a.on_screen();
-            let json = format!("{{\"op\":\"answer\",\"v\":5,\"name\":{},\"text\":\"{}\",\"title\":{},\"data\":\"{}\"}}", json::quote(&a.code), if yes { "yes" } else { "no" }, json::quote(if held { &words } else { "" }), b64(&a.text));
-            // What has left the screen is looked up in a list first, and that takes ph some seconds.
-            match request(&json, if a.gone { 10 } else { 3 }) {
-                Ok(_) => {
+        let to = self.replies.0.clone();
+        std::thread::spawn(move || {
+            let (mut done, mut bad) = (Vec::new(), Vec::new());
+            for a in its {
+                // A question that ph holds takes the words of a no itself.
+                let held = !yes && !a.on_screen();
+                let json = format!("{{\"op\":\"answer\",\"v\":5,\"name\":{},\"text\":\"{}\",\"title\":{},\"data\":\"{}\"}}", json::quote(&a.code), if yes { "yes" } else { "no" }, json::quote(if held { &words } else { "" }), b64(&a.text));
+                // What has left the screen is looked up in a list first, and that takes ph some seconds.
+                match request(&json, if a.gone { 10 } else { 3 }) {
+                    Ok(_) => done.push(a),
+                    Err(why) => bad.push(format!("{}: {why}", a.name)),
+                }
+            }
+            let _ = to.send(Reply::Asks { id, done, bad, yes, words, title });
+        });
+        self.leave(was, now());
+    }
+
+    /// An answer is on its way: its card leaves what waits for them, and the list is there. Nobody stands still for ph.
+    pub(super) fn leave(&mut self, was: usize, at: f64) {
+        let e = &mut self.entries[was];
+        self.away.insert(e.id.clone(), Away { at, was: (e.state.clone(), e.holds, e.top) });
+        (e.state, e.holds, e.top, e.wrote, e.away) = ("progress".into(), false, 0, at, true);
+        let id = e.id.clone();
+        (self.refused, self.over, self.open, self.spare, self.entry, self.at) = (None, None, None, (None, None), false, At::Page);
+        self.places.remove(&id);
+        self.entries.sort_by_key(Entry::group);
+        self.sel = was.min(self.entries.len().saturating_sub(1));
+        if self.hidden(self.sel) {
+            self.sel = (0..self.entries.len()).find(|i| !self.hidden(*i)).unwrap_or(0);
+        }
+        self.says = format!("sending, {}", clock(at));
+        self.settle();
+    }
+
+    /// What became of an answer. True if there was one.
+    pub(super) fn hear_replies(&mut self) -> bool {
+        let Ok(r) = self.replies.1.try_recv() else { return false };
+        match r {
+            Reply::Entered(id, how) => {
+                let row = self.entries.iter().position(|e| e.id == id);
+                match (how, self.later.remove(&id)) {
+                    // A card is in a file, and only what is sent is written there as sent.
+                    (Ok(how), Some(job)) => {
+                        self.says = how;
+                        self.job(job);
+                    }
+                    (Ok(how), None) => {
+                        self.says = how;
+                        self.away.remove(&id);
+                        if let Some(e) = row {
+                            let _ = write_down(&self.dir, &mark(&self.entries[e]), now());
+                        }
+                    }
+                    (Err(why), _) => self.not_sent(&id, why),
+                }
+            }
+            Reply::Job(id, Ok(())) => {
+                self.says = format!("you answered {}, it has arrived", clock(self.away.remove(&id).map_or_else(now, |a| a.at)));
+            }
+            Reply::Job(id, Err(why)) => self.not_sent(&id, why),
+            Reply::Asks { id, done, bad, yes, words, title } => {
+                for a in &done {
                     self.answered.push(a.same());
-                    done.push(a.name.clone());
-                    if !words.is_empty() && !held {
+                    if !words.is_empty() && (yes || a.on_screen()) {
                         self.ask_follow(a.pane.clone(), title.clone(), yes, words.clone());
                     }
                 }
-                Err(why) => bad.push(if its.len() > 1 { format!("{}: {why}", a.name) } else { why }),
+                self.asks.retain(|a| !self.answered.contains(&a.same()));
+                if bad.is_empty() {
+                    self.away.remove(&id);
+                    self.says = format!("{} has your {}", done.iter().map(|a| a.name.clone()).collect::<Vec<_>>().join(", "), if yes { "yes" } else { "no" });
+                } else {
+                    let some = if done.is_empty() { String::new() } else { format!("{} of {} have it. ", done.len(), done.len() + bad.len()) };
+                    self.not_sent(&id, format!("{some}{}", bad.join("; ")));
+                }
             }
         }
-        self.asks.retain(|a| !self.answered.contains(&a.same()));
+        // All rows as they are now, from what is in the files and what is in memory.
         self.asks_due = true;
-        if !bad.is_empty() {
-            let some = if done.is_empty() { String::new() } else { format!("{} of {} have it. ", done.len(), its.len()) };
-            return refuse(self, format!("{some}{}", bad.join("; ")));
+        self.job(Job::List(self.written));
+        true
+    }
+
+    /// It did not go out: the card waits again, with their words and what they picked, and says why.
+    fn not_sent(&mut self, id: &str, why: String) {
+        let was = self.away.remove(id);
+        let at = was.as_ref().map(|w| w.at);
+        self.later.remove(id);
+        let why = why.lines().last().unwrap_or("").trim_start_matches("floor: refused, ").to_string();
+        self.says = format!("not sent: {why}. Your words are kept, o tries again");
+        self.refused = Some((id.into(), self.says.clone()));
+        if let Some(e) = self.entries.iter_mut().find(|e| e.id == id) {
+            let back = |t: &mut Option<f64>| if t.is_some() && *t == at { *t = None };
+            e.notes.iter_mut().chain(&mut e.whole).for_each(|n| back(&mut n.sent));
+            e.said.iter_mut().chain(e.each.iter_mut().filter_map(|q| q.said.as_mut())).for_each(|s| back(&mut s.1));
+            (e.wrote, e.away, e.failed) = (0.0, false, true);
+            if let Some(w) = was {
+                (e.state, e.holds, e.top) = w.was;
+            }
+            if e.ask {
+                let _ = strike(&self.dir, &mark(e));
+            }
         }
-        self.says = format!("{} has your {}", done.join(", "), if yes { "yes" } else { "no" });
-        self.ask_done(was);
+        // In its place again at once. An open card is counted by its place in the list, so there it waits for the next reading.
+        if self.open.is_none() {
+            self.entries.sort_by(|a, b| (a.group(), a.top, a.asked).partial_cmp(&(b.group(), b.top, b.asked)).unwrap_or(std::cmp::Ordering::Equal));
+            self.spare = (None, None);
+        }
+        self.over = None;
     }
 
     /// Their words go in behind the answer, as soon as the session can take them. If it cannot, the phantom has them.
@@ -500,7 +591,7 @@ impl App {
             let end = Instant::now() + Duration::from_secs(4);
             while enter(&pane, &pane, yes, &title, &line).is_err() {
                 if Instant::now() > end {
-                    let _ = jobs.send(Job::Tell(format!("On the Phactory Floor, on the question \"{title}\" (session {pane}, answered with {}), the owner says:\n    {words}\n    The session could not take these words, so please give them to it.\n", if yes { "yes" } else { "no" })));
+                    let _ = jobs.send(Job::Tell(String::new(), format!("On the Phactory Floor, on the question \"{title}\" (session {pane}, answered with {}), the owner says:\n    {words}\n    The session could not take these words, so please give them to it.\n", if yes { "yes" } else { "no" })));
                     return;
                 }
                 std::thread::sleep(Duration::from_millis(400));
@@ -509,12 +600,9 @@ impl App {
         });
     }
 
-    fn sent_words(&mut self, was: usize) {
-        let t = now();
+    fn sent_words(&mut self, was: usize, t: f64) {
         let e = &mut self.entries[was];
         e.notes.iter_mut().chain(e.whole.iter_mut()).filter(|n| n.sent.is_none()).for_each(|n| n.sent = Some(t));
-        (self.refused, self.over) = (None, None);
-        self.reopen(was);
     }
 
     /// The pages of questions that are over go, with what was written on them: they are nobody's to keep.
@@ -526,16 +614,5 @@ impl App {
                 let _ = std::fs::remove_file(f.path());
             }
         }
-    }
-
-    /// It is answered: back to the list, and its card is gone.
-    fn ask_done(&mut self, was: usize) {
-        let id = self.entries.remove(was).id;
-        (self.refused, self.over, self.open, self.spare, self.entry, self.at) = (None, None, None, (None, None), false, At::Page);
-        self.places.remove(&id);
-        self.wholes.remove(&id);
-        self.sel = was.min(self.entries.len().saturating_sub(1));
-        self.forget();
-        self.settle();
     }
 }
