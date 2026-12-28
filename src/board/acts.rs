@@ -175,11 +175,10 @@ const READS_GIT: &str = " status log diff show fetch ls-files ls-remote ls-tree 
 
 /// A word as it can stand in a page: a long path keeps its last two names, and a long text its beginning.
 fn brief(w: &str) -> String {
-    let w = if w.starts_with('/') && w.matches('/').count() > 3 {
-        let last: Vec<&str> = w.trim_end_matches('/').rsplit('/').take(2).collect();
-        format!("\u{2026}/{}/{}", last[1], last[0])
-    } else {
-        w.to_string()
+    let last: Vec<&str> = w.trim_end_matches('/').rsplit('/').take(2).collect();
+    let w = match last[..] {
+        [name, above] if w.starts_with('/') && w.matches('/').count() > 3 => format!("\u{2026}/{above}/{name}"),
+        _ => w.to_string(),
     };
     let cut = if w.chars().count() > 70 && !w.contains("://") { format!("{}\u{2026}", w.chars().take(40).collect::<String>().trim_end()) } else { w };
     if cut.contains(' ') { format!("\"{cut}\"") } else { cut }
