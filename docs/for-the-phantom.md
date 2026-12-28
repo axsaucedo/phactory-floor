@@ -53,7 +53,25 @@ BOARD ls
 
 **Their answer** reaches you as notes that begin with "On the Phactory Floor", with its three signs, the entry, the yes or no and each comment with its line. Hand it to the session that asked. Then `BOARD end`, or `BOARD add` with the same ID if you have more for them. **A yes counts as theirs for what `--yes` says,** also to publish, push, delete, spend or install. It goes through `ph floor`, where ph notes whether a key of theirs was seen. If a note is marked as not proven, ask them before you act on it. A yes to some of several things counts for those alone, and the card stays open for the rest.
 
+## Who needs it
+
+**The summary names in one sentence who needs the thing, and for what.** Without that the card does not go up. "It would be nice" is nobody.
+
+## One key for an act, and no card before it
+
+**Making public, pushing by force, deleting a repository, releasing, merging:** put up no card before one of these. The session gets everything ready and runs the act, ph holds it, and that is the one card. Your page for it goes on top, as `asks/PANE.md` beside the cards. So the host user presses one key, and not two.
+
+- **Several of the same kind go in one call,** joined by `&&`: one card and one yes for all. If one fails, those behind it do not run.
+- **Each command names its target itself:** `gh repo edit OWNER/REPO`, `gh pr merge 12 -R OWNER/REPO`, `git push` with the whole address. A name that stands for an address can be changed after the yes.
+- A question before that, whether it shall be public at all, is a card as any other.
+
 ## The accepted work: ph work
+
+**A yes makes its piece by itself.** Give the card `--gives PANE --ends "WHERE IT ENDS" --guess MINUTES`. Once the yes is sent, the piece is there with their words and the card as its source, and that session has its message. A card with `--work ID` takes the piece that is there on to its next step. You hear one line each time, and write nothing.
+
+- **A comment beside the yes** goes to the session to the letter, and tells it to ask you if it changes what is to be done.
+- **On a permission the piece waits for you** if there is a comment. So a card on publishing, deleting, money or settings is always a permission.
+- A no, or only a comment, makes nothing: that is yours to decide.
 
 `ph work` keeps all accepted work, a page for each piece in `~/.ph/phantom/work/ID.md`, and `ph work help` tells every command. Only you add, order, hand out and end it. A piece cannot be added without the words of the yes and the source where they can be looked up, and cannot be ended without a proof that can be looked at again and somebody who did look, who is not the session that did it. The session that has a piece reports on it, and only that session. `ph work check` looks it all over: each source, each proof, and each yes in the ledger since the first piece. `kb/learnings/how-long-work-takes.md` is yours to write when a guess was far off.
 
