@@ -33,7 +33,8 @@ Of the phantom alone:
   ph work step ID STEP PAGE     Research, ADRs or Verification, and the page to look at
   ph work approved ID STEP "THE WORDS" SOURCE    the next step begins
   ph work end ID PROOF WHO [--why "REASON"]      PROOF is commit REPO SHA, file PATH or page ADDRESS. WHO has looked at it, and is not the
-              session that did it. A commit has to be in main. The reason is asked for if the guess was far off
+              session that did it. A commit has to be in main. The reason is asked for if the guess was far off.
+              Its card goes from in progress by itself, and so it does after drop
   ph work drop ID "REASON"      SOURCE of a later no, or the ID that replaces it
   ph work check                 whether each source has its words and each proof is there, each yes has its piece, also one in a comment, on a page
                                 or in the chat, what stands still, what has nothing new for an hour while its session works, and what is
@@ -247,6 +248,14 @@ def approved(id, name, words='', *src):
     i = [STEPS[s] for s in mine].index(full); report(w, f'{full} approved', f'{words} ({src})')
     if i + 1 < len(mine): w.update(step=STEPS[mine[i + 1]], page='')
     save(w); print(f"{id}: {w['step']}")
+def leave(w, why):
+    """The cards of a piece that has ended go from in progress by themselves, so what stands there is what goes on."""
+    is_of = lambda c, x: c.get('work') == x['id'] or x['source'] == f"card {c.get('short')}"
+    for c in cards():
+        if c.get('state') != 'progress' or not is_of(c, w) or any(x['state'] in OPEN and is_of(c, x) for x in all_work() if x['id'] != w['id']): continue
+        f = BOARD / f"{c['id']}.answer.json"; a = json.loads(f.read_text()) if f.exists() else {}
+        if any(not x.get('sent') for k in ('comments', 'whole') for x in a.get(k) or []): print(f"card {c['short']} stays: something is written on it and not sent"); continue
+        r = subprocess.run([sys.executable, str(pathlib.Path(__file__).with_name('store.py')), 'end', c['short'], one_line(why)], capture_output=True, text=True, env={**os.environ, 'BOARD_DIR': str(BOARD)}); print(f"card {c['short']} " + ('has gone too' if r.returncode == 0 else 'stays: ' + r.stderr.strip()))
 def end(id, what='', who='', *more):
     w = load(id); why = more[1] if len(more) > 1 and more[0] == '--why' else ''; n = sum(p[0] for p in w['pieces'])
     parts = w['state'] == 'next' and w['pieces'] and n == len(w['pieces'])   # its parts were with several sessions, and all passed
@@ -257,12 +266,12 @@ def end(id, what='', who='', *more):
     if n < len(w['pieces']): refuse(f"{n} of {len(w['pieces'])} pieces have passed their check")
     guess = int(w['guess']); untimed = w['imported'] or not w['started']; work, rest = ('', '') if untimed else took(w)
     if not untimed and (work > 2 * guess or work < guess / 2) and not why: refuse(f"it took {work} min and the guess was {guess}: say why with --why \"REASON\", and write what it teaches into kb/learnings/how-long-work-takes.md")
-    w.update(state='done', ended=stamp(), took=work, rest=rest, why=why, proof=what, **{'seen by': who}); report(w, 'ended', what); save(w); print(f'{id} is done' + ('' if untimed else f': {work} min of work, {rest} min of rest, a guess of {guess}'))
+    w.update(state='done', ended=stamp(), took=work, rest=rest, why=why, proof=what, **{'seen by': who}); report(w, 'ended', what); save(w); print(f'{id} is done' + ('' if untimed else f': {work} min of work, {rest} min of rest, a guess of {guess}')); leave(w, f'over: {what}')
 def drop(id, why=''):
     w = load(id); why or refuse('dropping needs a REASON: the SOURCE of a later no, or the ID that replaces it')
     if re.fullmatch(f'[{SIGNS}]{{3}}', why): load(why)
     elif bad := source(why): refuse(bad)
-    w.update(state='dropped', ended=stamp(), **{'replaced by': why}); report(w, 'dropped', why); save(w)
+    w.update(state='dropped', ended=stamp(), **{'replaced by': why}); report(w, 'dropped', why); save(w); leave(w, f'dropped: {why}')
 def first(id): w = load(id); w['order'] = min(int(x['order'] or 0) for x in all_work()) - 1; save(w)
 def hear(id, word, *a):
     w = load(id)
