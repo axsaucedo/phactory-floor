@@ -498,7 +498,7 @@ fn put(dir: &Path, all: &HashMap<String, (f64, String)>) -> std::io::Result<()> 
 }
 
 /// Their comments on such a page as one line, since that is what a session gets.
-fn comments(e: &Entry) -> String {
+pub(super) fn comments(e: &Entry) -> String {
     let flat = |s: &str| s.split_whitespace().collect::<Vec<_>>().join(" ");
     let new = |n: &&Note| n.sent.is_none() && !n.text.trim().is_empty();
     let on = e.notes.iter().filter(new).map(|n| if n.quote.trim().is_empty() { flat(&n.text) } else { format!("on \"{}\": {}", flat(&n.quote).chars().take(80).collect::<String>(), flat(&n.text)) });

@@ -71,6 +71,8 @@ A comment without a yes or no takes the card out of what waits for them, also th
 
 ## The accepted work: ph work
 
+**A card with several ways** says with `--ways "way 3"` which one its yes takes. If they write a comment beside that yes, the card asks them once more, before anything is sent: `y` sends way 3 with the comment, `c` only the comment, and then the comment chooses. A card that names way 1 and way 2 without it is refused.
+
 **A yes makes its piece by itself.** Give the card `--gives PANE --ends "WHERE IT ENDS" --guess MINUTES`. Once the yes is sent, the piece is there with their words and the card as its source, and that session has its message. A card with `--work ID` takes the piece that is there on to its next step. You hear one line each time, and write nothing.
 
 - **A comment beside the yes** goes to the session to the letter, and tells it to ask you if it changes what is to be done.

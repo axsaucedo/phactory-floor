@@ -84,6 +84,8 @@ pub struct Entry {
     pub step: String,
     /// How much of a Verification is proven, as "2 of 4".
     pub checked: String,
+    /// What its yes takes, on a card that offers other ways too.
+    ways: String,
     project: String,
     pub title: String,
     /// It is no card but a session that waits in its tab, and this is its pane.
@@ -151,7 +153,7 @@ impl Entry {
         // The card shows the words that are sent, and not what a file says about them.
         let enters = |k: &str| (!j.get("parts").arr().is_empty() && !s(k).is_empty()).then(|| format!("enters in {}: {}", s("go"), asks::plain(&s(k))));
         Entry {
-            id: s("id"), short: s("short"), kind: s("kind"), step: s("step"), checked: s("checked"), project: s("project"), title: s("title"), go: s("go"), ask: false, enter: (s("enter"), s("enter_no")), about: s("about"), message: s("message"), does: (s("does"), s("does_no")), asked: j.get("asked").num().unwrap_or(0.0), holds: j.get("holds").yes(), top: j.get("top").num().unwrap_or(0.0) as usize, state: s("state"), yes: enters("enter").unwrap_or(s("yes")), no: enters("enter_no").unwrap_or(s("no")),
+            id: s("id"), short: s("short"), kind: s("kind"), step: s("step"), checked: s("checked"), ways: s("ways"), project: s("project"), title: s("title"), go: s("go"), ask: false, enter: (s("enter"), s("enter_no")), about: s("about"), message: s("message"), does: (s("does"), s("does_no")), asked: j.get("asked").num().unwrap_or(0.0), holds: j.get("holds").yes(), top: j.get("top").num().unwrap_or(0.0) as usize, state: s("state"), yes: enters("enter").unwrap_or(s("yes")), no: enters("enter_no").unwrap_or(s("no")),
             each: j.get("asks").arr().iter().enumerate().map(|(i, name)| { let s = a.get("each").arr().get(i).and_then(said); Ask { name: name.str().into(), said: sent(s), was: was(s) } }).collect(),
             parts: j.get("parts").arr().iter().map(|p| (p.get("name").str().into(), p.get("file").str().into())).collect(),
             notes: a.get("comments").arr().iter().map(note).collect(),
@@ -621,6 +623,8 @@ struct App {
     /// The map or the metrics, if the keys were asked for there.
     asked_from: String,
     beside: bool,
+    /// The card that asks whether its yes or its comment is meant, and whether the next card comes then.
+    which: Option<(String, bool)>,
     /// The strip at the very top.
     pace: pace::Pace,
     state_file: Option<PathBuf>,
@@ -688,7 +692,7 @@ pub fn run(mut tty: Tty, store: PathBuf, dir: PathBuf, size: Size) -> Result<(),
     let pace = pace::Pace::new(&dir);
     tty.write("\x1b[2J");
     let mut a = App {
-        pace, tty, size, left: 0, theme, dir, entries, pics: HashMap::new(), picked: Default::default(), next: 1, stamp: 0, tmp, old: Vec::new(), out: String::new(), after: String::new(), last: Vec::new(), made: false, uid: Cell::new(1),
+        pace, which: None, tty, size, left: 0, theme, dir, entries, pics: HashMap::new(), picked: Default::default(), next: 1, stamp: 0, tmp, old: Vec::new(), out: String::new(), after: String::new(), last: Vec::new(), made: false, uid: Cell::new(1),
         at_work: false, other: String::new(), over: None, over_hits: Vec::new(), sel: 0, cards, wide: std::array::from_fn(|g| kept.contains(&g.to_string())), otop: 0.0, otop_to: 0, osel: 0.0, foot: None, typed: Typed::default(), line: (String::new(), None), head: None, yes: HashMap::new(), bare: None, open: None, at: At::Page, spare: (None, None), entry: false, trans: None, places: HashMap::new(), says: String::new(), moved: Instant::now(),
         jobs: Some(jobs), pending, errs, lists, away: HashMap::new(), replies: (rep_tx, rep_rx), later: HashMap::new(), states: asks::Answers::default(), given: HashMap::new(), tries: HashMap::new(), written: 0, files: 0, news: None, read_at: 0, asks: Vec::new(), asks_due: false, answered: Vec::new(), words: Vec::new(), asked: String::new(), wholes: Default::default(), enters, refused: None,
         graph: std::env::var("PH_GRAPH").ok().filter(|g| !g.trim().is_empty()), metrics: None, can: can(), row_was: String::new(), helping: false, asked_from: String::new(), beside: std::env::var_os("PH_NOTES").is_some(), state_file: std::env::var_os("BOARD_STATE").map(PathBuf::from), shown: String::new(),
@@ -1771,9 +1775,36 @@ impl App {
         (was + 1..n).chain(0..was).find(|i| self.entries[*i].state == "open" && self.entries[*i].go.is_empty() && !self.entries[*i].ask)
     }
 
-    /// All that is new on an entry goes to the phantom. Then the list is there, at the next open one, or that one as a page.
+    /// A yes takes the way that is advised, and a comment beside it may choose another: such a card asks which of the two is meant.
     fn send(&mut self, was: usize, on: bool) {
         self.hear();
+        let e = &self.entries[was];
+        if e.ways.is_empty() || e.said != Some((true, None)) || !e.notes.iter().chain(&e.whole).any(|n| n.sent.is_none() && !n.text.trim().is_empty()) {
+            return self.send_now(was, on);
+        }
+        let (id, says) = (e.id.clone(), format!("y sends {}, c only your comment", e.ways));
+        if !self.entry {
+            self.show(was, 0);
+        }
+        (self.which, self.says) = (Some((id, on)), says);
+        self.fit();
+    }
+
+    /// The key behind that question. True if it was an answer to it: any other key sends nothing.
+    fn which_way(&mut self, k: &str) -> bool {
+        let Some((id, on)) = self.which.take() else { return false };
+        self.says.clear();
+        let Some(e) = self.entries.iter().position(|e| e.id == id).filter(|_| matches!(k, "y" | "c")) else { return false };
+        if k == "c" {
+            self.entries[e].said = None;
+            self.decided(e);
+        }
+        self.send_now(e, on);
+        true
+    }
+
+    /// All that is new on an entry goes to the phantom. Then the list is there, at the next open one, or that one as a page.
+    fn send_now(&mut self, was: usize, on: bool) {
         if self.entries[was].only_dots() {
             self.says = "not sent: only a dot. Write a word, or y or n".into();
             return;
@@ -1799,7 +1830,10 @@ impl App {
                 self.fit();
                 return;
             }
-            enters = Some((e.go.clone(), e.short.clone(), yes, e.title.clone(), words.clone(), self.name(was, words)));
+            // What they wrote beside it can change what the answer means, so the session never gets the one without the other.
+            let wrote = asks::comments(e);
+            let words = if wrote.is_empty() { words.clone() } else { format!("{words}\nAnd a comment beside it, which counts where it says something else: {wrote}") };
+            enters = Some((e.go.clone(), e.short.clone(), yes, e.title.clone(), words.clone(), self.name(was, &words)));
         }
         self.refused = None;
         self.save(was);
@@ -1994,7 +2028,7 @@ impl App {
     fn key(&mut self, k: &str) {
         // On a busy Mac the next key can be read before the one that was held back long enough.
         self.held(k.chars().count() != 1 || k.chars().any(char::is_control));
-        if !self.words(k) {
+        if !self.which_way(k) && !self.words(k) {
             self.act(k);
         }
     }
@@ -2041,6 +2075,9 @@ impl App {
         let (u, _, ch) = self.dims();
         let high = self.pace.rows as f64 * ch;
         self.pace_at((y < high).then(|| x - (self.left * self.size.cell.0) as f64));
+        if press && b & 0x20 == 0 {
+            self.which = None;
+        }
         // Only the strip hears a pointer that moves with no button down.
         if y < high || b & 0x23 == 0x23 {
             return;
@@ -2481,6 +2518,7 @@ impl App {
                 match e {
                     In::Key(k) => self.key(&k),
                     In::Paste(t) => {
+                        self.which = None;
                         if let Some(o) = self.open.as_mut().filter(|_| self.entry) {
                             o.r.paste(&t);
                         }

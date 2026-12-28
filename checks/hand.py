@@ -20,7 +20,8 @@ def env(d, extra=None):
     p.write_text('#!/bin/sh\necho "stand-in ph, not the real one: $*" >&2\nexit 1\n'); p.chmod(0o755)
     t = TMP / 't'; t.mkdir(parents=True, exist_ok=True)
     e = {k: v for k, v in os.environ.items() if not k.startswith('PH_')}
-    return {**e, 'PATH': f'{b}:{e["PATH"]}', 'BOARD_DIR': str(d), 'TMPDIR': str(t), **(extra or {})}
+    # bin/board finds the metrics of this Mac by itself: their strip would move every row, and count real work.
+    return {**e, 'BOARD_METRICS': '/usr/bin/false', 'PATH': f'{b}:{e["PATH"]}', 'BOARD_DIR': str(d), 'TMPDIR': str(t), **(extra or {})}
 
 def store(d, *a, inp='', **extra):
     """A command of the phantom, or of the board itself. Never through the real ph."""

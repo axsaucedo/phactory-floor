@@ -21,7 +21,7 @@ run: build ## the floor with your own cards, those of ~/.ph/phantom/board
 try: build ## the floor with made-up cards, in this terminal. Nothing is sent anywhere
 	@python3 $(HERE)/checks/demo.py $(HERE)/tmp/try/board && env -u PH_NOTES PH_BIN=/usr/bin/false BOARD_DIR=$(HERE)/tmp/try/board $(HERE)/bin/board
 test: build ## all checks, in terminals and a ph of their own, about five minutes. ph has to be installed
-	@for c in store top again answers asks keys row typed answered at_once states pace gives play screen panel beside work; do echo "== $$c"; python3 $(HERE)/checks/$$c.py || exit 1; done
+	@for c in store top again answers asks keys row typed answered at_once states pace ways gives play screen panel beside work days; do echo "== $$c"; python3 $(HERE)/checks/$$c.py || exit 1; done
 lint: ## clippy, no warning allowed
 	@cargo clippy --release --quiet --manifest-path $(HERE)/Cargo.toml -- -D warnings
 speed: build ## from a key to the finished picture, on a calm Mac
