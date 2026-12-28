@@ -56,7 +56,7 @@ def ph(*a, quiet=False):
     r = subprocess.run([os.environ.get('PH_BIN', 'ph'), *a], capture_output=True, text=True)
     if r.returncode and not quiet: print(f'work: ph {a[0]} said: {(r.stderr or r.stdout).strip()}', file=sys.stderr)
     return r
-def one_line(s): return ' '.join(str(s).split())
+def one_line(s): return re.sub(r'[\x00-\x1f\x7f-\x9f]', '', ' '.join(str(s).split()))   # it ends in a terminal
 
 # ---- the pages
 def load(id):
