@@ -647,7 +647,11 @@ impl App {
         let wrote = wrote(&self.dir);
         for i in 0..self.entries.len() {
             let m = mark(&self.entries[i]);
-            let Some((at, why)) = wrote.get(&m).and_then(|(at, id)| Some((*at, self.states.wrong(id)?))) else { continue };
+            let Some(why) = wrote.get(&m).and_then(|w| self.states.wrong(&w.1)) else { continue };
+            // What was sent last on it, by the card itself: ph and store.py have times of their own.
+            let e = &self.entries[i];
+            let said = e.each.iter().map(|q| q.said).chain([e.said]).filter_map(|s| s?.1);
+            let at = e.notes.iter().chain(&e.whole).filter_map(|n| n.sent).chain(said).fold(0.0, f64::max);
             let _ = strike(&self.dir, &m);
             let (id, ask) = (self.entries[i].id.clone(), self.entries[i].ask);
             self.away.insert(id.clone(), Away { at, was: ("open".into(), false, 0) });
