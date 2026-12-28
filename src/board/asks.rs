@@ -449,14 +449,17 @@ pub(super) fn fault(why: &str) -> &'static str {
     if went_in.iter().any(|w| why.starts_with(w)) { "had no effect" } else { "did not get in" }
 }
 
-/// The same as a sentence for its row. They are asked to answer again only where the same question stands there and no key waits for it, so
-/// that a second one cannot count twice. ph looks at both once more before it presses.
+/// The same as a sentence for its row. Where the same words still stand on the screen it can be the next question, or a program that has read
+/// the key and is slow: ph cannot tell, and a second yes could then count twice. So they are sent to the tab first, and not asked to answer again.
 pub(super) fn failed(pane: &str, why: &str) -> String {
-    if why == "the keys were pressed, and the question still stands on its screen" {
-        let who = if pane.is_empty() { "the session" } else { pane };
-        return format!("your answer did not get through, {who} still asks: please answer again");
+    if !still(why) {
+        return format!("your answer {}: {why}", fault(why));
     }
-    format!("your answer {}: {why}", fault(why))
+    format!("{} still asks the same after your answer: look in its tab first", if pane.is_empty() { "the session" } else { pane })
+}
+
+pub(super) fn still(why: &str) -> bool {
+    why == "the keys were pressed, and the question still stands on its screen"
 }
 
 /// What became of an answer that was on its way.
