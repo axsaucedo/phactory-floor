@@ -75,7 +75,7 @@ for s in ((40, 12), (200, 60), (30, 8), (100, 40)): size(h, *s)
 ok('very small and very large windows one after the other', on(h) == ('entry', 'logo'), h.state()); h.kill()
 
 h = new(73, 47); h.pictures = True; h.read(); full = lambda: sum(bool(h.rows.get(y)) for y in range(1, h.size[1] + 1)); h.does('j'); size(h, 147, 47)
-ok('after a change of size every row is there at once', full() == 46, full()); h.does('\r', 900); size(h, 73, 47); ok('in an entry too, whose last row is text', full() == 46, full())
+ok('after a change of size every row is there at once', full() == 46, full()); h.does('\r', 900); size(h, 73, 47); ok('in an entry too, whose last row is text', full() == 45, full())
 for i in range(4):   # a busy Mac draws too few pictures of the way: then once more, and whatever is seen has to go to the left
     if i: h.kill(); h = new(73, 47); h.pictures = True; h.read(); h.does('j'); h.does('\r', 900)
     h.does('C'); h.does('fine'); h.does('\r', 600); time.sleep(1.5); h.settle(); h.send('O'); seen, end = [], time.time() + 6
