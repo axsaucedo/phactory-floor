@@ -46,7 +46,9 @@ class Hand:
             os.execvpe((command or [str(BOARD)])[0], command or [str(BOARD)], env(d, {'BOARD_STATE': str(self.state_file), **extra}))
         fcntl.ioctl(self.fd, termios.TIOCSWINSZ, struct.pack('HHHH', rows, cols, 0, 0))
         os.kill(self.pid, signal.SIGWINCH)
-        self.take(3000, until=b'\x1b[c'); self.send(ANSWERS); self.settle()
+        self.take(3000, until=b'\x1b[c'); self.send(ANSWERS); end = time.time() + 20
+        while not command and not self.state().get('screen') and time.time() < end: self.take(100, quiet=100)   # on a busy Mac the first picture takes longer than a pause
+        self.settle()
 
     def send(self, s):
         os.write(self.fd, s if isinstance(s, bytes) else s.encode())
