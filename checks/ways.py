@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """A card that offers several ways takes the advised one with y. With a comment beside that yes it asks once more which of the two is meant,
-and nothing goes out before that. Each answer to it, any other key, and the cards that do not ask."""
-import shutil, subprocess, sys, time
+and nothing goes out before that. Each answer to it, any other key, and the cards that do not ask.
+Where the answer is entered in a session, the comment goes along in the same message."""
+import base64, json, os, pathlib, shutil, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
 import hand
 S = 'The lamp can hang in three places, and the first two cost less than the third.'
@@ -25,6 +26,16 @@ def ways(name):
         r = add(s=S + ' Way 1 is the door, way 2 is the till.'); ok('a card with ways that does not say which one y takes is refused', r.returncode and '--ways' in r.stderr, r.stderr)
         ok('and taken once it says it', not add('--ways', 'way 2', s=S + ' Way 1 is the door, way 2 is the till.').returncode); ok('one with no ways needs nothing', not add().returncode)
         ok('not together with --ask', add('--ways', 'way 1', '--ask', 'one', '--ask', 'two').returncode); return bad
+    if name in ('session', 'no'):
+        yes = name == 'session'; d = hand.TMP / f'ways-{name}' / 'board'; shutil.rmtree(d.parent, ignore_errors=True); d.mkdir(parents=True); asks = d.parent / 'asks.json'; asks.write_text('[]')
+        ph = d.parent / 'ph'; ph.write_text('#!/bin/sh\necho "[]"\n'); ph.chmod(0o755); sock = pathlib.Path(f'/tmp/floor-ways-{os.getpid()}.s'); X = dict(PH_BIN=str(ph))
+        r = hand.store(d, 'add', 'lamp', '--project', 'shop', '--title', 'Where does the lamp hang?', '--kind', 'decision', '--enter', 'shop', 'yes, hang it up', 'no, leave it', '--summary', S, inp='In the window, or where else?', **X); assert not r.returncode, r.stderr
+        srv = hand.Ph(sock); srv.reply = {'ok': True, 'text': 'taken'}; h = hand.Hand(d, 65, 40, pictures=False, PH_NOTES=str(d / 'sent-to-the-phantom.txt'), PH_ASKS=str(asks), PH_SOCK=str(sock), **X)
+        h.does('\r', 700); until(h, lambda: h.state().get('screen') == 'entry'); h.does('y' if yes else 'n', 400); h.does('C', 400); until(h, lambda: h.state().get('editing') == '1'); h.does('over the till, by the clock', 300); h.does('\r', 700)
+        until(h, lambda: hand.entry(d, 'lamp')['answer']['whole']); time.sleep(.5); h.does('o', 900); ent = lambda: [g[1] for g in srv.got if g[1]['op'] == 'enter' and g[1]['text'] != 'ready']; until(h, ent)
+        got = base64.b64decode(ent()[0]['data']).decode() if ent() else ''; ok(f'the comment goes into the session with the {"yes" if yes else "no"}, in one message', len(ent()) == 1 and got.split('\n')[0] == ('yes, hang it up' if yes else 'no, leave it') and got.endswith('over the till, by the clock'), (ent(), got))
+        note = d / 'sent-to-the-phantom.txt'; ok('and the phantom has both too', until(h, lambda: note.exists() and 'by the clock' in note.read_text() and ('Yes: ' if yes else 'No: ') in note.read_text()), note.exists() and note.read_text())
+        h.kill(); sock.unlink(missing_ok=True); return bad
     h, d, sent = start(name, 38 if name == 'comment' else 65); comment = lambda: [c for k in ('comments', 'whole') for c in hand.entry(d, 'lamp')['answer'][k]]
     h.does('\r', 700); until(h, lambda: h.state().get('screen') == 'entry'); h.does('y', 400)
     if name != 'alone': h.does('C', 400); until(h, lambda: h.state().get('editing') == '1'); h.does('the door is better', 300); h.does('\r', 700); until(h, lambda: h.state().get('editing') == '0'); until(h, comment)
@@ -40,7 +51,7 @@ def ways(name):
         ok('with the yes' if name == 'yes' else 'without the yes', ('Yes: It hangs' in sent()) == (name == 'yes'), sent()); ok('once', sent().count('the door is better') == 1, sent())
         ok('and the card is in progress', until(h, lambda: hand.entry(d, 'lamp')['state'] == 'progress'))
     h.kill(); return bad
-CASES = ('store', 'yes', 'comment', 'list', 'other', 'alone', 'plain')
+CASES = ('store', 'yes', 'comment', 'list', 'other', 'alone', 'plain', 'session', 'no')
 if __name__ == '__main__':
     if len(sys.argv) > 1: sys.exit(bool(ways(sys.argv[1])))
     def one(n): r = subprocess.run([sys.executable, __file__, n], capture_output=True, text=True); print((f'-- {n}\n' + r.stdout + r.stderr[-900:]).strip(), flush=True); return n if r.returncode else None

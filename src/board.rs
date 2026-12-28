@@ -1823,7 +1823,10 @@ impl App {
                 self.fit();
                 return;
             }
-            enters = Some((e.go.clone(), e.short.clone(), yes, e.title.clone(), words.clone(), self.name(was, words)));
+            // What they wrote beside it can change what the answer means, so the session never gets the one without the other.
+            let wrote = asks::comments(e);
+            let words = if wrote.is_empty() { words.clone() } else { format!("{words}\nAnd a comment beside it, which counts where it says something else: {wrote}") };
+            enters = Some((e.go.clone(), e.short.clone(), yes, e.title.clone(), words.clone(), self.name(was, &words)));
         }
         self.refused = None;
         self.save(was);
