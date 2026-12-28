@@ -2193,7 +2193,7 @@ impl App {
             let wait = if moving { 7 } else if more { rest } else if self.pending.load(Relaxed) > 0 { 100 } else if !self.old.is_empty() { 2100 } else { 1000 };
             // The page or its comments may be written by somebody else.
             let wait = if self.entry { wait.min(500) } else { wait };
-            let wait = if self.typed.held.is_some() { wait.min(20) } else { wait };
+            let wait = if self.typed.held.is_some() || self.can.is_some() { wait.min(20) } else { wait };
             if !self.tty.wait(wait) {
                 break;
             }
