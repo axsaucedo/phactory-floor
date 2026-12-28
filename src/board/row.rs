@@ -97,7 +97,7 @@ impl App {
         let row = self.row(here);
         let quote = |s: &str| format!("'{}'", s.replace('\'', "'\\''"));
         let keys: Vec<_> = row.keys.iter().filter(|k| k.0 != "\x7f").collect();
-        let list = keys.iter().map(|k| format!("[{},{},{},{}]", json::quote(k.0), k.1, k.2, k.0 == here)).collect::<Vec<_>>().join(",");
+        let list = keys.iter().map(|k| format!("[{},{},{},{}]", json::quote(k.0), k.1, k.2 - 1, k.0 == here)).collect::<Vec<_>>().join(",");
         self.tty.write(END);
         let done = self.tty.lend(&format!("export FLOOR_ROW={} FLOOR_KEYS={}; {}", quote(&row.text), quote(&format!("[{list}]")), command.unwrap_or_default()));
         self.tty.write(BEGIN);
@@ -121,7 +121,7 @@ impl App {
     pub(super) fn help_page(&self) -> String {
         let here = if self.entry { "On a card" } else if self.at_work { "In the Work" } else { "On the Floor" };
         let all: &[(&str, &str)] = if self.entry {
-            &[("y  n", "yes, no"), ("o", "send, and back to the list"), ("O", "send, and the next card"), ("enter", "write a comment here"), ("C", "a comment on the whole card"), ("v", "mark words with the keys"), ("/", "search"), ("tab", "yes and no, and the parts"), ("up  down", "the links"), ("a", "all of a long command, or in short"), ("t", "to the tab of its session")]
+            &[("y  n", "yes, no"), ("o", "send, and back to the list"), ("O", "send, and the next card"), ("enter", "write a comment here"), ("C", "a comment on the whole card"), ("l  e", "the cursor, to go over words"), ("v", "mark words with the keys"), ("/", "search"), ("tab", "yes and no, and the parts"), ("up  down", "the links"), ("a", "all of a long command, or in short"), ("t", "to the tab of its session")]
         } else {
             &[("j  k", "down, up"), ("enter", "open"), ("y  n", "yes, no"), ("o", "send"), ("O", "send, and the next card"), ("tab", "all of a section, or five"), ("v", "cards or lines"), ("t", "to the tab of its session"), ("q", if self.beside { "to the phantom" } else { "close" })]
         };
