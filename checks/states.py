@@ -108,6 +108,7 @@ def comes(name):
     if name == 'done': change(0, 'done', 'its session goes on'); ok('then what shows that it is done', until(lambda: 'shop goes on' in row()), row()); ok('and a minute after the key it goes', until(lambda: not row(), 75), row())
     if name == 'nothing':
         why = 'the keys were pressed, and the question still stands on its screen'; change(0, 'no effect', why); put({**a, 'failed': why}); ok('without effect it is back, with the reason', until(lambda: 'shop still asks the same after your answer: look in its tab first' in row() and 'progress' not in row()), row()); h.settle(3000); ok('and it was not sent again', len(sent()) == 1, sent())
+        ok('and nobody is asked to answer again: the same words can be the next question', 'again' not in row() and 'again' not in h.state().get('says', ''), row())
         all['w6'] = a; h.does('g', 200); yes(); ok('another key of theirs is another answer', until(lambda: len(sent()) == 2) and sent()[0]['id'] != sent()[1]['id'], sent())
     if name == 'dumb': ok('and if ph says nothing more, that is said within a minute', until(lambda: 'your answer had no effect: ph has not said what came of it' in row(), 75), row()); print('   after', round(time.time() - t0), 's')
     h.kill(); sock.unlink(missing_ok=True); return bad
