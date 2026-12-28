@@ -141,11 +141,11 @@ impl App {
         } else if self.entry {
             &[("y  n", "yes, no"), ("o", "send, and back to the list"), ("O", "send, and the next card"), ("enter", "write a comment here"), ("C", "a comment on the whole card"), ("l  e", "the cursor, to go over words"), ("v", "mark words with the keys"), ("/", "search"), ("tab", "yes and no, and the parts"), ("up  down", "the links"), ("a", "all of a long command, or in short"), ("t", "to the tab of its session")]
         } else {
-            &[("j  k", "down, up"), ("enter", "open"), ("y  n", "yes, no"), ("o", "send"), ("O", "send, and the next card"), ("tab", "all of a section, or five"), ("v", "cards or lines"), ("t", "to the tab of its session"), ("q", if self.beside { "to the phantom" } else { "close" })]
+            &[("j  k", "down, up"), ("enter", "open"), ("y  n", "yes, no"), ("o", "send"), ("O", "send, and the next card"), ("tab", "all of a section, or five"), ("v", "cards or lines"), ("p", "the pace at the top, or not"), ("t", "to the tab of its session"), ("q", if self.beside { "to the phantom" } else { "close" })]
         };
         let (lead, soft) = (self.theme.lead[1], SOFT);
-        let line = |y: usize, k: &str, what: &str| format!("\x1b[{};{}H\x1b[38;2;{};{};{}m{k:<11}\x1b[38;2;{};{};{}m{what}\x1b[0m", y, self.left + 4, lead.0, lead.1, lead.2, soft.0, soft.1, soft.2);
-        let mut out = format!("\x1b[2;{}H\x1b[38;2;255;255;255m{here}\x1b[0m", self.left + 4);
+        let line = |y: usize, k: &str, what: &str| format!("\x1b[{};{}H\x1b[38;2;{};{};{}m{k:<11}\x1b[38;2;{};{};{}m{what}\x1b[0m", self.pace.rows + y, self.left + 4, lead.0, lead.1, lead.2, soft.0, soft.1, soft.2);
+        let mut out = format!("\x1b[{};{}H\x1b[38;2;255;255;255m{here}\x1b[0m", self.pace.rows + 2, self.left + 4);
         for (i, (k, what)) in all.iter().enumerate().take(self.size.rows.saturating_sub(5)) {
             out += &line(4 + i, k, what);
         }

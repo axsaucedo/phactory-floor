@@ -3,6 +3,7 @@
 // made from what its row shows and kept under that, so a row that only moves is placed again and not drawn again.
 mod acts;
 mod asks;
+mod pace;
 mod row;
 mod work;
 
@@ -614,6 +615,8 @@ struct App {
     /// The map or the metrics, if the keys were asked for there.
     asked_from: String,
     beside: bool,
+    /// The strip at the very top.
+    pace: pace::Pace,
     state_file: Option<PathBuf>,
     /// What stood in .shown.txt last.
     shown: String,
@@ -629,8 +632,8 @@ extern "C" fn on_signal(s: libc::c_int) {
 }
 
 /// The screen of its own, the mouse in pixels, pastes and kitty keys, and all of it back.
-const BEGIN: &str = "\x1b[?1049h\x1b[?25l\x1b[?1002h\x1b[?1006h\x1b[?1016h\x1b[?2004h\x1b[>1u";
-const END: &str = "\x1b[<u\x1b[?2004l\x1b[?1016l\x1b[?1006l\x1b[?1002l\x1b[?25h\x1b[?1049l";
+const BEGIN: &str = "\x1b[?1049h\x1b[?25l\x1b[?1002h\x1b[?1003h\x1b[?1006h\x1b[?1016h\x1b[?2004h\x1b[>1u";
+const END: &str = "\x1b[<u\x1b[?2004l\x1b[?1016l\x1b[?1006l\x1b[?1003l\x1b[?1002l\x1b[?25h\x1b[?1049l";
 
 fn in_order(all: &J) -> Vec<Entry> {
     let mut entries: Vec<Entry> = all.arr().iter().map(Entry::read).collect();
@@ -676,16 +679,15 @@ pub fn run(mut tty: Tty, store: PathBuf, dir: PathBuf, size: Size) -> Result<(),
     let theme = Theme { lead: page::lead() };
     let cards = !std::fs::read_to_string(dir.join(".view")).is_ok_and(|v| v.trim() == "lines");
     let kept = std::fs::read_to_string(dir.join(".wide")).unwrap_or_default();
-    let left = size.cols.saturating_sub(WIDEST) / 2;
-    // The last row is the row of keys.
-    let size = Size { cols: size.cols.min(WIDEST), rows: size.rows.saturating_sub(1).max(2), ..size };
+    let pace = pace::Pace::new(&dir);
     tty.write("\x1b[2J");
     let mut a = App {
-        tty, size, left, theme, dir, entries, pics: HashMap::new(), picked: Default::default(), next: 1, stamp: 0, tmp, old: Vec::new(), out: String::new(), after: String::new(), last: Vec::new(), made: false, uid: Cell::new(1),
+        pace, tty, size, left: 0, theme, dir, entries, pics: HashMap::new(), picked: Default::default(), next: 1, stamp: 0, tmp, old: Vec::new(), out: String::new(), after: String::new(), last: Vec::new(), made: false, uid: Cell::new(1),
         at_work: false, other: String::new(), over: None, over_hits: Vec::new(), sel: 0, cards, wide: std::array::from_fn(|g| kept.contains(&g.to_string())), otop: 0.0, otop_to: 0, osel: 0.0, foot: None, typed: Typed::default(), line: (String::new(), None), head: None, yes: HashMap::new(), bare: None, open: None, at: At::Page, spare: (None, None), entry: false, trans: None, places: HashMap::new(), says: String::new(), moved: Instant::now(),
         jobs: Some(jobs), pending, errs, lists, away: HashMap::new(), replies: (rep_tx, rep_rx), later: HashMap::new(), states: asks::Answers::default(), tries: HashMap::new(), written: 0, files: 0, news: None, read_at: 0, asks: Vec::new(), asks_due: false, answered: Vec::new(), words: Vec::new(), asked: String::new(), wholes: Default::default(), enters, refused: None,
         graph: std::env::var("PH_GRAPH").ok().filter(|g| !g.trim().is_empty()), metrics: None, can: can(), row_was: String::new(), helping: false, asked_from: String::new(), beside: std::env::var_os("PH_NOTES").is_some(), state_file: std::env::var_os("BOARD_STATE").map(PathBuf::from), shown: String::new(),
     };
+    a.fit_in(size);
     a.osel = a.osel_to();
     let end = a.run();
     // What he wrote last is on its way to the file: wait for it.
@@ -1931,6 +1933,7 @@ impl App {
         let n = self.entries.len().max(1);
         match k {
             "\x7f" | "q" if self.at_work => self.show_work(false),
+            "p" => self.pace_key(),
             "v" if self.at_work => {}
             // Beside the phantom nobody closes it: q goes over to the talk.
             "q" | "\x03" if self.beside => {
@@ -2029,6 +2032,13 @@ impl App {
 
     fn mouse(&mut self, b: u32, x: f64, y: f64, press: bool) {
         let (u, _, ch) = self.dims();
+        let high = self.pace.rows as f64 * ch;
+        self.pace_at((y < high).then(|| x - (self.left * self.size.cell.0) as f64));
+        // Only the strip hears a pointer that moves with no button down.
+        if y < high || b & 0x23 == 0x23 {
+            return;
+        }
+        let y = y - high;
         // The row of keys, on every screen.
         if (y / ch) as usize >= self.size.rows {
             let col = (x / self.size.cell.0 as f64) as usize;
@@ -2161,16 +2171,22 @@ impl App {
         let keys = self.row(self.here()).text;
         if self.helping {
             if keys != self.row_was {
-                let s = format!("\x1b[?2026h\x1b[0m\x1b[2J{}\x1b[{};1H\x1b[?7l{keys}\x1b[?7h\x1b[?2026l", self.help_page(), self.size.rows + 1);
+                let s = format!("\x1b[?2026h\x1b[0m\x1b[2J{}\x1b[{};1H\x1b[?7l{keys}\x1b[?7h\x1b[?2026l", self.help_page(), self.pace.rows + self.size.rows + 1);
+                self.pace_anew();
                 (self.row_was, self.out) = (keys, String::new());
                 self.tty.write(&s);
                 self.last.clear();
             }
+            let strip = self.pace_rows();
+            if !strip.is_empty() {
+                let s = format!("{}\x1b[?2026h{strip}\x1b[39m\x1b[?2026l", std::mem::take(&mut self.out));
+                self.tty.write(&s);
+            }
             return;
         }
         let rows = self.frame();
-        let mut f = String::new();
-        let cols = self.size.cols;
+        let mut f = self.pace_rows();
+        let (cols, down) = (self.size.cols, self.pace.rows);
         // The foot of the reader is text, and has the cursor while one searches.
         let foot = self.open.as_ref().filter(|_| self.entry).map_or((String::new(), None), |o| (o.r.foot().0.to_string(), o.r.foot().1));
         // ph's shader looks for what is selected only in rows whose cells are bold, which no cell of a picture shows.
@@ -2180,15 +2196,15 @@ impl App {
             if self.last.get(y) == Some(r) && !(text && foot != self.line) {
                 continue;
             }
-            f += &format!("\x1b[{};{}H", y + 1, self.left + 1);
+            f += &format!("\x1b[{};{}H", down + y + 1, self.left + 1);
             f += &if text { format!("\x1b[0m{} \x1b[0m\x1b[K", foot.0) } else { put(r.0, r.2, cols - r.2) + &put(r.1, 0, r.2) };
         }
         if keys != self.row_was {
-            f += &format!("\x1b[{};1H\x1b[?7l{keys}\x1b[0m\x1b[K\x1b[?7h", self.size.rows + 1);
+            f += &format!("\x1b[{};1H\x1b[?7l{keys}\x1b[0m\x1b[K\x1b[?7h", down + self.size.rows + 1);
             self.row_was = keys;
         }
         if let Some(x) = foot.1.filter(|_| !f.is_empty()) {
-            f += &format!("\x1b[{};{}H\x1b[?25h", rows.len(), self.left + x + 1);
+            f += &format!("\x1b[{};{}H\x1b[?25h", down + rows.len(), self.left + x + 1);
         }
         self.line = foot;
         if !f.is_empty() || !self.after.is_empty() {
@@ -2201,7 +2217,7 @@ impl App {
             let mut by_age: Vec<(u64, u64, u32)> = self.pics.iter().map(|(k, v)| (v.1, *k, v.0)).collect();
             by_age.sort();
             let held = self.trans.as_ref().map_or(Vec::new(), |t| t.old.clone());
-            let shown: Vec<u32> = self.last.iter().flat_map(|r| [r.0, r.1]).chain(held).collect();
+            let shown: Vec<u32> = self.last.iter().flat_map(|r| [r.0, r.1]).chain(held).chain(self.pace_ids()).collect();
             for (_, key, id) in by_age.into_iter().take(160).filter(|p| !shown.contains(&p.2)) {
                 if let Some((id, _)) = self.pics.remove(&key) {
                     self.picked.remove(&id);
@@ -2225,7 +2241,7 @@ impl App {
                 }
                 None => format!("screen={} id={} entries={}\n", if self.at_work { "work" } else { "overview" }, self.entries.get(self.sel).map_or("", |e| &e.id), self.entries.len()),
             };
-            let _ = std::fs::write(f, s);
+            let _ = std::fs::write(f, format!("{} {}\n", s.trim_end(), self.pace_state()));
         }
     }
 
@@ -2345,8 +2361,7 @@ impl App {
     }
 
     fn resize(&mut self, size: Size) {
-        self.left = size.cols.saturating_sub(WIDEST) / 2;
-        self.size = Size { cols: size.cols.min(WIDEST), rows: size.rows.saturating_sub(1).max(2), ..size };
+        self.fit_in(size);
         self.row_was.clear();
         // Before the new picture, not after it: that left the board black until the next key.
         self.out += "\x1b[2J";
@@ -2377,6 +2392,7 @@ impl App {
             // The page or its comments may be written by somebody else.
             let wait = if self.entry { wait.min(500) } else { wait };
             let wait = if self.typed.held.is_some() || self.can.is_some() || !self.away.is_empty() { wait.min(20) } else { wait };
+            let wait = if self.pace_waits() { wait.min(100) } else { wait };
             if !self.tty.wait(wait) {
                 break;
             }
@@ -2404,13 +2420,18 @@ impl App {
                         self.metrics = std::env::var("BOARD_METRICS").ok().map(|m| format!("'{}' floor", m.replace('\'', "'\\''")));
                         self.draw();
                     }
-                    Ok(Some(_)) => {}
+                    Ok(Some(_)) => (self.pace.gone, _) = (true, RESIZED.store(true, Relaxed)),
                     // One that does not know the question has begun its screen, where nobody sees it.
                     _ => {
                         let _ = child.kill();
                         let _ = child.wait();
+                        self.pace.gone = true;
+                        RESIZED.store(true, Relaxed);
                     }
                 }
+            }
+            if self.pace_due() {
+                self.draw();
             }
             if seen.elapsed() >= Duration::from_secs(1) || self.news.is_some() {
                 seen = Instant::now();
@@ -2419,7 +2440,10 @@ impl App {
                     self.draw();
                 }
             }
-            let events = self.tty.events();
+            let mut events = self.tty.events();
+            let strip = (self.pace.rows * self.size.cell.1) as f64;
+            // Away from the strip a pointer that only moves is nothing to do.
+            events.retain(|e| !matches!(e, In::Mouse(b, _, y, _) if b & 0x23 == 0x23 && *y >= strip && !self.pace_on()));
             if events.is_empty() && self.held(false) {
                 (self.moved, at, more) = (Instant::now(), Instant::now(), true);
                 self.step(14.0);
