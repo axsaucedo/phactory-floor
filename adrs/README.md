@@ -36,6 +36,9 @@ The Phactory Floor stands in ph beside the phantom. It shows what needs the host
 
 - Each key does one thing: Tab the card and the parts, Down and Up the links, Backspace one step back, Escape the end of typing or marking, `o` sends and goes to the list, `O` sends and opens the next. `y` and `n` answer in every mode of the reader. `checks/keys.py`.
 - **A word is never a command.** Enter ends a comment, and a click on the way back leaves the card, so somebody may go on writing there. With a comment that is not sent, letters less than 0.3 s apart count as a word: they send nothing, answer nothing and delete nothing. So `o` alone sends 0.3 s after the key. `checks/typed.py`.
+- **One row of keys at the foot of every screen,** in the same place and order: the Floor, the Work, the map, the metrics, all keys, the way back. The one that is open is lit, and each key and each click leads there from every other screen. A key never means two things, so no screen uses them for something else. While something is typed they are letters. `src/board/row.rs`, `checks/row.py`.
+  - A program that has our pane for a while gets the row ready made: `FLOOR_ROW` is the text for its last row, and `FLOOR_KEYS` a JSON list of `[key, from column, to column, whether it is the open one]`. It ends with 10 and the place of the key in that list, and with 0 for the way back. The 2D engine does that for all that run in it.
+  - A new screen is one line in `SCREENS` and one in `go_to`.
 - **What has an answer says so, and leaves what waits.** A comment alone is an answer too. The card, the row of a session or the question of an agent goes to in progress at once, with "you answered 14:05, the phantom is on it". It comes back with another question, with new words of the phantom, or by `board back`. A dot alone is no answer and is not sent. `checks/answered.py`.
 - **Every action answers at once, and says so when it fails.** `checks/at_once.py` measures it.
   - A key or a click changes the screen within 100 ms. Nothing that waits for another program runs on the thread of the screen: answers go out beside it, and `Reply` brings back what became of them.
@@ -43,7 +46,7 @@ The Phactory Floor stands in ph beside the phantom. It shows what needs the host
   - One that does not go out says so in a sentence, on its card and at the foot. The card stands again where it stood, with the words and the yes or no, and `o` tries again. What cannot be written down as sent is not sent, so nothing goes out twice.
   - What was read before somebody went on writing is never laid over their words.
 - **An act that ph holds is shown whole,** to the last letter: who can see a repository, creating or deleting one, a release, a push by force. Any other long command is in short first, and `f` shows all of it. `checks/asks.py`.
-- `v` shows lines in place of cards, `m` the graph in place of the board, `s` the metrics there, whose keys their own foot names, `C` comments on the whole card, `w` shows the work. Beside the phantom `q` goes over to the talk.
+- `v` shows lines in place of cards, `C` comments on the whole card. Beside the phantom `q` goes over to the talk.
 
 **The list**
 

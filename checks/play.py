@@ -75,18 +75,18 @@ for s in ((40, 12), (200, 60), (30, 8), (100, 40)): size(h, *s)
 ok('very small and very large windows one after the other', on(h) == ('entry', 'logo'), h.state()); h.kill()
 
 h = new(73, 47); h.pictures = True; h.read(); full = lambda: sum(bool(h.rows.get(y)) for y in range(1, h.size[1] + 1)); h.does('j'); size(h, 147, 47)
-ok('after a change of size every row is there at once', full() == 47, full()); h.does('\r', 900); size(h, 73, 47); ok('in an entry too, whose last row is text', full() == 46, full())
+ok('after a change of size every row is there at once', full() == 46, full()); h.does('\r', 900); size(h, 73, 47); ok('in an entry too, whose last row is text', full() == 46, full())
 for i in range(4):   # a busy Mac draws too few pictures of the way: then once more, and whatever is seen has to go to the left
     if i: h.kill(); h = new(73, 47); h.pictures = True; h.read(); h.does('j'); h.does('\r', 900)
     h.does('C'); h.does('fine'); h.does('\r', 600); time.sleep(1.5); h.settle(); h.send('O'); seen, end = [], time.time() + 6
     while time.time() < end and not (seen and seen[-1] == {(1, 0, 73)} and any(len(s) == 2 for s in seen)):
-        if h.take(300, until=hand.END): seen.append({(p[1], p[2], p[3]) for y, r in h.rows.items() if y < 47 for p in r})
+        if h.take(300, until=hand.END): seen.append({(p[1], p[2], p[3]) for y, r in h.rows.items() if y < 46 for p in r})
     two = [s for s in seen if len(s) == 2]; edge = [next(p[2] for p in s if p[0] == 1) for s in two]
     if len(two) >= 4 or edge != sorted(edge, reverse=True): break
 ok('after O the entry goes out to the left while the next one comes in', len(two) >= 4 and edge == sorted(edge, reverse=True), edge); ok('and it stands there in the end', seen and seen[-1] == {(1, 0, 73)} and S(h, 'id') == 'logo', (seen[-1:], h.state())); h.kill()
 
 g = d.parent / 'graph'; g.write_text(f'#!/bin/sh\necho seen >> {d.parent}/graph.txt\nread x\n'); g.chmod(0o755); (d.parent / 'graph.txt').unlink(missing_ok=True)
-h = new(73, 47, PH_GRAPH=str(g)); h.pictures = True; h.does('m', 600); ok('m runs the graph in its place', (d.parent / 'graph.txt').exists()); h.does('\r', 900); ok('and when that ends the board is there again, every row', full() == 47 and S(h, 'screen') == 'overview', (full(), h.state())); h.kill()
+h = new(73, 47, PH_GRAPH=str(g)); h.pictures = True; h.does('m', 600); ok('m runs the graph in its place', (d.parent / 'graph.txt').exists()); h.does('\r', 900); ok('and when that ends the board is there again, every row', full() == 46 and S(h, 'screen') == 'overview', (full(), h.state())); h.kill()
 now = d.parent / "now it's"; seen = lambda: (d.parent / 'graph.txt').exists()   # the metrics: s is there once they said that they can run
 def metrics(can, floor):
     (d.parent / 'graph.txt').unlink(missing_ok=True); now.write_text(f'#!/bin/sh\n[ "$1" = can ] && {{ {can}; }}\n[ "$1" = floor ] && {{ echo seen >> {d.parent}/graph.txt; {floor}; }}\n'); now.chmod(0o755); h = new(65, 40, BOARD_METRICS=str(now)); h.settle(); return h

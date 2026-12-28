@@ -26,8 +26,9 @@ You need [Rust](https://rustup.rs), `git`, Python 3 and a Mac with [Ghostty](htt
 | `y` `n` | pick the yes or the no |
 | Enter on a line, `C` | a comment on that line, or on the whole card |
 | `o` `O` | send and go back to the list, or send and open the next card |
-| `w` `v` `m` | the accepted work, lines in place of cards, a graph of the sessions |
-| `s` | how fast the sessions are now, if [phactory-metrics](https://github.com/axsaucedo/phactory-metrics) is in a folder beside this one |
+| `f` `w` `m` `s` | the row at the foot, on every screen: the Floor, the accepted work, a map of the sessions, and how fast they are now, if [phactory-metrics](https://github.com/axsaucedo/phactory-metrics) is in a folder beside this one |
+| `?` | all keys of the screen that is open |
+| `v` | lines in place of cards |
 
 ## With ph
 

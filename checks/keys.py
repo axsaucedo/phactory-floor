@@ -6,19 +6,19 @@ import hand
 def px(b, col, row, end='M'): return f'\x1b[<{b};{col * 16};{row * 33}{end}'
 DRAG = [px(0, 10, 16), px(32, 40, 18), px(0, 40, 18, 'm')]
 # What was pressed before, and whether the y and the n are the card's then. Where not, the card says which key leads there.
-STATES = {'at once': ([], 1), 'after w, l and other keys that go sideways': (['w', 'l', '$'], 1), 'after a search': (['/', 'lantern', '\r'], 1), 'after a comment': (['\r', 'abc', '\r'], 1),
+STATES = {'at once': ([], 1), 'after l, e and other keys that go sideways': (['e', 'l', '$'], 1), 'after a search': (['/', 'lantern', '\r'], 1), 'after a comment': (['\r', 'abc', '\r'], 1),
     'after a comment on a selection': (['v', 'j', '\r', 'abc', '\r'], 1), 'after a comment on a drag': (DRAG + ['\r', 'abc', '\r'], 1), 'after a click': ([px(0, 10, 16), px(0, 10, 16, 'm')], 1),
     'on a page behind a link': (['\x1b[B', '\r'], 1), 'after Tab': (['\t', '\t'], 1), 'with something selected': (['v', 'j'], 'Escape'), 'with something dragged over': (DRAG, 'Escape'),
-    'after half a command': (['g'], 1), 'after half a command in normal mode': (['w', 'f'], 1), 'while a comment is typed': (['\r', 'ab'], 'Enter'), 'while a search is typed': (['/', 'cr'], 'Escape')}
+    'after half a command': (['g'], 1), 'after half a command in normal mode': (['e', 'f'], 1), 'while a comment is typed': (['\r', 'ab'], 'Enter'), 'while a search is typed': (['/', 'cr'], 'Escape')}
 LINKS = {'Tab goes only to what the card and the head have': 'tab', 'Down and Up go from link to link, and Tab only chooses one': 'down', 'the last row says so': 'foot', 'and in half a window it has O, Tab and Backspace': 'narrow', 'after a key that goes sideways Tab does the same, and in the paragraph with links it chooses those': 'normal', 'on a page behind a link Tab stays off its links': 'away'}
 
 # Keys, and then the screen, whether one is on the entry's own page, and how many of its comments and marks are left.
-BACK = {'Backspace goes back to the list': (['\x7f'], 'overview'), 'and from normal mode': (['w', '\x7f'], 'overview'), 'and with something selected': (['v', 'j', '\x7f'], 'overview'),
-    'from a page behind a link it goes to the entry first': (['\x1b[B', '\r', '\x7f'], 'entry 1'), 'also from normal mode there': (['\x1b[B', '\r', 'w', '\x7f'], 'entry 1'), 'and then to the list': (['\x1b[B', '\r', '\x7f', '\x7f'], 'overview'),
+BACK = {'Backspace goes back to the list': (['\x7f'], 'overview'), 'and from normal mode': (['e', '\x7f'], 'overview'), 'and with something selected': (['v', 'j', '\x7f'], 'overview'),
+    'from a page behind a link it goes to the entry first': (['\x1b[B', '\r', '\x7f'], 'entry 1'), 'also from normal mode there': (['\x1b[B', '\r', 'e', '\x7f'], 'entry 1'), 'and then to the list': (['\x1b[B', '\r', '\x7f', '\x7f'], 'overview'),
     'while one types it takes a letter': (['\r', 'abc', '\x7f'], 'entry 1'), 'and in a search too': (['/', 'cra', '\x7f', '\x1b'], 'entry 1'),
     'Escape does nothing when nothing is typed or marked': (['\x1b', '\x1b'], 'entry 1'), 'on a page behind a link too': (['\x1b[B', '\r', '\x1b', '\x1b'], 'entry 0'), 'Escape ends a selection and stays': (['v', 'j', '\x1b', '\x1b', '\x1b'], 'entry 1'),
-    'Escape ends a search and stays': (['/', 'la', '\x1b', '\x1b'], 'entry 1'), 'and after a search too': (['/', 'lantern', '\r', '\x1b', '\x1b'], 'entry 1'), 'Escape ends an empty comment and stays': (['\r', '\x1b', '\x1b'], 'entry 1'), 'q does not go back': (['q', 'w', 'q'], 'entry 1')}
-SEND = {'o sends and returns to the list': (['y', 'o'], 'overview'), 'O sends and opens the next one': (['y', 'O'], 'entry'), 'o from normal mode too': (['y', 'w', 'o'], 'overview'), 'in the list o stays there': (['\x7f', 'y', 'o'], 'overview'), 'and O opens the next one': (['\x7f', 'y', 'O'], 'entry'), 'Tab to send and Enter does as o': (['y', '\x1b[Z', '\r'], 'overview')}
+    'Escape ends a search and stays': (['/', 'la', '\x1b', '\x1b'], 'entry 1'), 'and after a search too': (['/', 'lantern', '\r', '\x1b', '\x1b'], 'entry 1'), 'Escape ends an empty comment and stays': (['\r', '\x1b', '\x1b'], 'entry 1'), 'q does not go back': (['q', 'e', 'q'], 'entry 1')}
+SEND = {'o sends and returns to the list': (['y', 'o'], 'overview'), 'O sends and opens the next one': (['y', 'O'], 'entry'), 'o from normal mode too': (['y', 'e', 'o'], 'overview'), 'in the list o stays there': (['\x7f', 'y', 'o'], 'overview'), 'and O opens the next one': (['\x7f', 'y', 'O'], 'entry'), 'Tab to send and Enter does as o': (['y', '\x1b[Z', '\r'], 'overview')}
 
 def board(name, cols=100):
     d = hand.TMP / 'keys' / str(zlib.crc32(name.encode())) / 'board'
@@ -57,8 +57,9 @@ def link(name):
     d, h = board(name, 160 if LINKS[name] == 'foot' else 73 if LINKS[name] == 'narrow' else 100); at = lambda: h.state().get('at'); foot = lambda: h.state().get('foot', '')
     kind = LINKS[name]; got = []
     if kind in ('tab', 'normal'):
-        for _ in range(5): h.does(('w' if kind == 'normal' else '') + '\t', 250); got.append(at())
-        good = got == (['yes', 'no', 'whole', 'page', 'yes'] if kind == 'tab' else ['yes', 'yes', 'page', 'page', 'page']) and h.state().get('home') == '1'
+        for _ in range(5): h.does(('e' if kind == 'normal' else '') + '\t', 250); got.append(at())
+        good = got == (['yes', 'no', 'whole', 'page', 'yes'] if kind == 'tab' else ['yes', 'yes', 'yes', 'page', 'page'])   # e goes over three words of the title first
+        good = good and h.state().get('home') == '1'
     elif kind == 'down':
         h.does('\x1b[B\x1b[B\x1b[A', 250); h.does('\r', 500); got.append(h.state().get('home')); h.does('\x7f', 400)
         [h.does('\t', 250) for _ in range(6) if at() != 'no']; h.does('\r', 400); got += [h.state().get('home'), said(d, 'no')]; good = got == ['0', '1', True]
