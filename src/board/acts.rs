@@ -169,9 +169,9 @@ pub fn acts(all: &[Cmd]) -> Vec<Act> {
     acts
 }
 
-/// Commands that only read and list, as far as their names say.
-const READS: &str = " echo printf cd ls cat grep egrep rg head tail wc sort uniq cut tr awk test [ true false pwd date which stat diff cmp less jq sleep file du df basename dirname realpath readlink seq ";
-const READS_GIT: &str = " status log diff show fetch ls-files ls-remote ls-tree merge-base rev-parse rev-list describe blame cat-file grep shortlog ";
+/// Commands that can neither write nor start another program, whatever their words are. Many that mostly read are not among them:
+/// awk, sed, find, sort, less and git can do both.
+const READS: &str = " echo printf cd ls cat grep head tail wc true false test [ pwd sleep ";
 
 /// A word as it can stand in a page: a long path keeps its last two names, and a long text its beginning.
 fn brief(w: &str) -> String {
@@ -198,30 +198,14 @@ impl Cmd {
         }
         to
     }
-    /// Whether its words can run another program, which its name does not say.
+    /// Whether another command stands inside its words.
     fn runs(&self) -> bool {
-        let w = self.bare();
-        let has = |all: &[&str]| self.words.iter().any(|w| all.iter().any(|a| w.contains(a)));
-        has(&["$(", "`", "<(", ">("])
-            || match w.first().map_or("", |w| w) {
-                "awk" => has(&["system", "|", ">"]),
-                "git" => w.contains(&"-c") || w.contains(&"--ext-diff"),
-                _ => false,
-            }
+        self.words.iter().any(|w| ["$(", "`", "<(", ">("].iter().any(|a| w.contains(a)))
     }
     fn only_reads(&self) -> bool {
-        let w = self.bare();
-        let has = |all: &str, w: &str| all.contains(&format!(" {w} "));
-        self.writes().is_empty()
-            && self.act().is_empty()
-            && !self.runs()
-            && match w.first().map_or("", |w| w) {
-                "git" => git(&w).first().is_some_and(|g| has(READS_GIT, g)) && !w.iter().any(|w| w.starts_with("--output")),
-                "sort" => !w.iter().any(|w| w.starts_with("-o") || w.starts_with("--output")),
-                "sed" => !w.iter().any(|w| w.starts_with("-i")),
-                "find" => !w.iter().any(|w| ["-delete", "-exec", "-execdir", "-ok"].contains(w)),
-                first => has(READS, first),
-            }
+        // By its first word, since a name that is set before a command can change which program that is.
+        let first = self.words.first().map_or("", |w| w.trim_start_matches(['(', '{']));
+        self.writes().is_empty() && self.act().is_empty() && !self.runs() && READS.contains(&format!(" {first} "))
     }
 }
 
@@ -236,7 +220,7 @@ pub fn steps(all: &[Cmd]) -> Vec<String> {
         out.extend(c.writes().iter().map(|f| format!("Writes {}.", code(&brief(f)))));
         if c.only_reads() {
             once(&mut reads, c.name());
-        } else if acts.is_empty() && (c.runs() || !READS.contains(&format!(" {} ", c.name()))) {
+        } else if acts.is_empty() && (c.runs() || c.writes().is_empty() || !READS.contains(&format!(" {} ", c.name()))) {
             once(&mut runs, code(&c.name()));
         }
     }
@@ -261,7 +245,7 @@ pub fn short(all: &[Cmd]) -> String {
             2 => "overwrites",
             _ => "public",
         });
-        if c.only_reads() && c.name() != "cd" && c.name() != "git fetch" {
+        if c.only_reads() && c.name() != "cd" {
             left += 1;
             continue;
         }

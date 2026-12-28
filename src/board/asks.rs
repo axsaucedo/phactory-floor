@@ -247,8 +247,8 @@ fn card(asks: &[&Ask], words: Option<&Words>, whole: bool) -> Entry {
     let keys = if e.in_tab { String::new() } else if first.on_screen() && !first.gone { format!(" A yes presses `{}` there, a no `{}`.", first.keys.0, first.keys.1) } else { String::new() };
     // What cannot be taken back is shown to the last letter, and never in short.
     let act = first.command.as_deref().is_some_and(|c| acts(&all).first().is_some_and(|a| a.weight < 4) || held(c));
-    // The rows of a screen cannot be told from lines, so what comes from there is not taken apart.
-    let act = act || first.command.is_some() && first.on_screen();
+    // The rows of a screen cannot be told from lines, and where a text after << ends only the shell knows. Neither is taken apart.
+    let act = act || first.command.as_deref().is_some_and(|c| first.on_screen() || c.contains("<<"));
     let whole = whole || act;
     match (whole, first.command.is_some()) {
         (true, true) if act => page += &format!("**Command**, all of it.{keys}\n\n"),
