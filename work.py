@@ -97,7 +97,9 @@ def words_at(s):
     return '\n'.join([x['text'] for k in ('comments', 'whole', 'before') for x in a.get(k) or [] if x.get('sent')] + ['Yes: ' + c.get('yes', '') + ' ' + c.get('enter', '') + ' ' + ' '.join(c.get('asks') or []) for x in said if x and x.get('sent') and x.get('is') != 'no'])
 def says(words, s):
     """Why these are not their words there. Parts of them with ... between are all looked for."""
-    there = flat(words_at(s)); gone = [p for p in re.split(r'\.\.\.|\u2026', flat(words)) if p.strip() and p.strip() not in there]; return f'the words "{gone[0].strip()[:60]}" do not stand in {s}' if gone else None
+    parts = [p.strip() for p in re.split(r'\.\.\.|\u2026', flat(words)) if p.strip()]
+    if not parts: return 'there are no words in it'
+    there = flat(words_at(s)); gone = [p for p in parts if p not in there]; return f'the words "{gone[0][:60]}" do not stand in {s}' if gone else None
 def said_at(s):
     """When they said it, by the source and not by when somebody wrote it down here."""
     if m := re.fullmatch(r'ledger (.{16}):\d\d', s): return m[1]
