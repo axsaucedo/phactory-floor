@@ -198,13 +198,26 @@ impl Cmd {
         }
         to
     }
+    /// Whether its words can run another program, which its name does not say.
+    fn runs(&self) -> bool {
+        let w = self.bare();
+        let has = |all: &[&str]| self.words.iter().any(|w| all.iter().any(|a| w.contains(a)));
+        has(&["$(", "`", "<(", ">("])
+            || match w.first().map_or("", |w| w) {
+                "awk" => has(&["system", "|", ">"]),
+                "git" => w.contains(&"-c") || w.contains(&"--ext-diff"),
+                _ => false,
+            }
+    }
     fn only_reads(&self) -> bool {
         let w = self.bare();
         let has = |all: &str, w: &str| all.contains(&format!(" {w} "));
         self.writes().is_empty()
             && self.act().is_empty()
+            && !self.runs()
             && match w.first().map_or("", |w| w) {
-                "git" => git(&w).first().is_some_and(|g| has(READS_GIT, g)),
+                "git" => git(&w).first().is_some_and(|g| has(READS_GIT, g)) && !w.iter().any(|w| w.starts_with("--output")),
+                "sort" => !w.iter().any(|w| w.starts_with("-o") || w.starts_with("--output")),
                 "sed" => !w.iter().any(|w| w.starts_with("-i")),
                 "find" => !w.iter().any(|w| ["-delete", "-exec", "-execdir", "-ok"].contains(w)),
                 first => has(READS, first),
@@ -223,7 +236,7 @@ pub fn steps(all: &[Cmd]) -> Vec<String> {
         out.extend(c.writes().iter().map(|f| format!("Writes {}.", code(&brief(f)))));
         if c.only_reads() {
             once(&mut reads, c.name());
-        } else if acts.is_empty() && !READS.contains(&format!(" {} ", c.name())) {
+        } else if acts.is_empty() && (c.runs() || !READS.contains(&format!(" {} ", c.name()))) {
             once(&mut runs, code(&c.name()));
         }
     }
@@ -238,7 +251,8 @@ pub fn steps(all: &[Cmd]) -> Vec<String> {
     out
 }
 
-/// The commands in short, a row for each that does more than read, with a word behind what matters.
+/// The commands in short, a row for each that can do more than read, with a word behind what matters. One that can run another
+/// program stands there to its end.
 pub fn short(all: &[Cmd]) -> String {
     let (mut rows, mut left): (Vec<(String, &str)>, usize) = (Vec::new(), 0);
     for c in all {
@@ -247,12 +261,12 @@ pub fn short(all: &[Cmd]) -> String {
             2 => "overwrites",
             _ => "public",
         });
-        if c.only_reads() && c.name() != "cd" && c.name() != "git fetch" || rows.len() > 13 && mark.is_empty() {
+        if c.only_reads() && c.name() != "cd" && c.name() != "git fetch" {
             left += 1;
             continue;
         }
-        let mut row = c.words.iter().map(|w| brief(w)).collect::<Vec<_>>().join(" ");
-        if mark.is_empty() && row.chars().count() > 110 {
+        let mut row = c.words.iter().map(|w| if c.runs() { w.clone() } else { brief(w) }).collect::<Vec<_>>().join(" ");
+        if mark.is_empty() && !c.runs() && row.chars().count() > 110 {
             row = format!("{}\u{2026}", row.chars().take(100).collect::<String>().trim_end());
         }
         rows.push((row, mark));

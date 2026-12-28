@@ -53,7 +53,7 @@ The Phactory Floor stands in ph beside the phantom. It shows what needs the host
   - What was read before somebody went on writing is never laid over their words.
   - A ph that gives a program `PH_ANSWERS` knows each answer by an ID. The same answer has the same ID, so what is not confirmed is tried again and never arrives twice. The card says what ph says of it: which number it is, that the phantom works on something else first, that the phantom or the session has it. What did not get in, or has no proof of a key, comes back to the card with the words. `checks/states.py`.
   - A question that is over takes no word and no answer with it: the row stays until the words are sent, or until it is read why an answer did not get in. What Claude Code refused by itself, while its session went on, is no longer Blocking and says when that was.
-- **An act that ph holds is shown whole,** to the last letter: who can see a repository, creating or deleting one, a release, a push by force. Any other long command is in short first, and `a` shows all of it. `checks/asks.py`.
+- **An act that ph holds is shown whole,** to the last letter: who can see a repository, creating or deleting one, a release, a push by force. Any other long command is in short first, and `a` shows all of it. In short each command that can do more than read has a row, and one that can run another inside it stands there to its end. What comes from the screen of a session is shown whole, since its rows cannot be told from lines. `checks/asks.py`.
 - `v` shows lines in place of cards, `C` comments on the whole card. Beside the phantom `q` goes over to the talk.
 
 **The list**
