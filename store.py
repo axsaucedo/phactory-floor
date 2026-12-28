@@ -34,6 +34,7 @@ DIR = pathlib.Path(os.environ.get('BOARD_DIR', '.')).absolute()
 KINDS = ('review', 'decision', 'permission'); STEPS = ('Research', 'ADRs', 'Verification'); TOP = 5
 SIGNS = 'abcdefghjkmnpqrstuvwxyz23456789'   # without those that look alike: 0 and o, 1 and l and i
 
+NAMES = {}   # the ID of what was sent, for the board
 def refuse(why): sys.exit(f'floor: refused, {why}')
 def put(p, text):
     if p.exists() and p.read_text() == text: return
@@ -206,9 +207,19 @@ def save(id, new):
     yes = old['yes'] if old['yes'] and old['yes'].get('sent') else ({'at': now, 'sent': None, 'is': 'no' if new['yes'] == 'no' else 'yes'} if new.get('yes') else None)
     was = old.get('each') or []; each = [w if w and w.get('sent') else {'at': now, 'sent': None, 'is': 'no' if n == 'no' else 'yes'} if n else None for n, w in zip(new.get('each', []), was + [None] * 6)]
     dump(file(id, '.answer'), {**old, 'each': each, 'comments': keep('comments') + fresh('comments'), 'whole': keep('whole') + fresh('whole'), 'yes': yes})
-def hand_over(text):
-    """To ph, which knows whether a key of the host user was seen on our pane. If it cannot take it, into the file, so nothing is lost."""
+def hand_over(text, id=''):
+    """To ph, which knows whether a key of the host user was seen on our pane. With an ID it takes the same answer only once, so what it does not confirm is
+    tried again, and what it does not take was not sent. A ph that knows no IDs gets it as before: if it cannot take it, it goes into the file."""
     notes = os.environ.get('PH_NOTES')
+    if notes and id and os.environ.get('PH_ANSWERS'):
+        why = 'ph does not answer'
+        for wait in (3, 5, 8):
+            try: r = subprocess.run([os.environ.get('PH_BIN', 'ph'), 'floor', '--id', id], input=text, capture_output=True, text=True, timeout=wait)
+            except subprocess.TimeoutExpired: continue
+            except OSError as e: refuse(f'{why}: {e.strerror}')
+            if r.returncode == 0: return
+            why = (r.stderr or r.stdout).strip().split('\n')[-1] or why; time.sleep(.5)
+        refuse(why)
     if notes:
         try: r = subprocess.run([os.environ.get('PH_BIN', 'ph'), 'floor'], input=text, capture_output=True, text=True, timeout=10)
         except (OSError, subprocess.TimeoutExpired): r = None
@@ -236,11 +247,20 @@ def send(id, keys):
     # If this cannot be written down as sent, it is not sent: else it would go out twice.
     probe = DIR / '.can-write'; probe.write_text(''); probe.unlink()
     lines = [f'On the Phactory Floor, {e["short"] + " " if e.get("short") else ""}"{e["title"]}" ({e["project"]}, entry {id}), the owner says:'] + [l for o in out for l in o.splitlines()]
-    hand_over('\n    '.join(lines) + '\n')
+    # The same answer once more has the same ID, and another try after ph had no proof of a key has a new one.
+    text = '\n    '.join(lines) + '\n'; name = 'c' + hashlib.sha256(json.dumps([id, e.get('asked'), a.get('tries', 0), text, [c.get('at') for c in a['comments'] + a['whole'] if c['sent'] == now]]).encode()).hexdigest()[:30]
+    hand_over(text, name); NAMES[id] = name
     # What was not pressed stays as it was found: the floor shows it, and wants the key.
     dump(file(id, '.answer'), {**a, 'yes': a['yes'] or found['yes'], 'each': [x or y for x, y in zip(each, (found.get('each') or []) + [None] * 6)]})
     got = [bool(x) for x in each]   # what asks for several things stays until each has its answer
     if file(id).exists() and not left and not (any(got) and not all(got)): d = json.loads(file(id).read_text()); dump(file(id), {**d, 'state': 'progress', 'holds': False, 'top': 0}); es = all_of_them(); set_top(es, tops(es))
+
+def again(id):
+    """What was sent last on a card did not arrive as theirs: it is a draft again, and the card waits. What they picked wants its key."""
+    e = load(id); a = e['answer']; all = [a.get('yes'), *(a.get('each') or []), *a['comments'], *a['whole']]; last = max((c['sent'] for c in all if c and c.get('sent')), default=None)
+    for c in all:
+        if c and c.get('sent') and c['sent'] == last: c['sent'] = None
+    dump(file(id, '.answer'), {k: v for k, v in {**a, 'tries': a.get('tries', 0) + 1}.items()}); d = json.loads(file(id).read_text()); dump(file(id), {**d, 'state': 'open'})
 
 def goes_on(id):
     """A yes that was just sent goes into the accepted work by itself: a new piece for the session that the card names, or the next step of the one it is about."""
@@ -262,8 +282,9 @@ def main():
         if a and cmd in ('save', 'send', 'add', 'end', 'top', 'back'): a[0] = whole(a[0])
         if cmd == 'cards': print(json.dumps(listed(), ensure_ascii=False))
         elif cmd == 'save': save(a[0], json.load(sys.stdin))
-        elif cmd == 'tell': hand_over(sys.stdin.read())
-        elif cmd == 'send': before = load(a[0])['answer']; given = '' if sys.stdin.isatty() else sys.stdin.read().strip(); send(a[0], json.loads(given or '{}'))
+        elif cmd == 'tell': hand_over(sys.stdin.read(), *a[:1])
+        elif cmd == 'again' and a: again(a[0])
+        elif cmd == 'send': before = load(a[0])['answer']; given = '' if sys.stdin.isatty() else sys.stdin.read().strip(); send(a[0], json.loads(given or '{}')); print(NAMES.get(a[0], ''))
         elif cmd == 'add': add(a)
         elif cmd == 'end' and a: end(*a[:2]); print(f'{a[0]} is settled')
         elif cmd == 'top' and a: top(*a[:2])

@@ -122,6 +122,8 @@ pub struct Entry {
     work_id: String,
     /// When they last sent something on it since it was asked, or 0. And whether that is still on its way.
     wrote: f64,
+    /// How far that is, by what ph says.
+    how: String,
     away: bool,
     /// It did not go out.
     failed: bool,
@@ -152,6 +154,7 @@ impl Entry {
             work: (s("state") == "work").then(|| work::Work::read(j.get("work"))),
             work_id: s("work"),
             wrote: 0.0,
+            how: String::new(),
             away: false,
             failed: false,
         }
@@ -181,9 +184,9 @@ impl Entry {
             return Some("not sent, o tries again".into());
         }
         if self.away {
-            return Some(format!("sending, {}", clock(self.wrote)));
+            return Some(format!("{}, {}", if now() - self.wrote > 3.0 { "ph has not confirmed yet, it is tried again" } else { "sending" }, clock(self.wrote)));
         }
-        (self.state == "progress" && self.wrote > 0.0).then(|| format!("you answered {}{on}", clock(self.wrote)))
+        (self.state == "progress" && self.wrote > 0.0).then(|| if self.how.is_empty() { format!("you answered {}{on}", clock(self.wrote)) } else { format!("you answered {}, {}", clock(self.wrote), self.how) })
     }
     fn label(&self) -> String {
         match self.kind.as_str() {
@@ -337,7 +340,10 @@ enum Job {
     /// The entry, and what was pressed for it.
     Send(String, String),
     /// The entry, and words for the phantom that belong to no file.
-    Tell(String, String),
+    /// Its ID for ph comes between.
+    Tell(String, String, String),
+    /// What was sent last on a card is a draft again.
+    Again(String),
     /// All entries as they are now. The number is how much had been written when it was asked for.
     List(u64),
 }
@@ -417,11 +423,12 @@ fn worker(rx: mpsc::Receiver<Job>, store: PathBuf, dir: PathBuf, pending: Arc<At
             _ if stale => Ok(String::new()),
             Job::Save(id, answer) => store_run(&store, &dir, &["save", id], answer),
             Job::Send(id, keys) => store_run(&store, &dir, &["send", id], keys),
-            Job::Tell(_, text) => store_run(&store, &dir, &["tell"], text),
+            Job::Tell(_, name, text) => store_run(&store, &dir, &["tell", name], text).map(|_| name.clone()),
+            Job::Again(id) => store_run(&store, &dir, &["again", id], ""),
             Job::List(n) => store_run(&store, &dir, &["cards"], "").inspect(|all| drop(lists.send((*n, all.clone())))),
         };
         match (&job, done) {
-            (Job::Send(id, _) | Job::Tell(id, _), done) if !id.is_empty() => drop(replies.send(asks::Reply::Job(id.clone(), done.map(drop)))),
+            (Job::Send(id, _) | Job::Tell(id, _, _), done) if !id.is_empty() => drop(replies.send(asks::Reply::Job(id.clone(), done))),
             (_, Err(e)) => drop(errs.send(e)),
             _ => {}
         }
@@ -574,6 +581,9 @@ struct App {
     away: HashMap<String, Away>,
     replies: (mpsc::Sender<asks::Reply>, mpsc::Receiver<asks::Reply>),
     later: HashMap<String, Job>,
+    /// What ph says of the answers, and how often one was refused.
+    states: asks::Answers,
+    tries: HashMap<String, u32>,
     /// The program behind the key m, and whether ph has us beside the phantom, where nobody closes us.
     graph: Option<String>,
     /// The screen that says how the sessions do now, a program of its own. bin/board looks where it is.
@@ -653,7 +663,7 @@ pub fn run(mut tty: Tty, store: PathBuf, dir: PathBuf, size: Size) -> Result<(),
     let mut a = App {
         tty, size, left, theme, dir, entries, pics: HashMap::new(), picked: Default::default(), next: 1, stamp: 0, tmp, old: Vec::new(), out: String::new(), after: String::new(), last: Vec::new(), made: false, uid: Cell::new(1),
         at_work: false, other: String::new(), over: None, over_hits: Vec::new(), sel: 0, cards, wide: std::array::from_fn(|g| kept.contains(&g.to_string())), otop: 0.0, otop_to: 0, osel: 0.0, foot: None, typed: Typed::default(), line: (String::new(), None), head: None, yes: HashMap::new(), bare: None, open: None, at: At::Page, spare: (None, None), entry: false, trans: None, places: HashMap::new(), says: String::new(), moved: Instant::now(),
-        jobs: Some(jobs), pending, errs, lists, away: HashMap::new(), replies: (rep_tx, rep_rx), later: HashMap::new(), written: 0, files: 0, news: None, read_at: 0, asks: Vec::new(), asks_due: false, answered: Vec::new(), words: Vec::new(), asked: String::new(), wholes: Default::default(), enters, refused: None,
+        jobs: Some(jobs), pending, errs, lists, away: HashMap::new(), replies: (rep_tx, rep_rx), later: HashMap::new(), states: asks::Answers::default(), tries: HashMap::new(), written: 0, files: 0, news: None, read_at: 0, asks: Vec::new(), asks_due: false, answered: Vec::new(), words: Vec::new(), asked: String::new(), wholes: Default::default(), enters, refused: None,
         graph: std::env::var("PH_GRAPH").ok().filter(|g| !g.trim().is_empty()), metrics: None, can: can(), row_was: String::new(), helping: false, beside: std::env::var_os("PH_NOTES").is_some(), state_file: std::env::var_os("BOARD_STATE").map(PathBuf::from), shown: String::new(),
     };
     a.osel = a.osel_to();
@@ -986,7 +996,7 @@ impl App {
 
     /// In a narrow pane only when they answered, and not who is on it.
     fn brief(&self, mine: String) -> String {
-        if self.size.cols < 60 { mine.split(", the phantom").next().unwrap_or("").into() } else { mine }
+        if self.size.cols < 60 { mine.split(", ").next().unwrap_or("").into() } else { mine }
     }
 
     /// Where the mark of the chosen entry belongs.
@@ -1530,6 +1540,9 @@ impl App {
         one(&self.dir.with_file_name("tasks.md"));
         one(&self.dir.join(".waiting"));
         one(&self.dir.join(asks::WROTE));
+        if let Some(p) = std::env::var_os("PH_ANSWERS") {
+            one(Path::new(&p));
+        }
         one(&self.dir.join(".work"));
         h.finish()
     }
@@ -1594,13 +1607,20 @@ impl App {
             }
         }
         for e in cards.iter_mut().filter(|e| e.ask && !e.away) {
-            if let Some(at) = wrote.get(&asks::mark(e)) {
+            if let Some((at, _)) = wrote.get(&asks::mark(e)) {
                 (e.state, e.holds, e.top, e.wrote) = ("progress".into(), false, 0, *at);
+            }
+        }
+        self.states = asks::Answers::read();
+        for e in cards.iter_mut().filter(|e| e.state == "progress" && !e.away) {
+            if let Some((_, id)) = wrote.get(&asks::mark(e)) {
+                e.how = self.states.words(id).unwrap_or_default();
             }
         }
         cards.sort_by_key(Entry::group);
         self.entries = cards;
         self.forget();
+        self.come_back();
         let fresh = self.entries.iter().filter(|e| e.group() < 3 && !was.iter().any(|w| w.0 == e.id && w.1 < 3)).map(|e| format!("new: {}", e.title)).next();
         let place = |id: &str| self.entries.iter().position(|e| e.id == id);
         self.sel = was.get(self.sel).and_then(|w| place(&w.0)).unwrap_or(self.sel.min(self.entries.len().saturating_sub(1)));
@@ -1730,7 +1750,7 @@ impl App {
                 self.fit();
                 return;
             }
-            enters = Some((e.go.clone(), e.short.clone(), yes, e.title.clone(), words.clone()));
+            enters = Some((e.go.clone(), e.short.clone(), yes, e.title.clone(), words.clone(), self.name(was, words)));
         }
         self.refused = None;
         self.save(was);
@@ -1757,10 +1777,10 @@ impl App {
         self.entries[was].away = true;
         match enters {
             // Into the session first, beside the screen, and what it took is written down then.
-            Some((pane, short, yes, title, words)) => {
+            Some((pane, short, yes, title, words, name)) => {
                 self.later.insert(id.clone(), Job::Send(id.clone(), keys));
                 let (to, id) = (self.replies.0.clone(), id.clone());
-                std::thread::spawn(move || drop(to.send(asks::Reply::Entered(id, asks::enter(&pane, &short, yes, &title, &words)))));
+                std::thread::spawn(move || drop(to.send(asks::Reply::Entered(id, name.clone(), asks::enter(&pane, &short, yes, &title, &words, &name)))));
             }
             None => self.job(Job::Send(id.clone(), keys)),
         }
@@ -2319,7 +2339,12 @@ impl App {
                 self.says = format!("not written: {}. Your words are still here", e.lines().last().unwrap_or(""));
                 self.draw();
             }
-            if self.hear_replies() {
+            // After three seconds without a word the card says so.
+            let quiet = self.away.values().any(|a| (3.0..3.5).contains(&(now() - a.at)));
+            if quiet {
+                self.over = None;
+            }
+            if self.hear_replies() || quiet {
                 self.draw();
             }
             if let Some((mut child, since)) = self.can.take() {
