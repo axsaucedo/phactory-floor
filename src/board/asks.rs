@@ -226,8 +226,8 @@ fn card(asks: &[&Ask], words: Option<&Words>, whole: bool) -> Entry {
     let whole = whole || act;
     match (whole, first.command.is_some()) {
         (true, true) if act => page += &format!("**Command**, all of it.{keys}\n\n"),
-        (false, true) => page += &format!("**Command** (shortened, `f` shows everything)\n\n{}\n", fence(&plain(&short(&all)))),
-        (true, true) => page += &format!("**Command**, all of it (`f` shortens it).{keys}\n\n"),
+        (false, true) => page += &format!("**Command** (shortened, `a` shows all of it)\n\n{}\n", fence(&plain(&short(&all)))),
+        (true, true) => page += &format!("**Command**, all of it (`a` shortens it).{keys}\n\n"),
         _ => page += &format!("**On the screen of {}**, all its words.{keys}\n\n", if asks.len() > 1 { "each session" } else { "the session" }),
     }
     if whole || first.command.is_none() {
@@ -421,7 +421,7 @@ impl App {
         if self.wholes.contains(&e.id) { card(asks, words, true) } else { e }
     }
 
-    /// f: all of what it asks, or the short form again.
+    /// a: all of what it asks, or the short form again.
     pub(super) fn ask_whole(&mut self, e: usize) {
         let id = self.entries[e].id.clone();
         if !self.wholes.remove(&id) {

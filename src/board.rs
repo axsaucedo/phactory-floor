@@ -3,6 +3,7 @@
 // made from what its row shows and kept under that, so a row that only moves is placed again and not drawn again.
 mod acts;
 mod asks;
+mod row;
 mod work;
 
 use crate::draw::*;
@@ -579,6 +580,9 @@ struct App {
     metrics: Option<String>,
     /// It is asked at the start whether it can run, since it needs an engine too. Until it says yes its key is not there.
     can: Option<(std::process::Child, Instant)>,
+    /// The row of keys as it stands there, and whether all keys are shown in place of the screen.
+    row_was: String,
+    helping: bool,
     beside: bool,
     state_file: Option<PathBuf>,
     /// What stood in .shown.txt last.
@@ -643,13 +647,14 @@ pub fn run(mut tty: Tty, store: PathBuf, dir: PathBuf, size: Size) -> Result<(),
     let cards = !std::fs::read_to_string(dir.join(".view")).is_ok_and(|v| v.trim() == "lines");
     let kept = std::fs::read_to_string(dir.join(".wide")).unwrap_or_default();
     let left = size.cols.saturating_sub(WIDEST) / 2;
-    let size = Size { cols: size.cols.min(WIDEST), ..size };
+    // The last row is the row of keys.
+    let size = Size { cols: size.cols.min(WIDEST), rows: size.rows.saturating_sub(1).max(2), ..size };
     tty.write("\x1b[2J");
     let mut a = App {
         tty, size, left, theme, dir, entries, pics: HashMap::new(), picked: Default::default(), next: 1, stamp: 0, tmp, old: Vec::new(), out: String::new(), after: String::new(), last: Vec::new(), made: false, uid: Cell::new(1),
         at_work: false, other: String::new(), over: None, over_hits: Vec::new(), sel: 0, cards, wide: std::array::from_fn(|g| kept.contains(&g.to_string())), otop: 0.0, otop_to: 0, osel: 0.0, foot: None, typed: Typed::default(), line: (String::new(), None), head: None, yes: HashMap::new(), bare: None, open: None, at: At::Page, spare: (None, None), entry: false, trans: None, places: HashMap::new(), says: String::new(), moved: Instant::now(),
         jobs: Some(jobs), pending, errs, lists, away: HashMap::new(), replies: (rep_tx, rep_rx), later: HashMap::new(), written: 0, files: 0, news: None, read_at: 0, asks: Vec::new(), asks_due: false, answered: Vec::new(), words: Vec::new(), asked: String::new(), wholes: Default::default(), enters, refused: None,
-        graph: std::env::var("PH_GRAPH").ok().filter(|g| !g.trim().is_empty()), metrics: None, can: can(), beside: std::env::var_os("PH_NOTES").is_some(), state_file: std::env::var_os("BOARD_STATE").map(PathBuf::from), shown: String::new(),
+        graph: std::env::var("PH_GRAPH").ok().filter(|g| !g.trim().is_empty()), metrics: None, can: can(), row_was: String::new(), helping: false, beside: std::env::var_os("PH_NOTES").is_some(), state_file: std::env::var_os("BOARD_STATE").map(PathBuf::from), shown: String::new(),
     };
     a.osel = a.osel_to();
     let end = a.run();
@@ -1016,13 +1021,6 @@ impl App {
         if !self.at_work {
             items.push(("v", if self.cards { "lines" } else { "cards" }, "v", 3));
         }
-        items.push(("w", if self.at_work { "the floor" } else { "the work" }, "w", 7));
-        if self.graph.is_some() {
-            items.push(("m", "the graph", "m", 5));
-        }
-        if self.metrics.is_some() {
-            items.push(("s", "the metrics", "s", 7));
-        }
         if !self.at_work {
             items.push(("q", if self.beside { "to the phantom" } else { "close" }, "q", if self.beside { 2 } else { 7 }));
         }
@@ -1325,7 +1323,7 @@ impl App {
         }
         t.n += (!quick || !same) as usize;
         t.key |= matches!(k, "o" | "O" | "y" | "n" | "t");
-        let sends = matches!(k, "o" | "O") || k == "t" && !en.go.is_empty();
+        let sends = matches!(k, "o" | "O" | "f" | "w" | "m" | "s") || k == "t" && !en.go.is_empty();
         // Only an answer and the o behind it are as quick.
         let alone = t.n == 1 || t.n == 2 && last.is_some_and(|l| matches!(l.1.as_str(), "y" | "n"));
         // The second d or x deletes a comment, and "add" has two.
@@ -1342,7 +1340,9 @@ impl App {
         }
         if sends {
             t.held = Some((Instant::now(), k.into()));
-            self.says = "sending".into();
+            if matches!(k, "o" | "O") {
+                self.says = "sending".into();
+            }
         }
         sends
     }
@@ -1375,7 +1375,7 @@ impl App {
             "\r" if chosen => true,
             "\t" | "\x1b[Z" | "o" | "O" | "C" => o.leads().is_none(),
             "t" if !self.entries[e].go.is_empty() => o.leads().is_none(),
-            "f" if !self.entries[e].of.is_empty() => o.leads().is_none(),
+            "a" if !self.entries[e].of.is_empty() => o.leads().is_none(),
             "y" | "n" => self.entries[e].asks() && o.leads().is_none(),
             "\x7f" | "q" => !o.typing(),
             _ => false,
@@ -1393,7 +1393,7 @@ impl App {
             "\t" | "\x1b[Z" => self.tab(at, k == "\t"),
             // Enter does what Tab has chosen, and one stays there. On the last line it is the reader's.
             "t" => focus(&self.entries[e].go),
-            "f" => self.ask_whole(e),
+            "a" => self.ask_whole(e),
             "\r" if chosen => {
                 match at {
                     At::Each(i, yes) => self.decide_one(e, i, yes),
@@ -1850,23 +1850,10 @@ impl App {
         (g > 0 && g < LIST && (g == 1 && self.cards || self.entries.iter().filter(|e| e.group() == g).count() > FEW)).then(|| self.wide[g])
     }
 
-    /// Another program in our place, until it ends. Nothing of ours is there meanwhile, and all of it is again afterwards.
-    fn lend(&mut self, command: Option<String>, failed: &str) {
-        self.tty.write(END);
-        let done = self.tty.lend(&command.unwrap_or_default());
-        self.tty.write(BEGIN);
-        if !done.is_ok_and(|d| d.success()) {
-            self.says = failed.into();
-        }
-        // The window may have another size by now, and nothing of ours is on it.
-        RESIZED.store(true, Relaxed);
-    }
-
     fn over_key(&mut self, k: &str) {
         self.says.clear();
         let n = self.entries.len().max(1);
         match k {
-            "w" => self.show_work(!self.at_work),
             "\x7f" | "q" if self.at_work => self.show_work(false),
             "v" if self.at_work => {}
             // Beside the phantom nobody closes it: q goes over to the talk.
@@ -1874,8 +1861,6 @@ impl App {
                 focus("phantom");
             }
             "q" | "\x03" => STOP.store(true, Relaxed),
-            "m" if self.graph.is_some() => self.lend(self.graph.clone(), "the graph did not start"),
-            "s" if self.metrics.is_some() => self.lend(self.metrics.clone(), "the metrics did not start"),
             "v" => {
                 self.cards = !self.cards;
                 self.over = None;
@@ -1929,6 +1914,16 @@ impl App {
     }
 
     fn act(&mut self, k: &str) {
+        // Any key leads back from there, and one of the row to its screen.
+        if self.helping {
+            if k == "?" || !self.row_key(k) {
+                self.help(false);
+            }
+            return;
+        }
+        if self.row_key(k) {
+            return;
+        }
         if self.entry { self.entry_key(k) } else { self.over_key(k) }
     }
 
@@ -1948,6 +1943,19 @@ impl App {
 
     fn mouse(&mut self, b: u32, x: f64, y: f64, press: bool) {
         let (u, _, ch) = self.dims();
+        // The row of keys, on every screen.
+        if (y / ch) as usize >= self.size.rows {
+            let col = (x / self.size.cell.0 as f64) as usize;
+            let key = self.row(self.here()).keys.iter().find(|k| (k.1..k.2).contains(&col)).map(|k| k.0);
+            return match key {
+                Some("\x7f") if b == 0 && press => self.act("\x7f"),
+                Some(k) if b == 0 && press => self.go_to(k.into()),
+                _ => {}
+            };
+        }
+        if self.helping {
+            return;
+        }
         let x = x - (self.left * self.size.cell.0) as f64;
         let row = (y / ch) as i64;
         if let Some(e) = self.open.as_ref().filter(|_| self.entry).map(|o| o.e) {
@@ -2064,6 +2072,16 @@ impl App {
 
     fn draw(&mut self) {
         self.stamp += 1;
+        let keys = self.row(self.here()).text;
+        if self.helping {
+            if keys != self.row_was {
+                let s = format!("\x1b[?2026h\x1b[0m\x1b[2J{}\x1b[{};1H\x1b[?7l{keys}\x1b[?7h\x1b[?2026l", self.help_page(), self.size.rows + 1);
+                (self.row_was, self.out) = (keys, String::new());
+                self.tty.write(&s);
+                self.last.clear();
+            }
+            return;
+        }
         let rows = self.frame();
         let mut f = String::new();
         let cols = self.size.cols;
@@ -2078,6 +2096,10 @@ impl App {
             }
             f += &format!("\x1b[{};{}H", y + 1, self.left + 1);
             f += &if text { format!("\x1b[0m{} \x1b[0m\x1b[K", foot.0) } else { put(r.0, r.2, cols - r.2) + &put(r.1, 0, r.2) };
+        }
+        if keys != self.row_was {
+            f += &format!("\x1b[{};1H\x1b[?7l{keys}\x1b[0m\x1b[K\x1b[?7h", self.size.rows + 1);
+            self.row_was = keys;
         }
         if let Some(x) = foot.1.filter(|_| !f.is_empty()) {
             f += &format!("\x1b[{};{}H\x1b[?25h", rows.len(), self.left + x + 1);
@@ -2238,7 +2260,8 @@ impl App {
 
     fn resize(&mut self, size: Size) {
         self.left = size.cols.saturating_sub(WIDEST) / 2;
-        self.size = Size { cols: size.cols.min(WIDEST), ..size };
+        self.size = Size { cols: size.cols.min(WIDEST), rows: size.rows.saturating_sub(1).max(2), ..size };
+        self.row_was.clear();
         // Before the new picture, not after it: that left the board black until the next key.
         self.out += "\x1b[2J";
         for (id, _) in std::mem::take(&mut self.pics).into_values() {
