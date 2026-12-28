@@ -258,9 +258,10 @@ fn card(asks: &[&Ask], words: Option<&Words>, whole: bool) -> Entry {
     e.parts = vec![("The question".into(), e.id.clone())];
     // Whose it is stands in the title that is made here, so under it stands what that session works on.
     e.project = if words.is_some() || first.about.is_empty() { names } else { plain(&first.about).replace('\n', " ") };
-    (e.asked, e.holds, e.ask, e.go) = (asks.iter().map(|a| a.since).fold(f64::MAX, f64::min), true, true, first.pane.clone());
+    (e.asked, e.holds, e.ask, e.go) = (asks.iter().map(|a| a.since).fold(f64::MAX, f64::min), !first.gone, true, first.pane.clone());
     // Who asks, by what stands in its question.
-    e.step = if asks.iter().any(|a| a.text.contains("Codex")) { "Codex" } else { "Claude Code" }.into();
+    let from = |who: &str| asks.iter().any(|a| a.text.contains(who));
+    e.step = if from("Codex") { "Codex" } else if from("Copilot") { "Copilot" } else { "Claude Code" }.into();
     e.of = asks.iter().map(|a| a.id()).collect();
     e
 }
@@ -547,12 +548,15 @@ impl App {
             let to = self.replies.0.clone();
             let name = self.name(was, &line);
             std::thread::spawn(move || drop(to.send(Reply::Entered(id, name.clone(), enter(&pane, &pane, yes, &title, &line, &name)))));
-            return self.leave(was, now());
+            let at = now();
+            self.sent_words(was, at);
+            return self.leave(was, at);
         }
         let its: Vec<Ask> = self.asks.iter().filter(|a| self.entries[was].of.contains(&a.id())).cloned().collect();
         let to = self.replies.0.clone();
         std::thread::spawn(move || {
             let (mut done, mut bad) = (Vec::new(), Vec::new());
+            let several = its.len() > 1;
             for a in its {
                 // A question that ph holds takes the words of a no itself.
                 let held = !yes && !a.on_screen();
@@ -560,12 +564,15 @@ impl App {
                 // What has left the screen is looked up in a list first, and that takes ph some seconds.
                 match request(&json, if a.gone { 10 } else { 3 }) {
                     Ok(_) => done.push(a),
-                    Err(why) => bad.push(format!("{}: {why}", a.name)),
+                    Err(why) => bad.push(if several { format!("{}: {why}", a.name) } else { why }),
                 }
             }
             let _ = to.send(Reply::Asks { id, done, bad, yes, words, title });
         });
-        self.leave(was, now());
+        // The words went along with it.
+        let at = now();
+        self.sent_words(was, at);
+        self.leave(was, at);
     }
 
     /// An answer is on its way: its card leaves what waits for them, and the list is there. Nobody stands still for ph.
