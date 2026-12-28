@@ -5,7 +5,7 @@ A single o still sends, and so does an answer with an o right behind it."""
 import shutil, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
 import hand
-WORDS = 'show me the round one, i want to swap it for'; PAGE, BACK = (f'\x1b[<0;{x};{y}M\x1b[<0;{x};{y}m' for x, y in ((300, 700), (30, 12)))   # in pixels: low on the page, and the way back to the list
+WORDS = 'the round lantern goes to the left of'; PAGE, BACK = (f'\x1b[<0;{x};{y}M\x1b[<0;{x};{y}m' for x, y in ((300, 700), (30, 12)))   # in pixels: low on the page, and the way back to the list
 def play(name, end, then, pace, sends, pick=None):
     d = hand.TMP / f'typed-{name.replace(" ", "-")}' / 'board'; shutil.rmtree(d.parent, ignore_errors=True); subprocess.run([sys.executable, str(hand.HERE / 'demo.py'), str(d)], check=True)
     h = hand.Hand(d, 100, 40, pictures=False); h.does('\r', 900); h.does('\r'); h.does(WORDS); h.does(end, 600)
