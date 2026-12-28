@@ -45,7 +45,7 @@ The Phactory Floor stands in ph beside the phantom. It shows what needs the host
   - An answer has a state with its time: sending, then that it has arrived. Its card leaves what waits at once.
   - One that does not go out says so in a sentence, on its card and at the foot. The card stands again where it stood, with the words and the yes or no, and `o` tries again. What cannot be written down as sent is not sent, so nothing goes out twice.
   - What was read before somebody went on writing is never laid over their words.
-- **An act that ph holds is shown whole,** to the last letter: who can see a repository, creating or deleting one, a release, a push by force. Any other long command is in short first, and `f` shows all of it. `checks/asks.py`.
+- **An act that ph holds is shown whole,** to the last letter: who can see a repository, creating or deleting one, a release, a push by force. Any other long command is in short first, and `a` shows all of it. `checks/asks.py`.
 - `v` shows lines in place of cards, `C` comments on the whole card. Beside the phantom `q` goes over to the talk.
 
 **The list**
