@@ -154,6 +154,12 @@ fn words(dir: &Path) -> Vec<Words> {
     all
 }
 
+/// The acts that ph holds, found as it finds them: anywhere in the text, also where our reading of a command misses them.
+fn held(command: &str) -> bool {
+    let push = command.contains("push") && [" --force", " -f", " +", "--delete", "--mirror"].iter().any(|f| command.contains(f));
+    push || ["gh repo edit", "gh repo create", "gh repo delete", "gh release create"].iter().any(|a| command.contains(a))
+}
+
 /// A card for one question, or for several that the phantom has put together. It is a page as every card has one.
 fn card(asks: &[&Ask], words: Option<&Words>, whole: bool) -> Entry {
     let first = asks[0];
@@ -215,7 +221,11 @@ fn card(asks: &[&Ask], words: Option<&Words>, whole: bool) -> Entry {
         page += "**Claude Code itself has cut this,** so not all of it stands here. `t` goes to its tab.\n\n";
     }
     let keys = if first.on_screen() && !first.gone { format!(" A yes presses `{}` there, a no `{}`.", first.keys.0, first.keys.1) } else { String::new() };
+    // What cannot be taken back is shown to the last letter, and never in short.
+    let act = first.command.as_deref().is_some_and(|c| acts(&all).first().is_some_and(|a| a.weight < 4) || held(c));
+    let whole = whole || act;
     match (whole, first.command.is_some()) {
+        (true, true) if act => page += &format!("**Command**, all of it.{keys}\n\n"),
         (false, true) => page += &format!("**Command** (shortened, `f` shows everything)\n\n{}\n", fence(&plain(&short(&all)))),
         (true, true) => page += &format!("**Command**, all of it (`f` shortens it).{keys}\n\n"),
         _ => page += &format!("**On the screen of {}**, all its words.{keys}\n\n", if asks.len() > 1 { "each session" } else { "the session" }),
