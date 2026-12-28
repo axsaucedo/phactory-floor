@@ -1619,7 +1619,7 @@ impl App {
         // What was only here for its words or its answer goes once they are sent and read.
         new.retain(|e| !e.over || e.unsent() > 0 || !e.failed_as.is_empty() || self.given.contains_key(&e.id));
         // The row of a session goes while its dialog has a card. A card of the phantom that is answered there is another question.
-        new.retain(|e| e.of.is_empty() && !((e.ask || e.parts.is_empty()) && self.asks.iter().any(|a| a.pane == e.go)));
+        new.retain(|e| e.of.is_empty() && !((e.ask || e.parts.is_empty()) && (self.asks.iter().any(|a| a.pane == e.go) || self.given.iter().any(|(id, g)| *id != e.id && g.panes.contains(&e.go) && !self.all_done(g)))));
         new.iter_mut().filter(|e| !e.ask && !e.go.is_empty() && e.parts.is_empty()).for_each(asks::wait_card);
         let mut cards = self.ask_cards();
         cards.extend(new);
@@ -1640,7 +1640,7 @@ impl App {
             (o.holds, o.top, o.state, o.said, o.was) = (false, 0, "open".into(), None, None);
             (o.yes, o.no, o.enter) = (String::new(), String::new(), Default::default());
             o.of.clear();
-            o.over = true;
+            (o.over, o.away) = (true, false);
             cards.push(o);
         }
         let wrote = asks::wrote(&self.dir);

@@ -90,18 +90,17 @@ def comes(name):
     def write(): (D / 'a.new').write_text(json.dumps({'phantom': {'does': 'rest', 'since': 1}, 'answers': have})); (D / 'a.new').replace(P)
     def change(i, state, why): have[i].update(state=state, why=why); write()
     q = lambda code, pane, says, **k: {'code': code, 'pane': pane, 'name': 'the ' + pane, 'about': 'the lamps', 'folder': '/' + pane, 'asks': 'Run anyway?', 'text': f'Run anyway? Auto mode blocked it\n│ Claude says: {says}\n│ │ make {pane}', 'since': since, 'kind': 'dialog', 'yes': 'C-x o', 'no': 'C-x d', 'says': says, 'gone': False, 'failed': '', **k}
-    a, b = q('w6', 'shop', 'Light the lamp'), q('w7', 'attic', 'Sweep the attic'); all.update(w6=a, w7=b)
+    a, b = q('w6', 'shop', 'Light the lamp'), q('w7', 'attic', 'Sweep the attic'); all.update(w6=a, **({'w7': b} if name == 'two' else {}))
     def then(j):   # as ph does it: the question has no card any more, and the file says that it was pressed
         if j.get('op') != 'answer' or j.get('text') == 'ready' or any(x['id'] == j.get('id') for x in have): return
         all.pop(j['name'], None); put(*all.values()); have.append({'id': j.get('id', ''), 'pane': {'w6': 'shop', 'w7': 'attic'}[j['name']], 'sum': 'x', 'state': 'pressed', 'why': '', 'arrived': 1, 'since': 1, 'before': 0}); write()
     write(); put(a, b) if name == 'two' else put(a); ph.then = then; ph.reply = {'ok': True, 'text': 'has the yes'}
     h = hand.Hand(d, 73, 40, pictures=False, PH_ASKS=str(asks), PH_ANSWERS=str(P), PH_SOCK=str(sock)); shown = lambda: (d / '.shown.txt').read_text() if (d / '.shown.txt').exists() else ''; row = lambda t='Light the lamp': next((l for l in shown().split('\n') if t in l and not l.startswith('entry')), ''); until = lambda f, s=20: hand.until(h, f, s); sent = lambda: [g[1] for g in ph.got if g[1]['op'] == 'answer' and g[1]['text'] != 'ready']
-    until(lambda: row()); h.does('g', 300); t0 = time.time(); h.does('y', 250); h.does('o', 350)
+    def yes():   # such a card is answered only where all of it stands, so it is opened first
+        h.does('\r', 500); until(lambda: h.state().get('screen') == 'entry'); h.does('y', 350); h.does('o', 350)
+    until(lambda: row() and (name != 'two' or row('Sweep the attic'))); h.does('g', 300); t0 = time.time(); yes()
     if name == 'two':   # the second yes within a second, on another card
-        for _ in range(4):
-            if h.state().get('id', '').startswith('ask-w'): break
-            h.does('k', 120)
-        h.does('y', 250); h.does('o', 350); ok('both went out, each with an ID of its own', until(lambda: len(sent()) == 2) and len({x['id'] for x in sent()}) == 2, sent()); print('   the second yes came', round(time.time() - t0, 1), 's after the first')
+        t1 = time.time(); h.does('g', 60) if not h.state().get('id', '').startswith('ask-w') else None; yes(); ok('both went out, each with an ID of its own', until(lambda: len(sent()) == 2) and len({x['id'] for x in sent()}) == 2, sent()); print('   the second yes came', round(time.time() - t1, 1), 's after the first')
         ok('both rows say that it is looked at', until(lambda: 'ph looks what comes of it' in row() and 'ph looks what comes of it' in row('Sweep the attic')), shown()); at = {x['pane']: i for i, x in enumerate(have)}
         change(at['shop'], 'done', 'its session goes on'); change(at['attic'], 'no effect', 'the keys were pressed, and the question still stands on its screen'); ok('one is done', until(lambda: 'done: its session goes on' in row()), row()); ok('and the other had no effect', until(lambda: 'your answer had no effect: the keys were pressed' in row('Sweep the attic')), shown())
     else:
@@ -109,7 +108,7 @@ def comes(name):
     if name == 'done': change(0, 'done', 'its session goes on'); ok('then what shows that it is done', until(lambda: 'done: its session goes on' in row()), row()); ok('and a minute after the key it goes', until(lambda: not row(), 75), row())
     if name == 'nothing':
         why = 'the keys were pressed, and the question still stands on its screen'; change(0, 'no effect', why); put({**a, 'failed': why}); ok('without effect it is back, with the reason', until(lambda: 'your answer had no effect: the keys were pressed' in row() and 'progress' not in row()), row()); h.settle(3000); ok('and it was not sent again', len(sent()) == 1, sent())
-        all['w6'] = a; h.does('g', 200); h.does('y', 250); h.does('o', 500); ok('another key of theirs is another answer', until(lambda: len(sent()) == 2) and sent()[0]['id'] != sent()[1]['id'], sent())
+        all['w6'] = a; h.does('g', 200); yes(); ok('another key of theirs is another answer', until(lambda: len(sent()) == 2) and sent()[0]['id'] != sent()[1]['id'], sent())
     if name == 'dumb': ok('and if ph says nothing more, that is said within a minute', until(lambda: 'your answer had no effect: ph has not said what came of it' in row(), 75), row()); print('   after', round(time.time() - t0), 's')
     h.kill(); sock.unlink(missing_ok=True); return bad
 CASES = ('silent', 'far', 'row', 'proof', 'full', 'session', 'refused', 'late', 'unknown', 'swallowed', 'done', 'nothing', 'dumb', 'two')

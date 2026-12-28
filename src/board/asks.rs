@@ -429,15 +429,17 @@ pub(super) fn wait_card(e: &mut Entry) {
 }
 
 /// The answer to a question of an agent, once ph has it: the IDs that ph knows it by, and what the questions were. Its row stays until
-/// something has come of it, and for a minute after their key.
+/// something has come of it, and for most of a minute after their key.
 pub(super) struct Given {
     pub at: f64,
     ids: Vec<String>,
     same: Vec<String>,
+    /// Whose questions they were: that these sessions wait is said by this row.
+    pub panes: Vec<String>,
 }
 
-/// So long after their key it says what came of it, in seconds, also if ph says nothing any more.
-const MINUTE: f64 = 60.0;
+/// So long after their key it says what came of it, in seconds, also if ph says nothing any more. ph itself needs up to 48.
+const MINUTE: f64 = 55.0;
 
 /// What a yes that did not count is called: where keys were pressed, it did get in.
 pub(super) fn fault(why: &str) -> &'static str {
@@ -537,6 +539,11 @@ impl App {
             }
         }
         changed
+    }
+
+    /// Something has come of each: what its sessions wait for now is another thing.
+    pub(super) fn all_done(&self, g: &Given) -> bool {
+        g.ids.iter().all(|i| self.states.done(i))
     }
 
     /// The rows of the answers that ph has pressed: how far each is.
@@ -744,7 +751,8 @@ impl App {
                     self.states = Answers::read();
                     if done.iter().all(|d| self.states.all.contains_key(&d.1)) {
                         let (same, ids) = done.iter().map(|(a, i)| (a.same(), i.clone())).unzip();
-                        self.given.insert(id, Given { at, ids, same });
+                        let panes = done.iter().map(|d| d.0.pane.clone()).collect();
+                        self.given.insert(id, Given { at, ids, same, panes });
                     }
                     self.says = format!("{} has your {}", done.iter().map(|a| a.0.name.clone()).collect::<Vec<_>>().join(", "), if yes { "yes" } else { "no" });
                 } else {
