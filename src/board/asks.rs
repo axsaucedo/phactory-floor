@@ -101,7 +101,6 @@ impl Ask {
     /// Whose it is and what it does, in one line. What matters most in the command goes before the words of the session: those
     /// could leave it out.
     fn title(&self) -> String {
-        let flat = |s: &str| plain(s).split_whitespace().collect::<Vec<_>>().join(" ");
         let all = self.command.as_deref().map_or(Vec::new(), commands);
         let what = match (acts(&all).first(), self.said()) {
             (Some(a), _) => a.short.clone(),
@@ -208,16 +207,16 @@ fn card(asks: &[&Ask], words: Option<&Words>, whole: bool) -> Entry {
     } else {
         page += &format!("# {}\n\n`Permission` `{}` \u{b7} {names}\n\n", e.title, if first.gone { "Refused, and the session went on" } else { "Blocking" });
         if !first.about.is_empty() {
-            page += &format!("The session works on: {}\n\n", plain(&first.about));
+            page += &format!("The session works on: {}\n\n", flat(&first.about));
         }
         if let Some(says) = first.said() {
-            page += &format!("Its own words for this: \"{}\"\n\n", plain(says));
+            page += &format!("Its own words for this: \"{}\"\n\n", flat(says));
         }
         page += &format!("**Question: {}**\n\n- **Yes:** {}\n- **No:** {}\n\n", if first.command.is_some() { "may it run?" } else { "shall it go on?" }, e.yes, e.no);
         let steps = steps(&all);
         if !steps.is_empty() {
             page += "**What it does**\n\n";
-            steps.iter().enumerate().for_each(|(i, s)| page += &format!("{}. {}\n", i + 1, plain(s)));
+            steps.iter().enumerate().for_each(|(i, s)| page += &format!("{}. {}\n", i + 1, flat(s)));
             page += "\n";
         }
         let why = if !first.why.is_empty() {
@@ -270,12 +269,17 @@ fn card(asks: &[&Ask], words: Option<&Words>, whole: bool) -> Entry {
     (e.id, e.kind, e.state) = (if asks.len() > 1 { format!("asks-{}", asks.iter().map(|a| a.pane.as_str()).collect::<Vec<_>>().join("-")) } else { first.id() }, "asks".into(), "open".into());
     e.parts = vec![("The question".into(), e.id.clone())];
     // Whose it is stands in the title that is made here, so under it stands what that session works on.
-    e.project = if words.is_some() || first.about.is_empty() { names } else { plain(&first.about).replace('\n', " ") };
+    e.project = if words.is_some() || first.about.is_empty() { names } else { flat(&first.about) };
     (e.asked, e.holds, e.ask, e.go) = (asks.iter().map(|a| a.since).fold(f64::MAX, f64::min), !first.gone, true, first.pane.clone());
     // Who asks, by what stands in its question.
     e.step = first.who().into();
     e.of = asks.iter().map(|a| a.id()).collect();
     e
+}
+
+/// The same in one line, for words of a session that stand between those of the card.
+fn flat(text: &str) -> String {
+    plain(text).split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// The text with what one cannot see: a sign that turns the direction or has no width stands there by its number.
