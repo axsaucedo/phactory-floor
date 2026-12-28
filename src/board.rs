@@ -132,6 +132,8 @@ pub struct Entry {
     /// It was refused, and its session went on. And why their answer to it did not get in.
     past: bool,
     failed_as: String,
+    /// Its yes can only be given in its own tab, since not all of the command is here.
+    in_tab: bool,
 }
 
 impl Entry {
@@ -164,6 +166,7 @@ impl Entry {
             failed: false,
             over: false,
             past: false,
+            in_tab: false,
             failed_as: String::new(),
         }
         .heard()
@@ -859,7 +862,7 @@ impl App {
                 }
                 let mut below = right - 6.0 * u;
                 if e.asks() {
-                    for (k, word, yes) in [("n", "no", false), ("y", "yes", true)] {
+                    for (k, word, yes) in [("n", "no", false), ("y", "yes", true)].into_iter().filter(|x| !(x.2 && e.in_tab)) {
                         // In half a window the title has the whole first line, and they are under it.
                         let r = if narrow { Rect { x: below - 38.0 * u, y: y + 17.5 * u, w: 38.0 * u, h: 15.0 * u } } else { Rect { x: end - 42.0 * u, y: y + ch - 10.0 * u, w: 42.0 * u, h: 20.0 * u } };
                         let on = matches!(e.all_said(), Some((s, _)) if s == yes);
@@ -969,7 +972,7 @@ impl App {
         if let Some((says, new)) = e.answered().filter(|s| !s.1 || e.all_said().is_none()) {
             end -= m.one(&says, 11.5, if new { pink } else { GREEN }, true, (end, title), right - x, one, true) + 12.0 * u;
         } else if e.asks() && e.go.is_empty() {
-            for (key, word, yes) in [("n", "No", false), ("y", "Yes", true)] {
+            for (key, word, yes) in [("n", "No", false), ("y", "Yes", true)].into_iter().filter(|x| !(x.2 && e.in_tab)) {
                 let (on, ink) = (matches!(e.all_said(), Some((s, _)) if s == yes), if yes { GREEN } else { pink });
                 let long = 21.0 * u + m.one(word, 11.5, if on { WHITE } else { ink }, true, (end - 7.0 * u, title), 40.0 * u, one, true) + 7.0 * u;
                 let r = Rect { x: end - long, y: title, w: long, h: one };
@@ -1052,7 +1055,7 @@ impl App {
         }
         if let Some(e) = self.entries.get(self.sel) {
             if e.asks() && e.go.is_empty() {
-                items.extend([("y", "yes", "y", 6), ("n", "no", "n", 6)]);
+                items.extend([("y", "yes", "y", 6), ("n", "no", "n", 6)].into_iter().filter(|x| !(x.0 == "y" && e.in_tab)));
             }
             if e.drafts() > 0 {
                 items.extend([("o", "send", "o", 8), ("O", "and next", "O", 5)]);
@@ -1198,7 +1201,7 @@ impl App {
         m.one(&says, 10.5, ink, e.answered().is_some(), (x0 + 2.0 * u, 7.0 * u), x1 - x0, 15.0 * u, false);
         // What an arrow or Tab has chosen has a white frame. What the answer does stands there in full, however long it is.
         let (mut y, mut hits) = (26.0 * u, Vec::new());
-        for (key, word, does, yes) in [("y", "Yes", &e.yes, true), ("n", "No", &e.no, false)] {
+        for (key, word, does, yes) in [("y", "Yes", &e.yes, true), ("n", "No", &e.no, false)].into_iter().filter(|x| !(x.3 && e.in_tab)) {
             let on = matches!(e.all_said(), Some((s, _)) if s == yes);
             let ink = if yes { GREEN } else { pink };
             let here = at == if yes { At::Yes } else { At::No };
@@ -1475,7 +1478,7 @@ impl App {
         let e = &self.entries[o.e];
         let mut all = vec![At::Page];
         if e.asks() {
-            all.extend([At::Yes, At::No]);
+            all.extend([At::Yes, At::No].into_iter().filter(|a| !(*a == At::Yes && e.in_tab)));
             all.extend((0..e.each.len()).flat_map(|i| [At::Each(i, true), At::Each(i, false)]));
         }
         // The parts are not on a page that a link led to.
@@ -1707,6 +1710,10 @@ impl App {
     /// Yes or no to the whole entry, as a draft. The same key again takes it back.
     fn decide(&mut self, e: usize, yes: bool) {
         let en = &mut self.entries[e];
+        if yes && en.in_tab {
+            self.says = "the yes is in its own tab, where all of it stands: t goes there".into();
+            return;
+        }
         if en.yes.is_empty() {
             self.says = "nothing to say yes or no to here: write a comment".into();
         } else if !en.asks() {

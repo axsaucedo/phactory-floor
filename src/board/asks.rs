@@ -33,6 +33,8 @@ pub(super) struct Ask {
     failed: String,
     /// A no ends the whole turn of that session.
     ends: bool,
+    /// claude, codex or copilot, or nothing from a ph that does not say it.
+    agent: String,
     /// A yes is remembered, and there is no other.
     lasting: bool,
 }
@@ -40,7 +42,7 @@ pub(super) struct Ask {
 impl Ask {
     fn read(j: &J) -> Ask {
         let s = |k: &str| j.get(k).str().to_string();
-        Ask { failed: s("failed"), ends: j.get("ends").yes(), code: s("code"), pane: s("pane"), name: s("name"), about: s("about"), folder: s("folder"), asks: s("asks"), text: s("text"), since: j.get("since").num().unwrap_or(0.0), keys: if s("kind") == "dialog" { (s("yes"), s("no")) } else { Default::default() }, cut: j.get("cut").yes(), says: s("says"), command: None, why: String::new(), gone: j.get("gone").yes(), lasting: j.get("lasting").yes() }.with_command(s("kind") == "dialog")
+        Ask { agent: s("agent"), failed: s("failed"), ends: j.get("ends").yes(), code: s("code"), pane: s("pane"), name: s("name"), about: s("about"), folder: s("folder"), asks: s("asks"), text: s("text"), since: j.get("since").num().unwrap_or(0.0), keys: if s("kind") == "dialog" { (s("yes"), s("no")) } else { Default::default() }, cut: j.get("cut").yes(), says: s("says"), command: None, why: String::new(), gone: j.get("gone").yes(), lasting: j.get("lasting").yes() }.with_command(s("kind") == "dialog")
     }
     /// ph uses its codes again.
     fn id(&self) -> String {
@@ -108,6 +110,15 @@ impl Ask {
         };
         let what = flat(&what);
         format!("{}: {}?", self.name, if what.chars().count() > 70 { format!("{}\u{2026}", what.chars().take(69).collect::<String>().trim_end()) } else { what })
+    }
+    /// Who asks: by what ph says, or by what stands in the question.
+    fn who(&self) -> &'static str {
+        match self.agent.as_str() {
+            "codex" => "Codex",
+            "copilot" => "Copilot",
+            "" if self.text.contains("Codex") => "Codex",
+            _ => "Claude Code",
+        }
     }
     /// What the session says that the command does, if it says something.
     fn said(&self) -> Option<&str> {
@@ -185,6 +196,7 @@ fn card(asks: &[&Ask], words: Option<&Words>, whole: bool) -> Entry {
     if asks.iter().any(|a| a.ends) {
         e.no = format!("{} It ends the whole turn of that session.", e.no.trim_end());
     }
+    e.in_tab = asks.iter().any(|a| a.cut && a.on_screen() && a.keys.0.is_empty());
     // The session went on without it: nothing stands still for this, so it does not stand with what does.
     (e.past, e.failed_as) = (first.gone, asks.iter().map(|a| plain(&a.failed)).find(|f| !f.is_empty()).unwrap_or_default());
     let names = asks.iter().map(|a| plain(&a.name)).collect::<Vec<_>>().join(", ");
@@ -230,7 +242,7 @@ fn card(asks: &[&Ask], words: Option<&Words>, whole: bool) -> Entry {
         page += "**A yes is remembered** for this folder, and it does not ask again. There is no yes for just this once.\n\n";
     }
     if first.cut {
-        page += "**Claude Code itself has cut this,** so not all of it stands here. `t` goes to its tab.\n\n";
+        page += &format!("**{} itself has cut this,** so not all of it stands here. {}\n\n", first.who(), if e.in_tab { "Here you can only say no. The yes is in its own tab, where you can read it whole: `t` goes there." } else { "`t` goes to its tab." });
     }
     let keys = if first.on_screen() && !first.gone { format!(" A yes presses `{}` there, a no `{}`.", first.keys.0, first.keys.1) } else { String::new() };
     // What cannot be taken back is shown to the last letter, and never in short.
@@ -260,8 +272,7 @@ fn card(asks: &[&Ask], words: Option<&Words>, whole: bool) -> Entry {
     e.project = if words.is_some() || first.about.is_empty() { names } else { plain(&first.about).replace('\n', " ") };
     (e.asked, e.holds, e.ask, e.go) = (asks.iter().map(|a| a.since).fold(f64::MAX, f64::min), !first.gone, true, first.pane.clone());
     // Who asks, by what stands in its question.
-    let from = |who: &str| asks.iter().any(|a| a.text.contains(who));
-    e.step = if from("Codex") { "Codex" } else if from("Copilot") { "Copilot" } else { "Claude Code" }.into();
+    e.step = first.who().into();
     e.of = asks.iter().map(|a| a.id()).collect();
     e
 }
