@@ -28,17 +28,21 @@ Of the phantom alone:
   ph work yes ID "THE WORDS" SOURCE     other words of the yes, or another source for them
   ph work first ID              it is the next one
   ph work give ID PANE          to a session, which gets one message with the page
+  ph work card SHORT            what the floor calls when a yes is sent: a card with --gives makes its piece and gives it, one with --work ID goes on
+                                a step. You get one line on it. On a permission with a comment beside the yes the piece waits for you to give it
   ph work step ID STEP PAGE     Research, ADRs or Verification, and the page to look at
   ph work approved ID STEP "THE WORDS" SOURCE    the next step begins
   ph work end ID PROOF WHO [--why "REASON"]      PROOF is commit REPO SHA, file PATH or page ADDRESS. WHO has looked at it, and is not the
               session that did it. A commit has to be in main. The reason is asked for if the guess was far off
   ph work drop ID "REASON"      SOURCE of a later no, or the ID that replaces it
   ph work check                 whether each source has its words and each proof is there, each yes has its piece, also one in a comment, on a page
-                                or in the chat, and what stands still. Sentences that are only perhaps a yes are counted; check --all lists them
+                                or in the chat, what stands still, what has nothing new for an hour while its session works, and what is
+                                under next though a session says it is at it. Sentences that are only perhaps a yes are counted; check --all lists them
   ph work skip SOURCE "WHY"     that yes needs no piece, or it was none"""
 import argparse, json, os, pathlib, random, re, shlex, statistics, subprocess, sys, time
 
-PH = pathlib.Path(os.environ.get('PH_DIR') or pathlib.Path.home() / '.ph'); WORK, BOARD, LEDGER, LOG = PH / 'phantom/work', PH / 'phantom/board', PH / 'mandate-ledger.md', PH / 'phantom/log.md'
+PH = pathlib.Path(os.environ.get('PH_DIR') or pathlib.Path.home() / '.ph'); BOARDS = pathlib.Path(os.environ.get('WORK_BOARD') or PH / 'phantom/board')
+WORK, BOARD, LEDGER, LOG = BOARDS.parent / 'work', BOARDS, PH / 'mandate-ledger.md', PH / 'phantom/log.md'
 ME = os.environ.get('PH_PANE', ''); NOW = float(os.environ.get('WORK_NOW') or time.time())
 STEPS = {'R': 'Research', 'A': 'ADRs', 'V': 'Verification'}; SIGNS = 'abcdefghjkmnpqrstuvwxyz23456789'   # as on the cards
 HEAD = ('id', 'title', 'project', 'state', 'session', 'steps', 'step', 'page', 'checked', 'ends', 'yes', 'yes at', 'source', 'thought', 'guess', 'after', 'found in', 'order', 'started', 'ended', 'took', 'rest', 'imported', 'why', 'proof', 'seen by', 'replaced by')
@@ -204,12 +208,33 @@ def reword(id, words='', *src):
     if not words or not src: refuse('it needs THE WORDS and their SOURCE')
     if why := source(src) or says(words, src): refuse(why)
     report(w, 'the yes is', f"now {words} ({src}), and was {w['yes']} ({w['source']})"); w.update({'yes': words, 'source': src, 'yes at': said_at(src)}); save(w); print(f'{id}: {words} ({src})')
-def give(id, pane):
+def give(id, pane, comment=''):
     w = load(id); panes = [p['pane'] for p in json.loads(ph('ls', '--json').stdout or '[]')]
     if w['state'] not in OPEN: refuse(f"{id} is {w['state']}")
     if pane not in panes: refuse(f'there is no session {pane}')
     w.update(session=pane, state='going', started=w['started'] or stamp()); report(w, 'given', f'to {pane}'); save(w)
-    ph('tell', pane, f"From the phantom, a piece of work for you, {id}: {w['title']}. It ends when: {w['ends']}. Its page: {WORK / (id + '.md')} . Report with: ph work {id} going, review, question, stuck or done, and your words behind it; ph work {id} piece \"WHAT: ITS CHECK\" for what you build, and ph work {id} checked N \"PROOF\" once a piece has passed its check against the real thing."); print(f'{id} is with {pane}')
+    ph('tell', pane, f"From the phantom, a piece of work for you, {id}: {w['title']}.{comment} It ends when: {w['ends']}. Its page: {WORK / (id + '.md')} . Report with: ph work {id} going, review, question, stuck or done, and your words behind it; ph work {id} piece \"WHAT: ITS CHECK\" for what you build, and ph work {id} checked N \"PROOF\" once a piece has passed its check against the real thing."); print(f'{id} is with {pane}')
+def from_card(short):
+    """The yes that was sent on a card: a new piece for the session that the card names, or the next step of the piece it is about."""
+    c = next((c for c in cards() if c.get('short') == short), None) or refuse(f'there is no card {short}'); f = BOARD / f"{c['id']}.answer.json"; a = json.loads(f.read_text()) if f.exists() else {}
+    sent = lambda x: x and x.get('sent'); each = (a.get('each') or [])[:len(c.get('asks') or [])]
+    if c.get('asks') and not (len(each) == len(c['asks']) and all(map(sent, each))): return   # it goes on once each has its answer
+    yes = [n for n, x in zip(c['asks'], each) if x.get('is') != 'no'] if c.get('asks') else [c.get('yes') or c.get('enter')] if sent(a.get('yes')) and a['yes'].get('is') != 'no' else []
+    if not yes: return
+    said = [x['text'] for k in ('comments', 'whole') for x in a.get(k) or [] if sent(x) and x['sent'] >= c.get('asked', 0)]; words, src = ' ... '.join(yes + said), f'card {short}'
+    comment = f" The host user wrote beside the yes: \"{one_line(' / '.join(said))}\". If the comment changes what is to be done, ask the phantom before you begin." if said else ''; waits = bool(said) and c.get('kind') == 'permission'
+    if c.get('work'):
+        w = load(c['work']); w['state'] in OPEN or refuse(f"{w['id']} is {w['state']}, and the yes changes nothing there"); id, pane = w['id'], w['session']
+        if c.get('step') and c['step'] == w['step']: approved(id, c['step'], words, *src.split())
+        else: report(w, 'answered', f'{words} ({src})'); save(w); print(f'{id} has the answer')
+        said_to = f"From the phantom, the host user said yes on card {short} to your piece {id}, {w['title']}: {' and '.join(yes)}{'' if yes[-1].endswith('.') else '.'}{comment} It stands at {load(id)['step']} now, and its page is {WORK / (id + '.md')} ."
+    else:
+        begins = {'Research': 'A', 'ADRs': 'V'}.get(c.get('step'), 'V'); w, _ = made(['--title', c['title'], '--project', c['project'], '--yes', words, '--source', src, '--ends', c['ends'], '--guess', str(c['guess']), '--steps', 'RAV' if c.get('step') in ('Research', 'ADRs') else 'V', '--begins', begins])
+        save(w); id, pane = w['id'], c['gives']; print(f'{id} is made')
+    if waits: return print(f'it waits for you, since a comment stands beside the yes: "{one_line(" / ".join(said))}". Then: ph work give {id} {pane or "PANE"}')
+    if not pane or pane not in [p['pane'] for p in json.loads(ph('ls', '--json').stdout or '[]') if not p.get('exit')]: return print(f"no session has it: {pane or 'none'} is not there")
+    if c.get('work'): ph('tell', pane, said_to); print(f'{pane} was told')
+    else: give(id, pane, comment)
 def step(id, name, page):
     w = load(id); full = STEPS.get(name[:1].upper()); full in [STEPS[s] for s in w['steps'].split()] or refuse(f"{id} has the steps {w['steps']}")
     w.update(step=full, page=page); report(w, 'step', f'{full}, {page}'); save(w)
@@ -296,6 +321,11 @@ def check(whole=False):
         f = BOARD / f"{c['id']}.answer.json"; a = json.loads(f.read_text()) if f.exists() else {}; hit = next((x['text'] for k in ('comments', 'whole', 'before') for x in a.get(k) or [] if x.get('sent') and stamp(x['sent'])[:10] >= first_day and re.search(OK, x['text'], re.I)), None)
         if hit and c.get('short'): mark(f"card {c['short']}", hit)
     bad += [f"{r['id']}: stands still, {r['title']} ({r['session'] or 'no session'})" for r in rows() if r['is'] == 'stands still']
+    panes = {p['pane']: p for p in json.loads(ph('ls', '--json').stdout or '[]')}; doing = lambda p: one_line(p.get('about') or p.get('message') or 'nothing')[:120]
+    for w in all:
+        p = panes.get(w['session']); last = when(w['reports'][-1][:16] if w['reports'] else w['started']); m = round((NOW - last) / 60) if last else 0
+        if w['state'] == 'going' and p and p.get('state') == 'working' and m >= 60: bad.append(f"{w['id']}: nothing new for {m // 60} h {m % 60} min, {w['title']}. {w['session']} says: {doing(p)}")
+        if w['state'] == 'next' and (n := next((n for n, p in panes.items() if p.get('state') == 'working' and re.search(rf'\b{w["id"]}\b', p.get('about') or '')), None)): bad.append(f"{w['id']}: stands under next, and {n} is at it: ph work give {w['id']} {n}")
     print('\n'.join(bad) or f'{len(all)} pieces: each source and each proof is there, and each yes in the ledger has its piece')
     if perhaps: print('\n'.join(['', *perhaps]) if whole else f'\n{len(perhaps)} sentences are perhaps a yes: ph work check --all lists them')
     sys.exit(bool(bad))
@@ -309,6 +339,7 @@ if __name__ == '__main__':
         if not a or a[0] == 'ls': show('--json' in a)
         elif a[0] in ('help', '--help', '-h'): print(__doc__)
         elif a[0] == 'check': check('--all' in a)
+        elif a[0] == 'card' and len(a) == 2: from_card(a[1])   # the floor calls it, and all it does is written on the card and in its answer
         elif a[0] in mine:
             if ME != 'phantom': refuse('only the phantom adds, orders, hands out and ends work. Report with: ph work ID going "COMMENT"')
             mine[a[0]](*a[1:])
