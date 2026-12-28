@@ -213,7 +213,7 @@ def give(id, pane, comment=''):
     if w['state'] not in OPEN: refuse(f"{id} is {w['state']}")
     if pane not in panes: refuse(f'there is no session {pane}')
     w.update(session=pane, state='going', started=w['started'] or stamp()); report(w, 'given', f'to {pane}'); save(w)
-    ph('tell', pane, f"From the phantom, a piece of work for you, {id}: {w['title']}.{comment} It ends when: {w['ends']}. Its page: {WORK / (id + '.md')} . Report with: ph work {id} going, review, question, stuck or done, and your words behind it; ph work {id} piece \"WHAT: ITS CHECK\" for what you build, and ph work {id} checked N \"PROOF\" once a piece has passed its check against the real thing."); print(f'{id} is with {pane}')
+    ph('tell', pane, f"From the phantom, a piece of work for you, {id}: {w['title']}{'' if w['title'][-1] in '.?!' else '.'}{comment} It ends when: {w['ends']}. Its page: {WORK / (id + '.md')} . Report with: ph work {id} going, review, question, stuck or done, and your words behind it; ph work {id} piece \"WHAT: ITS CHECK\" for what you build, and ph work {id} checked N \"PROOF\" once a piece has passed its check against the real thing."); print(f'{id} is with {pane}')
 def from_card(short):
     """The yes that was sent on a card: a new piece for the session that the card names, or the next step of the piece it is about."""
     c = next((c for c in cards() if c.get('short') == short), None) or refuse(f'there is no card {short}'); f = BOARD / f"{c['id']}.answer.json"; a = json.loads(f.read_text()) if f.exists() else {}

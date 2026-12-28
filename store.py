@@ -237,7 +237,7 @@ def goes_on(id):
     """A yes that was just sent goes into the accepted work by itself: a new piece for the session that the card names, or the next step of the one it is about."""
     e = load(id); a = e['answer']; said = [x for x in [a['yes'], *(a.get('each') or [])] if x and x.get('sent')]
     if not (e.get('gives') or e.get('work')) or not os.environ.get('PH_NOTES') or not any(x.get('is') != 'no' for x in said): return
-    try: r = subprocess.run([sys.executable, str(pathlib.Path(__file__).with_name('work.py')), 'card', e['short']], capture_output=True, text=True, timeout=60, env={**os.environ, 'WORK_BOARD': str(DIR)}); line = (r.stdout if r.returncode == 0 else r.stderr).strip()
+    try: r = subprocess.run([sys.executable, str(pathlib.Path(__file__).with_name('work.py')), 'card', e['short']], capture_output=True, text=True, timeout=60, env={**os.environ, 'WORK_BOARD': str(DIR)}); line = '; '.join((r.stdout if r.returncode == 0 else r.stderr).split('\n')).strip('; ')
     except subprocess.TimeoutExpired: line = 'nothing came back for a minute'
     if line: subprocess.run([os.environ.get('PH_BIN', 'ph'), 'tell', 'phantom', f'ph work, by the yes on card {e["short"]}: {line}'], capture_output=True)
 
