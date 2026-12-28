@@ -11,6 +11,7 @@ ANSWERS = b'\x1b[6;33;16t\x1b_Gi=1;OK\x1b\\\x1b[?62;22c'   # a cell of 16 by 33 
 END = b'\x1b[?2026l'
 MARKS = [c for a, b in re.findall(r'\((0x[0-9a-f]+), (0x[0-9a-f]+)\)', (ROOT / 'src/place.rs').read_text()) for c in range(int(a, 16), int(b, 16) + 1)]
 PLACE, MARK = '\U0010eeee'.encode(), rb'(?:[\xc0-\xdf].|[\xe0-\xef]..|[\xf0-\xf7]...)'
+ROW = re.compile(rb'\x1b\[\d+;1H\x1b\[\?7l(.*?)\x1b\[\?7h', re.S)   # the row of keys
 SAYS = re.compile(rb'\x1b_G(?P<keys>[^;\x1b]*);?(?P<data>[^\x1b]*)\x1b\\|(?P<clear>\x1b\[2J)|\x1b\[(?P<y>\d+);(?P<x>\d+)H|\x1b\[38;2;(?P<r>\d+);(?P<g>\d+);(?P<b>\d+)m' + PLACE + MARK + rb'(?P<col>' + MARK + rb')(?P<more>' + PLACE + rb'(?:\x1b\[(?P<again>\d+)b)?)?', re.S)
 
 def env(d, extra=None):
@@ -33,6 +34,23 @@ def until(h, what, secs=20):
     while not what() and time.time() < end: h.take(80, quiet=80)
     return bool(what())
 
+def letters(text, cols):
+    """The row of keys at the foot, which is the only text on the board: its letters and colours in the cells of a terminal."""
+    from PIL import Image, ImageDraw, ImageFont
+    im = Image.new('RGBA', (cols * 16, 33), (0, 0, 0, 255)); d = ImageDraw.Draw(im); x, ink, ground = 0, (236, 233, 246), None
+    font = lambda *names: next((ImageFont.truetype(f'/System/Library/Fonts/{n}', 25) for n in names if os.path.exists(f'/System/Library/Fonts/{n}')), None) or ImageFont.load_default(25)
+    usual, signs = font('SFNSMono.ttf', 'Menlo.ttc'), font('Apple Symbols.ttf')
+    for m in re.finditer(r'\x1b\[([0-9;?]*)([A-Za-z])|(.)', text):
+        if m[3]:
+            if ground: d.rectangle((x, 0, x + 15, 33), fill=ground)
+            d.text((x, 1), m[3], font=usual if m[3].isascii() else signs, fill=ink); x += 16
+        elif m[2] == 'm':
+            c = [int(n or 0) for n in m[1].split(';')]
+            if c[0] == 0: ink, ground = (236, 233, 246), None
+            elif c[0] == 38: ink = tuple(c[2:5])
+            elif c[0] == 48: ground = tuple(c[2:5])
+    return im
+
 class Ph:
     """Stands in for ph's socket: keeps what it is told and by which process, and answers with `reply`."""
     def __init__(self, path):
@@ -44,7 +62,7 @@ class Ph:
 
 class Hand:
     def __init__(self, d, cols=100, rows=55, command=None, pictures=True, **extra):
-        self.size, self.pictures, self.buf, self.images, self.rows = (cols, rows), pictures, b'', {}, {}
+        self.size, self.pictures, self.buf, self.images, self.rows, self.row = (cols, rows), pictures, b'', {}, {}, ''
         self.state_file = TMP / f'state-{os.getpid()}'
         self.state_file.unlink(missing_ok=True)   # that of the program before says nothing of this one
         self.pid, self.fd = pty.fork()
@@ -79,6 +97,7 @@ class Hand:
 
     def read(self):
         """Take the pictures and the rows out of what came: of each row its pieces, as picture, column on the screen, first column of the picture and how many."""
+        for m in ROW.finditer(self.buf): self.row = m[1].decode(errors='replace')
         last = 0
         for m in SAYS.finditer(self.buf):
             last = m.end()
@@ -115,6 +134,7 @@ class Hand:
             for id, x, first, n in self.rows.get(y, []):
                 i = self.images.get(id)
                 if i: out.alpha_composite(Image.frombytes('RGBA', (i[0], i[1]), i[2]).crop((first * 16, 0, (first + n) * 16, 33)), ((x - 1) * 16, (y - 1) * 33))
+        out.paste(letters(self.row, cols), (0, (rows - 1) * 33))
         pathlib.Path(file).parent.mkdir(parents=True, exist_ok=True)
         out.convert('RGB').save(file, optimize=True)
 

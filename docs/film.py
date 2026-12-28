@@ -56,7 +56,7 @@ def font(size):
     for f in ('/System/Library/Fonts/SFNS.ttf', '/System/Library/Fonts/Helvetica.ttc'):
         if os.path.exists(f): return ImageFont.truetype(f, size)
     return ImageFont.load_default(size)
-sent = d / 'sent-to-the-phantom.txt'; h = hand.Hand(d, *SIZE, PH_NOTES=str(sent), PH_BIN=str(ph)); h.settle(2500); frames, times, letters = [], [], font(24)
+sent = d / 'sent-to-the-phantom.txt'; h = hand.Hand(d, *SIZE, PH_NOTES=str(sent), PH_BIN=str(ph), PH_GRAPH='/usr/bin/true', BOARD_METRICS='/usr/bin/true'); h.settle(2500); frames, times, letters = [], [], font(24)
 try:
     for says, keys, stays in STEPS:
         for i, key in enumerate(keys):
