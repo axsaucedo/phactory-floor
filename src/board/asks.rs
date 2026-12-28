@@ -29,6 +29,10 @@ pub(super) struct Ask {
     why: String,
     /// It has left the screen: a yes lets Claude Code try it once more, from its list of what was stopped.
     gone: bool,
+    /// Why their last answer did not get in, by ph.
+    failed: String,
+    /// A no ends the whole turn of that session.
+    ends: bool,
     /// A yes is remembered, and there is no other.
     lasting: bool,
 }
@@ -36,7 +40,7 @@ pub(super) struct Ask {
 impl Ask {
     fn read(j: &J) -> Ask {
         let s = |k: &str| j.get(k).str().to_string();
-        Ask { code: s("code"), pane: s("pane"), name: s("name"), about: s("about"), folder: s("folder"), asks: s("asks"), text: s("text"), since: j.get("since").num().unwrap_or(0.0), keys: if s("kind") == "dialog" { (s("yes"), s("no")) } else { Default::default() }, cut: j.get("cut").yes(), says: s("says"), command: None, why: String::new(), gone: j.get("gone").yes(), lasting: j.get("lasting").yes() }.with_command(s("kind") == "dialog")
+        Ask { failed: s("failed"), ends: j.get("ends").yes(), code: s("code"), pane: s("pane"), name: s("name"), about: s("about"), folder: s("folder"), asks: s("asks"), text: s("text"), since: j.get("since").num().unwrap_or(0.0), keys: if s("kind") == "dialog" { (s("yes"), s("no")) } else { Default::default() }, cut: j.get("cut").yes(), says: s("says"), command: None, why: String::new(), gone: j.get("gone").yes(), lasting: j.get("lasting").yes() }.with_command(s("kind") == "dialog")
     }
     /// ph uses its codes again.
     fn id(&self) -> String {
@@ -178,13 +182,18 @@ fn card(asks: &[&Ask], words: Option<&Words>, whole: bool) -> Entry {
         ("the session goes on, this once.", "it does not do it.")
     };
     (e.yes, e.no) = (line("- **Yes:**").unwrap_or(yes.into()), line("- **No:**").unwrap_or(no.into()));
+    if asks.iter().any(|a| a.ends) {
+        e.no = format!("{} It ends the whole turn of that session.", e.no.trim_end());
+    }
+    // The session went on without it: nothing stands still for this, so it does not stand with what does.
+    (e.past, e.failed_as) = (first.gone, asks.iter().map(|a| plain(&a.failed)).find(|f| !f.is_empty()).unwrap_or_default());
     let names = asks.iter().map(|a| plain(&a.name)).collect::<Vec<_>>().join(", ");
     let mut page = String::new();
     if let Some(b) = &body {
         page += &format!("{}\n\n", b.trim_end_matches(['-', '\n', ' ']));
         page += "*The words above are the phantom's. What follows comes from the session's own screen or command, and that is what a yes is for.*\n\n";
     } else {
-        page += &format!("# {}\n\n`Permission` `Blocking` \u{b7} {names}\n\n", e.title);
+        page += &format!("# {}\n\n`Permission` `{}` \u{b7} {names}\n\n", e.title, if first.gone { "Refused, and the session went on" } else { "Blocking" });
         if !first.about.is_empty() {
             page += &format!("The session works on: {}\n\n", plain(&first.about));
         }
@@ -212,7 +221,10 @@ fn card(asks: &[&Ask], words: Option<&Words>, whole: bool) -> Entry {
         }
     }
     if first.gone {
-        page += "**The question has left its screen,** and the session went on without it.\n\n";
+        page += "**The question has left its screen:** Claude Code's own check refused this, and the session went on without it. It is not needed any more, unless you want it tried again.\n\n";
+    }
+    if !e.failed_as.is_empty() {
+        page += &format!("**Your answer did not get in:** {}. Nothing was run.\n\n", e.failed_as.trim_end_matches('.'));
     }
     if first.lasting {
         page += "**A yes is remembered** for this folder, and it does not ask again. There is no yes for just this once.\n\n";
@@ -511,7 +523,8 @@ impl App {
             if words.is_empty() {
                 return refuse(self, "y or n first, or a comment".into());
             }
-            let text = format!("On the Phactory Floor, on the question \"{title}\" (session {pane}, it still waits), the owner says:\n    {words}\n    Answer it on the card: asks/{pane}.md beside the cards.\n");
+            let still = if self.entries[was].over { "which waits no more" } else { "it still waits" };
+            let text = format!("On the Phactory Floor, on the question \"{title}\" (session {pane}, {still}), the owner says:\n    {words}\n    Answer it on the card: asks/{pane}.md beside the cards.\n");
             let (at, name) = (now(), self.name(was, &text));
             if let Err(why) = write_down(&self.dir, &mark(&self.entries[was]), at, &name) {
                 return refuse(self, format!("not sent: {why}. Your words are kept, o tries again"));

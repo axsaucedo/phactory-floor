@@ -55,9 +55,27 @@ def case(name):
         if name == 'session': change(state='entered'); ok('and that it has it', until(lambda: 'shop has it' in row()), row())
         else: change(state='not entered', why='the session was closed'); ok('one that did not get in comes back', until(lambda: 'not sent, o tries again' in row()), row()); h.does('g\r', 900); h.does('y', 400) if h.state().get('pick') != 'yes' else None; h.does('o', 700); ok('and goes out with a new ID', until(lambda: len(entered()) == 2) and entered()[-1]['id'] != id, entered())
     h.kill(); sock.unlink(missing_ok=True); return bad
-CASES = ('silent', 'far', 'row', 'proof', 'full', 'session', 'refused')
+def swallowed():
+    """Claude Code refused something by itself, and the session went on. The yes comes later, ph does not find it any more, and lets go of the question before it replies."""
+    D = hand.TMP / 'states-swallowed'; shutil.rmtree(D, ignore_errors=True); d = D / 'phantom/board'; d.mkdir(parents=True); bad = []
+    def ok(what, good, more=''):
+        print('ok  ' if good else 'FAIL', what, '' if good else more, flush=True)
+        if not good: bad.append(what)
+    sock = pathlib.Path(f'/tmp/floor-states-{os.getpid()}.s'); ph = hand.Ph(sock); asks = D / 'asks.json'; since = int(time.time()) - 2220
+    def put(*all): (D / 'q.new').write_text(json.dumps(all)); (D / 'q.new').replace(asks)
+    q = {'code': 'w6', 'pane': 'shop', 'name': 'the shop', 'about': 'the lamps', 'folder': '/shop', 'asks': 'Run anyway?', 'text': 'Run anyway? Auto mode blocked it\n│ Claude says: Remember where the oil stands\n│ │ write notes/oil.md', 'since': since, 'kind': 'dialog', 'yes': 'x', 'no': 'd', 'says': 'Remember where the oil stands', 'gone': True}
+    put(q); why = 'that action is no longer among the recently blocked ones, to the letter; nothing was pressed'
+    h = hand.Hand(d, 73, 40, pictures=False, PH_ASKS=str(asks), PH_SOCK=str(sock)); row = lambda: next((l for l in ((d / '.shown.txt').read_text() if (d / '.shown.txt').exists() else '').split('\n') if 'oil' in l and not l.startswith('entry')), ''); until = lambda f, s=20: hand.until(h, f, s)
+    ok('what was refused is not Blocking, and says when', until(lambda: 'open, refused at ' + time.strftime('%H:%M', time.localtime(since)) in row() and 'the session went on' in row()), row())
+    h.does('g\r', 700); until(lambda: h.state().get('screen') == 'entry'); page = next((d / '.pages').glob('ask*.md')).read_text(); ok('and its page says that nobody needs it any more', 'not needed any more' in page and '`Blocking`' not in page, page)
+    ph.reply = {'ok': False, 'err': why}; ph.then = lambda j: (put(), time.sleep(2)) if j.get('op') == 'answer' and j.get('text') == 'yes' else None; h.does('y', 400); h.does('o', 500); ok('a yes that cannot be carried out stays, with the reason', until(lambda: 'your answer did not get in: that action is no longer among' in row()), row())
+    time.sleep(4); h.settle(); ok('and is still there after the next reading', 'did not get in' in row(), row()); h.does('g\r', 900); until(lambda: h.state().get('screen') == 'entry'); ok('on its card too', h.state().get('refused') == '1', h.state()); h.does('\x7f', 900); ok('once it is read it goes', until(lambda: not row()), row())
+    q.update(code='w7', failed='Claude Code did not show its list of blocked actions'); ph.then = None; put(q); ok('one that ph keeps with its reason says it too', until(lambda: 'your answer did not get in: Claude Code did not show' in row()), row()); put(); until(lambda: not row())
+    put({**q, 'code': 'x1', 'failed': '', 'gone': False, 'kind': 'held', 'text': 'tool: Bash\nfolder: /shop\ncommand: rm oil.txt', 'asks': 'approve: rm', 'says': 'Take the oil away', 'ends': True}); until(lambda: row()); h.does('g\r', 700); until(lambda: h.state().get('id', '').startswith('ask-x1')); page = next((d / '.pages').glob('ask-x1*.md')).read_text(); ok('a no that ends the turn says so', 'It ends the whole turn of that session.' in page, page[:600])
+    h.kill(); sock.unlink(missing_ok=True); return bad
+CASES = ('silent', 'far', 'row', 'proof', 'full', 'session', 'refused', 'swallowed')
 if __name__ == '__main__':
-    if len(sys.argv) > 1: sys.exit(bool(case(sys.argv[1])))
+    if len(sys.argv) > 1: sys.exit(bool(swallowed() if sys.argv[1] == 'swallowed' else case(sys.argv[1])))
     def one(n): r = subprocess.run([sys.executable, __file__, n], capture_output=True, text=True); print(f'-- {n}\n{(r.stdout + r.stderr[-700:]).strip()}', flush=True); return n if r.returncode else None
     with ThreadPoolExecutor(4) as pool: bad = [b for b in pool.map(one, CASES) if b]
     print('failed:', ', '.join(bad) or 'none'); sys.exit(bool(bad))

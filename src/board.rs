@@ -127,6 +127,11 @@ pub struct Entry {
     away: bool,
     /// It did not go out.
     failed: bool,
+    /// Its question is over, and it is only here for the words on it, or for what became of the answer.
+    over: bool,
+    /// It was refused, and its session went on. And why their answer to it did not get in.
+    past: bool,
+    failed_as: String,
 }
 
 impl Entry {
@@ -157,6 +162,9 @@ impl Entry {
             how: String::new(),
             away: false,
             failed: false,
+            over: false,
+            past: false,
+            failed_as: String::new(),
         }
         .heard()
     }
@@ -171,7 +179,7 @@ impl Entry {
         match self.state.as_str() {
             "work" => WORK,
             "progress" => 3,
-            _ if self.top > 0 || !self.of.is_empty() => 0,
+            _ if self.top > 0 || !self.of.is_empty() && !self.past => 0,
             _ if self.holds => 1,
             _ => 2,
         }
@@ -194,6 +202,9 @@ impl Entry {
             "decision" => "Decision".into(),
             "permission" => "Permission".into(),
             "waits" | "asks" if self.mine().is_some() => String::new(),
+            "waits" | "asks" if !self.failed_as.is_empty() => format!("your answer did not get in: {}", self.failed_as),
+            "waits" | "asks" if self.over => "Its question is over, o sends your words to the phantom".into(),
+            "asks" if self.past => format!("refused at {}, the session went on", clock(self.asked)),
             "waits" => "Waits for you".into(),
             "asks" => format!("{} asks", self.step),
             _ => String::new(),
@@ -218,6 +229,10 @@ impl Entry {
     fn only_dots(&self) -> bool {
         let mut new = self.notes.iter().chain(&self.whole).filter(|n| n.sent.is_none() && !n.text.trim().is_empty()).peekable();
         self.picks() == 0 && new.peek().is_some() && new.all(|n| n.text.chars().all(|c| c.is_whitespace() || ".,;:-_'".contains(c)))
+    }
+    /// The comments that are not sent.
+    fn unsent(&self) -> usize {
+        self.notes.iter().chain(&self.whole).filter(|n| n.sent.is_none() && !n.text.trim().is_empty()).count()
     }
     /// The answers that are picked and not sent.
     fn picks(&self) -> usize {
@@ -1590,6 +1605,8 @@ impl App {
             }
             None => before.into_iter().partition(|e| e.of.is_empty()),
         };
+        // What was only here for its words or its answer goes once they are sent and read.
+        new.retain(|e| !e.over || e.unsent() > 0 || !e.failed_as.is_empty());
         // The row of a session goes while its dialog has a card. A card of the phantom that is answered there is another question.
         new.retain(|e| e.of.is_empty() && !((e.ask || e.parts.is_empty()) && self.asks.iter().any(|a| a.pane == e.go)));
         new.iter_mut().filter(|e| !e.ask && !e.go.is_empty() && e.parts.is_empty()).for_each(asks::wait_card);
@@ -1601,9 +1618,23 @@ impl App {
                 (e.notes, e.whole) = (std::mem::take(&mut old.notes), std::mem::take(&mut old.whole));
             }
         }
+        // A question that is over goes from the list, but not what they wrote on it: that stays until it is sent or taken away.
+        let there: Vec<String> = cards.iter().map(|e| e.id.clone()).collect();
+        let failed = self.refused.as_ref().filter(|r| r.1.starts_with("not sent")).cloned();
+        for mut o in old.into_iter().filter(|o| !there.contains(&o.id) && (o.unsent() > 0 || !o.failed_as.is_empty() || self.away.contains_key(&o.id) || failed.as_ref().is_some_and(|f| f.0 == o.id))) {
+            // An answer that did not get in is said on its card, also when ph has let go of the question.
+            if let Some(f) = failed.as_ref().filter(|f| f.0 == o.id) {
+                o.failed_as = f.1.trim_start_matches("not sent: ").split(". Your words are kept").next().unwrap_or("").into();
+            }
+            (o.holds, o.top, o.state, o.said, o.was) = (false, 0, "open".into(), None, None);
+            (o.yes, o.no, o.enter) = (String::new(), String::new(), Default::default());
+            o.of.clear();
+            o.over = true;
+            cards.push(o);
+        }
         let wrote = asks::wrote(&self.dir);
         for e in &mut cards {
-            e.failed = self.refused.as_ref().is_some_and(|r| r.0 == e.id && r.1.starts_with("not sent"));
+            e.failed = !e.over && self.refused.as_ref().is_some_and(|r| r.0 == e.id && r.1.starts_with("not sent"));
             if let Some(at) = self.away.get(&e.id) {
                 (e.state, e.holds, e.top, e.wrote, e.away) = ("progress".into(), false, 0, at.at, true);
             }
@@ -1971,6 +2002,12 @@ impl App {
 
     fn back(&mut self) {
         self.hear();
+        // What became of an answer has been read, so its card can go.
+        if let Some(e) = self.open.as_ref().map(|o| o.e).and_then(|i| self.entries.get_mut(i)).filter(|e| e.over && e.unsent() == 0) {
+            e.failed_as.clear();
+            self.refused = None;
+            self.asks_due = true;
+        }
         if let Some(o) = &self.open {
             self.places.insert(o.id.clone(), o.r.line());
         }
