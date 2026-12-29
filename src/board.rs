@@ -256,9 +256,9 @@ impl Entry {
     pub fn asks(&self) -> bool {
         !self.yes.is_empty() && if self.each.is_empty() { !matches!(self.said, Some((_, Some(_)))) } else { self.each.iter().any(|q| !matches!(q.said, Some((_, Some(_))))) }
     }
-    /// The yes on its button, with the way that it takes where a card offers several.
-    fn yes_word(&self, yes: &str) -> String {
-        if self.ways.is_empty() { yes.into() } else { format!("{yes}, {}", self.ways) }
+    /// What a yes does, and before it the number that it takes where a card offers several. The button says only Yes.
+    fn yes_does(&self) -> String {
+        if self.ways.is_empty() { self.yes.clone() } else { format!("{}: {}", self.ways, self.yes) }
     }
     /// What goes out now, for the line after sending.
     fn going(&self) -> String {
@@ -973,7 +973,7 @@ impl App {
                 let mut under: Vec<String> = Vec::new();
                 match e.answered() {
                     _ if e.yes.is_empty() => {}
-                    None => under.push(format!("{}: {}", e.yes_word("yes"), e.yes)),
+                    None => under.push(format!("yes: {}", e.yes_does())),
                     Some((says, _)) => under.push(says),
                 }
                 if !e.label().is_empty() {
@@ -1217,7 +1217,7 @@ impl App {
         if self.lit.is_some() && en.asks() && !en.options.is_empty() {
             items.extend(en.options.iter().map(|o| (DIGITS[o.n - 1], brief(&o.words, 24), DIGITS[o.n - 1], 9)));
         } else if en.asks() && self.lit.is_some() {
-            let (yes, no) = if let At::Each(i, _) = self.at { (format!("yes to {}", i + 1), format!("no to {}", i + 1)) } else { (format!("send {}", en.yes_word("yes")), "send no".into()) };
+            let (yes, no) = if let At::Each(i, _) = self.at { (format!("yes to {}", i + 1), format!("no to {}", i + 1)) } else { ("send yes".into(), "send no".into()) };
             items.extend([("y", yes, "y", 9), ("n", no, "n", 9)].into_iter().filter(|x| !(x.0 == "y" && en.in_tab)));
         }
         if en.drafts() > 0 && self.lit.is_some() {
@@ -1317,7 +1317,7 @@ impl App {
             // As they are read from the left: Send, Yes, No. With C-a each is its key.
             for (word, key, to) in [("No", "n", At::No), ("Yes", "y", At::Yes), ("Send", "o", At::Send)].into_iter().filter(|x| !(x.2 == At::Yes && e.in_tab) && (e.options.is_empty() || x.2 == At::Send && e.drafts() > 0)) {
                 let (yes, send) = (to == At::Yes, to == At::Send);
-                let word = if yes { e.yes_word(word) } else { word.into() };
+                let word = word.to_string();
                 let wide = self.blank().one(&word, 11.0, WHITE, true, (0.0, 0.0), 1e6, 18.0 * u, false) + 15.0 * u;
                 let r = Rect { x: from - wide, y: 27.0 * u, w: wide, h: 18.0 * u };
                 let can = if send { e.drafts() > 0 } else { e.asks() };
@@ -1427,7 +1427,7 @@ impl App {
             m.one(word, 14.0, if yes { GREEN } else { pink }, true, (x0, y), 40.0 * u, 19.0 * u, false);
             // Of a command two rows at most, since the page has it in full.
             let most = if e.ask { ((x1 - x0 - 35.0 * u) / (6.9 * u)) as usize * 2 - 6 } else { usize::MAX };
-            let does = &if yes && !e.ways.is_empty() { format!("{}: {does}", e.ways) } else { does.clone() };
+            let does = &if yes { e.yes_does() } else { does.clone() };
             let does = if does.chars().count() > most { format!("{}\u{2026}", does.chars().take(most).collect::<String>().trim_end()) } else { does.clone() };
             y = m.words(&does, 14.0, SOFT, false, (x0 + 35.0 * u, y), x1 - x0 - 35.0 * u, 19.0 * u, false).max(y + 19.0 * u) + 2.0 * u;
         }

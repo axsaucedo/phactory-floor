@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A card that offers several ways takes the advised one with y, and says which beside its yes. A comment beside that yes goes out in the same message, which says that the
+"""A card that offers several ways takes the advised one with y. Its buttons say only Yes and No, and the line on what a yes does begins with the number. A comment beside that yes goes out in the same message, which says that the
 comment counts where it says something else. o sends the comment alone. No key asks a second question.
 Where the answer is entered in a session, the comment goes along in the same message."""
 import base64, json, os, pathlib, shutil, subprocess, sys, time
@@ -37,7 +37,7 @@ def ways(name):
         note = d / 'sent-to-the-phantom.txt'; ok('and the phantom has both too', until(h, lambda: note.exists() and 'by the clock' in note.read_text() and ('Yes: ' if yes else 'No: ') in note.read_text()), note.exists() and note.read_text())
         h.kill(); sock.unlink(missing_ok=True); return bad
     h, d, sent = start(name, 38 if name == 'comment' else 65); comment = lambda: [c for k in ('comments', 'whole') for c in hand.entry(d, 'lamp')['answer'][k]]
-    h.does('\r', 700); until(h, lambda: h.state().get('screen') == 'entry'); h.does('\x01', 300); keys = h.state().get('keys', '').replace('_', ' '); ok('the way stands beside the yes, once C-a is on', ('y send yes, 3' in keys) == (name != 'plain') and 'y send yes' in keys, keys); h.does('\x1b', 200)
+    h.does('\r', 700); until(h, lambda: h.state().get('screen') == 'entry'); h.does('\x01', 300); keys = h.state().get('keys', '').replace('_', ' '); ok('the button and the keys say only yes, also with ways', 'y send yes|' in keys + '|' and ', 3' not in keys, keys); h.does('\x1b', 200)
     if name not in ('alone', 'plain'): h.does('C', 400); until(h, lambda: h.state().get('editing') == '1'); h.does('the door is better', 300); h.does('\r', 700); until(h, lambda: h.state().get('editing') == '0'); until(h, comment)
     if name == 'list': h.does('\x7f', 700); until(h, lambda: h.state().get('screen') == 'overview'); h.does('\r', 700); until(h, lambda: h.state().get('screen') == 'entry')
     time.sleep(.5); h.shot(hand.TMP / f'ways-{name}.png'); h.does('\x01' + ('o' if name == 'comment' else 'n' if name == 'other' else 'y'), 900); W = {'yes': 'Yes, 3: It hangs', 'list': 'Yes, 3: It hangs', 'alone': 'Yes, 3: It hangs', 'plain': 'Yes: It hangs', 'other': 'No: It stays'}.get(name, 'the door is better')
