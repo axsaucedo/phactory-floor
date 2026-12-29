@@ -61,14 +61,33 @@ def row_comes():
         came = hand.until(h, lambda: f'lantern number {n}' in shown.read_text(), 25); took.append(round((time.time() - asked.stat().st_mtime) * 1000) if came is not False and f'lantern number {n}' in shown.read_text() else 25000)
         if took[-1] < 900: break
     h.kill(); return min(took)
-ROW = 'a session that waits comes into the list'
+# On a full Mac each saving takes long. A new card comes while somebody writes: it is there soon after, and does not wait for a saving of each letter.
+def letters():
+    d = board('letters'); slow = d.parent / 'slow'; slow.mkdir(); f = slow / 'python3'; f.write_text(f'#!/bin/sh\n[ "$2" = save ] && {{ echo save >> {slow}/saves; sleep 0.5; }}\nexec {sys.executable} "$@"\n'); f.chmod(0o755)
+    h = hand.Hand(d, 100, 40, pictures=False, PATH=f'{slow}:{hand.env(d)["PATH"]}'); h.does('\r', 700); h.does('\r', 300); text = 'the sign is too small for it'
+    for n, c in enumerate(text):
+        if n == 3: (d / 'late.json').write_text(json.dumps({**json.loads((d / 'logo.json').read_text()), 'id': 'late', 'title': 'Who brings the ladder?', 'asked': time.time()}))
+        h.does(c, 80)
+    h.does('\r', 200); h.does('\x7f', 100); t = time.time(); came = hand.until(h, lambda: 'Who brings the ladder?' in (d / '.shown.txt').read_text(), 30); took = round((time.time() - t) * 1000)
+    kept = hand.until(h, lambda: [c['text'] for c in hand.entry(d, 'logo')['answer']['comments']] == [text], 30); h.kill(); return took if came and kept else 30000
+# And an answer goes before the drafts of another card, behind what was written on its own.
+def before_drafts():
+    d = board('before'); slow = d.parent / 'slow'; slow.mkdir(); f = slow / 'python3'; f.write_text(f'#!/bin/sh\ncase "$2" in save|send) echo "$2 $3" >> {slow}/did;; esac\n[ "$2 $3" = "save logo" ] && sleep 4\nexec {sys.executable} "$@"\n'); f.chmod(0o755)
+    (d / 'late.json').write_text(json.dumps({**json.loads((d / 'logo.json').read_text()), 'id': 'late', 'title': 'Who brings the ladder?'})); h = hand.Hand(d, 100, 40, pictures=False, PATH=f'{slow}:{hand.env(d)["PATH"]}')
+    h.to('logo'); h.does('\r', 600); h.does('\r', 200)
+    for c in 'too small': h.does(c, 40)
+    h.does('\r', 150); h.does('\x7f', 300); h.to('late'); h.does('\r', 500); h.does('C', 200); h.does('the long one', 100); h.does('\r', 200); h.does('\x01y', 200); did = lambda: (slow / 'did').read_text().split('\n')
+    there = hand.until(h, lambda: 'send late' in did() and [c['text'] for c in hand.entry(d, 'logo')['answer']['comments']] == ['too small'], 60); said = hand.entry(d, 'late')['answer']; h.kill(); all = did()
+    return 0 if there and all[:all.index('send late')].count('save logo') == 1 and all[all.index('send late') - 1] == 'save late' and [bool(c['sent']) for c in said['whole']] == [True] else ' '.join(all)
+FIRST = 'an answer goes before the drafts of another card, and with the words on its own'
+ROW, LETTERS = 'a session that waits comes into the list', 'a new card comes soon after a comment, though each saving is slow'
 WAYS = [f'{a}, {b}' for a, b in (('a question', 'slow'), ('a card', 'slow'), ('a comment', 'slow'), ('a question', 'refused'), ('a card', 'refused'), ('a comment', 'refused'), ('a question', 'gone'), ('a card', 'gone'))]
 if __name__ == '__main__':
-    if len(sys.argv) > 1: print(json.dumps(row_comes() if sys.argv[1] == ROW else plain(sys.argv[1]) if sys.argv[1] in KEYS else way(sys.argv[1]))); sys.exit()
+    if len(sys.argv) > 1: print(json.dumps(row_comes() if sys.argv[1] == ROW else letters() if sys.argv[1] == LETTERS else before_drafts() if sys.argv[1] == FIRST else plain(sys.argv[1]) if sys.argv[1] in KEYS else way(sys.argv[1]))); sys.exit()
     def one(n): r = subprocess.run([sys.executable, __file__, n], capture_output=True, text=True); return n, json.loads(r.stdout.strip().split('\n')[-1]) if r.returncode == 0 else r.stderr[-500:]
-    with ThreadPoolExecutor(4) as pool: all = list(pool.map(one, [ROW, *WAYS, *KEYS]))
+    with ThreadPoolExecutor(4) as pool: all = list(pool.map(one, [ROW, LETTERS, FIRST, *WAYS, *KEYS]))
     bad = []
     for n, t in all:
-        good = isinstance(t, int) and t <= (900 if n == ROW else LIMIT) or isinstance(t, list) and max(t[0]) <= LIMIT and not t[1]; bad += [] if good else [n]
+        good = isinstance(t, int) and t <= {ROW: 900, LETTERS: 5000}.get(n, LIMIT) or isinstance(t, list) and max(t[0]) <= LIMIT and not t[1]; bad += [] if good else [n]
         print('ok  ' if good else 'FAIL', n, f'{t} ms' if isinstance(t, int) else t if isinstance(t, str) else f'{t[0][0]} ms, the next key {t[0][1]} ms' + ('' if good else f', wrong: {t[1:]}'))
     print('failed:', ', '.join(bad) or 'none'); sys.exit(bool(bad))
