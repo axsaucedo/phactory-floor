@@ -2278,6 +2278,9 @@ impl App {
         for e in cards.iter_mut().filter(|e| e.ask && !e.away) {
             if let Some((at, _)) = wrote.get(&asks::mark(e)) {
                 (e.state, e.holds, e.wrote) = ("progress".into(), false, *at);
+            } else if e.id.starts_with("wait-") {
+                // The phantom has brought the question back, so it takes another yes or no. That of an agent is never written down there.
+                e.said = e.said.filter(|s| s.1.is_none());
             }
         }
         self.states = asks::Answers::read();
