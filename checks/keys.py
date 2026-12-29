@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""One key for each thing, and the yes and no of the card in every state of an entry. Each case has a board of its own, six at a time."""
+"""One key for each thing, what it says when it fails, and the yes and no of the card in every state of an entry. Each case has a board of its own, six at a time."""
 import shutil, subprocess, sys, time, zlib
 from multiprocessing import get_context
 import hand
@@ -72,9 +72,22 @@ def link(name):
         h.does('gg', 200); h.does('\r', 300); h.does('abc', 200); good = good and there() == ['']; got.append(there()); h.does('\r', 400); good = good and has('C-a C-a answer'); h.does('\x01', 300); good = good and has('y send yes', 'n send no', 'enter send only the comment'); h.does('\x1b', 200); got.append(there()); h.does('\x7f', 700); good = good and has('enter open') and not any(x[:2] in ('y ', 'n ') for x in there()); got.append(there())
     h.kill(); return name, good, got
 
+# What cannot be done says so, in place of nothing. Keys, what is in the way (a folder where the setting is kept, or a ph that does not find the tab), and what the line says.
+FAILS = {'t in the list, and ph does not find the tab': (['g', 't'], '', 'no_pane_shop'), 't on a card, and ph does not find the tab': (['g', '\r', 't'], '', 'no_pane_shop'),
+    'v, and it cannot be kept': (['v'], '.view', 'not_kept_for_the_next_start'), 'Tab, and it cannot be kept': (['jjjjj', '\t'], '.wide', 'not_kept_for_the_next_start'), 'p, and it cannot be kept': (['p'], '.pace', 'not_kept_for_the_next_start')}
+def fails(name):
+    keys, kept, words = FAILS[name]; d = hand.TMP / 'keys' / str(zlib.crc32(name.encode())) / 'board'; shutil.rmtree(d.parent, ignore_errors=True); subprocess.run([sys.executable, str(hand.HERE / 'demo.py'), str(d)], check=True)
+    ph = d.parent / 'ph'; ph.write_text('#!/bin/sh\ncase "$1" in ls) echo \'[{"pane":"shop","state":"blocked","needs":"x"}]\';; waiting) echo "[]";; focus) echo "ph: no pane $2" >&2; exit 1;; esac\n'); ph.chmod(0o755)
+    if kept: (d / kept).mkdir()
+    else: r = hand.store(d, 'add', 'sign', '--title', 'Shall the sign be hung?', '--project', 'shop', '--kind', 'permission', '--enter', 'shop', 'yes, hang it', 'no, wait', '--summary', 'The shop has a new sign. A yes costs an hour, a no costs nothing.', inp='The sign is there, and the hooks too.', PH_BIN=str(ph)); assert not r.returncode, r.stderr; hand.store(d, 'top', 'sign', '1')
+    if kept == '.wide': [(d / f'more{n}.json').write_text(hand.json.dumps({**hand.json.loads((d / 'logo.json').read_text()), 'id': f'more{n}'})) for n in range(8)]   # Tab is for a section with more than five
+    h = hand.Hand(d, 100, 40, pictures=False, PH_BIN=str(ph))
+    for x in keys: h.does(x, 350)
+    good = hand.until(h, lambda: words in h.state().get('bar', ''), 9); s = h.state(); h.kill(); return name, good, s
+
 if __name__ == '__main__':
     with get_context('spawn').Pool(6) as p:
         a, b = p.map_async(state, [(n, k) for n in STATES for k in 'yn'], 1), p.map_async(link, list(LINKS), 1)
-        c, e = p.map_async(back, list(BACK), 1), p.map_async(send, list(SEND), 1); all = a.get() + b.get() + c.get() + e.get()
+        c, e, f = p.map_async(back, list(BACK), 1), p.map_async(send, list(SEND), 1), p.map_async(fails, list(FAILS), 1); all = a.get() + b.get() + c.get() + e.get() + f.get()
     for name, good, more in all: print('ok  ' if good else 'FAIL', name, '' if good else more)
     bad = [a[0] for a in all if not a[1]]; print('failed:', ', '.join(bad) or 'none'); sys.exit(bool(bad))
