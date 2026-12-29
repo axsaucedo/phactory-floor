@@ -41,7 +41,13 @@ make plugin                    # the command ph work, for the accepted work
 ph phantom                     # go there
 ```
 
-Then tell the phantom of it, since ph does not: "Read docs/for-the-phantom.md in " and the whole path of this folder, "and put up a card when something needs me." It puts up the cards with `bin/board add`, and that page tells it how. The cards are files in `~/.ph/phantom/board`, and the accepted work is a page for each piece in `~/.ph/phantom/work`.
+`C-l` or a click goes over to the floor, and `q` goes back to the phantom. Then tell the phantom of the floor, since ph does not. This prints the sentence to paste there:
+
+```sh
+echo "Read $PWD/docs/for-the-phantom.md and put up a card when something needs me."
+```
+
+It puts up the cards with `bin/board add`, and that page tells it how. The cards are files in `~/.ph/phantom/board`, and the accepted work is a page for each piece in `~/.ph/phantom/work`.
 
 ## What is missing
 
