@@ -170,7 +170,7 @@ fn words(dir: &Path) -> Vec<Words> {
     all
 }
 
-/// The acts that ph holds, found as it finds them: anywhere in the text, also where our reading of a command misses them.
+/// The acts that ph holds.
 fn held(command: &str) -> bool {
     let push = command.contains("push") && [" --force", " -f", " +", "--delete", "--mirror"].iter().any(|f| command.contains(f));
     push || ["gh repo edit", "gh repo create", "gh repo delete", "gh release create"].iter().any(|a| command.contains(a))

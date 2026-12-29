@@ -2,6 +2,9 @@
 //! it. It is the list of the floor once more with other entries in it, so moving, opening, a comment and the way back are the same.
 use super::*;
 
+/// Where there is no work. It names no command: ph work is a plugin of its own, and not everybody has it.
+const NONE: &str = "No work is accepted yet. A yes on a card that names a session for its work puts it here.";
+
 /// The groups in their order, as ph work names them, and what stands over them.
 const GROUPS: [(&str, &str); 5] = [("waits for the host user", "waits for you"), ("stands still", "stands still"), ("at work", "at work"), ("next", "next"), ("done", "done today")];
 
@@ -161,7 +164,7 @@ impl App {
             }
         }
         if rows.is_empty() {
-            m.one("No work is accepted yet. The phantom adds it with ph work add.", 13.5, DIM, false, (left, y + ch), right - left, ch * 2.0, false);
+            m.one(NONE, 13.5, DIM, false, (left, y + ch), right - left, ch * 2.0, false);
             y += ch * 3.0;
         }
         self.over_hits = Vec::new();
@@ -202,6 +205,9 @@ impl App {
                 let steps: Vec<String> = p.marks().iter().map(|(m, s)| format!("{s}{}", match m { Mark::Done => " done", Mark::Waits => " waits for you", Mark::Runs => "", Mark::ToCome => " to come" })).collect();
                 out += &format!("{} {} {} ({}): {}; {}; {} of {} min\n", if i == self.sel { ">" } else { " " }, e.short, e.title, e.project, steps.join(", "), p.now(), p.took, p.guess);
             }
+        }
+        if (0..GROUPS.len()).all(|g| self.pieces(g).is_empty()) {
+            out += &format!("{NONE}\n");
         }
         out
     }

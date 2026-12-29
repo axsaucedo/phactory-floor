@@ -428,6 +428,7 @@ fn waiting(dir: PathBuf, store: PathBuf) {
             let new = dir.join(".waiting.new");
             if now != last && std::fs::write(&new, &now).is_ok() && std::fs::rename(&new, dir.join(".waiting")).is_ok() {
                 last = now;
+                FRESH.store(true, Relaxed);
             }
         }
         std::thread::sleep(Duration::from_secs(4));
@@ -454,7 +455,10 @@ fn worker(rx: mpsc::Receiver<Job>, store: PathBuf, dir: PathBuf, pending: Arc<At
             Job::Send(id, keys) => store_run(&store, &dir, &["send", id], keys),
             Job::Tell(_, name, text) => store_run(&store, &dir, &["tell", name], text).map(|_| name.clone()),
             Job::Again(id) => store_run(&store, &dir, &["again", id], ""),
-            Job::List(n) => store_run(&store, &dir, &["cards"], "").inspect(|all| drop(lists.send((*n, all.clone())))),
+            Job::List(n) => store_run(&store, &dir, &["cards"], "").inspect(|all| {
+                drop(lists.send((*n, all.clone())));
+                FRESH.store(true, Relaxed);
+            }),
         };
         match (&job, done) {
             (Job::Send(id, _) | Job::Tell(id, _, _), done) if !id.is_empty() => drop(replies.send(asks::Reply::Job(id.clone(), done))),
@@ -637,6 +641,8 @@ struct App {
 }
 
 static RESIZED: AtomicBool = AtomicBool::new(false);
+/// A helper has something new for the list: it is looked at now, and not at the next full second.
+static FRESH: AtomicBool = AtomicBool::new(false);
 static STOP: AtomicBool = AtomicBool::new(false);
 
 extern "C" fn on_signal(s: libc::c_int) {
@@ -1622,10 +1628,9 @@ impl App {
                 }
                 (new, before.into_iter().filter(|e| e.ask).collect())
             }
-            None => before.into_iter().partition(|e| e.of.is_empty()),
+            // By what it is, and not by whether it is still asked: one that is over may have an answer on its way.
+            None => before.into_iter().partition(|e| !e.ask),
         };
-        // What was only here for its words or its answer goes once they are sent and read.
-        new.retain(|e| !e.over || e.unsent() > 0 || !e.failed_as.is_empty() || self.given.contains_key(&e.id));
         // The row of a session goes while its dialog has a card. A card of the phantom that is answered there is another question.
         new.retain(|e| e.of.is_empty() && !((e.ask || e.parts.is_empty()) && (self.asks.iter().any(|a| a.pane == e.go) || self.given.iter().any(|(id, g)| *id != e.id && g.panes.contains(&e.go) && !self.all_done(g)))));
         new.iter_mut().filter(|e| !e.ask && !e.go.is_empty() && e.parts.is_empty()).for_each(asks::wait_card);
@@ -2431,12 +2436,12 @@ impl App {
         self.settle();
         self.draw();
         let (mut more, mut at, mut idle, mut seen) = (true, Instant::now(), Instant::now(), Instant::now());
-        self.files = self.look();
+        // self.files stays empty: what a helper wrote down during the first picture would be taken for known, and never read.
         while !STOP.load(Relaxed) {
             let moving = self.moving();
             // What is got ready ahead waits until he has rested a moment: it must not stand in the way of his next key.
             let rest = 120 - self.moved.elapsed().as_millis().min(120) as i32;
-            let wait = if moving { 7 } else if more { rest } else if self.pending.load(Relaxed) > 0 { 100 } else if !self.old.is_empty() { 2100 } else { 1000 };
+            let wait = if moving { 7 } else if more { rest } else if self.pending.load(Relaxed) > 0 { 50 } else { 200 };
             // The page or its comments may be written by somebody else.
             let wait = if self.entry { wait.min(500) } else { wait };
             let wait = if self.typed.held.is_some() || self.can.is_some() || !self.away.is_empty() { wait.min(20) } else { wait };
@@ -2481,7 +2486,7 @@ impl App {
             if self.pace_due() {
                 self.draw();
             }
-            if seen.elapsed() >= Duration::from_secs(1) || self.news.is_some() {
+            if FRESH.swap(false, Relaxed) || seen.elapsed() >= Duration::from_secs(1) || self.news.is_some() {
                 seen = Instant::now();
                 if self.watch() {
                     more = true;
