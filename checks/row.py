@@ -7,8 +7,8 @@ import hand
 OTHER = """#!/usr/bin/env python3
 import json, os, sys, termios, tty
 if sys.argv[1:] == ['can']: sys.exit(0)
-keys = json.loads(os.environ['FLOOR_KEYS']); open(LOG, 'a').write(json.dumps([NAME, os.environ['FLOOR_ROW'], keys]) + '\\n')
-was = termios.tcgetattr(0); tty.setcbreak(0); rows = os.get_terminal_size(1).lines; sys.stdout.write('\\x1b[2J\\x1b[%d;1H%s' % (rows, os.environ['FLOOR_ROW'])); sys.stdout.flush(); code = None
+keys = json.loads(os.environ['FLOOR_KEYS'])
+was = termios.tcgetattr(0); tty.setcbreak(0); open(LOG, 'a').write(json.dumps([NAME, os.environ['FLOOR_ROW'], keys]) + '\\n'); rows = os.get_terminal_size(1).lines; sys.stdout.write('\\x1b[2J\\x1b[%d;1H%s' % (rows, os.environ['FLOOR_ROW'])); sys.stdout.flush(); code = None
 while code is None:
     k = sys.stdin.read(1)
     code = 0 if k == '\\x7f' else 7 if k == '!' else next((10 + i for i, x in enumerate(keys) if x[0] == k and not x[3]), None)
