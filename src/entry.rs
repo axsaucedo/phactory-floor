@@ -21,6 +21,10 @@ pub struct Open {
     /// The line of the page on which each part begins, and the one for the whole entry.
     pub starts: Vec<usize>,
     pub whole: usize,
+    /// The question that stands above the page, and which part it was.
+    pub asks: Option<(usize, String)>,
+    /// How many rows of what stands above the page have gone out at the top.
+    pub up: i64,
     page: PathBuf,
     notes: PathBuf,
     /// The comments as we know them.
@@ -71,6 +75,15 @@ fn beside(picture: &Path, pages: &Path) -> Option<String> {
     Some(name)
 }
 
+/// The question of a card, if a part holds only that: it stands above the page, and is not said again in it. The part's
+/// place among the others stays. One with a comment on it stays a part.
+fn question(entry: &Entry, dir: &Path) -> Option<(usize, String)> {
+    let i = entry.parts.iter().position(|p| p.0 == "The question").filter(|i| *i > 0 && entry.can_say())?;
+    let text = std::fs::read_to_string(dir.join(&entry.parts[i].1)).ok()?.trim().to_string();
+    let plain = !text.is_empty() && text.chars().count() <= 300 && !text.contains('\n') && !text.contains("](") && !text.starts_with(['#', '-', '|', '>', '`']);
+    (plain && !entry.notes.iter().any(|n| n.part == entry.parts[i].1)).then(|| (i, text.replace("**", "").replace('`', "")))
+}
+
 /// All parts of an entry as one text, the line on which each begins, and the line for the whole entry.
 fn page(entry: &Entry, dir: &Path) -> (String, Vec<usize>, usize) {
     if !entry.text.is_empty() {
@@ -79,20 +92,20 @@ fn page(entry: &Entry, dir: &Path) -> (String, Vec<usize>, usize) {
         return (text + WHOLE + "\n", vec![1], whole);
     }
     let (pages, mut text, mut starts) = (dir.join(".pages"), String::new(), Vec::new());
-    let n = entry.parts.len();
-    // The head may have to cut the title, so the page has all of it, unless its text begins with one of its own.
+    let above = question(entry, dir).map(|q| q.0);
+    // The head may have to cut the title. Where no question stands above the page, the page has all of it, unless its text
+    // begins with one of its own.
     let own = entry.parts.first().and_then(|p| std::fs::read_to_string(dir.join(&p.1)).ok()).is_some_and(|t| t.trim_start().starts_with('#'));
-    if !own {
+    if !own && !entry.can_say() {
         text += &format!("# {}\n\n", entry.title);
     }
-    // Which step it is, said in words. A line with all of them was read as if all were done.
-    if let Some(i) = entry.steps().iter().position(|s| s.1) {
-        let checked = if entry.checked.is_empty() { String::new() } else { format!(": {} checked", entry.checked) };
-        text += &format!("**{}**, step {} of 3{checked}\n\n", entry.step, i + 1);
-    }
     for (i, (name, file)) in entry.parts.iter().enumerate() {
-        if n > 1 {
-            text += &format!("###### {} of {n}: {name}\n\n", i + 1);
+        if above == Some(i) {
+            starts.push(text.lines().count() + 1);
+            continue;
+        }
+        if entry.parts.len() > 1 {
+            text += &format!("###### {name}\n\n");
         }
         let file = dir.join(file);
         let source = std::fs::read_to_string(&file).unwrap_or_else(|e| format!("This part cannot be read: {e}"));
@@ -165,7 +178,7 @@ impl Open {
             ..With::default()
         };
         let r = Reader::open(page.clone(), Some(notes.clone()), line.unwrap_or(1), size, with)?;
-        Ok(Open { e, id: entry.id.clone(), text, r, size, closed: false, starts, whole, page, notes, known })
+        Ok(Open { e, id: entry.id.clone(), text, r, size, closed: false, starts, whole, asks: question(entry, dir), up: if line.unwrap_or(1) > 1 { i64::MAX } else { 0 }, page, notes, known })
     }
 
     /// The words of the reader's last row, without its colours, which may change within a word.
@@ -195,6 +208,11 @@ impl Open {
         (typed.is_some() || foot.contains(" VISUAL") || foot.contains(" V-")).then_some("Escape")
     }
 
+    /// A number for each row of the page as it is on the screen.
+    pub fn signs(&self) -> Vec<u64> {
+        (0..self.r.rows()).map(|y| self.r.sign(y, 1)).collect()
+    }
+
     /// Back to reading, from normal mode or from half a command.
     pub fn calm(&mut self) -> bool {
         for _ in 0..3 {
@@ -217,6 +235,8 @@ impl Open {
             return None;
         }
         let p = self.starts.partition_point(|s| *s <= line).max(1) - 1;
+        // What stands above the page has no lines in it.
+        let p = if self.asks.as_ref().is_some_and(|a| a.0 == p) { p - 1 } else { p };
         Some((p, (line + 1).saturating_sub(self.starts[p]).max(1)))
     }
 

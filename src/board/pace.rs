@@ -13,13 +13,9 @@ const WORDS: Rgb = (187, 181, 204);
 /// What the pointer finds: words, and the point of the day that they are of, if it is not the number.
 type Found = (Vec<String>, Option<(f64, f64)>);
 
+/// The strip in one size: its picture, and what the pointer finds in it.
 #[derive(Default)]
-pub(super) struct Pace {
-    pub on: bool,
-    /// The rows that it takes of the pane now.
-    pub rows: usize,
-    /// It cannot be had here: the metrics are missing, or too old to know it.
-    pub gone: bool,
+struct Shape {
     size: (usize, usize),
     px: Vec<u8>,
     say: Option<J>,
@@ -27,6 +23,55 @@ pub(super) struct Pace {
     read: Option<std::time::SystemTime>,
     runs: Option<std::process::Child>,
     began: Option<Instant>,
+}
+
+impl Shape {
+    /// Asks for it when it is time, and takes it when it is there. Whether it is new, and whether it cannot be had.
+    fn due(&mut self, tmp: &Path) -> (bool, bool) {
+        let out = tmp.join(format!("pace-{}x{}", self.size.0, self.size.1));
+        let file = |end: &str| PathBuf::from(format!("{}.{end}", out.display()));
+        if let Some(done) = self.runs.as_mut().and_then(|c| c.try_wait().ok().flatten()) {
+            self.runs = None;
+            if !done.success() && self.read.is_none() && self.began.is_some() {
+                return (false, true);
+            }
+        }
+        if self.runs.is_none() && self.began.is_none_or(|b| b.elapsed() >= EVERY) {
+            let Some(m) = std::env::var_os("BOARD_METRICS") else { return (false, false) };
+            let none = std::process::Stdio::null;
+            let run = std::process::Command::new(m).args(["strip", &self.size.0.to_string(), &self.size.1.to_string()]).arg(&out).stdin(none()).stdout(none()).stderr(none()).spawn();
+            if run.is_err() {
+                return (false, true);
+            }
+            (self.runs, self.began) = (run.ok(), Some(Instant::now()));
+        }
+        // The words are written after the picture.
+        let written = std::fs::metadata(file("json")).and_then(|m| m.modified()).ok();
+        if written.is_some() && written != self.read {
+            let (px, say) = (std::fs::read(file("rgba")).unwrap_or_default(), std::fs::read_to_string(file("json")).ok().and_then(|s| json::parse(&s)));
+            if px.len() == self.size.0 * self.size.1 * 4 && say.is_some() {
+                (self.px, self.say, self.read) = (px, say, written);
+                return (true, false);
+            }
+        }
+        (false, false)
+    }
+}
+
+#[derive(Default)]
+pub(super) struct Pace {
+    pub on: bool,
+    /// The rows that it takes of the pane now.
+    pub rows: usize,
+    /// It cannot be had here: the metrics are missing, or too old to know it.
+    pub gone: bool,
+    /// The whole pane, with the rows of the strip and of the keys.
+    pane: Option<Size>,
+    now: Shape,
+    /// The other height: low while a card is read, high over the list.
+    other: Shape,
+    /// It has just changed its height, so what stood there has to go even if the new picture is not here yet.
+    changed: bool,
     /// Where the pointer is on it, and since when.
     at: Option<(f64, Instant)>,
     /// The pictures of its rows, and those on the screen.
@@ -39,21 +84,48 @@ impl Pace {
         let on = std::fs::read_to_string(dir.join(".pace")).map_or(true, |v| v.trim() != "off");
         Pace { on, gone: std::env::var_os("BOARD_METRICS").is_none_or(|m| m.is_empty()), ..Default::default() }
     }
+    /// Its rows in this pane: fewer while a card is read, since that needs the room.
+    fn high(&self, reads: bool) -> usize {
+        if !self.on || self.gone { 0 } else { match self.pane.map_or(0, |s| s.rows) { 30.. if !reads => 7, 16.. => 2, _ => 0 } }
+    }
 }
 
 impl App {
     /// The size that is left for all else, once the row of keys and the strip have their rows.
     pub(super) fn fit_in(&mut self, size: Size) {
-        let p = &mut self.pace;
-        p.rows = if !p.on || p.gone { 0 } else { match size.rows { 30.. => 7, 16.. => 2, _ => 0 } };
+        let (reads, p) = (self.entry, &mut self.pace);
+        p.pane = Some(size);
+        p.rows = p.high(reads);
         self.left = size.cols.saturating_sub(WIDEST) / 2;
         self.size = Size { cols: size.cols.min(WIDEST), rows: size.rows.saturating_sub(1 + p.rows).max(2), ..size };
-        let now = (self.size.cols * self.size.cell.0, p.rows * self.size.cell.1);
-        if p.size != now {
-            (p.size, p.px, p.say, p.read, p.began, p.at) = (now, Vec::new(), None, None, None, None);
+        let px = |rows: usize| (self.size.cols * self.size.cell.0, rows * self.size.cell.1);
+        let (now, other) = (px(p.rows), px(p.high(!reads)));
+        if p.now.size != now {
+            p.at = None;
+            std::mem::swap(&mut p.now, &mut p.other);
+        }
+        for (shape, size) in [(&mut p.now, now), (&mut p.other, other)] {
+            if shape.size != size {
+                *shape = Shape { size, runs: shape.runs.take(), ..Default::default() };
+            }
         }
         p.ids.clear();
         p.shown.clear();
+    }
+
+    /// The strip is low while a card is read, and high over the list. How many rows that gives or takes now.
+    pub(super) fn pace_fit(&mut self) -> i64 {
+        let was = self.pace.rows as i64;
+        if let Some(pane) = self.pace.pane.filter(|_| self.pace.high(self.entry) as i64 != was) {
+            self.fit_in(pane);
+            self.pace.changed = true;
+            self.last.clear();
+        }
+        was - self.pace.rows as i64
+    }
+    /// How many rows an entry has more than the list, seen from the list.
+    pub(super) fn pace_gain(&self) -> usize {
+        if self.entry { 0 } else { self.pace.rows - self.pace.high(true) }
     }
 
     /// The key p, which it remembers.
@@ -63,7 +135,7 @@ impl App {
         if self.pace.on && self.metrics.is_none() {
             self.says = "the strip needs phactory-metrics".into();
         }
-        (self.pace.gone, self.pace.began) = (self.metrics.is_none(), None);
+        (self.pace.gone, self.pace.now.began, self.pace.other.began) = (self.metrics.is_none(), None, None);
         RESIZED.store(true, Relaxed);
     }
 
@@ -73,33 +145,17 @@ impl App {
         if p.rows == 0 {
             return false;
         }
-        let out = self.tmp.join(format!("pace-{}x{}", p.size.0, p.size.1));
-        let file = |end: &str| PathBuf::from(format!("{}.{end}", out.display()));
-        let ended = p.runs.as_mut().and_then(|c| c.try_wait().ok().flatten());
-        if let Some(done) = ended {
-            p.runs = None;
-            if !done.success() && p.read.is_none() && p.began.is_some() {
-                p.gone = true;
-                RESIZED.store(true, Relaxed);
-                return false;
-            }
+        let (new, gone) = p.now.due(&self.tmp);
+        // The other height is asked for once the first is here, so that the first card does not wait for it.
+        let other = !gone && p.now.read.is_some() && p.other.read.is_none() && p.other.size.1 > 0;
+        if gone || other && p.other.due(&self.tmp).1 {
+            p.gone = true;
+            RESIZED.store(true, Relaxed);
+            return false;
         }
-        if p.runs.is_none() && p.began.is_none_or(|b| b.elapsed() >= EVERY) {
-            let Some(m) = std::env::var_os("BOARD_METRICS") else { return false };
-            let none = std::process::Stdio::null;
-            let run = std::process::Command::new(m).args(["strip", &p.size.0.to_string(), &p.size.1.to_string()]).arg(&out).stdin(none()).stdout(none()).stderr(none()).spawn();
-            p.gone = run.is_err();
-            (p.runs, p.began) = (run.ok(), Some(Instant::now()));
-        }
-        // The words are written after the picture.
-        let written = std::fs::metadata(file("json")).and_then(|m| m.modified()).ok();
-        if written.is_some() && written != p.read {
-            let (px, say) = (std::fs::read(file("rgba")).unwrap_or_default(), std::fs::read_to_string(file("json")).ok().and_then(|s| json::parse(&s)));
-            if px.len() == p.size.0 * p.size.1 * 4 && say.is_some() {
-                (p.px, p.say, p.read) = (px, say, written);
-                p.ids.clear();
-                return true;
-            }
+        if new {
+            p.ids.clear();
+            return true;
         }
         if p.at.is_some_and(|a| a.1.elapsed() >= RESTS) {
             p.at = None;
@@ -111,7 +167,7 @@ impl App {
 
     /// Whether it is waited for, so that its first picture comes at once.
     pub(super) fn pace_waits(&self) -> bool {
-        self.pace.rows > 0 && self.pace.read.is_none()
+        self.pace.rows > 0 && self.pace.now.read.is_none()
     }
 
     /// The pointer is here, in pixels of the strip, or not on it.
@@ -124,7 +180,7 @@ impl App {
     }
 
     fn pace_words(&self) -> Option<Found> {
-        let (say, x) = (self.pace.say.as_ref()?, self.pace.at?.0);
+        let (say, x) = (self.pace.now.say.as_ref()?, self.pace.at?.0);
         let num = |j: &J, k: &str| j.get(k).num().unwrap_or(-1.0);
         let words = |j: &J| j.get("words").arr().iter().map(|w| w.str().to_string()).collect::<Vec<_>>();
         let n = say.get("number");
@@ -141,7 +197,7 @@ impl App {
 
     /// The strip with the pointer on it. In the low one there is no room for a box: its words stand in one line.
     fn pace_picture(&self) -> Vec<u8> {
-        let ((w, h), mut px) = (self.pace.size, self.pace.px.clone());
+        let ((w, h), mut px) = (self.pace.now.size, self.pace.now.px.clone());
         let Some((words, point)) = self.pace_words().filter(|p| !p.0.is_empty()) else { return px };
         let (u, wide, high) = (self.size.unit(), w as f64, h as f64);
         let (mut mark, mut say) = (self.blank(), self.blank());
@@ -151,7 +207,7 @@ impl App {
             over(&mut px, &compose(w, h, &[(&say, 0.0, 0.0, high)]));
             return px;
         }
-        let day = self.pace.say.as_ref().map_or((0.0, high), |s| (s.get("top").num().unwrap_or(0.0), s.get("bottom").num().unwrap_or(high)));
+        let day = self.pace.now.say.as_ref().map_or((0.0, high), |s| (s.get("top").num().unwrap_or(0.0), s.get("bottom").num().unwrap_or(high)));
         if let Some((x, y)) = point {
             mark.fill(Rect { x: x - u / 4.0, y: day.0, w: u / 2.0, h: day.1 - day.0 }, DIM, 0.0);
             for (r, c) in [(4.5 * u, EDGE), (3.0 * u, WHITE)] {
@@ -181,8 +237,9 @@ impl App {
     /// What has to be written so that it stands there.
     pub(super) fn pace_rows(&mut self) -> String {
         let (rows, row) = (self.pace.rows, self.size.cols * self.size.cell.0 * self.size.cell.1 * 4);
-        if rows == 0 || self.pace.px.len() != rows * row {
-            return String::new();
+        let changed = std::mem::take(&mut self.pace.changed);
+        if rows == 0 || self.pace.now.px.len() != rows * row {
+            return if changed { (1..=rows).map(|y| format!("\x1b[{y};1H\x1b[0m\x1b[K")).collect() } else { String::new() };
         }
         if self.pace.ids.is_empty() {
             let px = self.pace_picture();
@@ -217,7 +274,7 @@ impl App {
     }
     /// For the checks: its rows, whether its picture is there, and whether words stand at the pointer.
     pub(super) fn pace_state(&self) -> String {
-        format!("pace={} drawn={} words={}", self.pace.rows, !self.pace.px.is_empty() as u8, self.pace_words().map_or(String::new(), |w| w.0.join("|").replace(' ', "_")))
+        format!("pace={} drawn={} words={}", self.pace.rows, !self.pace.now.px.is_empty() as u8, self.pace_words().map_or(String::new(), |w| w.0.join("|").replace(' ', "_")))
     }
 }
 

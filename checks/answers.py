@@ -134,7 +134,7 @@ def by_hand(name):
                 if h.state().get('screen') != 'overview' and want[0] == 'list': h.does('\x7f', 500); continue
                 if said(d, 'lamp') == want[1]: return True
         ok('a click on Yes in the list picks it', sweep(('list', ('yes', False)), 815, range(200, 260, 16))); ok('and one on No', sweep(('list', ('no', False)), 910, range(200, 260, 16)))
-        h.does('\r', 700); ok('a click on Yes in the card', sweep(('card', ('yes', False)), 300, range(100, 200, 16))); ok('and on No there', sweep(('card', ('no', False)), 300, range(140, 260, 16)))
+        h.does('\r', 700); ok('a click on Yes in the card', sweep(('card', ('yes', False)), 876, range(60, 90, 12))); ok('and on No there', sweep(('card', ('no', False)), 950, range(60, 90, 12)))
     if name == 'several':
         h.does('j'); h.does('y'); ok('one yes for all', soon(lambda: each(d), [('yes', False)] * 3), each(d)); h.does('\r', 700); h.does(UP + DOWN + DOWN + DOWN); a = at(); h.does(RIGHT + '\r'); ok('and one of them by itself', a == 'yes1' and soon(lambda: each(d), [('yes', False), ('no', False), ('yes', False)]), (a, each(d)))
         h.does('n'); ok('n on it takes that one back', soon(lambda: each(d), [('yes', False), None, ('yes', False)]), each(d)); h.does('o', 900)

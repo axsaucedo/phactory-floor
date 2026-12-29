@@ -42,20 +42,20 @@ def ways(name):
     words = lambda: h.state().get('words', '')
     if name in ('38', '65'):
         cols = int(name); h, d, log = start(name, cols); ok(f'seven rows at the top, in {cols} columns', pace(7), h.state()); h.settle(); ok('and all else begins under them', first(h) == 8, first(h))
-        ok('it is asked for in the pixels of the pane', log() == [f'{cols * 16} 231'], log())
+        ok('it is asked for in the pixels of the pane', until(h, lambda: len(log()) == 2) and log() == [f'{cols * 16} 231', f'{cols * 16} 66'], log())
         x = 128 + 42 * (cols * 16 - 142) / 96; move(h, x + 2, 100); ok('the pointer finds its point of the day', until(h, lambda: words().startswith('point_42|')), h.state()); h.shot(hand.TMP / f'pace-{name}-pointer.png')
         move(h, 30, 100); ok('and the number', until(h, lambda: words().startswith('the_number|')), words()); move(h, 30, 400); ok('away from it nothing stands there', until(h, lambda: words() == ''), words())
         ok('what is counted later comes by itself', until(h, lambda: (move(h, 30, 100), words().endswith('commits:_2'))[1]), words()); move(h, 30, 400)
         click = lambda row: h.does(f'\x1b[<0;200;{row * 33 - 9}M\x1b[<0;200;{row * 33 - 9}m', 900) or until(h, lambda: h.state().get('screen') == 'entry') and h.state().get('id')
         h.does('p', 600); pace(0); bare = [click(row) for row in (5, 9) if h.does('f', 700) is None]; h.does('f', 700); h.does('p', 600); pace(7); h.settle()
         under = [click(row + 7) for row in (5, 9) if h.does('f', 700) is None]; ok('a click under it opens the card that is there', bare == under and all(bare), (bare, under))
-        ok('and the strip stays over the card', h.state().get('pace') == '7' and first(h) == 8, (h.state(), first(h)))
+        ok('over a card the strip has two rows, and the card begins below it', h.state().get('pace') == '2' and h.state().get('drawn') == '1' and first(h) == 3, (h.state(), first(h)))
         y = 47 * 33 - 10; w = 14 * 16 if cols == 65 else 11 * 16; h.does(f'\x1b[<0;{w};{y}M\x1b[<0;{w};{y}m', 700); ok('the row of keys is still hit in the last row', until(h, lambda: h.state().get('screen') == 'work'), h.state())
         ok('and the strip over the Work', h.state().get('pace') == '7' and first(h) == 8, first(h))
     if name == 'low':
         h, d, log = start(name, 65, 28); ok('two rows in a low window', pace(2), h.state()); move(h, 30, 20); ok('with the words in one line', until(h, lambda: words().startswith('the_number')), words()); h.shot(hand.TMP / 'pace-low.png')
         size(h, 65, 15); ok('none in a very low one', pace(0), h.state()); size(h, 65, 47); ok('and seven again', pace(7), h.state()); h.settle(); ok('under which the list begins', first(h) == 8, first(h))
-        size(h, 65, 30); ok('seven at thirty rows', pace(7), h.state()); size(h, 65, 29); ok('two at twenty nine', pace(2), h.state()); size(h, 38, 47); ok('and in a narrow one', pace(7) and log()[-1] == '608 231', log())
+        size(h, 65, 30); ok('seven at thirty rows', pace(7), h.state()); size(h, 65, 29); ok('two at twenty nine', pace(2), h.state()); size(h, 38, 47); ok('and in a narrow one', pace(7) and until(h, lambda: '608 231' in log()), log())
     if name == 'key':
         h, d, log = start(name); pace(7); h.does('p', 600); ok('p takes it away', pace(0) and h.rows.get(1) is not None, h.state()); h.kill(); n = len(log())
         h, d, log = start(name, keep=True); h.settle(); ok('and it stays away at the next start', pace(0) and len(log()) == n, (h.state(), log())); h.does('p', 600); ok('p brings it back', pace(7), h.state())

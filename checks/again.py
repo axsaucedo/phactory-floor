@@ -34,9 +34,9 @@ def case(name):
     at = rows(h, (140, 152), SENT) if was_sent else True
     if line: b = bar(h, 'lamp is green'); at = rows(h, (140, 152), SENT, b[0]) if was_sent else at; shown = bool(at) and (at is True or 0 < at[0] - b[0] < 100)
     else:   # below the third part, and not below the fourth: the view may move between the two
-        a = bar(h, '3 of 4'); at = rows(h, (140, 152), SENT, a[0]) if was_sent else at; z = bar(h, '4 of 4'); shown = bool(at) and (not was_sent or rows(h, (140, 152), SENT, z[0]) is None)
+        a = bar(h, 'Lamps'); at = rows(h, (140, 152), SENT, a[0]) if was_sent else at; z = bar(h, 'Again'); shown = bool(at) and (not was_sent or rows(h, (140, 152), SENT, z[0]) is None)
     if not was_sent: h.does('gg'); h.does(']c'); w = h.state(); shown = w['part'] == '3' and (not line or int(w['line']) == line)
-    good = len(first) == 1 and shown and ', Review: ADRs: Which' in words and '**ADRs**, step 2 of 3' in (d / '.pages/lamp.md').read_text() and f', {"sent" if was_sent else "not sent"}\n' in words.split('part 3')[1].split('part 4')[0] and 'why green' not in words and len(c) == 1 and c[0]['text'] == 'why green?' and bool(c[0]['sent']) == bool(was_sent)
+    good = len(first) == 1 and shown and ', Review: ADRs: Which' in words and not any(w in (d / '.pages/lamp.md').read_text() for w in ('step 2', ' of 4', 'Which of the lamps')) and f', {"sent" if was_sent else "not sent"}\n' in words.split('part 3')[1].split('part 4')[0] and 'why green' not in words and len(c) == 1 and c[0]['text'] == 'why green?' and bool(c[0]['sent']) == bool(was_sent)
     if good and was_sent and 'add' in does:   # Another comment goes out alone, and the first is not sent again.
         h.does('C'); h.does('and soon'); h.does('\r'); h.does('o', 700); gone('and soon'); time.sleep(.5); t = out.read_text(); good = t.count('why green?') == 1 and t.count('and soon') == 1
     h.shot(hand.TMP / 'again' / f'case{list(CASES).index(name)}.png'); h.kill(); return name, good, (len(first), at, s, c)

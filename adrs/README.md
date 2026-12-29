@@ -39,7 +39,7 @@ The Phactory Floor stands in ph beside the phantom. It shows what needs the host
 - **One row of keys at the foot of every screen,** in the same place and order: the Floor, the Work, the map, the metrics, all keys, the way back. The one that is open is lit, and each key and each click leads there from every other screen. A key never means two things, so no screen uses them for something else. While something is typed they are letters. `src/board/row.rs`, `checks/row.py`.
   - A program that has our pane for a while gets the row ready made: `FLOOR_ROW` is the text for its last row, and `FLOOR_KEYS` a JSON list of `[key, from column, to column, whether it is the open one]`. It ends with 10 and the place of the key in that list, and with 0 for the way back. The 2D engine does that for all that run in it.
   - A new screen is one line in `SCREENS` and one in `go_to`.
-- **The pace of the day stands at the very top,** over the list, the cards and the Work: seven rows, two in a window below 30 rows, none below 16. `p` switches it, and `.pace` remembers that. `checks/pace.py`.
+- **The pace of the day stands at the very top,** over the list, the cards and the Work: seven rows over a list, two while a card is read or in a window below 30 rows, none below 16. `p` switches it, and `.pace` remembers that. `checks/pace.py`.
   - phactory-metrics counts and draws it: `strip WIDTH HEIGHT OUT`, in pixels, writes `OUT.rgba` and then `OUT.json`, at once from the numbers that it has and again once it has counted. The Floor asks for it at the start, after a change of size and every 5 minutes, since one count takes about 5 seconds of a processor.
   - The Floor draws only what the pointer finds: a line, a dot and a box with the words of that point. Leaving the pane says nothing, so the box goes after 10 seconds.
   - All else counts itself fewer rows, as for the row of keys, and knows nothing of it. Metrics that are missing or do not know it cost no room.
@@ -66,8 +66,11 @@ The Phactory Floor stands in ph beside the phantom. It shows what needs the host
 
 **The card**
 
-- First a summary that is enough to decide, then the question, then the pages. Three signs such as `6w2` name it.
-- It is a question with Yes and No to pick, and both say what happens then. A card for several things (`--ask`) takes one answer for all, or one for each. `checks/answers.py`.
+- First the question, then a summary that is enough to decide, then the pages. Three signs such as `6w2` name it. Nothing is said twice. `checks/questions.py`.
+- **Only the head stays, and it is as high on every card:** the title, cut if it is long, the signs, the sections, and a small yes and no with how many are answered. The question in full, what a yes and a no do, and each thing with its own yes and no are the first section, and it scrolls out with the text.
+  - It is a picture of ours above the page of the reader. The reader has all rows below the head, so its lower ones may not be seen: the rows that look different after a key say where one is, and so much goes out at the top.
+  - One line at the foot says what is picked and what sends it, or what went wrong. It takes a row only while there is something to say.
+- It is a question with Yes and No to pick, and both say what happens then. A card for several things (`--ask`) takes one answer for all, or one for each. An answer for all goes to those that have none: it never goes over another one that is there, and the line at the foot says which stays. `checks/answers.py`.
 - What was sent stays at its line in green, also when the card is asked anew or its page changes. `checks/again.py`.
 - The steps are RAV: Research, ADRs, Verification. V closes its own loop: build a piece, check it against the real thing, mend, check again until it passes. A person is one check, at the end.
 

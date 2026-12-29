@@ -42,8 +42,8 @@ struct Canvas {
     md: Sheet,
 }
 type Hits = Vec<(Rect, &'static str)>;
-/// The head of an entry: what it was made for, and where its parts can be clicked.
-type Head = (String, Rc<Canvas>, Vec<(f64, f64, usize)>);
+/// The head of an entry: what it was made for, and where its sections and its yes and no can be clicked. Page is what is asked.
+type Head = (String, Rc<Canvas>, Vec<(f64, f64, At)>);
 
 pub struct Note {
     /// The file of the part, or the whole path of a page that a link led to.
@@ -73,6 +73,15 @@ pub struct Ask {
     name: String,
     said: Option<(bool, Option<f64>)>,
     was: Option<bool>,
+}
+
+impl Ask {
+    /// Its name, and what is said about it after the first sentence. It has a number of its own on the card.
+    fn parts(&self) -> (&str, &str) {
+        let name = self.name.trim();
+        let name = name.trim_start_matches(|c: char| c.is_ascii_digit()).strip_prefix([':', '.', ')']).filter(|_| name.starts_with(|c: char| c.is_ascii_digit())).map_or(name, str::trim_start);
+        name.split_once(". ").unwrap_or((name, ""))
+    }
 }
 
 pub struct Entry {
@@ -234,6 +243,10 @@ impl Entry {
     /// The steps of a research, with whether one is the present one. Empty for all others.
     pub fn steps(&self) -> Vec<(&'static str, bool)> {
         if STEPS.contains(&self.step.as_str()) { STEPS.iter().map(|s| (*s, *s == self.step)).collect() } else { Vec::new() }
+    }
+    /// It can be said yes or no to, or has been.
+    pub fn can_say(&self) -> bool {
+        !self.yes.is_empty()
     }
     /// It asks for a yes or no, and has not got it.
     pub fn asks(&self) -> bool {
@@ -569,6 +582,8 @@ struct App {
     other: String,
     otop: f64,
     otop_to: i64,
+    /// Where the list was when an entry opened.
+    list_top: i64,
     osel: f64,
     foot: Option<Foot>,
     /// The letters that come one right after the other outside of a comment (words).
@@ -583,6 +598,8 @@ struct App {
     open: Option<Open>,
     /// What Tab has chosen in it.
     at: At,
+    /// The card whose things were answered with one key for all, and what it was.
+    for_all: Option<(String, bool)>,
     /// The entry that comes after this one is sent, ready beforehand, and its head.
     spare: (Option<Open>, Option<Head>),
     /// An entry is on the screen, and not the overview.
@@ -712,7 +729,7 @@ pub fn run(mut tty: Tty, store: PathBuf, dir: PathBuf, size: Size) -> Result<(),
     tty.write("\x1b[2J");
     let mut a = App {
         pace, which: None, tty, size, left: 0, theme, dir, entries, pics: HashMap::new(), picked: Default::default(), next: 1, stamp: 0, tmp, old: Vec::new(), out: String::new(), after: String::new(), last: Vec::new(), made: false, uid: Cell::new(1),
-        at_work: false, other: String::new(), over: None, over_hits: Vec::new(), sel: 0, cards, wide: std::array::from_fn(|g| kept.contains(&g.to_string())), otop: 0.0, otop_to: 0, osel: 0.0, foot: None, typed: Typed::default(), line: (String::new(), None), head: None, yes: HashMap::new(), bare: None, open: None, at: At::Page, spare: (None, None), entry: false, trans: None, places: HashMap::new(), says: String::new(), moved: Instant::now(),
+        at_work: false, other: String::new(), for_all: None, over: None, over_hits: Vec::new(), sel: 0, cards, wide: std::array::from_fn(|g| kept.contains(&g.to_string())), otop: 0.0, otop_to: 0, list_top: 0, osel: 0.0, foot: None, typed: Typed::default(), line: (String::new(), None), head: None, yes: HashMap::new(), bare: None, open: None, at: At::Page, spare: (None, None), entry: false, trans: None, places: HashMap::new(), says: String::new(), moved: Instant::now(),
         jobs: Some(jobs), pending, errs, lists, away: HashMap::new(), replies: (rep_tx, rep_rx), later: HashMap::new(), states: asks::Answers::default(), given: HashMap::new(), tries: HashMap::new(), written: 0, files: 0, news: None, read_at: 0, asks: Vec::new(), asks_due: false, answered: Vec::new(), words: Vec::new(), asked: String::new(), wholes: Default::default(), enters, refused: None,
         graph: std::env::var("PH_GRAPH").ok().filter(|g| !g.trim().is_empty()), metrics: None, can: can(), row_was: String::new(), helping: false, asked_from: String::new(), beside: std::env::var_os("PH_NOTES").is_some(), state_file: std::env::var_os("BOARD_STATE").map(PathBuf::from), shown: String::new(),
     };
@@ -1153,8 +1170,16 @@ impl App {
         let (u, w, ch) = self.dims();
         let Some(o) = &self.open else { return 0 };
         let e = &self.entries[o.e];
-        let part = o.place(o.r.line()).map_or(e.parts.len(), |p| p.0);
-        let key = format!("{}|{}|{part}|{}|{}|{}", e.id, e.short, e.drafts(), e.state, self.says);
+        let line = o.r.line();
+        let part = o.place(line).map_or(e.parts.len(), |p| p.0);
+        let at = if self.entry { self.at } else { At::Page };
+        let chosen = matches!(at, At::Yes | At::No | At::Each(..));
+        // The first section is what is asked. Where it is one question, the summary belongs to it.
+        let first = !e.each.is_empty() || e.parts.first().is_none_or(|p| p.0 != "Summary");
+        let asked = e.can_say() && (chosen || o.up == 0 && line == 1 || !first && part == 0);
+        let lit = e.all_said().map(|s| s.0).or(self.for_all.as_ref().filter(|a| a.0 == e.id).map(|a| a.1));
+        let said = e.each.iter().filter(|q| q.said.is_some()).count();
+        let key = format!("{}|{}|{part}|{}|{asked}{first}{lit:?}{said}|{:?}|{}", e.id, e.short, e.state, if chosen { at } else { At::Page }, e.holds);
         if let Some(t) = title {
             if let Some((k, c, _)) = &self.bare && *k == key {
                 let c = c.clone();
@@ -1184,35 +1209,49 @@ impl App {
             let light = (0..high).flat_map(|y| px[y * all * 4..][..long * 4].chunks_exact(4)).map(|p| p[3] as f32 / 255.0).collect();
             alone = Some(Title { wide: long, high, light });
         }
-        let new = e.drafts();
-        let (says, ink) = match (new, e.group()) {
-            // What the board has to say comes first.
-            _ if !self.says.is_empty() && self.size.cols < 75 && e.parts.len() > 1 => (self.says.split(". ").next().unwrap_or_default().into(), self.theme.lead[2]),
-            _ if !self.says.is_empty() => (self.says.clone(), self.theme.lead[2]),
-            (1.., _) => (format!("{new} not sent yet   \u{b7}   o sends, O and next"), self.theme.lead[2]),
-            (_, 0..=2) if e.holds => ("Blocking".into(), ORANGE),
-            (_, 0..=2) if !e.label().is_empty() => (e.label(), self.kind_colour(e)),
-            (_, 0..=2) => ("open".into(), self.theme.lead[0]),
-            (_, 3) => ("in progress".into(), self.theme.lead[1]),
-            _ => ("to read".into(), DIM),
-        };
-        let room = right - 20.0 * u - m.one(&says, 12.0, ink, true, (right, 29.0 * u), 300.0 * u, 16.0 * u, true);
-        // Names of parts that do not fit: only the one he is in has its name, and the others their number.
+        let mut tabs = Vec::new();
+        let mut from = right;
+        if e.can_say() {
+            for (word, yes) in [("no", false), ("yes", true)].into_iter().filter(|x| !(x.1 && e.in_tab)) {
+                let r = Rect { x: from - if yes { 34.0 } else { 30.0 } * u, y: 27.0 * u, w: if yes { 34.0 } else { 30.0 } * u, h: 18.0 * u };
+                self.pill(&mut m, r, word, yes, lit == Some(yes), at == if yes { At::Yes } else { At::No });
+                tabs.push((r.x - 2.0 * u, r.x + r.w + 2.0 * u, if yes { At::Yes } else { At::No }));
+                from = r.x - 5.0 * u;
+            }
+            if !e.each.is_empty() {
+                from -= 4.0 * u + m.one(&format!("{said} of {}", e.each.len()), 11.5, DIM, false, (from - 4.0 * u, 28.0 * u), 80.0 * u, 16.0 * u, true);
+            }
+        } else {
+            let (says, ink) = match e.group() {
+                0..=2 if e.holds => ("Blocking".into(), ORANGE),
+                0..=2 if !e.label().is_empty() => (e.label(), self.kind_colour(e)),
+                0..=2 => ("open".into(), self.theme.lead[0]),
+                3 => ("in progress".into(), self.theme.lead[1]),
+                _ => ("to read".into(), DIM),
+            };
+            from -= m.one(&says, 12.0, ink, true, (right, 29.0 * u), 300.0 * u, 16.0 * u, true);
+        }
+        let room = from - 14.0 * u;
+        // Names that do not fit: only the section one is in has its name, and the others their number.
+        let mut names: Vec<(String, At)> = if e.can_say() { vec![(if e.each.is_empty() { "Question" } else { "Questions" }.into(), At::Page)] } else { Vec::new() };
+        names.extend(e.parts.iter().enumerate().filter(|(i, _)| !(e.can_say() && *i == 0 && !first) && o.asks.as_ref().is_none_or(|a| a.0 != *i)).map(|(i, p)| (p.0.clone(), At::Part(i))));
         let mut scratch = self.blank();
-        let mut wide = |t: &str| scratch.one(t, 12.5, DIM, true, (0.0, 0.0), 1e6, 16.0 * u, false) + 22.0 * u;
-        let short = left + e.parts.iter().enumerate().map(|(i, p)| wide(&format!("{}  {}", i + 1, p.0))).sum::<f64>() > room;
-        let (mut x, mut tabs) = (left + 4.0 * u, Vec::new());
-        for (i, (name, _)) in e.parts.iter().enumerate().filter(|_| e.parts.len() > 1) {
-            let t = if short && i != part { format!("{}", i + 1) } else { format!("{}  {name}", i + 1) };
+        let mut wide = |t: &str| scratch.one(t, 12.5, DIM, true, (0.0, 0.0), 1e6, 16.0 * u, false) + 20.0 * u;
+        let short = left + names.iter().enumerate().map(|(i, p)| wide(&format!("{} {}", i + 1, p.0))).sum::<f64>() > room;
+        let mut x = left + 4.0 * u;
+        let many = names.len() > 1;
+        for (i, (name, to)) in names.into_iter().enumerate().filter(|_| many) {
+            let here = if asked { to == At::Page } else { to == At::Part(part) };
+            let t = if short && !here { format!("{}", i + 1) } else { format!("{} {name}", i + 1) };
             if x + 12.0 * u > room {
                 break;
             }
-            let wide = m.one(&t, 12.5, if i == part { WHITE } else { DIM }, i == part, (x, 29.0 * u), room - x, 16.0 * u, false);
-            if i == part {
+            let wide = m.one(&t, 12.5, if here { WHITE } else { DIM }, here, (x, 29.0 * u), room - x, 16.0 * u, false);
+            if here {
                 m.fill(Rect { x, y: 46.5 * u, w: wide, h: 2.0 * u }, self.theme.lead[1], u);
             }
-            tabs.push((x - 9.0 * u, x + wide + 9.0 * u, i));
-            x += wide + 22.0 * u;
+            tabs.push((x - 9.0 * u, x + wide + 9.0 * u, to));
+            x += wide + 20.0 * u;
         }
         m.fill(Rect { x: 0.0, y: HEAD as f64 * ch - u, w, h: u }, LINE, 0.0);
         let c = self.keep(m);
@@ -1226,91 +1265,177 @@ impl App {
 
     // ---- an entry as a page ----
 
-    /// The box for a yes or no to the whole entry, under its head: the picture, how high it is, and its buttons.
-    fn yes_box(&self, e: &Entry, at: At, leads: Option<&str>) -> (Sheet, f64, Hits) {
+    /// A small yes or no.
+    fn pill(&self, m: &mut Sheet, r: Rect, word: &str, yes: bool, on: bool, here: bool) {
+        let (u, ink) = (self.size.unit(), if yes { GREEN } else { self.theme.lead[2] });
+        let mut scratch = self.blank();
+        let wide = scratch.one(word, 11.0, WHITE, true, (0.0, 0.0), 1e6, r.h, false);
+        m.ground(Rect { ..r }, if on { (ink, 1.0) } else { (self.theme.lead[0], 0.12) }, if here { WHITE } else if on { ink } else { LINE }, r.h / 2.0);
+        m.one(word, 11.0, if on { crate::draw::DARK } else { SOFT }, true, (r.x + (r.w - wide) / 2.0, r.y - 0.5 * u), r.w, r.h, false);
+    }
+
+    /// What is asked, above the page of an entry: the question in full, what a yes and a no do, and each thing by itself with
+    /// its own yes and no. The picture, how high it is, and its buttons.
+    fn yes_box(&self, e: &Entry, at: At, asks: Option<&str>) -> (Sheet, f64, Hits) {
         let (u, w, ch) = self.dims();
         let mut m = self.blank();
-        let (x0, x1, pink) = (30.0 * u, w - 30.0 * u, self.theme.lead[2]);
-        let (says, ink) = match e.answered() {
-            _ if e.asks() && leads == Some("Enter") => ("Enter ends the comment, then y or n".to_string(), pink),
-            _ if e.asks() && leads.is_some() => ("Escape first, then y or n".to_string(), pink),
-            None => (if e.each.is_empty() { "your answer: y or n, or the arrows and Enter" } else { "one answer for all, or each by itself: y or n, or the arrows and Enter" }.to_string(), DIM),
-            Some((says, new)) => (says, if new { pink } else { GREEN }),
-        };
-        let (says, ink) = match &self.refused {
-            Some((id, why)) if *id == e.id => (why.clone(), pink),
-            _ if !e.go.is_empty() && !self.enters && e.asks() && e.of.is_empty() => (asks::NOT_YET.to_string(), ORANGE),
-            _ => (says, ink),
-        };
-        m.one(&says, 10.5, ink, e.answered().is_some(), (x0 + 2.0 * u, 7.0 * u), x1 - x0, 15.0 * u, false);
-        // What an arrow or Tab has chosen has a white frame. What the answer does stands there in full, however long it is.
-        let (mut y, mut hits) = (26.0 * u, Vec::new());
-        for (key, word, does, yes) in [("y", "Yes", &e.yes, true), ("n", "No", &e.no, false)].into_iter().filter(|x| !(x.3 && e.in_tab)) {
-            let on = matches!(e.all_said(), Some((s, _)) if s == yes);
-            let ink = if yes { GREEN } else { pink };
-            let here = at == if yes { At::Yes } else { At::No };
-            m.one(if on { "\u{25cf}" } else { "\u{25cb}" }, 13.0, if on { ink } else { DIM }, true, (x0 + 13.0 * u, y + 6.0 * u), 30.0 * u, 21.0 * u, false);
-            m.one(key, 13.0, self.theme.lead[1], true, (x0 + 34.0 * u, y + 6.0 * u), 30.0 * u, 21.0 * u, false);
-            m.one(word, 14.5, if on { WHITE } else { SOFT }, true, (x0 + 52.0 * u, y + 6.0 * u), 50.0 * u, 21.0 * u, false);
-            let end = if e.ask {
-                // Two rows at most, since the page has it in full.
-                let most = ((x1 - x0 - 98.0 * u) / (6.6 * u)) as usize * 2 - 6;
-                let does = if does.chars().count() > most { format!("{}\u{2026}", does.chars().take(most).collect::<String>().trim_end()) } else { does.clone() };
-                m.words(&does, 13.0, if on { WHITE } else { SOFT }, false, (x0 + 86.0 * u, y + 7.0 * u), x1 - x0 - 98.0 * u, 18.0 * u, false).max(y + 25.0 * u)
-            } else if does.is_empty() { y + 27.0 * u } else { m.words(does, 14.0, if on { WHITE } else { SOFT }, false, (x0 + 86.0 * u, y + 6.0 * u), x1 - x0 - 98.0 * u, 21.0 * u, false) };
-            let r = Rect { x: x0, y, w: x1 - x0, h: end + 6.0 * u - y };
-            m.ground(r, if on { (ink, 0.16) } else { (self.theme.lead[0], 0.05) }, if here { WHITE } else if on { ink } else { LINE }, 9.0 * u);
-            hits.push((r, key));
-            y += r.h + 5.0 * u;
-        }
-        for (i, (q, keys)) in e.each.iter().zip(EACH).enumerate() {
-            let end = m.words(&q.name, 13.5, SOFT, false, (x0 + 13.0 * u, y + 3.0 * u), x1 - x0 - 130.0 * u, 20.0 * u, false);
-            for (key, word, yes, x) in [(keys.0, "yes", true, x1 - 102.0 * u), (keys.1, "no", false, x1 - 50.0 * u)] {
-                let on = matches!(q.said, Some((s, _)) if s == yes);
-                let ink = if yes { GREEN } else { pink };
-                let r = Rect { x, y: y + 3.0 * u, w: 46.0 * u, h: 20.0 * u };
-                m.ground(r, if on { (ink, 0.45) } else { (self.theme.lead[0], 0.12) }, if at == At::Each(i, yes) { WHITE } else if on { ink } else { LINE }, 10.0 * u);
-                m.one(word, 11.5, if on { WHITE } else { SOFT }, true, (r.x + if yes { 13.0 } else { 16.0 } * u, r.y), r.w, r.h, false);
-                hits.push((r, key));
-            }
-            y = end.max(y + 23.0 * u) + 4.0 * u;
+        let (x0, x1, pink) = (34.0 * u, w - 30.0 * u, self.theme.lead[2]);
+        let mut y = m.words(asks.unwrap_or(&e.title), 16.0, WHITE, true, (x0, 12.0 * u), x1 - x0, 21.0 * u, false) + 5.0 * u;
+        for (word, does, yes) in [("Yes", &e.yes, true), ("No", &e.no, false)].into_iter().filter(|x| !(x.2 && e.in_tab)) {
+            m.one(word, 14.0, if yes { GREEN } else { pink }, true, (x0, y), 40.0 * u, 19.0 * u, false);
+            // Of a command two rows at most, since the page has it in full.
+            let most = if e.ask { ((x1 - x0 - 35.0 * u) / (6.9 * u)) as usize * 2 - 6 } else { usize::MAX };
+            let does = if does.chars().count() > most { format!("{}\u{2026}", does.chars().take(most).collect::<String>().trim_end()) } else { does.clone() };
+            y = m.words(&does, 14.0, SOFT, false, (x0 + 35.0 * u, y), x1 - x0 - 35.0 * u, 19.0 * u, false).max(y + 19.0 * u) + 2.0 * u;
         }
         if !e.go.is_empty() && !e.ask {
-            y = m.words(&format!("ph adds: {}", asks::given(&e.short)), 11.0, DIM, false, (x0 + 4.0 * u, y), x1 - x0 - 8.0 * u, 16.0 * u, false);
+            y = m.words(&format!("ph adds: {}", asks::given(&e.short)), 11.0, DIM, false, (x0, y), x1 - x0, 16.0 * u, false);
+        }
+        let mut hits = Vec::new();
+        if !e.each.is_empty() {
+            m.fill(Rect { x: x0, y: y + 7.0 * u, w: x1 - x0, h: u }, LINE, 0.0);
+            y += 18.0 * u;
+        }
+        for (i, (q, keys)) in e.each.iter().zip(EACH).enumerate() {
+            let (name, more) = q.parts();
+            m.one(&(i + 1).to_string(), 14.0, self.theme.lead[1], true, (x0, y), 18.0 * u, 18.0 * u, false);
+            for (key, word, yes, x, wide) in [(keys.0, "yes", true, x1 - 69.0 * u, 34.0 * u), (keys.1, "no", false, x1 - 30.0 * u, 30.0 * u)] {
+                let r = Rect { x, y, w: wide, h: 18.0 * u };
+                self.pill(&mut m, Rect { ..r }, word, yes, matches!(q.said, Some((s, _)) if s == yes), at == At::Each(i, yes));
+                hits.push((r, key));
+            }
+            y = m.words(name, 14.0, WHITE, true, (x0 + 20.0 * u, y), x1 - x0 - 99.0 * u, 18.0 * u, false).max(y + 18.0 * u) + u;
+            if !more.is_empty() {
+                y = m.words(more, 12.5, DIM, false, (x0 + 20.0 * u, y), x1 - x0 - 20.0 * u, 16.5 * u, false);
+            }
+            y += 9.0 * u;
         }
         (m, ((y + 2.0 * u) / ch).ceil() * ch, hits)
     }
 
-    /// The same, kept as long as it shows the same. None where there is nothing to say yes to, or no room.
+    /// The same, kept as long as it shows the same. None where there is nothing to say yes to, and on a page that a link led to.
     fn strip(&mut self, e: usize) -> Option<(Rc<Canvas>, f64, Hits)> {
         let en = &self.entries[e];
-        if en.yes.is_empty() || self.size.rows < 16 {
+        let o = self.open.as_ref().filter(|o| o.e != e || o.at_home())?;
+        if !en.can_say() {
             return None;
         }
         // Only the entry on the screen has something chosen, and not the next one that is made ready.
-        let here = self.open.as_ref().filter(|o| self.entry && o.e == e);
-        let (at, leads) = here.map_or((At::Page, None), |o| (self.at, o.leads()));
-        let key = format!("{:?}{}|{}|{}|{:?}{:?}|{:?}|{:?}{leads:?}", self.refused, en.no, en.id, en.yes, en.said, en.early(), en.each.iter().map(|q| q.said).collect::<Vec<_>>(), if matches!(at, At::Yes | At::No | At::Each(..)) { at } else { At::Page });
+        let (at, asks) = (if self.entry && o.e == e { self.at } else { At::Page }, o.asks.as_ref().filter(|_| o.e == e).map(|a| a.1.as_str()));
+        let key = format!("{}|{}|{}|{:?}|{:?}|{}|{asks:?}", en.no, en.id, en.yes, en.each.iter().map(|q| q.said).collect::<Vec<_>>(), if matches!(at, At::Each(..)) { at } else { At::Page }, en.title);
         if !self.yes.contains_key(&key) {
-            let (m, high, hits) = self.yes_box(en, at, leads);
+            let (m, high, hits) = self.yes_box(en, at, asks);
             let made = (self.keep(m), high, hits);
             self.yes.insert(key.clone(), made);
         }
         self.yes.get(&key).cloned()
     }
 
-    /// The rows over the page of an entry: its head, and the yes or no.
-    fn over_page(&mut self, e: usize) -> i64 {
+    /// How many rows stand above the page of an entry, and how many of them have gone out at the top.
+    fn above(&mut self, e: usize) -> (i64, i64) {
         let ch = self.size.cell.1 as f64;
-        HEAD + self.strip(e).map_or(0, |s| (s.1 / ch) as i64)
+        let all = self.strip(e).map_or(0, |s| (s.1 / ch) as i64);
+        (all, self.open.as_ref().map_or(0, |o| o.up.clamp(0, all)))
+    }
+
+    /// The rows over the page of an entry: its head, and what is still there of the questions.
+    fn over_page(&mut self, e: usize) -> i64 {
+        let (all, up) = self.above(e);
+        HEAD + all - up
+    }
+
+    /// The questions and the page scroll as one. The reader has the rows of the whole screen below the head, so what it moves to
+    /// may be lower than what is seen of it: the rows that look different now say where that is.
+    fn follow(&mut self, was: &[u64], at_home: bool, k: &str) {
+        let Some(e) = self.open.as_ref().filter(|o| self.entry && o.at_home() && at_home).map(|o| o.e) else { return };
+        let (all, up) = self.above(e);
+        let (at, ch) = (self.at, self.size.cell.1 as f64);
+        let hits = self.strip(e).map_or(Vec::new(), |s| s.2);
+        let Some(o) = &self.open else { return };
+        let (now, line) = (o.signs(), o.r.line());
+        let seen = now.len() as i64 - (all - up);
+        let to = match at {
+            At::Part(_) | At::Whole => all,
+            // All of its row, and a little above it.
+            At::Each(i, _) => {
+                let row = |i: usize| hits.iter().find(|h| EACH.get(i).is_some_and(|k| k.0 == h.1)).map(|h| (h.0.y / ch) as i64);
+                let (top, end) = (row(i).unwrap_or(0) - 1, row(i + 1).unwrap_or(all));
+                up.min(top).max(end - now.len() as i64)
+            }
+            _ if line == 1 => 0,
+            At::Page if was.len() == now.len() => match (0..now.len()).rev().find(|y| was[*y] != now[*y]) {
+                Some(y) => up + (y as i64 + 1 - seen).max(0),
+                None if matches!(k, "k" | "\x1b[A" | "\x15" | "\x02" | "\x1b[5~") => up - 3,
+                None => up,
+            },
+            _ => up,
+        };
+        if let Some(o) = &mut self.open {
+            o.up = to.clamp(0, all);
+        }
+    }
+
+    /// The line at the foot of an entry: what is picked and what sends it, or what the board has to say. None while there is nothing.
+    fn bar(&self, e: usize) -> Option<(String, String, Rgb)> {
+        let (en, o) = (&self.entries[e], self.open.as_ref().filter(|o| self.entry && o.e == e)?);
+        let pink = self.theme.lead[2];
+        let word = |yes| if yes { "Yes" } else { "No" };
+        if let Some((_, why)) = self.refused.as_ref().filter(|r| r.0 == en.id) {
+            return Some((why.clone(), String::new(), pink));
+        }
+        if !self.says.is_empty() {
+            return Some((self.says.clone(), String::new(), pink));
+        }
+        match o.leads() {
+            Some("Enter") if en.asks() => return Some(("Enter ends the comment, then y or n".into(), String::new(), DIM)),
+            Some(_) if en.asks() => return Some(("Escape first, then y or n".into(), String::new(), DIM)),
+            _ => {}
+        }
+        if !en.go.is_empty() && !self.enters && en.asks() && en.of.is_empty() {
+            return Some((asks::NOT_YET.into(), String::new(), ORANGE));
+        }
+        if en.picks() > 0 {
+            let all = en.all_said().filter(|s| s.1.is_none()).map(|s| s.0);
+            let one = self.for_all.as_ref().filter(|a| a.0 == en.id).map(|a| a.1);
+            let ends = |yes| format!("o sends, {} again takes it back", if yes { "y" } else { "n" });
+            return Some(match (all, one) {
+                (Some(yes), _) => (format!("{}{}: {}", word(yes), if en.each.is_empty() { String::new() } else { format!(" to all {}", en.each.len()) }, if yes { &en.yes } else { &en.no }), ends(yes), SOFT),
+                (_, Some(yes)) => {
+                    let not: Vec<String> = en.each.iter().enumerate().filter(|(_, q)| q.said.is_some_and(|s| s.0 != yes)).map(|(i, _)| (i + 1).to_string()).collect();
+                    let other = if yes { "no" } else { "yes" };
+                    (format!("{} to the other {}. Your {other} to {} {}.", word(yes), en.each.len() - not.len(), not.join(", "), if not.len() == 1 { "stays" } else { "stay" }), ends(yes), SOFT)
+                }
+                _ => (format!("{} of {} answered", en.each.iter().filter(|q| q.said.is_some()).count(), en.each.len()), "o sends it".into(), SOFT),
+            });
+        }
+        let new = en.drafts();
+        if new > 0 {
+            return Some((format!("{new} not sent yet"), "o sends, O and next".into(), pink));
+        }
+        en.answered().map(|(says, new)| (says, String::new(), if new { pink } else { GREEN }))
+    }
+
+    fn bar_row(&mut self, bar: &(String, String, Rgb)) -> u32 {
+        let (u, w, ch) = self.dims();
+        let key = format!("bar {bar:?}");
+        if !self.yes.contains_key(&key) {
+            let mut m = self.blank();
+            let ends = m.one(&bar.1, 12.0, DIM, false, (w - 30.0 * u, 0.0), w * 0.6, ch, true);
+            m.one(&bar.0, 12.0, bar.2, false, (34.0 * u, 0.0), w - 78.0 * u - ends, ch, false);
+            m.ground(Rect { x: 0.0, y: 0.0, w, h: ch }, (self.theme.lead[0], 0.08), LINE, 0.0);
+            let made = (self.keep(m), ch, Vec::new());
+            self.yes.insert(key.clone(), made);
+        }
+        let c = self.yes[&key].0.clone();
+        self.plain(&c, 0.0)
     }
 
     /// The reader has all the rows that are left, and its own foot.
-    fn room(&mut self, e: usize) -> Size {
-        Size { rows: (self.size.rows as i64 - self.over_page(e)).max(2) as usize, ..self.size }
+    fn room(&self, e: usize) -> Size {
+        Size { rows: ((self.size.rows + self.pace_gain()) as i64 - HEAD - self.bar(e).is_some() as i64).max(2) as usize, ..self.size }
     }
 
-    /// The box for yes or no may be higher once one has said it.
+    /// The line at the foot takes a row while it is there.
     fn fit(&mut self) {
         let Some(e) = self.open.as_ref().map(|o| o.e) else { return };
         let size = self.room(e);
@@ -1363,13 +1488,17 @@ impl App {
     fn entry_row(&mut self, y: i64) -> u32 {
         let Some(e) = self.open.as_ref().map(|o| o.e) else { return 0 };
         let over = self.over_page(e);
+        let bar = if y == self.size.rows as i64 - 2 { self.bar(e) } else { None };
         if y == self.size.rows as i64 - 1 {
             0
+        } else if let Some(bar) = bar {
+            self.bar_row(&bar)
         } else if y < HEAD {
             self.head_row(y, None)
         } else if y < over {
             let ch = self.size.cell.1 as f64;
-            self.strip(e).map_or(0, |s| self.plain(&s.0, (y - HEAD) as f64 * ch))
+            let up = self.above(e).1;
+            self.strip(e).map_or(0, |s| self.plain(&s.0, (y - HEAD + up) as f64 * ch))
         } else {
             self.page_row(y - over)
         }
@@ -1448,6 +1577,12 @@ impl App {
     /// The board takes its own keys while one only reads, and the reader has all others. Its own count from
     /// everywhere but where one types or has selected something. Only Backspace goes back, one step.
     fn entry_key(&mut self, k: &str) {
+        let (was, at_home) = self.open.as_ref().map_or((Vec::new(), false), |o| (o.signs(), o.at_home()));
+        self.on_page(k);
+        self.follow(&was, at_home, k);
+    }
+
+    fn on_page(&mut self, k: &str) {
         self.says.clear();
         let Some(o) = &mut self.open else { return };
         let e = o.e;
@@ -1528,7 +1663,7 @@ impl App {
         // The parts are not on a page that a link led to.
         let home = o.at_home();
         if home && e.parts.len() > 1 {
-            all.extend((0..e.parts.len()).map(At::Part));
+            all.extend((0..e.parts.len()).filter(|i| o.asks.as_ref().is_none_or(|a| a.0 != *i)).map(At::Part));
         }
         if home {
             all.push(At::Whole);
@@ -1580,6 +1715,15 @@ impl App {
     fn part(&mut self, p: usize) {
         if let Some(o) = &mut self.open {
             o.r.go(o.starts.get(p).copied().unwrap_or(o.whole));
+            o.up = i64::MAX;
+        }
+    }
+
+    /// To what is asked, at the very top.
+    fn part_top(&mut self) {
+        if let Some(o) = &mut self.open {
+            o.r.go(1);
+            o.up = 0;
         }
     }
 
@@ -1766,16 +1910,28 @@ impl App {
             en.said = if en.said == Some((yes, None)) { None } else { Some((yes, None)) };
             en.was = None;
         } else {
-            // One answer for all that has none yet, or has not sent it.
-            let left = || |q: &&mut Ask| !matches!(q.said, Some((_, Some(_))));
-            let to = if en.each.iter_mut().filter(left()).all(|q| q.said == Some((yes, None))) { None } else { Some((yes, None)) };
-            en.each.iter_mut().filter(left()).for_each(|q| (q.said, q.was) = (to, None));
+            // One answer for all that has none yet. What was answered by itself stays: a yes for all does not go over a no.
+            // With nothing left to answer the same key takes back what it said, and the other one turns it only if all have the same.
+            let new = |q: &Ask| !matches!(q.said, Some((_, Some(_))));
+            let (none, same) = (en.each.iter().any(|q| q.said.is_none()), en.each.iter().filter(|q| new(q)).all(|q| q.said == Some((!yes, None))));
+            let mut left = false;
+            for q in en.each.iter_mut().filter(|q| new(q)) {
+                match q.said {
+                    None => (q.said, q.was) = (Some((yes, None)), None),
+                    _ if same && !none => q.said = Some((yes, None)),
+                    Some((s, _)) if s == yes && !none => q.said = None,
+                    _ => {}
+                }
+                left |= q.said.is_some_and(|s| s.0 == yes);
+            }
+            self.for_all = left.then(|| (en.id.clone(), yes));
         }
         self.decided(e);
     }
 
     /// Yes or no to one of several things.
     fn decide_one(&mut self, e: usize, i: usize, yes: bool) {
+        self.for_all = None;
         let Ask { said, was, .. } = &mut self.entries[e].each[i];
         *was = None;
         match said {
@@ -1967,7 +2123,14 @@ impl App {
             self.entry = false;
             return self.settle();
         }
-        (self.entry, self.at) = (true, At::Page);
+        let was = std::mem::replace(&mut self.entry, true);
+        self.at = At::Page;
+        let more = self.pace_fit();
+        if !was {
+            // The strip gives rows away above the list, which stays where it is on the screen until it has gone.
+            self.list_top = self.otop_to;
+            (self.otop_to, self.otop) = (self.otop_to - more, self.otop - more as f64);
+        }
         // For the next entry the list is not on the screen, and not laid out for it.
         let (row, title) = if kind == 2 { (0, (0.0, 0.0, 1.0)) } else { (self.sel_row(), self.listed()) };
         let old = self.last.iter().map(|r| if r.2 > 0 { r.1 } else { r.0 }).collect();
@@ -2108,6 +2271,8 @@ impl App {
         }
         self.entry = false;
         self.spare = (None, None);
+        self.pace_fit();
+        self.otop_to = self.list_top;
         self.settle();
         (self.otop, self.osel) = (self.otop_to as f64, self.osel_to());
         let row = self.sel_row();
@@ -2146,18 +2311,32 @@ impl App {
             let over = self.over_page(e);
             // The page has the mouse whole: moves with the button down, letting go, the wheel both ways.
             if row >= over || b != 0 || !press {
-                if let Some(o) = &mut self.open {
-                    o.r.mouse(b, x, y - over as f64 * ch, press);
+                let (all, up) = self.above(e);
+                let Some(o) = &mut self.open else { return };
+                // The wheel takes the questions away before the page moves, and brings them back when it is at its top.
+                if b == 65 && up < all && o.at_home() {
+                    o.up = up + 3;
+                    return;
+                }
+                let was = o.signs();
+                o.r.mouse(b, x, y - over as f64 * ch, press);
+                if b == 64 && o.at_home() && was == o.signs() {
+                    o.up = (up - 3).max(0);
                 }
                 return self.hear();
             }
             if row >= HEAD {
-                let hit = self.strip(e).and_then(|s| s.2.iter().find(|h| h.0.has(x, y - HEAD as f64 * ch)).map(|h| h.1));
+                let up = self.above(e).1;
+                let hit = self.strip(e).and_then(|s| s.2.iter().find(|h| h.0.has(x, y + (up - HEAD) as f64 * ch)).map(|h| h.1));
                 return hit.map_or((), |k| self.pick(e, k));
             }
             let tab = self.head.as_ref().and_then(|h| h.2.iter().find(|t| x >= t.0 && x < t.1)).map(|t| t.2);
-            if row >= 1 && let Some(p) = tab {
-                self.part(p);
+            if row >= 1 && let Some(to) = tab {
+                match to {
+                    At::Yes | At::No => self.decide(e, to == At::Yes),
+                    At::Part(p) => self.part(p),
+                    _ => self.part_top(),
+                }
             } else if x < 60.0 * u {
                 self.back();
             }
@@ -2256,6 +2435,15 @@ impl App {
 
     fn draw(&mut self) {
         self.stamp += 1;
+        // Also where a card went away by itself.
+        if self.pace_fit() != 0 && !self.entry {
+            self.otop_to = self.list_top;
+            self.settle();
+            (self.otop, self.osel) = (self.otop_to as f64, self.osel_to());
+        }
+        if self.entry {
+            self.fit();
+        }
         let keys = self.row(self.here()).text;
         if self.helping {
             if keys != self.row_was {
@@ -2320,12 +2508,13 @@ impl App {
             let _ = std::fs::write(self.dir.join(".shown.txt"), &shown);
             self.shown = shown;
         }
+        let up = self.open.as_ref().map(|o| o.e).map_or(0, |e| self.above(e).1);
         if let Some(f) = &self.state_file {
             let s = match self.open.as_ref().filter(|_| self.entry) {
                 Some(o) => {
                     let (e, (p, line)) = (&self.entries[o.e], o.place(o.r.line()).unwrap_or((o.starts.len(), 0)));
                     let at = match self.at { At::Page => "page".into(), At::Yes => "yes".into(), At::No => "no".into(), At::Each(i, yes) => format!("{}{i}", if yes { "yes" } else { "no" }), At::Part(p) => format!("part{p}"), At::Whole => "whole".into(), At::Send => "send".to_string() };
-                    format!("screen=entry id={} at={at} home={} part={} line={line} editing={} drafts={} comments={} pick={} refused={} leads={} pics={}\n", e.id, o.at_home() as u8, p + 1, o.foot().contains(" COMMENT") as u8, e.drafts(), e.notes.len() + e.whole.len(), e.all_said().map_or("nothing", |s| if s.0 { "yes" } else { "no" }), self.refused.as_ref().is_some_and(|r| r.0 == e.id) as u8, o.leads().unwrap_or("none"), self.pics.len())
+                    format!("screen=entry id={} at={at} home={} part={} line={line} editing={} drafts={} comments={} pick={} refused={} leads={} pics={} up={} bar={}\n", e.id, o.at_home() as u8, p + 1, o.foot().contains(" COMMENT") as u8, e.drafts(), e.notes.len() + e.whole.len(), e.all_said().map_or("nothing", |s| if s.0 { "yes" } else { "no" }), self.refused.as_ref().is_some_and(|r| r.0 == e.id) as u8, o.leads().unwrap_or("none"), self.pics.len(), up, self.bar(o.e).map_or(String::new(), |b| b.0.replace(' ', "_")))
                 }
                 None => format!("screen={} id={} entries={}\n", if self.at_work { "work" } else { "overview" }, self.entries.get(self.sel).map_or("", |e| &e.id), self.entries.len()),
             };

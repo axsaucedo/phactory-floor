@@ -1,0 +1,52 @@
+#!/usr/bin/env python3
+"""What a card asks is its first section and scrolls with the page. Only the head stays, always as high, with a small yes and no.
+questions.py FILE writes a picture of each step beside FILE."""
+import json, shutil, sys, time
+import hand
+bad = []
+def ok(what, good, more=''):
+    print('ok  ' if good else 'FAIL', what, '' if good else more, flush=True)
+    if not good: bad.append(what)
+SIX = ['1: The lamps. All of them, also the red one.', 'The sign', 'The door. It sticks when it rains, and a new one costs a day.', 'The till', 'The window', 'The shelf. It hangs askew.']
+def floor(name, cols, rows, **more):
+    d = hand.TMP / 'questions' / name / 'board'; shutil.rmtree(d.parent, ignore_errors=True); d.mkdir(parents=True); q = d.parent / 'lamps.md'; q.write_text('# Lamps\n\nA red one.\n' + '\nMore of it.\n' * 40)
+    S = 'The shop has room for one more lamp. A yes costs an hour, a no costs nothing.\n\nThe lamp is red.\n\nIt was made last year.'
+    def add(id, title, ask, *a): r = hand.store(d, 'add', id, '--project', 'shop', '--title', title, '--kind', 'permission', '--summary', S, '--yes', 'It is bought.', '--no', 'The place stays empty.', '--file', f'Lamps={q}', *a, inp=ask); assert not r.returncode, r.stderr
+    add('one', 'What becomes of the lamp in the window, now that the whole shop has moved?', 'Shall the lamp be bought?')
+    add('six', 'What becomes of the six?', 'May these six be done?', *[x for a in SIX for x in ('--ask', a)])
+    h = hand.Hand(d, cols, rows, **more); h.settle(600); return d, h
+S = lambda h, k: h.state().get(k)
+def to(h, id):
+    h.does('g', 200)
+    for _ in range(4):
+        if S(h, 'id') != id: h.does('j', 200)
+    h.does('\r', 700); return hand.until(h, lambda: S(h, 'screen') == 'entry' and S(h, 'id') == id, 9)
+def each(d): return [x and x['is'] for x in json.loads((d / 'six.answer.json').read_text()).get('each', [])] if (d / 'six.answer.json').exists() else []
+def soon(h, f, want): return hand.until(h, lambda: f() == want, 9)
+look = lambda h, n: h.shot(sys.argv[1] + f'-{n}.png') if len(sys.argv) > 1 else None
+up = lambda h: int(S(h, 'up') or 0)
+for name, cols, rows in (('wide', 62, 47), ('narrow', 45, 47), ('low', 62, 22)):
+    d, h = floor(name, cols, rows); page = d / '.pages/six.md'
+    ok(f'{name}: the card opens on what it asks', to(h, 'six') and up(h) == 0 and S(h, 'at') == 'page', h.state()); look(h, name)
+    text = page.read_text(); ok(f'{name}: nothing is said twice: no title, no step, and not the question', not any(w in text for w in ('What becomes of the six', 'May these six', ' of 3')) and text.startswith('###### Summary'), text[:200])
+    h.does('jjjjjjjjjjjj', 700); down = up(h); ok(f'{name}: what is asked goes out at the top with the text', down > 0 and int(S(h, 'line')) > 1, h.state()); look(h, name + '-down')
+    h.does('gg', 600); ok(f'{name}: gg comes back to it', up(h) == 0, h.state())
+    h.send('\x1b[<65;300;500M' * 4); h.settle(500); a = up(h); h.send('\x1b[<65;300;500M' * 30); h.settle(500); b = up(h); ok(f'{name}: the wheel takes it away', 0 < a <= b, (a, b)); h.send('\x1b[<64;300;500M' * 60); h.settle(500); ok(f'{name}: and brings it back', up(h) == 0, h.state())
+    h.does('gg', 300); h.does('\x1b[A', 300); h.does('\x1b[B', 300); seen = []
+    for _ in range(6): h.does('\x1b[B', 300); seen.append(S(h, 'at'))
+    ok(f'{name}: Down goes from one to the next', seen == [f'yes{i}' for i in range(6)], seen); look(h, name + '-last')
+    h.does('\x1b[C', 300); h.does('\r', 400); ok(f'{name}: Enter answers the one with the frame', soon(h, lambda: each(d), [None] * 5 + ['no']), each(d))
+    h.does('gg', 300); h.does('y', 400); ok(f'{name}: a yes for all does not go over that no', soon(h, lambda: each(d), ['yes'] * 5 + ['no']), each(d))
+    bar = (S(h, 'bar') or '').replace('_', ' '); ok(f'{name}: and the line at the foot says so', bar == 'Yes to the other 5. Your no to 6 stays.', bar); look(h, name + '-all')
+    h.does('y', 400); ok(f'{name}: y again takes back what it said, and the no stays', soon(h, lambda: each(d), [None] * 5 + ['no']), each(d))
+    h.kill()
+d, h = floor('head', 62, 47); high = []
+for id in ('one', 'six'):
+    to(h, id); f = hand.TMP / 'questions' / f'{id}.png'; h.shot(f); from PIL import Image; i = Image.open(f).convert('RGB'); row = lambda y: {i.getpixel((x, y)) for x in range(4, 60, 8)}; high.append(next((y for y in range(60, 400) if len(row(y)) == 1 and max(next(iter(row(y)))) > 25), 0)); h.does('\x7f', 600)
+ok('the head is as high with one question and a long title as with six', high[0] and high[0] == high[1], high)
+to(h, 'one'); y = high[1] - 24; click = lambda x: (h.send(f'\x1b[<0;{x};{y}M\x1b[<0;{x};{y}m'), h.settle(500))
+click(885); ok('a click on the small no', soon(h, lambda: S(h, 'pick'), 'no'), h.state()); click(825); ok('and one on the small yes', soon(h, lambda: S(h, 'pick'), 'yes'), h.state())
+ok('it says what the yes does, before it is sent', (S(h, 'bar') or '').startswith('Yes:_It_is_bought'), h.state())
+h.does('G', 600); a = up(h); h.does('n', 400); ok('from the end of the page n answers too, and one stays there', a > 0 and up(h) == a and soon(h, lambda: S(h, 'pick'), 'no'), h.state())
+h.does('gg', 300); h.does('jj', 300); h.does('\r', 300); h.does('why this one?', 400); h.does('\r', 400); ok('a comment on the summary has its place', soon(h, lambda: [c['part'] for c in json.loads((d / 'one.answer.json').read_text())['comments']], ['one.summary.md']), (d / 'one.answer.json').read_text())
+h.kill(); print('failed:', ', '.join(bad) or 'none'); sys.exit(bool(bad))
