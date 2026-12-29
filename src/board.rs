@@ -2860,7 +2860,9 @@ impl App {
                 if self.hidden(i) {
                     continue;
                 }
-                let group = format!("{}{}", ["Top 5", "blocking", "open", "in progress", "to read"][e.group()], e.mine().map_or(String::new(), |m| format!(", {m}")));
+                // As the pill on its card says it, also in the Top 5.
+                let tag = if e.group() == 0 { format!(" {}", e.tag().to_lowercase()) } else { String::new() };
+                let group = format!("{}{tag}{}", ["Top 5", "blocking", "open", "in progress", "to read"][e.group()], e.mine().map_or(String::new(), |m| format!(", {m}")));
                 out += &format!("{} {:3} {group}, {}: {} ({} comments, {} not sent{})\n", if i == self.sel { ">" } else { " " }, e.short, e.label(), e.title, e.notes.len() + e.whole.len(), e.drafts(), e.score_says().map_or(String::new(), |s| format!(", {s}")));
             }
             for g in 1..LIST {
