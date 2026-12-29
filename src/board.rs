@@ -679,9 +679,9 @@ fn in_order(all: &J) -> Vec<Entry> {
 }
 
 /// The one order that the phantom gave: its first five on top, then what is left of the blocking ones, then the rest. A row that
-/// is no card has no place and stands first in its section, as does an answer that did not arrive. All else as it came.
+/// is no card, and a question on the screen of a session, have no place and stand first in its section, as does an answer that did not arrive. All else as it came.
 fn sorted(entries: &mut [Entry]) {
-    let place = |e: &Entry| (e.group(), e.top == 0 && !e.stuck && !e.parts.is_empty(), e.top, e.asked);
+    let place = |e: &Entry| (e.group(), e.top == 0 && !e.stuck && e.of.is_empty() && !e.parts.is_empty(), e.top, e.asked);
     entries.sort_by(|a, b| place(a).partial_cmp(&place(b)).unwrap_or(std::cmp::Ordering::Equal));
 }
 
