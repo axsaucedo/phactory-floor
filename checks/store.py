@@ -66,4 +66,14 @@ took, more, code = through('one', 'typed', 0); ok('ph takes the answer, with wha
 took, more, code = through('two', 'not typed', 0); ok('also when it saw no key', took and not more and not code, more)
 took, more, code = through('three', 'unknown', 1); ok('if ph fails, it is in the file and not lost', more == took and more and not code, more)
 r = hand.store(d, 'add', 'bare', '--title', 'And this?', '--project', 'shop', '--kind', 'decision', '--summary', brief, '--yes', 'It is taken.', inp=text); ok('a card without a no is refused', r.returncode and '--no' in r.stderr, r.stderr)
+# A yes is for the card that was read: whatever a yes does with it is part of that, and what only orders the list is not.
+page = d.parent / 'new.md'; page.write_text('# What is new\n\nThe rope is blue.\n'); add('read', '--title', 'Which rope for the sign?'); f = d / 'read.json'; card = {**json.loads(f.read_text()), 'state': 'open'}; other = d.parent / 'other.md'; other.write_text('# Another page\n')
+def after(**x):
+    """The yes that was pressed on this card, sent when these fields are others."""
+    f.write_text(json.dumps(card)); (d / 'read.answer.json').unlink(missing_ok=True); k = keys('read'); f.write_text(json.dumps({**card, **x})); return hand.store(d, 'send', 'read', inp=k, **X)
+for x in ({'ways': '2'}, {'gives': 'docs'}, {'ends': 'the rope hangs'}, {'guess': 30}, {'work': 'zz9'}, {'step': 'Verification' if card['step'] != 'Verification' else 'Research'}, {'project': 'another shop'}, {'parts': card['parts'] + [{'name': 'More', 'file': str(other)}]}):
+    r = after(**x); ok(f'a yes does not count when another {[*x][0]} came after it was read', r.returncode and 'has changed' in r.stderr, r.stderr)
+r = after(score=[3.0, 0.0], asked=card['asked'] + 60, holds=True); ok('a new score, time or place does not take the yes away', r.returncode == 0, r.stderr)
+card = {**card, 'parts': [{'name': 'What is new', 'file': str(page)}]}; f.write_text(json.dumps(card)); (d / 'read.answer.json').unlink(missing_ok=True); k = keys('read'); page.write_text('# What is new\n\nThe rope is red.\n')
+r = hand.store(d, 'send', 'read', inp=k, **X); ok('nor when the page of what is new says something else', r.returncode and 'has changed' in r.stderr, r.stderr); [x.unlink() for x in d.glob('read.*')]
 print('failed:', ', '.join(bad) or 'none'); sys.exit(bool(bad))
