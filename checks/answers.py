@@ -111,7 +111,7 @@ def by_hand(name):
     if name == 'arrows':
         h.does('\r', 700); h.does(UP); a = at(); h.does(DOWN); b = at(); h.does(LEFT); c = at(); ok('Up at the top of a card goes to the answers, Down to No, and Left back to Yes', (a, b, c) == ('yes', 'no', 'yes'), (a, b, c)); h.does('\r', 900); ok('Enter sends it at once', soon(lambda: said(d, 'lamp'), ('yes', True)) and 'Yes: The red one is bought.' in note(), (said(d, 'lamp'), note()))
         anew('lamp'); h.does('\r', 700); h.does(UP + RIGHT); b = at(); h.does(DOWN); ok('Right goes to No too, and Down on to the page', (b, at()) == ('no', 'page'), (b, at()))
-        h.does('G'); h.does('k' * 20); l = h.state()['line']; h.does(UP); ok('in the middle of a page Up is the page\'s own', at() == 'page', at()); h.does(RIGHT); ok('and Right goes to the answers from anywhere', at() == 'yes', at()); h.does(RIGHT); h.does('\r', 900); ok('it is sent, with what the answer does', 'No: The place stays empty.' in note() and said(d, 'lamp') == ('no', True), note())
+        h.does('G'); h.does('k' * 20); l = h.state()['line']; h.does(UP); ok('in the middle of a page Up is the page\'s own', at() == 'page', at()); h.does(RIGHT); ok('and Right goes to the answers from anywhere', at() == 'yes', at()); h.does(RIGHT); h.does('\r', 900); ok('it is sent, with what the answer does', soon(lambda: 'No: The place stays empty.' in note() and said(d, 'lamp') == ('no', True), True), note())
         h.does('G'); h.does('g'); h.does('jjj'); i = h.state().get('id')
         walk(h, 'lamp')
         h.does('y'); ok('an answer that was sent stays', said(d, 'lamp') == ('no', True), said(d, 'lamp'))
@@ -125,11 +125,13 @@ def by_hand(name):
             f = hand.TMP / 'answers' / 'c.png'; h.shot(f); i = Image.open(f).convert('RGB'); return i
         def click(x, y): h.does(f'\x1b[<0;{x};{y}M\x1b[<0;{x};{y}m', 500)
         def sweep(want, x, ys):
+            hand.until(h, lambda: any('What becomes' in l and 'you answered' not in l for l in (d / '.shown.txt').read_text().split('\n')))   # the list has read the card anew
             for y in ys:
                 click(x, y); time.sleep(.15)
                 if h.state().get('screen') != 'overview' and want[0] == 'list': h.does('\x7f', 500); continue
                 if said(d, 'lamp') == want[1]: return True
                 time.sleep(.6)
+            return soon(lambda: said(d, 'lamp'), want[1])
         ok('a click on Yes in the list sends it', sweep(('list', ('yes', True)), 815, range(200, 260, 16))); anew('lamp'); ok('and one on No', sweep(('list', ('no', True)), 910, range(200, 260, 16)))
         anew('lamp'); h.does('\r', 700); ok('a click on Yes in the card', sweep(('card', ('yes', True)), 876, range(60, 90, 12))); anew('lamp'); h.does('\r', 700); ok('and on No there', sweep(('card', ('no', True)), 950, range(60, 90, 12)))
     if name == 'several':
