@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """No word that somebody wrote is lost, and none is said to have arrived that did not: when the disk takes nothing for a moment, when the phantom ends
 the card, and when the Floor is ended in the middle. Each case has a board, a ph and a session of its own, all made up. `kept.py CASE` plays one."""
-import fcntl, json, shutil, subprocess, sys, time
+import base64, fcntl, json, os, pathlib, shutil, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
 import hand
 TEXT = 'hang it high'
@@ -22,7 +22,7 @@ class Play:
     def ok(self, what, good, more=''): print('ok  ' if good else 'FAIL', what, '' if good else more, flush=True); self.bad += [] if good else [what]
     def state(self, id): return json.loads((self.d / f'{id}.json').read_text())['state']
     def words(self, id): f = self.d / f'{id}.answer.json'; a = json.loads(f.read_text()) if f.exists() else {}; return [(c['text'], bool(c['sent'])) for k in ('comments', 'whole') for c in a.get(k, [])]
-LAMP, NAIL = 'Which lantern', 'Red or green?'
+LAMP, NAIL, NEXT = 'Which lantern', 'Red or green?', 'Shall I bring the ladder?'
 def full():
     p = Play('full'); p.on('logo'); p.d.chmod(0o555)
     try: p.write(); p.h.does('\x7f', 1500)
@@ -62,7 +62,15 @@ def refused():
     p.until(lambda: 'not sent, send it again' in p.row(LAMP), 25); p.h.settle(1500); p.ok('words that ph refuses are on the card again', '1 not sent' in p.row(LAMP), p.row(LAMP)); p.ok('and in its file', p.until(lambda: p.words('logo') == [(TEXT, False)]), p.words('logo'))
     p.on('logo'); p.h.does('\x01\r', 100); p.until(lambda: 'sending' in p.row(LAMP), 3); p.on('logo'); p.write('and a red one'); p.h.does('\x7f', 900); both = [(TEXT, False), ('and a red one', False)]
     p.until(lambda: 'not sent, send it again' in p.row(LAMP), 25); p.h.settle(1500); p.ok('so are those that were written while it was on its way', p.until(lambda: sorted(p.words('logo')) == sorted(both)) and '2 not sent' in p.row(LAMP), (p.row(LAMP), p.words('logo'))); p.again(); p.ok('both are there after a start', p.until(lambda: '2 not sent' in p.row(LAMP)), p.row(LAMP)); return p
-CASES = {'full': full, 'ended': ended, 'ended-back': ended_back, 'refused': refused, 'row-typed': row_typed, 'row-sent': row_sent, 'row-full': row_full}
+def row_next():
+    sock = pathlib.Path(f'/tmp/floor-kept-{os.getpid()}.s'); ph = hand.Ph(sock); asks = hand.TMP / 'row-next.asks.json'; asks.write_text('[]'); p = Play('row-next', rows=[NAIL], PH_ASKS=str(asks), PH_SOCK=str(sock)); entered = lambda: [base64.b64decode(g[1]['data']).decode() for g in ph.got if g[1].get('op') == 'enter' and g[1]['text'] != 'ready']
+    page = lambda: (p.d / '.pages' / 'wait-docs.notes.txt').read_text(); marked = f'On your earlier question "{NAIL}": {TEXT}'
+    def opens(title): p.until(lambda: '1 not sent' in p.row(title), 20); p.h.settle(1200); p.on('wait-docs'); said = page(); p.h.does('\x7f', 900); return said
+    p.until(lambda: p.row(NAIL)); p.on('wait-docs'); p.write(); p.h.does('\x7f', 900); p.waits(NEXT); p.until(lambda: p.row(NEXT)); said = opens(NEXT); p.ok('words on a question say so when its session asks the next one', marked in said, said)
+    p.again(); said = opens(NEXT); p.ok('also after a start', marked in said, said); p.waits(NAIL); p.until(lambda: p.row(NAIL)); said = opens(NAIL); p.ok('and are as they were written when it asks the same again', TEXT in said and 'earlier' not in said, said); p.waits(NEXT); opens(NEXT)
+    p.on('wait-docs'); p.write('mind the cat'); p.h.does('\x01y', 900); p.until(entered); p.ok('a yes to the next one goes out with them, last and with their question', len(entered()) == 1 and entered()[0].endswith(f'mind the cat; {marked}') and entered()[0].startswith('yes'), entered())
+    p.ok('and nothing is left to send', p.until(lambda: '0 not sent' in p.row(NEXT)), p.row(NEXT)); sock.unlink(missing_ok=True); return p
+CASES = {'full': full, 'ended': ended, 'ended-back': ended_back, 'refused': refused, 'row-typed': row_typed, 'row-sent': row_sent, 'row-full': row_full, 'row-next': row_next}
 if __name__ == '__main__':
     if len(sys.argv) > 1: p = CASES[sys.argv[1]](); p.h.kill(); sys.exit(bool(p.bad))
     def one(n): r = subprocess.run([sys.executable, __file__, n], capture_output=True, text=True); print(f'-- {n}\n{(r.stdout + r.stderr[-700:]).strip()}', flush=True); return n if r.returncode else None

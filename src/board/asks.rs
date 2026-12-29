@@ -643,13 +643,13 @@ fn strike(dir: &Path, mark: &str) -> std::io::Result<()> {
 
 /// Until when the words on this question went out with the last answer to it. One that the last Floor sent and that ph does not know did not
 /// arrive: it is struck, and all of them are still to be sent. The oldest is the time of the first of these words.
-pub(super) fn sent_until(dir: &Path, e: &Entry, oldest: f64) -> f64 {
+pub(super) fn sent_until(dir: &Path, mark: &str, oldest: f64) -> f64 {
     let states = Answers::read();
-    let Some((at, id)) = wrote(dir).remove(&mark(e)) else { return 0.0 };
+    let Some((at, id)) = wrote(dir).remove(mark) else { return 0.0 };
     if at < oldest || states.all.contains_key(&id) && states.wrong(&id).is_none() {
         return at;
     }
-    let _ = strike(dir, &mark(e));
+    let _ = strike(dir, mark);
     0.0
 }
 
@@ -664,12 +664,32 @@ fn put(dir: &Path, all: &HashMap<String, (f64, String)>) -> std::io::Result<()> 
     std::fs::rename(new, dir.join(WROTE))
 }
 
-/// Their comments on such a page as one line, since that is what a session gets.
+/// How words begin that were written on another question of the same session.
+const EARLIER: &str = "On your earlier question \"";
+
+/// The row of a session can ask something else now than when they wrote on it: then the words say which question they are about, here and where
+/// they go. WAS is the title that they stood under. When the same is asked again they are as they wrote them.
+pub(super) fn about(e: &mut Entry, was: &str) {
+    let on = |title: &str| format!("{EARLIER}{title}\": ");
+    if !e.id.starts_with("wait-") {
+        return;
+    }
+    for n in e.notes.iter_mut().chain(&mut e.whole).filter(|n| !n.text.trim().is_empty()) {
+        if let Some(own) = n.text.strip_prefix(&on(&e.title)) {
+            n.text = own.into();
+        } else if was != e.title && !n.text.starts_with(EARLIER) {
+            n.text = on(was) + &n.text;
+        }
+    }
+}
+
+/// Their comments on such a page as one line, since that is what a session gets. Those on an earlier question come last.
 pub(super) fn comments(e: &Entry) -> String {
     let flat = |s: &str| s.split_whitespace().collect::<Vec<_>>().join(" ");
-    let new = |n: &&Note| n.sent.is_none() && !n.text.trim().is_empty();
-    let on = e.notes.iter().filter(new).map(|n| if n.quote.trim().is_empty() { flat(&n.text) } else { format!("on \"{}\": {}", flat(&n.quote).chars().take(80).collect::<String>(), flat(&n.text)) });
-    on.chain(e.whole.iter().filter(new).map(|n| flat(&n.text))).collect::<Vec<_>>().join("; ")
+    let mut new: Vec<&Note> = e.notes.iter().chain(&e.whole).filter(|n| n.sent.is_none() && !n.text.trim().is_empty()).collect();
+    new.sort_by_key(|n| n.text.starts_with(EARLIER));
+    let on = new.iter().map(|n| if n.quote.trim().is_empty() { flat(&n.text) } else { format!("on \"{}\": {}", flat(&n.quote).chars().take(80).collect::<String>(), flat(&n.text)) });
+    on.collect::<Vec<_>>().join("; ")
 }
 
 impl App {

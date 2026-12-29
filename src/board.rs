@@ -331,6 +331,10 @@ impl Entry {
         let word = |s: Option<(bool, Option<f64>)>| match s { Some((true, None)) => "\"yes\"", Some((false, None)) => "\"no\"", _ => "null" };
         format!("{{\"asked_as\":{},\"yes\":{},\"each\":[{}]}}", json::quote(&self.asked_as), word(self.said), self.each.iter().map(|q| word(q.said)).collect::<Vec<_>>().join(","))
     }
+    /// The same for the question of a session, with which question it is: at the next start its session can ask something else.
+    fn row(&self, away: Option<f64>) -> String {
+        format!("{{\"title\":{},\"mark\":{},{}", json::quote(&self.title), json::quote(&asks::mark(self)), &self.answer(away)[1..])
+    }
     /// What is not sent yet, as store.py save takes it. What went out at that time is on its way, so it is not sent either.
     fn answer(&self, away: Option<f64>) -> String {
         let new = |n: &&Note| n.sent.is_none() || n.sent == away;
@@ -2104,7 +2108,7 @@ impl App {
         let e = &self.entries[e];
         // While an answer is on its way store.py has what goes out, and nothing comes over it. What they write meanwhile is only in this file.
         let away = self.away.get(&e.id).map(|a| a.at);
-        let (id, answer, alone) = (e.id.clone(), e.answer(away), e.ask || away.is_some());
+        let (id, answer, alone) = (e.id.clone(), if e.ask { e.row(away) } else { e.answer(away) }, e.ask || away.is_some());
         // The question of a session has no file but this one, and only while words on it are not sent.
         if e.ask && away.is_none() && e.unsent() == 0 {
             self.unsaved.remove(&id);
@@ -2222,13 +2226,15 @@ impl App {
             if let Some(old) = old.iter_mut().find(|o| o.id == e.id) {
                 e.said = old.said.filter(|_| e.asked_as == old.asked_as);
                 (e.notes, e.whole) = (std::mem::take(&mut old.notes), std::mem::take(&mut old.whole));
+                asks::about(e, &old.title);
             } else if let Some(j) = self.cut_rows.remove(&e.id) {
                 let cut = Entry::read(&j);
-                let until = asks::sent_until(&self.dir, e, cut.notes.iter().chain(&cut.whole).map(|n| n.at).fold(f64::MAX, f64::min));
+                let until = asks::sent_until(&self.dir, j.get("answer").get("mark").str(), cut.notes.iter().chain(&cut.whole).map(|n| n.at).fold(f64::MAX, f64::min));
                 (e.notes, e.whole) = (cut.notes, cut.whole);
                 for list in [&mut e.notes, &mut e.whole] {
                     list.retain(|n| n.at > until);
                 }
+                asks::about(e, j.get("answer").get("title").str());
                 if e.unsent() == 0 {
                     drop_typed(&self.dir, &e.id);
                 }
