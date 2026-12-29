@@ -654,6 +654,8 @@ struct Away {
     at: f64,
     was: (String, bool),
     what: String,
+    /// The question that it answers. The row of a session can have the next one before ph has said that it arrived.
+    mark: String,
 }
 
 /// Letters that follow each other this quickly are a word and no keys.
@@ -2476,7 +2478,7 @@ impl App {
         if e.state == "open" && (e.each.is_empty() || e.each.iter().all(|q| q.said.is_none()) || !e.asks()) {
             (e.state, e.holds, e.wrote) = ("progress".into(), false, t);
         }
-        self.away.insert(id.clone(), Away { at: t, was: stood, what: what.clone() });
+        self.away.insert(id.clone(), Away { at: t, was: stood, what: what.clone(), mark: asks::mark(&self.entries[was]) });
         self.entries[was].away = true;
         match enters {
             // Into the session first, beside the screen, and what it took is written down then.

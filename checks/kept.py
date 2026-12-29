@@ -74,7 +74,11 @@ def row_next():
     p.again(); said = opens(NEXT); p.ok('also after a start', marked in said, said); p.waits(NAIL); p.until(lambda: p.row(NAIL)); said = opens(NAIL); p.ok('and are as they were written when it asks the same again', TEXT in said and 'earlier' not in said, said); p.waits(NEXT); opens(NEXT)
     p.on('wait-docs'); p.write('mind the cat'); p.h.does('\x01y', 900); p.until(entered); p.ok('a yes to the next one goes out with them, last and with their question', len(entered()) == 1 and entered()[0].endswith(f'mind the cat; {marked}') and entered()[0].startswith('yes'), entered())
     p.ok('and nothing is left to send', p.until(lambda: '0 not sent' in p.row(NEXT)), p.row(NEXT)); sock.unlink(missing_ok=True); return p
-CASES = {'full': full, 'ended': ended, 'ended-back': ended_back, 'ended-place': ended_place, 'refused': refused, 'row-typed': row_typed, 'row-sent': row_sent, 'row-full': row_full, 'row-next': row_next}
+def row_late():
+    sock = pathlib.Path(f'/tmp/floor-kept-{os.getpid()}.s'); ph = hand.Ph(sock); asks = hand.TMP / 'row-late.asks.json'; hand.TMP.mkdir(parents=True, exist_ok=True); asks.write_text('[]'); p = Play('row-late', rows=[NAIL], PH_ASKS=str(asks), PH_SOCK=str(sock)); bar = lambda: p.h.state().get('bar', '').replace('_', ' ')
+    p.until(lambda: p.row(NAIL)); p.on('wait-docs'); ph.slow = 6; p.h.does('\x01y', 300); p.waits(NEXT); p.ok('the next question is there before ph has said that the yes arrived', p.until(lambda: p.row(NEXT), 5) and 'has it' not in bar(), (p.row(NEXT), bar())); p.until(lambda: 'has it' in bar()); ph.slow = 0; p.h.settle(2500)
+    p.ok('it waits, and does not say that it was answered', p.until(lambda: 'Waits for you' in p.row(NEXT)) and 'you answered' not in p.row(NEXT), p.row(NEXT)); p.waits(NAIL); p.ok('the one that was answered says so', p.until(lambda: 'you answered' in p.row(NAIL)), p.row(NAIL)); sock.unlink(missing_ok=True); return p
+CASES = {'full': full, 'ended': ended, 'ended-back': ended_back, 'ended-place': ended_place, 'refused': refused, 'row-typed': row_typed, 'row-sent': row_sent, 'row-full': row_full, 'row-next': row_next, 'row-late': row_late}
 if __name__ == '__main__':
     if len(sys.argv) > 1: p = CASES[sys.argv[1]](); p.h.kill(); sys.exit(bool(p.bad))
     def one(n): r = subprocess.run([sys.executable, __file__, n], capture_output=True, text=True); print(f'-- {n}\n{(r.stdout + r.stderr[-700:]).strip()}', flush=True); return n if r.returncode else None

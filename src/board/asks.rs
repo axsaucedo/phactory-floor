@@ -863,7 +863,7 @@ impl App {
     /// An answer is on its way: its card leaves what waits for them, and the list is there. Nobody stands still for ph.
     pub(super) fn leave(&mut self, was: usize, at: f64, what: String) {
         let e = &mut self.entries[was];
-        self.away.insert(e.id.clone(), Away { at, was: (e.state.clone(), e.holds), what: what.clone() });
+        self.away.insert(e.id.clone(), Away { at, was: (e.state.clone(), e.holds), what: what.clone(), mark: mark(e) });
         (e.state, e.holds, e.wrote, e.away) = ("progress".into(), false, at, true);
         let id = e.id.clone();
         (self.refused, self.over, self.open, self.spare, self.entry, self.at) = (None, None, None, (None, None), false, At::Page);
@@ -879,13 +879,13 @@ impl App {
         let Ok(r) = self.replies.1.try_recv() else { return false };
         match r {
             Reply::Entered(id, name, how) => {
-                let row = self.entries.iter().position(|e| e.id == id);
+                let mark = self.away.get(&id).map(|a| a.mark.clone());
                 match (how, self.later.remove(&id)) {
                     // A card is in a file, and only what is sent is written there as sent.
                     (Ok(how), Some(job)) => {
                         self.says = how;
-                        if let Some(e) = row {
-                            let _ = write_down(&self.dir, &mark(&self.entries[e]), now(), &name);
+                        if let Some(m) = mark {
+                            let _ = write_down(&self.dir, &m, now(), &name);
                         }
                         self.job(job);
                     }
@@ -893,8 +893,8 @@ impl App {
                         self.says = how;
                         self.away.remove(&id);
                         self.has(&id);
-                        if let Some(e) = row {
-                            let _ = write_down(&self.dir, &mark(&self.entries[e]), now(), &name);
+                        if let Some(m) = mark {
+                            let _ = write_down(&self.dir, &m, now(), &name);
                         }
                     }
                     (Err(why), _) => {
@@ -990,7 +990,7 @@ impl App {
             let at = e.notes.iter().chain(&e.whole).filter_map(|n| n.sent).chain(said).fold(0.0, f64::max);
             let _ = strike(&self.dir, &m);
             let (id, ask) = (self.entries[i].id.clone(), self.entries[i].ask);
-            self.away.insert(id.clone(), Away { at, was: ("open".into(), false), what: String::new() });
+            self.away.insert(id.clone(), Away { at, was: ("open".into(), false), what: String::new(), mark: m });
             self.not_sent(&id, why);
             if !ask {
                 self.job(Job::Again(id));
@@ -1029,11 +1029,12 @@ impl App {
             e.notes.iter_mut().chain(&mut e.whole).for_each(|n| back(&mut n.sent));
             e.said.iter_mut().chain(e.each.iter_mut().filter_map(|q| q.said.as_mut())).for_each(|s| back(&mut s.1));
             (e.wrote, e.away, e.failed) = (0.0, false, true);
+            let mark = was.as_ref().map_or_else(|| mark(e), |w| w.mark.clone());
             if let Some(w) = was {
                 (e.state, e.holds) = w.was;
             }
             if e.ask {
-                let _ = strike(&self.dir, &mark(e));
+                let _ = strike(&self.dir, &mark);
                 self.has(id);
             }
         }
