@@ -75,5 +75,9 @@ for x in ({'ways': '2'}, {'gives': 'docs'}, {'ends': 'the rope hangs'}, {'guess'
     r = after(**x); ok(f'a yes does not count when another {[*x][0]} came after it was read', r.returncode and 'has changed' in r.stderr, r.stderr)
 r = after(score=[3.0, 0.0], asked=card['asked'] + 60, holds=True); ok('a new score, time or place does not take the yes away', r.returncode == 0, r.stderr)
 card = {**card, 'parts': [{'name': 'What is new', 'file': str(page)}]}; f.write_text(json.dumps(card)); (d / 'read.answer.json').unlink(missing_ok=True); k = keys('read'); page.write_text('# What is new\n\nThe rope is red.\n')
-r = hand.store(d, 'send', 'read', inp=k, **X); ok('nor when the page of what is new says something else', r.returncode and 'has changed' in r.stderr, r.stderr); [x.unlink() for x in d.glob('read.*')]
+r = hand.store(d, 'send', 'read', inp=k, **X); ok('nor when the page of what is new says something else', r.returncode and 'has changed' in r.stderr, r.stderr)
+# One page that nobody can read takes neither the list away nor the yes of another card.
+def one(why): r = hand.store(d, 'cards'); ok(f'a page {why} leaves all cards in the list', r.returncode == 0 and {'read', 'lantern'} <= {e['id'] for e in json.loads(r.stdout or '[]')}, r.stderr[-300:])
+page.write_bytes(b'# What is new\n\nThe rope is \xff.\n'); one('that is no UTF-8'); k = keys('read'); page.write_bytes(b'# What is new\n\nThe rope is \xfe.\n'); r = hand.store(d, 'send', 'read', inp=k, **X); ok('and a yes to it does not count for other bytes', r.returncode and 'has changed' in r.stderr, r.stderr[-300:])
+page.chmod(0); one('that may not be read'); page.chmod(0o644); page.unlink(); page.mkdir(); one('that is a folder now'); page.rmdir(); one('that is gone'); [x.unlink() for x in d.glob('read.*')]
 print('failed:', ', '.join(bad) or 'none'); sys.exit(bool(bad))
