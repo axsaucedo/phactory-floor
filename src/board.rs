@@ -475,6 +475,15 @@ fn waiting(dir: PathBuf, store: PathBuf) {
     }
 }
 
+/// Which one is next. What they send goes before all drafts, since ph looks for their key and only for some seconds. But first comes what they
+/// wrote on that same card, which goes out with it. The drafts go before a new reading of the list.
+fn next(queue: &VecDeque<Job>) -> usize {
+    let Some(sent) = queue.iter().position(|j| !matches!(j, Job::Save(..) | Job::List(..))) else {
+        return queue.iter().position(|j| matches!(j, Job::Save(..))).unwrap_or(0);
+    };
+    queue.iter().take(sent).position(|j| matches!((j, &queue[sent]), (Job::Save(a, _), Job::Send(b, _) | Job::Again(b)) if a == b)).unwrap_or(sent)
+}
+
 /// What is written goes through store.py, beside the board: no key waits for Python.
 fn worker(rx: mpsc::Receiver<Job>, store: PathBuf, dir: PathBuf, pending: Arc<AtomicUsize>, errs: mpsc::Sender<String>, lists: mpsc::Sender<(u64, String)>, replies: mpsc::Sender<asks::Reply>) {
     let mut queue: VecDeque<Job> = VecDeque::new();
@@ -486,11 +495,13 @@ fn worker(rx: mpsc::Receiver<Job>, store: PathBuf, dir: PathBuf, pending: Arc<At
             }
         }
         queue.extend(rx.try_iter());
-        // What they answered and wrote goes before a new reading of the list, in its own order. ph looks for their key, and only for some seconds.
-        let next = queue.iter().position(|j| !matches!(j, Job::List(..))).unwrap_or(0);
-        let Some(job) = queue.remove(next) else { continue };
-        // A newer draft of the same entry comes right after: this one is old.
-        let stale = matches!((&job, queue.front()), (Job::Save(a, _), Some(Job::Save(b, _))) if a == b) || matches!((&job, queue.front()), (Job::List(..), Some(_)));
+        let Some(job) = queue.remove(next(&queue)) else { continue };
+        // There is a draft for each letter, and one with a newer draft behind it is old. So is a reading of the list with anything behind it.
+        let stale = match &job {
+            Job::Save(a, _) => queue.iter().find(|j| matches!(j, Job::Save(b, _) | Job::Send(b, _) | Job::Again(b) if a == b)).is_some_and(|j| matches!(j, Job::Save(..))),
+            Job::List(..) => !queue.is_empty(),
+            _ => false,
+        };
         let done = match &job {
             _ if stale => Ok(String::new()),
             Job::Save(id, answer) => store_run(&store, &dir, &["save", id], answer),
