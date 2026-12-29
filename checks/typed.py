@@ -10,8 +10,9 @@ def play(name, end, then, pace, sends, pick=None):
     d = hand.TMP / f'typed-{name.replace(" ", "-")}' / 'board'; shutil.rmtree(d.parent, ignore_errors=True); subprocess.run([sys.executable, str(hand.HERE / 'demo.py'), str(d)], check=True)
     h = hand.Hand(d, 100, 40, pictures=False); h.does('\r', 900); h.does('\r'); h.does(WORDS); h.does(end, 600)
     for c in then: h.send(c); h.take(pace, quiet=pace)
-    h.settle(1200); says = (d / 'sent-to-the-phantom.txt'); sends and hand.until(h, lambda: says.exists() and says.read_text(), 9); s = h.state(); sent = says.read_text() if says.exists() else ''; a = hand.entry(d, 'logo')['answer']; h.kill()
-    good = bool(sent) == sends and [c['text'] for c in a['comments']] == [WORDS + (then if end == PAGE else '')] and (a['yes'] or {}).get('is') == pick
+    h.settle(1200); says = (d / 'sent-to-the-phantom.txt'); words = [WORDS + (then if end == PAGE else '')]; hand.until(h, lambda: [c['text'] for c in hand.entry(d, 'logo')['answer']['comments']] == words)   # it is written down a little later
+    sends and hand.until(h, lambda: says.exists() and says.read_text(), 9); s = h.state(); sent = says.read_text() if says.exists() else ''; a = hand.entry(d, 'logo')['answer']; h.kill()
+    good = bool(sent) == sends and [c['text'] for c in a['comments']] == words and (a['yes'] or {}).get('is') == pick
     print('ok  ' if good else 'FAIL', name, '' if good else (s, sent, a), flush=True); return None if good else name
 def moves(name, at, keys, word):
     """In the page a w goes to the next word, also quickly and beside a comment that is not sent. What is marked after it says where one stands."""
