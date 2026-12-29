@@ -474,12 +474,6 @@ fn utc(t: f64) -> String {
     format!("{}-{:02}-{:02}T{:02}:{:02}:{:02}.{:03}Z", tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday, tm.tm_hour, tm.tm_min, tm.tm_sec, (t.fract() * 1000.0) as u32)
 }
 
-fn focus(pane: &str) {
-    if let Ok(mut c) = ph().args(["focus", pane]).spawn() {
-        std::thread::spawn(move || c.wait());
-    }
-}
-
 /// What ph has waiting for the host user goes into a file beside the entries when it changes, and store.py makes rows of it.
 fn waiting(dir: PathBuf, store: PathBuf) {
     let (mut last, mut work, mut turn) = (String::new(), String::new(), 0);
@@ -1906,7 +1900,7 @@ impl App {
             "\t" | "\x1b[Z" => self.tab(at, k == "\t"),
             // Enter does what Tab has chosen, and one stays there. On the last line it is the reader's.
             "t" => match self.stands(&self.entries[e].id.clone(), false) {
-                true => focus(&self.entries[e].go),
+                true => self.focus(&self.entries[e].go),
                 false => self.says = LOOK.into(),
             },
             "a" => self.ask_whole(e),
@@ -2619,9 +2613,22 @@ impl App {
         (t.0, t.1 - self.otop_to as f64 * ch, t.2 / self.large())
     }
 
+    /// To the tab of a session, by ph and beside the screen. Only what fails comes back.
+    fn focus(&self, pane: &str) {
+        let (pane, to) = (pane.to_string(), self.replies.0.clone());
+        std::thread::spawn(move || {
+            let why = match ph().args(["focus", &pane]).stderr(std::process::Stdio::piped()).output() {
+                Ok(o) if o.status.success() => return,
+                Ok(o) => String::from_utf8_lossy(&o.stderr).lines().last().unwrap_or("ph did not say why").trim_start_matches("ph: ").to_string(),
+                Err(e) => e.to_string(),
+            };
+            let _ = to.send(asks::Reply::Focus(format!("the tab of {pane} did not open: {why}")));
+        });
+    }
+
     fn show(&mut self, e: usize, kind: u8) {
         if self.entries.get(e).is_some_and(|e| e.tab_only && !e.over) {
-            focus(&self.entries[e].go);
+            self.focus(&self.entries[e].go);
             self.says = "to its tab, where it is answered".into();
             return;
         }
@@ -2680,7 +2687,7 @@ impl App {
             "v" if self.at_work => {}
             // Beside the phantom nobody closes it: q goes over to the talk.
             "q" | "\x03" if self.beside => {
-                focus("phantom");
+                self.focus("phantom");
             }
             "q" | "\x03" => STOP.store(true, Relaxed),
             "v" => {
@@ -2727,7 +2734,7 @@ impl App {
             "G" | "\x1b[F" => self.sel = (0..n).rfind(|i| !self.hidden(*i)).unwrap_or(0),
             "t" | "\r" | "l" | "\x1b[C" if self.on.moved => self.says = LOOK.into(),
             "t" if self.entries.get(self.sel).is_some_and(|e| !e.go.is_empty()) => {
-                focus(&self.entries[self.sel].go);
+                self.focus(&self.entries[self.sel].go);
                 self.says = "to its tab".into();
             }
             "\r" | "l" | "\x1b[C" if !self.entries.is_empty() => return self.show(self.sel, 0),
