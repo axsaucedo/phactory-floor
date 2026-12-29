@@ -63,6 +63,7 @@ const WORK: usize = LIST;
 const FEW: usize = 5;
 
 /// What a click on the yes or the no of one of several things says. store.py takes six at most.
+const DIGITS: [&str; 9] = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
 const EACH: [(&str, &str); 6] = [("y0", "n0"), ("y1", "n1"), ("y2", "n2"), ("y3", "n3"), ("y4", "n4"), ("y5", "n5")];
 
 /// The way of a piece of research, as store.py knows it too.
@@ -150,6 +151,8 @@ pub struct Entry {
     given: bool,
     /// Its yes can only be given in its own tab, since not all of the command is here.
     in_tab: bool,
+    /// The numbered answers of what a session asks, in place of a yes and a no. With several sessions each is one of its things.
+    options: Vec<asks::Opt>,
 }
 
 impl Entry {
@@ -184,6 +187,7 @@ impl Entry {
             over: false,
             past: false,
             in_tab: false,
+            options: Vec::new(),
             failed_as: String::new(),
             given: false,
         }
@@ -540,6 +544,11 @@ fn metrics() -> Option<String> {
     std::env::var("BOARD_METRICS").ok().map(|m| format!("'{}' floor", m.replace('\'', "'\\''")))
 }
 
+/// The first words, as many as fit in so many letters.
+fn brief(words: &str, most: usize) -> String {
+    if words.chars().count() <= most { words.into() } else { format!("{}\u{2026}", words.chars().take(most - 1).collect::<String>().trim_end()) }
+}
+
 /// An answer that is on its way: since when, and where its card stood, for the case that it does not go out.
 struct Away {
     at: f64,
@@ -552,6 +561,7 @@ const WORD: Duration = Duration::from_millis(300);
 /// How long C-a lights the buttons without another key.
 const LIT: Duration = Duration::from_secs(5);
 /// What a plain y, n or o says on a card. ph keeps the first C-a, and passes on the second.
+const GUARD_N: &str = "Nothing was answered: C-a C-a, and then a number";
 const GUARD: &str = "Nothing was answered: C-a C-a, and then y, n or o";
 
 #[derive(Default)]
@@ -633,6 +643,8 @@ struct App {
     entry: bool,
     /// Since when the buttons of a card show their keys, by C-a: the next key answers, or ends it.
     lit: Option<Instant>,
+    /// An answer that changes a setting for good was pressed once: on which card, for whom, and which.
+    twice: Option<(String, Vec<String>, usize)>,
     trans: Option<Trans>,
     /// The line of the page one was at in each entry.
     places: HashMap<String, usize>,
@@ -758,7 +770,7 @@ pub fn run(mut tty: Tty, store: PathBuf, dir: PathBuf, size: Size) -> Result<(),
     tty.write("\x1b[2J");
     let mut a = App {
         pace, tty, size, left: 0, theme, dir, entries, pics: HashMap::new(), picked: Default::default(), next: 1, stamp: 0, tmp, old: Vec::new(), out: String::new(), after: String::new(), last: Vec::new(), made: false, uid: Cell::new(1),
-        at_work: false, other: String::new(), lit: None, card_foot: None, linked: false, over: None, over_hits: Vec::new(), sel: 0, cards, wide: std::array::from_fn(|g| kept.contains(&g.to_string())), otop: 0.0, otop_to: 0, list_top: 0, osel: 0.0, foot: None, typed: Typed::default(), line: (String::new(), None), head: None, yes: HashMap::new(), bare: None, open: None, at: At::Page, spare: (None, None), entry: false, trans: None, places: HashMap::new(), says: String::new(), moved: Instant::now(),
+        at_work: false, other: String::new(), lit: None, twice: None, card_foot: None, linked: false, over: None, over_hits: Vec::new(), sel: 0, cards, wide: std::array::from_fn(|g| kept.contains(&g.to_string())), otop: 0.0, otop_to: 0, list_top: 0, osel: 0.0, foot: None, typed: Typed::default(), line: (String::new(), None), head: None, yes: HashMap::new(), bare: None, open: None, at: At::Page, spare: (None, None), entry: false, trans: None, places: HashMap::new(), says: String::new(), moved: Instant::now(),
         jobs: Some(jobs), pending, errs, lists, away: HashMap::new(), replies: (rep_tx, rep_rx), later: HashMap::new(), states: asks::Answers::default(), given: HashMap::new(), tries: HashMap::new(), written: 0, files: 0, news: None, read_at: 0, asks: Vec::new(), asks_due: false, answered: Vec::new(), words: Vec::new(), asked: String::new(), wholes: Default::default(), enters, refused: None,
         graph: std::env::var("PH_GRAPH").ok().filter(|g| !g.trim().is_empty()), metrics: None, can: can(), row_was: String::new(), helping: false, asked_from: String::new(), beside: std::env::var_os("PH_NOTES").is_some(), state_file: std::env::var_os("BOARD_STATE").map(PathBuf::from), shown: String::new(),
     };
@@ -938,7 +950,7 @@ impl App {
                     end -= 140.0 * u;
                 }
                 let mut below = right - 6.0 * u;
-                if e.asks() {
+                if e.asks() && e.options.is_empty() {
                     for (k, word, yes) in [("n", "no", false), ("y", "yes", true)].into_iter().filter(|x| !(x.2 && e.in_tab)) {
                         // In half a window the title has the whole first line, and they are under it.
                         let r = if narrow { Rect { x: below - 38.0 * u, y: y + 17.5 * u, w: 38.0 * u, h: 15.0 * u } } else { Rect { x: end - 42.0 * u, y: y + ch - 10.0 * u, w: 42.0 * u, h: 20.0 * u } };
@@ -1197,7 +1209,9 @@ impl App {
         if self.lights() && self.lit.is_none() {
             items.push(("C-a C-a", "answer".into(), "\x01", 9));
         }
-        if en.asks() && self.lit.is_some() {
+        if self.lit.is_some() && en.asks() && !en.options.is_empty() {
+            items.extend(en.options.iter().map(|o| (DIGITS[o.n - 1], brief(&o.words, 24), DIGITS[o.n - 1], 9)));
+        } else if en.asks() && self.lit.is_some() {
             let (yes, no) = if let At::Each(i, _) = self.at { (format!("yes to {}", i + 1), format!("no to {}", i + 1)) } else { (format!("send {}", en.yes_word("yes")), "send no".into()) };
             items.extend([("y", yes, "y", 9), ("n", no, "n", 9)].into_iter().filter(|x| !(x.0 == "y" && en.in_tab)));
         }
@@ -1293,7 +1307,7 @@ impl App {
         let mut from = right;
         if e.can_say() {
             // As they are read from the left: Send, Yes, No. With C-a each is its key.
-            for (word, key, to) in [("No", "n", At::No), ("Yes", "y", At::Yes), ("Send", "o", At::Send)].into_iter().filter(|x| !(x.2 == At::Yes && e.in_tab)) {
+            for (word, key, to) in [("No", "n", At::No), ("Yes", "y", At::Yes), ("Send", "o", At::Send)].into_iter().filter(|x| !(x.2 == At::Yes && e.in_tab) && (e.options.is_empty() || x.2 == At::Send && e.drafts() > 0)) {
                 let (yes, send) = (to == At::Yes, to == At::Send);
                 let word = if yes { e.yes_word(word) } else { word.into() };
                 let wide = self.blank().one(&word, 11.0, WHITE, true, (0.0, 0.0), 1e6, 18.0 * u, false) + 15.0 * u;
@@ -1307,7 +1321,7 @@ impl App {
                 tabs.push((r.x - 2.0 * u, r.x + r.w + 2.0 * u, to));
                 from = r.x - 5.0 * u;
             }
-            if !e.each.is_empty() {
+            if !e.each.is_empty() && e.options.is_empty() {
                 from -= 4.0 * u + m.one(&format!("{said} of {}", e.each.len()), 11.5, DIM, false, (from - 4.0 * u, 28.0 * u), 80.0 * u, 16.0 * u, true);
             }
         } else {
@@ -1433,6 +1447,50 @@ impl App {
         (m, ((y + 2.0 * u) / ch).ceil() * ch, hits)
     }
 
+    /// The numbered answers of a session's question, and under them the sessions that stand at it. With C-a the numbers glow.
+    fn options_box(&self, e: &Entry, at: At) -> (Sheet, f64, Hits) {
+        let (u, w, ch) = self.dims();
+        let (mut m, mut hits, lead) = (self.blank(), Vec::new(), self.theme.lead[1]);
+        let (x0, x1, mut y) = (34.0 * u, w - 30.0 * u, 12.0 * u);
+        if self.title_is_cut(e) {
+            y = m.words(&e.title, 16.0, WHITE, true, (x0, y), x1 - x0, 21.0 * u, false) + 5.0 * u;
+        }
+        let one = matches!(at, At::Each(..)) || e.each.is_empty();
+        for o in &e.options {
+            let (r, top) = (Rect { x: x0, y, w: 23.0 * u, h: 18.0 * u }, y);
+            if self.lit.is_some() && (one || !o.lasting) {
+                self.key_pill(&mut m, r, DIGITS[o.n - 1]);
+            } else {
+                self.pill(&mut m, r, DIGITS[o.n - 1], true, false, false);
+            }
+            y = m.words(&o.words, 14.0, WHITE, true, (x0 + 31.0 * u, y), x1 - x0 - 31.0 * u, 18.0 * u, false).max(y + 18.0 * u);
+            let more = if o.lasting { if e.each.is_empty() { "Changes a setting for good, so it takes a second press" } else { "Changes a setting for good. Only for one session at a time, by a second press" } } else if o.recommended { "It recommends this itself" } else { "" };
+            if !more.is_empty() {
+                y = m.words(more, 12.5, DIM, false, (x0 + 31.0 * u, y), x1 - x0 - 31.0 * u, 16.5 * u, false);
+            }
+            hits.push((Rect { x: x0, y: top, w: x1 - x0, h: y - top }, DIGITS[o.n - 1]));
+            y += 9.0 * u;
+        }
+        if !e.each.is_empty() {
+            m.fill(Rect { x: x0, y: y + 2.0 * u, w: x1 - x0, h: u }, LINE, 0.0);
+            y = m.words(if one { "The number answers for the one that is marked:" } else { "The number answers for all of them. The arrows choose one:" }, 12.5, DIM, false, (x0, y + 11.0 * u), x1 - x0, 16.5 * u, false) + 5.0 * u;
+        }
+        for (i, q) in e.each.iter().enumerate() {
+            let (name, more) = q.parts();
+            let r = Rect { x: x0 - 8.0 * u, y: y - 2.0 * u, w: x1 - x0 + 8.0 * u, h: 22.0 * u };
+            if at == At::Each(i, true) {
+                m.ground(Rect { ..r }, (lead, 0.15), lead, 6.0 * u);
+            }
+            if let Some(k) = EACH.get(i) {
+                hits.push((r, k.0));
+            }
+            let end = m.one(more, 12.5, DIM, false, (x1 - 6.0 * u, y), 220.0 * u, 18.0 * u, true);
+            m.one(name, 14.0, WHITE, true, (x0, y), x1 - x0 - end - 14.0 * u, 18.0 * u, false);
+            y += 25.0 * u;
+        }
+        (m, ((y + 2.0 * u) / ch).ceil() * ch, hits)
+    }
+
     /// The same, kept as long as it shows the same. None where there is nothing to say yes to, and on a page that a link led to.
     fn strip(&mut self, e: usize) -> Option<(Rc<Canvas>, f64, Hits)> {
         let en = &self.entries[e];
@@ -1442,9 +1500,9 @@ impl App {
         }
         // Only the entry on the screen has something chosen, and not the next one that is made ready.
         let (at, asks) = (if self.entry && o.e == e { self.at } else { At::Page }, o.asks.as_ref().filter(|_| o.e == e).map(|a| a.1.as_str()));
-        let key = format!("{}|{}|{}|{:?}|{:?}|{}|{asks:?}", en.no, en.id, en.yes, en.each.iter().map(|q| q.said).collect::<Vec<_>>(), if matches!(at, At::Each(..)) { at } else { At::Page }, en.title);
+        let key = format!("{}|{}|{}|{:?}|{:?}|{}|{asks:?}|{:?}{:?}", en.no, en.id, en.yes, en.each.iter().map(|q| q.said).collect::<Vec<_>>(), if matches!(at, At::Each(..)) { at } else { At::Page }, en.title, en.options, (!en.options.is_empty() && self.lit.is_some(), en.each.iter().map(|q| &q.name).collect::<Vec<_>>()));
         if !self.yes.contains_key(&key) {
-            let (m, high, hits) = self.yes_box(en, at, asks);
+            let (m, high, hits) = if en.options.is_empty() { self.yes_box(en, at, asks) } else { self.options_box(en, at) };
             let made = (self.keep(m), high, hits);
             self.yes.insert(key.clone(), made);
         }
@@ -1723,7 +1781,9 @@ impl App {
             "t" => focus(&self.entries[e].go),
             "a" => self.ask_whole(e),
             "\r" if chosen => {
-                if let At::Each(i, yes) = at {
+                if !self.entries[e].options.is_empty() {
+                    (self.at, self.says) = (at, GUARD_N.into());
+                } else if let At::Each(i, yes) = at {
                     self.decide_one(e, i, yes);
                     self.at = at;
                 } else {
@@ -1731,7 +1791,7 @@ impl App {
                 }
             }
             "\r" if at == At::Send => return self.send(e, false),
-            "y" | "n" | "o" | "O" => (self.at, self.says) = (at, if self.lights() { GUARD } else { "nothing to answer here" }.into()),
+            "y" | "n" | "o" | "O" => (self.at, self.says) = (at, if !self.entries[e].options.is_empty() { GUARD_N } else if self.lights() { GUARD } else { "nothing to answer here" }.into()),
             _ if arrow => self.at = self.arrow(e, at, k),
             // Escape ends what is typed or marked, which the reader does. Here only the marks of a search are left.
             "\x1b" => o.closed = o.r.key("\x0c"),
@@ -1758,6 +1818,7 @@ impl App {
         match (k, self.at) {
             ("o" | "O", _) => self.send(e, k == "O"),
             _ if !self.entries[e].asks() => (),
+            _ if !self.entries[e].options.is_empty() => self.says = GUARD_N.into(),
             (_, At::Each(i, _)) => self.decide_one(e, i, k == "y"),
             _ => self.decide(e, k == "y"),
         }
@@ -1768,7 +1829,9 @@ impl App {
         let Some(o) = &mut self.open else { return };
         let e = &self.entries[o.e];
         let mut all = vec![At::Page];
-        if e.asks() {
+        if !e.options.is_empty() {
+            all.extend((0..e.each.len()).map(|i| At::Each(i, true)));
+        } else if e.asks() {
             all.extend([At::Yes, At::No].into_iter().filter(|a| !(*a == At::Yes && e.in_tab)));
             all.extend((0..e.each.len()).flat_map(|i| [At::Each(i, true), At::Each(i, false)]));
         }
@@ -1793,6 +1856,7 @@ impl App {
                 ""
             }
             At::Yes => "Enter sends yes",
+            At::Each(..) if !e.options.is_empty() => "C-a C-a and a number answers for this one",
             At::Each(_, true) => "Enter marks yes",
             At::No => "Enter sends no",
             At::Each(_, false) => "Enter marks no",
@@ -1812,6 +1876,14 @@ impl App {
     /// Where an arrow leads among the answers: yes, no, and the things of a card that asks for several.
     fn arrow(&mut self, e: usize, at: At, k: &str) -> At {
         let n = self.entries[e].each.len();
+        if !self.entries[e].options.is_empty() {
+            return match (at, k) {
+                (At::Each(i, _), "\x1b[A") if i > 0 => At::Each(i - 1, true),
+                (At::Each(i, _), "\x1b[B") if i + 1 < n => At::Each(i + 1, true),
+                (At::Page, _) if n > 0 => At::Each(0, true),
+                _ => At::Page,
+            };
+        }
         match (at, k) {
             (At::Each(i, _), "\x1b[C") => At::Each(i, false),
             (At::Each(i, _), "\x1b[D") => At::Each(i, true),
@@ -2054,6 +2126,12 @@ impl App {
 
     /// A click on an answer: y or n, or one of those in EACH.
     fn pick(&mut self, e: usize, k: &str) {
+        if let Some(n) = DIGITS.iter().position(|d| *d == k) {
+            return self.choose(e, n + 1);
+        } else if !self.entries[e].options.is_empty() {
+            self.at = EACH.iter().position(|q| q.0 == k).map_or(At::Page, |i| At::Each(i, true));
+            return;
+        }
         match EACH.iter().position(|q| q.0 == k || q.1 == k) {
             Some(i) => self.decide_one(e, i, EACH[i].0 == k),
             None => self.decide(e, k == "y"),
@@ -2315,6 +2393,7 @@ impl App {
             self.says.clear();
             return match k {
                 "y" | "n" | "o" | "O" => self.answer(k),
+                _ if let Some(n) = DIGITS.iter().position(|d| *d == k) && let Some(e) = self.open.as_ref().map(|o| o.e) => self.choose(e, n + 1),
                 _ => (),
             };
         }
