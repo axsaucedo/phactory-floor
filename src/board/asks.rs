@@ -220,7 +220,7 @@ fn card(asks: &[&Ask], words: Option<&Words>, whole: bool) -> Entry {
             page += "\n";
         }
         let why = if !first.why.is_empty() {
-            format!("Claude Code says: {}", plain(&first.why))
+            format!("Claude Code says: {}", flat(&first.why))
         } else if acts(&all).first().is_some_and(|a| a.weight < 4) {
             "this is one of the acts that always need your own yes.".into()
         } else if first.command.is_some() {
