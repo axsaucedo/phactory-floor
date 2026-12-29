@@ -1618,10 +1618,9 @@ impl App {
                 }
                 (new, before.into_iter().filter(|e| e.ask).collect())
             }
-            None => before.into_iter().partition(|e| e.of.is_empty()),
+            // By what it is, and not by whether it is still asked: one that is over may have an answer on its way.
+            None => before.into_iter().partition(|e| !e.ask),
         };
-        // What was only here for its words or its answer goes once they are sent and read.
-        new.retain(|e| !e.over || e.unsent() > 0 || !e.failed_as.is_empty());
         // The row of a session goes while its dialog has a card. A card of the phantom that is answered there is another question.
         new.retain(|e| e.of.is_empty() && !((e.ask || e.parts.is_empty()) && self.asks.iter().any(|a| a.pane == e.go)));
         new.iter_mut().filter(|e| !e.ask && !e.go.is_empty() && e.parts.is_empty()).for_each(asks::wait_card);
@@ -2426,7 +2425,7 @@ impl App {
         self.settle();
         self.draw();
         let (mut more, mut at, mut idle, mut seen) = (true, Instant::now(), Instant::now(), Instant::now());
-        self.files = self.look();
+        // self.files stays empty: what a helper wrote down during the first picture would be taken for known, and never read.
         while !STOP.load(Relaxed) {
             let moving = self.moving();
             // What is got ready ahead waits until he has rested a moment: it must not stand in the way of his next key.
