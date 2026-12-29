@@ -64,6 +64,10 @@ impl Work {
         };
         self.steps.iter().enumerate().map(mark).collect()
     }
+    /// A session is at this piece now.
+    pub fn is_with(&self, pane: &str) -> bool {
+        self.session == pane && !["done", "dropped", "next"].contains(&self.is.as_str())
+    }
     /// What is now, in a few words.
     fn now(&self) -> String {
         match self.is.as_str() {
@@ -126,7 +130,7 @@ impl App {
             y += ch * 1.5;
         }
         let mut rows = Vec::new();
-        // Where the columns begin in a wide window: the project, the steps, what is now, and the time.
+        // Where the columns begin in a wide window: the session, since the project stands in the title, then the steps, what is now, and the time.
         let at = [0.32, 0.43, 0.64, 0.84].map(|p| left + p * (right - left));
         for (g, (_, name)) in GROUPS.iter().enumerate() {
             let all = self.pieces(g);
@@ -147,7 +151,7 @@ impl App {
                 let late = p.is != "next" && !p.imported && p.took > 2 * p.guess;
                 if wide {
                     m.one(&e.title, 13.5, title, !quiet, (x, y), at[0] - x - 10.0 * u, ch, false);
-                    m.one(&e.project, 12.0, (160, 142, 214), false, (at[0], y), at[1] - at[0] - 10.0 * u, ch, false);
+                    m.one(&p.session, 12.0, (160, 142, 214), false, (at[0], y), at[1] - at[0] - 10.0 * u, ch, false);
                     self.steps(&mut m, p, at[1], y, at[2] - at[1] - 10.0 * u);
                     m.one(&p.now(), 12.0, SOFT, false, (at[2], y), at[3] - at[2] - 14.0 * u, ch, false);
                     m.one(&p.times(), 12.0, if late { ORANGE } else { DIM }, false, (at[3], y), right - at[3], ch, false);
@@ -155,7 +159,7 @@ impl App {
                     let end = right - m.one(&p.times(), 11.5, if late { ORANGE } else { DIM }, false, (right, y), 170.0 * u, ch, true) - 10.0 * u;
                     m.one(&e.title, 13.5, title, !quiet, (x, y), end - x, ch, false);
                     let after = self.steps(&mut m, p, x, y + ch, right - x);
-                    let about = if g == 4 { p.now() } else { format!("{}   {}", e.project, p.now()) };
+                    let about = if g == 4 || p.session.is_empty() { p.now() } else { format!("{}   {}", p.session, p.now()) };
                     m.one(&about, 11.5, DIM, false, (after + 8.0 * u, y + ch), right - after - 8.0 * u, ch, false);
                 }
                 let high = if wide { ch } else { ch * 2.0 };
@@ -203,7 +207,7 @@ impl App {
             out += &format!("{name}\n");
             for (i, e, p) in all {
                 let steps: Vec<String> = p.marks().iter().map(|(m, s)| format!("{s}{}", match m { Mark::Done => " done", Mark::Waits => " waits for you", Mark::Runs => "", Mark::ToCome => " to come" })).collect();
-                out += &format!("{} {} {} ({}): {}; {}; {} of {} min\n", if i == self.sel { ">" } else { " " }, e.short, e.title, e.project, steps.join(", "), p.now(), p.took, p.guess);
+                out += &format!("{} {} {} ({}): {}; {}; {} of {} min\n", if i == self.sel { ">" } else { " " }, e.short, e.title, p.session, steps.join(", "), p.now(), p.took, p.guess);
             }
         }
         if (0..GROUPS.len()).all(|g| self.pieces(g).is_empty()) {

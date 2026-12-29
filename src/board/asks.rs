@@ -13,6 +13,8 @@ pub(super) struct Ask {
     code: String,
     pub pane: String,
     name: String,
+    /// The project of the piece that its session is at, else that of its folder. It stands first in the title.
+    project: String,
     about: String,
     folder: String,
     asks: String,
@@ -55,10 +57,16 @@ pub struct Opt {
     pub lasting: bool,
 }
 
+/// The name of the repository that a folder is in, also when it is a worktree of it.
+fn of_folder(folder: &str) -> String {
+    let at = [".github/worktrees/", ".claude/worktrees/"].iter().find_map(|w| folder.split_once(w)).map_or(folder, |f| f.0);
+    at.trim_end_matches('/').rsplit('/').next().unwrap_or("").into()
+}
+
 impl Ask {
     fn read(j: &J) -> Ask {
         let s = |k: &str| j.get(k).str().to_string();
-        Ask { agent: s("agent"), failed: s("failed"), ends: j.get("ends").yes(), code: s("code"), pane: s("pane"), name: s("name"), about: s("about"), folder: s("folder"), asks: s("asks"), text: s("text"), since: j.get("since").num().unwrap_or(0.0), keys: if s("kind") == "dialog" { (s("yes"), s("no")) } else { Default::default() }, cut: j.get("cut").yes(), says: s("says"), command: None, why: String::new(), gone: j.get("gone").yes(), lasting: j.get("lasting").yes(),
+        Ask { agent: s("agent"), failed: s("failed"), ends: j.get("ends").yes(), code: s("code"), pane: s("pane"), name: s("name"), project: of_folder(j.get("folder").str()), about: s("about"), folder: s("folder"), asks: s("asks"), text: s("text"), since: j.get("since").num().unwrap_or(0.0), keys: if s("kind") == "dialog" { (s("yes"), s("no")) } else { Default::default() }, cut: j.get("cut").yes(), says: s("says"), command: None, why: String::new(), gone: j.get("gone").yes(), lasting: j.get("lasting").yes(),
             dialog: s("kind") == "dialog",
             options: j.get("options").arr().iter().map(|o| Opt { n: o.get("n").num().unwrap_or(0.0) as usize, words: flat(o.get("words").str()), recommended: o.get("recommended").yes(), lasting: o.get("lasting").yes() }).filter(|o| (1..=9).contains(&o.n)).collect(),
             alike: s("same"), size: [("age", " old"), ("size", "")].iter().filter(|x| !s(x.0).is_empty()).map(|x| s(x.0) + x.1).collect::<Vec<_>>().join(", ") }.with_command(s("kind") == "dialog")
@@ -131,11 +139,14 @@ impl Ask {
     fn answer(&self, yes: bool) -> String {
         self.picks().map_or(if yes { "yes" } else { "no" }.into(), |p| if yes { p.0 } else { p.1 }.to_string())
     }
+    fn first(&self) -> &str {
+        if self.project.is_empty() { &self.name } else { &self.project }
+    }
     fn title(&self) -> String {
         if self.picks().is_some() {
-            return format!("{}: go on from a summary?", self.name);
+            return format!("{}: go on from a summary?", self.first());
         } else if !self.options.is_empty() {
-            return format!("{}: {}", self.name, flat(self.text.lines().find(|l| !l.trim().is_empty()).unwrap_or(&self.asks)));
+            return format!("{}: {}", self.first(), flat(self.text.lines().find(|l| !l.trim().is_empty()).unwrap_or(&self.asks)));
         }
         let all = self.command.as_deref().map_or(Vec::new(), commands);
         let what = match (acts(&all).first(), self.said()) {
@@ -145,7 +156,7 @@ impl Ask {
             (None, None) => format!("run {}", all[0].name()),
         };
         let what = flat(&what);
-        format!("{}: {}?", self.name, if what.chars().count() > 70 { format!("{}\u{2026}", what.chars().take(69).collect::<String>().trim_end()) } else { what })
+        format!("{}: {}?", self.first(), if what.chars().count() > 70 { format!("{}\u{2026}", what.chars().take(69).collect::<String>().trim_end()) } else { what })
     }
     /// Who asks: by what ph says, or by what stands in the question.
     fn who(&self) -> &'static str {
@@ -232,7 +243,10 @@ fn card(asks: &[&Ask], words: Option<&Words>, whole: bool) -> Entry {
     };
     (e.yes, e.no) = (line("- **Yes:**").unwrap_or(yes.into()), line("- **No:**").unwrap_or(no.into()));
     if first.picks().is_some() && asks.len() > 1 {
-        e.title = line("# ").unwrap_or_else(|| format!("{} sessions: go on from a summary?", asks.len()));
+        e.title = line("# ").unwrap_or_else(|| {
+            let of = if asks.iter().all(|a| a.first() == first.first()) { format!("{}, ", first.first()) } else { String::new() };
+            format!("{of}{} sessions: go on from a summary?", asks.len())
+        });
     } else if first.dialog && first.picks().is_none() && first.keys == Default::default() && !first.gone {
         (e.yes, e.no, e.tab_only) = (String::new(), String::new(), true);
     }
@@ -328,8 +342,8 @@ fn card(asks: &[&Ask], words: Option<&Words>, whole: bool) -> Entry {
         e.id = format!("asks-{}-{}", first.alike.replace(|c: char| !c.is_ascii_alphanumeric(), "-"), first.options.len());
     }
     e.parts = vec![(if first.options.is_empty() { "The question" } else { "On the screen" }.into(), e.id.clone())];
-    // Whose it is stands in the title that is made here, so under it stands what that session works on.
-    e.project = if words.is_some() || first.about.is_empty() { names } else { flat(&first.about) };
+    // The project stands in the title that is made here, so under it stands whose it is and what that session works on.
+    e.project = if words.is_some() || first.about.is_empty() { names } else { format!("{names}   {}", flat(&first.about)) };
     (e.asked, e.holds, e.ask, e.go) = (asks.iter().map(|a| a.since).fold(f64::MAX, f64::min), !first.gone, true, first.pane.clone());
     // Who asks, by what stands in its question.
     e.step = first.who().into();
@@ -698,9 +712,13 @@ impl App {
         let all = std::env::var_os("PH_ASKS").and_then(|f| std::fs::read_to_string(f).ok()).and_then(|t| json::parse(&t));
         let Some(all) = all else { return false };
         // One that has its answer may stand in the file for a moment longer.
-        let new: Vec<Ask> = all.arr().iter().map(Ask::read).filter(|a| !self.answered.contains(&a.same())).collect();
+        let mut new: Vec<Ask> = all.arr().iter().map(Ask::read).filter(|a| !self.answered.contains(&a.same())).collect();
+        for a in &mut new {
+            let its = self.entries.iter().find(|e| e.work.as_ref().is_some_and(|w| w.is_with(&a.pane)));
+            a.project = its.map_or(std::mem::take(&mut a.project), |e| e.project.clone());
+        }
         let words = words(&self.dir);
-        let now = format!("{:?}{:?}", new.iter().map(Ask::same).collect::<Vec<_>>(), words.iter().map(|w| (&w.panes, w.at.to_bits())).collect::<Vec<_>>());
+        let now = format!("{:?}{:?}", new.iter().map(|a| (a.same(), &a.project)).collect::<Vec<_>>(), words.iter().map(|w| (&w.panes, w.at.to_bits())).collect::<Vec<_>>());
         if now == self.asked {
             return false;
         }
