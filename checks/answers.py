@@ -24,7 +24,7 @@ def walk(h, id):
         if h.state().get('id') == id: return
         h.does('j', 200)
 def cards(a):
-    """In every n-th card of a floor: a y or an n, in the list, at its top, on each part, and on a page that a link leads to. Each time the card waits anew."""
+    """In every n-th card of a floor: a y or an n, none of it in the list, then at its top, on each part, and on a page that a link leads to. Each time the card waits anew."""
     folder, n, of = a; d = hand.TMP / 'answers' / f'all{n}' / 'board'; shutil.rmtree(d.parent, ignore_errors=True); d.parent.mkdir(parents=True); shutil.copytree(folder, d)
     (d / '.wide').write_text('0123'); (d / '.view').write_text('cards'); ids = [e['id'] for e in hand.entries(d) if e['state'] == 'open']; out = []; h = hand.Hand(d, 65, 47); turn = 0
     for i, id in enumerate(ids):
@@ -36,14 +36,15 @@ def cards(a):
             (d / f'{id}.answer.json').unlink(missing_ok=True); (d / f'{id}.json').write_bytes(card); os.utime(d / f'{id}.json')
             hand.until(h, lambda: any(f"#{e['short']}" in l or e['title'][:30] in l and 'progress' not in l for l in (d / '.shown.txt').read_text().split('\n')), 9); h.settle(900); walk(h, id)
             if h.state().get('id') != id: bad.append(f'not on it but on {h.state().get("id")}'); continue
-            if p != 'list': h.does('\r', 700)
+            if p == 'list': h.does('yn', 300); bad += ['a key answered in the list'] if said(d, id) or any(each(d)) else []
+            h.does('\r', 700)
             if p == 'link':
                 h.does('gg' + DOWN + '\r', 500); away = h.state().get('home') == '0'
                 if not away: h.does('\x1b', 300); continue   # with no link there, Enter began a comment
             elif p != 'list' and p: h.does('/%d of %d: \r' % (p + 1, len(e['parts'])), 150); h.does('jj', 100)
-            k, want = ('yn'[turn % 2], ('yes', 'no')[turn % 2]); turn += 1; h.does(k, 300)
+            k, want = ('yn'[turn % 2], ('yes', 'no')[turn % 2]); turn += 1; h.does('\x01' + k, 300)
             if not soon(lambda: said(d, id) if not e.get('asks') else (lambda x: x and x[0])(each(d)), (want, True), h): bad.append(f'{p}: {k} gives {said(d, id)}')
-        out.append((f'{id}: y and n in the list, on {len(e["parts"])} parts{", and behind a link" if away else ""}', not bad, bad))
+        out.append((f'{id}: none in the list, y and n on {len(e["parts"])} parts{", and behind a link" if away else ""}', not bad, bad))
     h.kill(); return out
 def floor(name):
     d = hand.TMP / 'answers' / name / 'board'; shutil.rmtree(d.parent, ignore_errors=True); d.mkdir(parents=True); q = d.parent / 'lamps.md'; q.write_text('# Lamps\n\nA red one and [a green one](end.md).\n' + '\nMore of it.\n' * 60); (d.parent / 'end.md').write_text('# The green one\n\nIt is green.\n')
