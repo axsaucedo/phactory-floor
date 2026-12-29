@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """The board as the owner plays it, with keys, the mouse and windows of many sizes, in a terminal of our own with made-up entries."""
-import fcntl, os, signal, struct, subprocess, sys, termios, time
+import fcntl, os, shutil, signal, struct, subprocess, sys, termios, time
 import hand
-d = hand.TMP / 'play' / 'board'; out = d / 'sent-to-the-phantom.txt'; bad = []
+d = hand.TMP / 'play' / 'board'; out = d / 'sent-to-the-phantom.txt'; shutil.rmtree(d.parent, ignore_errors=True); bad = []
 def ok(what, good, more=''):
     print('ok  ' if good else 'FAIL', what, '' if good else more)
     if not good: bad.append(what)

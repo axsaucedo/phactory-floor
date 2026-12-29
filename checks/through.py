@@ -2,10 +2,10 @@
 """The proof that the board lets the wallpaper through: a normal pane at the left and the board at the right, over a bright and a
 dark picture, at rest, in an entry and in the middle of the slide. The pictures are the ones that the board sends, laid over the
 wallpaper with their own alpha, as a terminal does it. It is not a photo of Ghostty.   through.py FOLDER"""
-import pathlib, subprocess, sys
+import pathlib, shutil, subprocess, sys
 from PIL import Image, ImageDraw, ImageFont
 import hand
-out = pathlib.Path(sys.argv[1]); out.mkdir(parents=True, exist_ok=True); d = hand.TMP / 'through/board'
+out = pathlib.Path(sys.argv[1]); d = hand.TMP / 'through/board'; shutil.rmtree(d.parent, ignore_errors=True); out.mkdir(parents=True, exist_ok=True)
 subprocess.run([sys.executable, str(hand.HERE / 'demo.py'), str(d)], check=True)
 def paper(bright):
     w = Image.new('RGB', (147 * 16, 47 * 33)); p = ImageDraw.Draw(w)

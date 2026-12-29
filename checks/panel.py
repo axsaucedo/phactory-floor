@@ -8,7 +8,7 @@ d = hand.TMP / 'panel' / 'board'; notes = d.parent / 'page-comments.txt'; state 
 def ok(what, good, more=''):
     print('ok  ' if good else 'FAIL', what, '' if good else more)
     if not good: bad.append(what)
-subprocess.run([sys.executable, str(hand.HERE / 'demo.py'), str(d)], check=True); notes.unlink(missing_ok=True)
+shutil.rmtree(d.parent, ignore_errors=True); subprocess.run([sys.executable, str(hand.HERE / 'demo.py'), str(d)], check=True); notes.unlink(missing_ok=True)
 (d / 'other.md').write_text('# The other page\n\nIt is here.\n'); (d / 'done.md').write_text('# The three spikes are finished\n\n[the other page](other.md)\n\n' + 'A line of the page, which is long enough to scroll.\n\n' * 60)
 H = House(169, 51); st = lambda: dict(p.split('=', 1) for p in state.read_text().split())
 def until(f, s=20):   # a busy Mac takes longer for everything
