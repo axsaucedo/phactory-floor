@@ -2810,7 +2810,7 @@ impl App {
             }
             if let Some((mut child, since)) = self.can.take() {
                 match child.try_wait() {
-                    Ok(None) if since.elapsed() < Duration::from_secs(30) => self.can = Some((child, since)),
+                    Ok(None) if since.elapsed() < Duration::from_secs(3) => self.can = Some((child, since)),
                     Ok(Some(done)) if done.success() => {
                         self.metrics = metrics();
                         self.draw();
