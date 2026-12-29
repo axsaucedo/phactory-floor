@@ -21,10 +21,28 @@ Read this before you put up, change or end a card, or act on an answer. `board` 
 
 - The host user can decide from it alone. At most 20 lines and 1,900 letters, with bullets and no table.
 - No rows "Question", "Yes" or "No": the title, `--yes` and `--no` stand on the card already.
-- Leave out a row that wouldn't change the answer. A short card has no overview.
+- Leave out a row that wouldn't change the answer. A short card has only the 3 lines on where it comes from.
 - A bigger review links its documents below the overview. Something large gets a card of its own.
 
 The templates below serve the content. Leave out or change what doesn't fit your card, and use bullets.
+
+### Where it comes from
+
+Every card begins with these 3 lines, before the template of its kind. The host user has many cards and may have forgotten this one.
+
+- **You asked,** with the day and time: the host user's own words, cut to what matters. Copy them from the log, never from memory. If the card follows an earlier one, name that card and its answer. If the host user never asked, say who did and why.
+- **What it's about:** 1 or 2 sentences for somebody who has forgotten everything, with every name explained.
+- **What came out:** what has happened since. Leave it out if nothing has.
+
+The rest of the overview doesn't repeat them.
+
+```markdown
+**You asked,** yesterday at 16:10: *"can people order a lantern without calling us?"*
+
+**What it's about:** the shop takes orders only by telephone, and nobody answers it after 18:00.
+
+**What came out:** we tried 2 order pages of other shops. Both lose an order when the internet breaks.
+```
 
 ### Research
 
