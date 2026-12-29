@@ -23,7 +23,8 @@ def plain(name):
             for n in range(8): (d / f'more{n}.json').write_text(json.dumps({**json.loads((d / 'logo.json').read_text()), 'id': f'more{n}'}))
         h = hand.Hand(d, 100, 40, pictures=False)
         for k in before: h.does(k, 300)
-        took.append(first(h, key)); h.kill()
+        took.append(first(h, key)); h.settle(200); s = h.state(); h.kill()
+        if 'look_again' in s.get('bar', ''): return f'it was held back, so this is no time of what it does: {s}'
         if took[-1] <= LIMIT: break
     return min(took)
 # An answer as it is given in ph, which hands over C-a and the letter behind it by signs of its own, and by a click on Yes and No. Where it comes from, and what it says.

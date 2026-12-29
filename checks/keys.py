@@ -83,7 +83,7 @@ def fails(name):
     else: r = hand.store(d, 'add', 'sign', '--title', 'Shall the sign be hung?', '--project', 'shop', '--kind', 'permission', '--enter', 'shop', 'yes, hang it', 'no, wait', '--summary', 'The shop has a new sign. A yes costs an hour, a no costs nothing.', inp='The sign is there, and the hooks too.', PH_BIN=str(ph)); assert not r.returncode, r.stderr; hand.store(d, 'top', 'sign', '1')
     if kept == '.wide': [(d / f'more{n}.json').write_text(hand.json.dumps({**hand.json.loads((d / 'logo.json').read_text()), 'id': f'more{n}'})) for n in range(8)]   # Tab is for a section with more than five
     h = hand.Hand(d, 100, 40, pictures=False, PH_BIN=str(ph))
-    for x in keys: h.does(x, 350)
+    for x in keys: h.does(x, 700)   # t counts for a card that has stood for a moment
     good = hand.until(h, lambda: words in h.state().get('bar', ''), 9); s = h.state(); h.kill(); return name, good, s
 
 if __name__ == '__main__':
