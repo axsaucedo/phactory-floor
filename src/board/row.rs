@@ -1,5 +1,5 @@
-//! The row of keys at the foot. It is the same on every screen of the Floor, in the same place and order, and each key leads to its
-//! screen from every other one. A program that has our pane for a while gets the row ready made, shows it as it is in its last row,
+//! The row of keys at the foot. It is the same on every screen of the Floor but an open card, in the same place and order, and each key
+//! leads to its screen from every other one. A program that has our pane for a while gets the row ready made, shows it as it is in its last row,
 //! and ends with 10 and the place of the key that was pressed: the 2D engine does that for all that run in it.
 use super::*;
 
@@ -22,6 +22,8 @@ impl App {
 
     pub(super) fn row(&self, here: &str) -> Row {
         let there = |k: &str| match k {
+            // On a card the letters are the reader's: w goes to the next word. Backspace leads to the list, which has them all.
+            "f" | "w" | "m" | "s" if self.entry && !self.helping => false,
             "m" => self.graph.is_some(),
             "s" => self.metrics.is_some(),
             _ => true,

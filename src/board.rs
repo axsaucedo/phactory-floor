@@ -1620,7 +1620,7 @@ impl App {
         }
         t.n += (!quick || !same) as usize;
         t.key |= matches!(k, "o" | "O" | "y" | "n" | "t");
-        let sends = matches!(k, "y" | "n" | "o" | "O" | "f" | "w" | "m" | "s") || k == "t" && !en.go.is_empty();
+        let sends = matches!(k, "y" | "n" | "o" | "O") || !self.entry && matches!(k, "f" | "w" | "m" | "s") || k == "t" && !en.go.is_empty();
         // Only an answer and the o behind it are as quick.
         let alone = t.n == 1 || t.n == 2 && last.is_some_and(|l| matches!(l.1.as_str(), "y" | "n"));
         if matches!(k, "o" | "O") && t.n == 2 && let Some(h) = t.held.as_mut().filter(|h| matches!(h.1.as_str(), "y" | "n")) {

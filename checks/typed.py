@@ -13,11 +13,22 @@ def play(name, end, then, pace, sends, pick=None):
     h.settle(1200); says = (d / 'sent-to-the-phantom.txt'); sends and hand.until(h, lambda: says.exists() and says.read_text(), 9); s = h.state(); sent = says.read_text() if says.exists() else ''; a = hand.entry(d, 'logo')['answer']; h.kill()
     good = bool(sent) == sends and [c['text'] for c in a['comments']] == [WORDS + (then if end == PAGE else '')] and (a['yes'] or {}).get('is') == pick
     print('ok  ' if good else 'FAIL', name, '' if good else (s, sent, a), flush=True); return None if good else name
+def moves(name, at, keys, word):
+    """In the page a w goes to the next word, also quickly and beside a comment that is not sent. What is marked after it says where one stands."""
+    d = hand.TMP / f'typed-{name.replace(" ", "-")}' / 'board'; shutil.rmtree(d.parent, ignore_errors=True); subprocess.run([sys.executable, str(hand.HERE / 'demo.py'), str(d)], check=True)
+    h = hand.Hand(d, 100, 40, pictures=False); h.does('\r', 900); h.does('\r'); h.does('abc'); h.does('\r', 700)
+    if at: h.does(at, 600)
+    for c in keys: h.send(c); h.take(30, quiet=30)
+    h.settle(800); s = h.state(); shown = (d / '.shown.txt').read_text(); h.does('v', 500); h.does('e', 500); h.does('\r', 600); h.does('here', 300); h.does('\r', 700)
+    a = hand.entry(d, 'logo')['answer']; got = [c['quote'] for c in a['comments'] if c['text'] == 'here']; h.kill()
+    good = got == [word] and s.get('screen') == 'entry' and 'had ended' not in shown + str(s)
+    print('ok  ' if good else 'FAIL', name, '' if good else (got, s, a), flush=True); return None if good else name
+MOVES = [('w three times', '0', 'www', 'the'), ('w b w', '0', 'wbw', 'sign'), ('w right after the comment', '', 'www', 'the')]
 ALL = [('a click and one', PAGE, 'one or the other', 90, False), ('a click and another', PAGE, ' another one', 90, False), ('back and one', BACK, 'one or the other', 90, False), ('back and another', BACK, ' another one', 90, False), ('Enter and no', '\r', 'no, not that one', 120, False), ('Enter and only', '\r', 'only if it is blue', 60, False),
     ('Enter and to', '\r', 'to be sure of it', 200, False), ('Enter and add', '\r', 'add another one', 90, False), ('all at once', '\r', ['on second thought'], 60, False), ('a single o sends', '\r', 'o', 100, True), ('y and o at once', '\r', 'yo', 60, True, 'yes'), ('a single y sends', '\r', 'y', 100, True, 'yes'), ('a single n sends', '\r', 'n', 100, True, 'no'), ('Enter and yes', '\r', 'yes, the blue one', 90, False), ('Enter and not', '\r', 'not that one', 120, False), ('o and a key that is no letter', '\r', ['o\x1b[B'], 60, True), ('moving and then o', '\r', ['j', 'k', 'j', '', '', '', '', 'o'], 100, True)]
 if __name__ == '__main__':
     # Each has a program of its own, and the state file of a program is named by the process that began it.
-    if len(sys.argv) > 1: sys.exit(play(*next(x for x in ALL if x[0] == sys.argv[1])) is not None)
+    if len(sys.argv) > 1: sys.exit(next(f(*x) for f, xs in ((play, ALL), (moves, MOVES)) for x in xs if x[0] == sys.argv[1]) is not None)
     def one(x): r = subprocess.run([sys.executable, __file__, x[0]], capture_output=True, text=True); print((r.stdout + r.stderr[-600:]).strip(), flush=True); return x[0] if r.returncode else None
-    with ThreadPoolExecutor(3) as pool: bad = [b for b in pool.map(one, ALL) if b]
+    with ThreadPoolExecutor(3) as pool: bad = [b for b in pool.map(one, ALL + MOVES) if b]
     print('failed:', ', '.join(bad) or 'none'); sys.exit(bool(bad))
