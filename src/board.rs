@@ -1274,11 +1274,7 @@ impl App {
         let mut m = self.blank();
         let (left, right) = (30.0 * u, w - 30.0 * u);
         m.one("\u{2039}", 24.0, DIM, false, (left - 16.0 * u, 2.0 * u), 30.0 * u, 26.0 * u, false);
-        // In half a window the title has all of it: how long it waits stands on its card.
-        let about = if self.size.cols < 75 { String::new() } else if e.asked == 0.0 { e.project.clone() } else { format!("{}   \u{b7}   asked {} ago", e.project, age(e.asked)) };
-        let short = if e.short.is_empty() { 0.0 } else { m.one(&format!("#{}", e.short), 13.5, self.theme.lead[1], true, (right, 7.0 * u), 60.0 * u, 18.0 * u, true) + 12.0 * u };
-        let taken = short + m.one(&about, 12.0, DIM, false, (right - short, 8.0 * u), 240.0 * u, 18.0 * u, true);
-        let wide = right - left - taken - 24.0 * u;
+        let wide = self.beside_title(&mut m, e);
         let mut alone = None;
         if title.is_none() {
             m.one(&e.title, self.large(), WHITE, true, (left + 4.0 * u, 3.0 * u), wide, 26.0 * u, false);
@@ -1346,6 +1342,24 @@ impl App {
         self.plain(&c, y as f64 * ch)
     }
 
+    /// What stands beside the title in the head, and how much room that leaves it.
+    fn beside_title(&self, m: &mut Sheet, e: &Entry) -> f64 {
+        let (u, w, _) = self.dims();
+        let right = w - 30.0 * u;
+        // In half a window the title has all of it: how long it waits stands on its card.
+        let about = if self.size.cols < 75 { String::new() } else if e.asked == 0.0 { e.project.clone() } else { format!("{}   \u{b7}   asked {} ago", e.project, age(e.asked)) };
+        let short = if e.short.is_empty() { 0.0 } else { m.one(&format!("#{}", e.short), 13.5, self.theme.lead[1], true, (right, 7.0 * u), 60.0 * u, 18.0 * u, true) + 12.0 * u };
+        let taken = short + m.one(&about, 12.0, DIM, false, (right - short, 8.0 * u), 240.0 * u, 18.0 * u, true);
+        right - 30.0 * u - taken - 24.0 * u
+    }
+
+    /// The question stands once on a card: the title is one, so it comes again only where the head has no room for all of it.
+    fn title_is_cut(&self, e: &Entry) -> bool {
+        let mut m = self.blank();
+        let wide = self.beside_title(&mut m, e);
+        m.one(&e.title, self.large(), WHITE, true, (0.0, 0.0), 1e6, 26.0 * self.size.unit(), false) > wide
+    }
+
     // ---- an entry as a page ----
 
     /// A small yes or no.
@@ -1357,13 +1371,16 @@ impl App {
         m.one(word, 11.0, if on { crate::draw::DARK } else { SOFT }, true, (r.x + (r.w - wide) / 2.0, r.y - 0.5 * u), r.w, r.h, false);
     }
 
-    /// What is asked, above the page of an entry: the question in full, what a yes and a no do, and each thing by itself with
+    /// What is asked, above the page of an entry: the question, if the head does not say it, what a yes and a no do, and each thing by itself with
     /// its own yes and no. The picture, how high it is, and its buttons.
     fn yes_box(&self, e: &Entry, at: At, asks: Option<&str>) -> (Sheet, f64, Hits) {
         let (u, w, ch) = self.dims();
         let mut m = self.blank();
         let (x0, x1, pink) = (34.0 * u, w - 30.0 * u, self.theme.lead[2]);
-        let mut y = m.words(asks.unwrap_or(&e.title), 16.0, WHITE, true, (x0, 12.0 * u), x1 - x0, 21.0 * u, false) + 5.0 * u;
+        let mut y = 12.0 * u;
+        if let Some(t) = asks.filter(|t| *t != e.title).or_else(|| self.title_is_cut(e).then_some(&e.title)) {
+            y = m.words(t, 16.0, WHITE, true, (x0, y), x1 - x0, 21.0 * u, false) + 5.0 * u;
+        }
         for (word, does, yes) in [("Yes", &e.yes, true), ("No", &e.no, false)].into_iter().filter(|x| !(x.2 && e.in_tab)) {
             m.one(word, 14.0, if yes { GREEN } else { pink }, true, (x0, y), 40.0 * u, 19.0 * u, false);
             // Of a command two rows at most, since the page has it in full.

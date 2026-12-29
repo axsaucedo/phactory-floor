@@ -42,6 +42,14 @@ for name, cols, rows in (('wide', 62, 47), ('narrow', 45, 47), ('low', 62, 22)):
 d, h = floor('head', 62, 47); high = []
 for id in ('one', 'six'):
     to(h, id); f = hand.TMP / 'questions' / f'{id}.png'; h.shot(f); from PIL import Image; i = Image.open(f).convert('RGB'); row = lambda y: {i.getpixel((x, y)) for x in range(4, 60, 8)}; high.append(next((y for y in range(60, 400) if len(row(y)) == 1 and max(next(iter(row(y)))) > 25), 0)); h.does('\x7f', 600)
+
+# The first thing below the head is the green Yes where the title has room there, and the title itself, in white, where it is cut.
+def first(title, text):
+    d, h = floor('once', 62, 47); r = hand.store(d, 'add', 'one', '--project', 'shop', '--title', title, '--kind', 'permission', '--summary', 'The shop has room for one more lamp, for an hour of work.', '--yes', 'It is bought.', '--no', 'The place stays empty.', inp=text); assert not r.returncode, r.stderr
+    h.settle(1500); to(h, 'one'); f = hand.TMP / 'questions' / 'once.png'; h.shot(f); h.kill(); i = Image.open(f).convert('RGB')
+    row = next(y for y in range(high[0] + 6, 400) if any(max(i.getpixel((x, y))) > 150 for x in range(30, 160))); box = [i.getpixel((x, y)) for y in range(row, row + 24) for x in range(30, 160)]; r, g, b = max(box, key=sum); return 'green' if g > r + 40 and g > b + 40 else 'white'
+for title, text, want in (('Shall the lamp be bought?', '', 'green'), ('Shall the lamp be bought?', 'Shall the lamp be bought?', 'green'), ('Shall the lamp in the window be bought, now that the whole shop has moved?', '', 'white'), ('Shall the lamp be bought?', 'It is the red one, from the window.', 'white')):
+    ok(f'the question stands once: {title[:34]} / {text[:20]}', (got := first(title, text)) == want, got)
 ok('the head is as high with one question and a long title as with six', high[0] and high[0] == high[1], high)
 to(h, 'one'); y = high[1] - 24; click = lambda x: (h.send(f'\x1b[<0;{x};{y}M\x1b[<0;{x};{y}m'), h.settle(500))
 yes = lambda i: (json.loads((d / f'{i}.answer.json').read_text()).get('yes') or {}) if (d / f'{i}.answer.json').exists() else {}

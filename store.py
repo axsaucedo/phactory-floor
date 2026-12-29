@@ -145,7 +145,7 @@ def add(v):
     if a.id.startswith('tasks-'): refuse('IDs that begin with tasks- are for the list of tasks')
     if a.new and (not f.exists() or a.file or a.summary or text): refuse('--new is for a card that comes back, and its page is all there is: no --summary, no --file and no text')
     if a.new and not (os.path.isabs(a.new) and os.path.isfile(a.new)): refuse(f'--new takes the whole path of a page that is there, and not {a.new}')
-    if not a.new and len(text) < 20: refuse('the text is missing. Say what it is about, so that it stands without your chat')
+    if text and len(text) < 20: refuse('the text is what the title leaves out. Say it in a sentence, or leave it out: the title is the question')
     if not 8 <= len(a.title) <= 90 or '\n' in a.title: refuse('a title is one line of 8 to 90 letters, and says what is asked')
     if a.kind not in KINDS: refuse(f'--kind is one of {", ".join(KINDS)}')
     go, enter, enter_no = (x.strip() for x in a.enter)
@@ -154,8 +154,8 @@ def add(v):
     if (a.holds or a.blocks) and a.kind != 'permission': refuse('only a permission that approved work needs is Blocking. A review or a proposal is Open: leave --holds and --blocks out, and name the session with --from')
     if a.kind == 'permission' and not a.blocks: a.holds = a.holds or go
     if not go and not (a.yes.strip() and a.no.strip()): refuse('--yes and --no are missing: each card is a question, and both say in one line what happens then')
-    if a.ways and (go or a.ask or not a.ways.strip() or len(a.ways) > 20 or not a.ways.isprintable()): refuse('--ways is what y takes, as "way 3", in up to 20 letters, on a card without --ask and --enter')
-    if not (a.ways or a.ask or a.new) and all(re.search(rf'\bway {n}\b', a.summary + text, re.I) for n in (1, 2)): refuse('this card offers several ways. Say with --ways "way N" which one its yes takes: with a comment beside the yes it then asks which of the two is meant')
+    if a.ways and (go or a.ask or not a.ways.strip() or len(a.ways) > 20 or not a.ways.isprintable()): refuse('--ways is what y takes, as "2", in up to 20 letters, on a card without --ask and --enter')
+    if a.kind == 'decision' and not (a.ways or a.ask or a.new) and all(re.search(rf'^\s*{n}\. ', a.summary, re.M) for n in (1, 2)): refuse('its overview has a numbered list. If they choose one, say with --ways "N" which one a yes takes. If they approve several, each is an --ask')
     if len(a.ask) == 1 or len(a.ask) > 6: refuse('--ask is for 2 to 6 things that one card asks for')
     if a.step not in (*STEPS, '') or a.kind == 'review' and not a.step: refuse('--step is Research, ADRs or Verification, and a review needs one')
     if a.work and not (DIR.parent / 'work' / f'{a.work}.md').exists(): refuse(f'there is no work {a.work}. ph work lists it')
@@ -165,9 +165,9 @@ def add(v):
     if a.checked and not (a.step == STEPS[2] and re.fullmatch(r'\d+ of \d+', a.checked)): refuse('--checked is as "2 of 4", and only for a Verification')
     brief = a.summary.strip(); lines = [l for l in brief.splitlines() if l.strip()]; seen = re.sub(r'\]\([^)]*\)', ']', brief)
     if not a.new and len(brief) < 40: refuse('--summary is missing: what it is and why now, what a yes gains and costs, the real alternatives, and the advice with its reason')
-    if len(lines) > 8 or len(seen) > 1000: refuse(f'the summary has {len(lines)} lines and {len(seen)} letters. It has at most 8 and 1000, so that whoever reads only that can answer')
+    if len(lines) > 14 or len(seen) > 1300: refuse(f'the summary has {len(lines)} lines and {len(seen)} letters. It has at most 14 and 1,300, so that whoever reads only that can answer')
     if a.holds and not stands_still(a.holds): refuse(f'{a.holds} does not wait: by ph it works or is done. Leave --holds out')
-    parts = [{'name': 'Summary', 'file': f'{a.id}.summary.md'}, {'name': 'The question', 'file': f'{a.id}.md'}]
+    parts = [{'name': 'Summary', 'file': f'{a.id}.summary.md'}] + ([{'name': 'The question', 'file': f'{a.id}.md'}] if text else [])
     for one in a.file:
         name, _, path = one.partition('=')
         if not name or not os.path.isabs(path) or not os.path.isfile(path): refuse(f'--file takes NAME=/WHOLE/PATH of a file that is there, and not {one}')
@@ -183,7 +183,7 @@ def add(v):
             for k in ('comments', 'whole'): old['before'] = old.get('before', []) + [c for c in old[k] if c.get('sent')]; old[k] = [c for c in old[k] if not c.get('sent')]
         dump(w, old)
     at = where(a, was)
-    if not a.new: put(DIR / f'{a.id}.summary.md', brief + '\n'); put(DIR / f'{a.id}.md', text + '\n')
+    if not a.new: put(DIR / f'{a.id}.summary.md', brief + '\n'); text and put(DIR / f'{a.id}.md', text + '\n')
     dump(f, {'id': a.id, 'short': was.get('short', ''), 'project': a.project, 'title': a.title, 'asked': time.time(), 'holds': bool(a.holds or a.blocks), 'go': go, 'stays': bool(go and not a.holds), 'enter': enter, 'enter_no': enter_no, 'pane': a.holds or go or a.of or was.get('pane', ''), 'state': 'open', 'top': was.get('top', 0) if was.get('state') == 'open' else 0, 'kind': a.kind, 'step': a.step, 'checked': a.checked, 'work': a.work, 'gives': a.gives, 'ways': a.ways.strip(), 'ends': a.ends.strip(), 'guess': a.guess, 'parts': parts, 'yes': a.yes, 'no': a.no, 'asks': a.ask})
     shorts(); n = stand(a.id, at); print(f'{json.loads(f.read_text())["short"]} {a.id} is on the Phactory Floor, at place {n}' + (', opened again' if was else ''))
 def set_top(es, tops):

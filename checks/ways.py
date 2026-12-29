@@ -8,7 +8,7 @@ import hand
 S = 'The lamp can hang in three places, and the first two cost less than the third.'
 def start(name, cols=65):
     d = hand.TMP / f'ways-{name}' / 'board'; shutil.rmtree(d.parent, ignore_errors=True); d.mkdir(parents=True)
-    r = hand.store(d, 'add', 'lamp', '--project', 'shop', '--title', 'Where does the lamp hang?', '--kind', 'decision', '--yes', 'It hangs in the window.', '--no', 'It stays in its box.', *([] if name == 'plain' else ['--ways', 'way 3']), '--summary', S, inp='In the window, at the door or over the till?')
+    r = hand.store(d, 'add', 'lamp', '--project', 'shop', '--title', 'Where does the lamp hang?', '--kind', 'decision', '--yes', 'It hangs in the window.', '--no', 'It stays in its box.', *([] if name == 'plain' else ['--ways', '3']), '--summary', S, inp='In the window, at the door or over the till?')
     assert not r.returncode, r.stderr
     return hand.Hand(d, cols, 40), d, lambda: (d / 'sent-to-the-phantom.txt').read_text() if (d / 'sent-to-the-phantom.txt').exists() else ''
 def until(h, f, s=12):
@@ -23,9 +23,9 @@ def ways(name):
     if name == 'store':
         d = hand.TMP / 'ways-store' / 'board'; shutil.rmtree(d.parent, ignore_errors=True); d.mkdir(parents=True)
         add = lambda *a, text='Which way is it, of these?', s=S: hand.store(d, 'add', 'lamp', '--project', 'shop', '--title', 'Where does the lamp hang?', '--kind', 'decision', '--yes', 'In the window.', '--no', 'In its box.', '--summary', s, *a, inp=text)
-        r = add(s=S + ' Way 1 is the door, way 2 is the till.'); ok('a card with ways that does not say which one y takes is refused', r.returncode and '--ways' in r.stderr, r.stderr)
-        ok('and taken once it says it', not add('--ways', 'way 2', s=S + ' Way 1 is the door, way 2 is the till.').returncode); ok('one with no ways needs nothing', not add().returncode)
-        ok('not together with --ask', add('--ways', 'way 1', '--ask', 'one', '--ask', 'two').returncode); return bad
+        r = add(s=S + '\n\n1. The door.\n2. The till.'); ok('a numbered list to choose from that does not say which one y takes is refused', r.returncode and '--ways' in r.stderr, r.stderr)
+        ok('and taken once it says it', not add('--ways', '2', s=S + '\n\n1. The door.\n2. The till.').returncode); ok('one with no list needs nothing', not add().returncode); ok('a list of things to approve has a question for each', not add('--ask', 'The door', '--ask', 'The till', s=S + '\n\n1. The door.\n2. The till.').returncode)
+        ok('not together with --ask', add('--ways', '1', '--ask', 'one', '--ask', 'two').returncode); return bad
     if name in ('session', 'no'):
         yes = name == 'session'; d = hand.TMP / f'ways-{name}' / 'board'; shutil.rmtree(d.parent, ignore_errors=True); d.mkdir(parents=True); asks = d.parent / 'asks.json'; asks.write_text('[]')
         ph = d.parent / 'ph'; ph.write_text('#!/bin/sh\necho "[]"\n'); ph.chmod(0o755); sock = pathlib.Path(f'/tmp/floor-ways-{os.getpid()}.s'); X = dict(PH_BIN=str(ph))
@@ -37,11 +37,11 @@ def ways(name):
         note = d / 'sent-to-the-phantom.txt'; ok('and the phantom has both too', until(h, lambda: note.exists() and 'by the clock' in note.read_text() and ('Yes: ' if yes else 'No: ') in note.read_text()), note.exists() and note.read_text())
         h.kill(); sock.unlink(missing_ok=True); return bad
     h, d, sent = start(name, 38 if name == 'comment' else 65); comment = lambda: [c for k in ('comments', 'whole') for c in hand.entry(d, 'lamp')['answer'][k]]
-    if name != 'plain': ok('the way stands beside the yes, in the list', 'y send yes, way 3' in h.state().get('keys', '').replace('_', ' '), h.state())
-    h.does('\r', 700); until(h, lambda: h.state().get('screen') == 'entry'); keys = h.state().get('keys', '').replace('_', ' '); ok('and on the card', ('y send yes, way 3' in keys) == (name != 'plain') and 'y send yes' in keys, keys)
+    if name != 'plain': ok('the way stands beside the yes, in the list', 'y send yes, 3' in h.state().get('keys', '').replace('_', ' '), h.state())
+    h.does('\r', 700); until(h, lambda: h.state().get('screen') == 'entry'); keys = h.state().get('keys', '').replace('_', ' '); ok('and on the card', ('y send yes, 3' in keys) == (name != 'plain') and 'y send yes' in keys, keys)
     if name not in ('alone', 'plain'): h.does('C', 400); until(h, lambda: h.state().get('editing') == '1'); h.does('the door is better', 300); h.does('\r', 700); until(h, lambda: h.state().get('editing') == '0'); until(h, comment)
     if name == 'list': h.does('\x7f', 700); until(h, lambda: h.state().get('screen') == 'overview')
-    time.sleep(.5); h.shot(hand.TMP / f'ways-{name}.png'); h.does('o' if name == 'comment' else 'n' if name == 'other' else 'y', 900); W = {'yes': 'Yes, way 3: It hangs', 'list': 'Yes, way 3: It hangs', 'alone': 'Yes, way 3: It hangs', 'plain': 'Yes: It hangs', 'other': 'No: It stays'}.get(name, 'the door is better')
+    time.sleep(.5); h.shot(hand.TMP / f'ways-{name}.png'); h.does('o' if name == 'comment' else 'n' if name == 'other' else 'y', 900); W = {'yes': 'Yes, 3: It hangs', 'list': 'Yes, 3: It hangs', 'alone': 'Yes, 3: It hangs', 'plain': 'Yes: It hangs', 'other': 'No: It stays'}.get(name, 'the door is better')
     ok('one key sends it, with no question in between', until(h, lambda: W in sent()), (sent(), h.state()))
     if name not in ('alone', 'plain'): ok('with the comment, once', sent().count('the door is better') == 1, sent())
     ok('the message says that the comment counts', ('counts where it says something else' in sent()) == (name in ('yes', 'list')), sent()); ok('and has a yes only where one was given', ('Yes' in sent()) == (name not in ('comment', 'other')), sent())
