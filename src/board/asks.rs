@@ -971,11 +971,13 @@ impl App {
         }
     }
 
-    /// The ID of an answer: the same one again has the same, and another try after ph had refused it a new one.
+    /// The ID of an answer: the same one again has the same. Another try after ph had refused it has a new one, and so has one to a question that
+    /// the phantom brought back (store.py back).
     pub(super) fn name(&self, was: usize, words: &str) -> String {
         let e = &self.entries[was];
         let mut h = std::collections::hash_map::DefaultHasher::new();
-        let at: Vec<u64> = e.notes.iter().chain(&e.whole).filter(|n| n.sent.is_none()).map(|n| n.at.to_bits()).collect();
+        let back = wrote(&self.dir).get(&format!("{} back", e.id)).map(|w| w.0);
+        let at: Vec<u64> = e.notes.iter().chain(&e.whole).filter(|n| n.sent.is_none()).map(|n| n.at).chain(back).map(f64::to_bits).collect();
         std::hash::Hash::hash(&(mark(e), words, at, self.tries.get(&e.id)), &mut h);
         format!("r{:016x}", std::hash::Hasher::finish(&h))
     }

@@ -230,8 +230,9 @@ def back(id, n=''):
     """What has their answer waits for them again: a card, or the row of a session by its pane."""
     if file(id).exists(): n = n and number(n); dump(file(id), {**json.loads(file(id).read_text()), 'state': 'open', 'asked': time.time()}); n and stand(id, n); return
     f = DIR / '.wrote'; all = f.read_text().splitlines() if f.exists() else []; left = [l for l in all if l.split(' ')[0] not in (f'wait-{id}', id) and not l.startswith(f'ask-{id}-')]
-    if len(left) == len(all): refuse(f'nothing of {id} has an answer here')
-    put(f, ''.join(l + '\n' for l in left))
+    rows = {l.split(' ')[0] for l in all if l not in left and ' back ' not in l}
+    if not rows: refuse(f'nothing of {id} has an answer here')
+    put(f, ''.join(l + '\n' for l in left + [f'{r} back {time.time()} -' for r in sorted(rows)]))   # with that time the next answer has another ID: ph takes each only once
 def end(id, why=''):
     e = json.loads(file(id).read_text()) if file(id).exists() else refuse(f'there is no {id}')
     dump(file(id), {**e, 'state': 'done', 'why': why, 'ended': time.time()})
