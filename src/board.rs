@@ -86,8 +86,8 @@ pub struct Ask {
     name: String,
     said: Option<(bool, Option<f64>)>,
     was: Option<bool>,
-    /// When the other answer went out, which this one takes back.
-    instead: Option<f64>,
+    /// The answer before this one, which it takes back: yes or no, when it went out, and whether it is sure that it came.
+    instead: Option<(bool, f64, bool)>,
 }
 
 impl Ask {
@@ -142,7 +142,7 @@ pub struct Entry {
     /// One that is only in the file, where any program can write it: it is shown, and is none until the key comes again.
     was: Option<bool>,
     /// As in Ask.
-    instead: Option<f64>,
+    instead: Option<(bool, f64, bool)>,
     /// A message with what is on it may have gone out (Doubt).
     doubt: bool,
     /// What the card asks, as a number from store.py, and all of it as it was read (asked_of there).
@@ -377,11 +377,11 @@ impl Entry {
         let or = |a: &str, b: &str| if a.is_empty() { b.to_string() } else { a.to_string() };
         let (yes, no, new) = (of(1), of(2), |n: &&Note| n.sent.is_none() && !n.text.trim().is_empty());
         let mut out = Vec::new();
-        let back = |yes: bool, at: Option<f64>| at.map_or(String::new(), |t| { let t = clock(t); format!(", in place of the {} of {}", if yes { "no" } else { "yes" }, &t[t.len() - 5..]) });
+        let back = |old: Option<(bool, f64, bool)>| old.map_or(String::new(), |(yes, t, came)| { let t = clock(t); format!(", in place of the {} of {}{}", if yes { "yes" } else { "no" }, &t[t.len() - 5..], if came { "" } else { ", if that one came" }) });
         let beside = if !self.ways.is_empty() && self.unsent() > 0 { " (the comment beside it counts where it says something else)" } else { "" };
         match self.said {
-            Some((true, None)) => out.push(format!("Yes{}{}: {}{beside}", if self.ways.is_empty() { String::new() } else { format!(", {}", self.ways) }, back(true, self.instead), or(yes, &self.enter.0))),
-            Some((false, None)) => out.push(format!("No{}: {}", back(false, self.instead), or(&or(no, &self.enter.1), &format!("not this, {yes}")))),
+            Some((true, None)) => out.push(format!("Yes{}{}: {}{beside}", if self.ways.is_empty() { String::new() } else { format!(", {}", self.ways) }, back(self.instead), or(yes, &self.enter.0))),
+            Some((false, None)) => out.push(format!("No{}: {}", back(self.instead), or(&or(no, &self.enter.1), &format!("not this, {yes}")))),
             _ => {}
         }
         match self.all_said() {
@@ -389,7 +389,7 @@ impl Entry {
             Some((false, None)) if !self.each.is_empty() => out.push(format!("No to all: {no}")),
             _ => {}
         }
-        out.extend(self.each.iter().filter_map(|q| q.said.filter(|s| s.1.is_none()).map(|s| format!("{}, {}{}", if s.0 { "Yes" } else { "No" }, q.name, back(s.0, q.instead)))));
+        out.extend(self.each.iter().filter_map(|q| q.said.filter(|s| s.1.is_none()).map(|s| format!("{}, {}{}", if s.0 { "Yes" } else { "No" }, q.name, back(q.instead)))));
         out.extend(self.notes.iter().filter(new).map(|n| format!("{}, line {}, on \"{}\": {}", self.parts.iter().rfind(|p| p.1 == n.part).map_or(&n.part, |p| &p.0), n.line, n.quote, n.text)));
         out.extend(self.whole.iter().filter(new).map(|n| format!("On the whole: {}", n.text)));
         let short = if self.short.is_empty() { String::new() } else { format!("{} ", self.short) };
@@ -404,11 +404,13 @@ impl Entry {
         text.trim_end().into()
     }
     /// The message and all that is in it, as it is on the disk before it goes out: store.py send writes just this down. ID is what its session knows it
-    /// by and TELL the phantom, and OLD is the record before it, whose words TEXT leaves out since ph has them.
-    fn record(&self, id: &str, tell: &str, mark: &str, text: &str, at: f64, old: &str) -> String {
-        format!("{{{},\"id\":{},\"tell\":{},\"mark\":{},\"text\":{},\"old\":{},\"sent\":{at},{}", self.new_words(None), json::quote(id), json::quote(tell), json::quote(mark), json::quote(text), json::quote(old), &self.keys()[1..])
+    /// by and TELL the phantom, and OLD is the record before it. If that one CAME, TEXT leaves out its words, and else it names it.
+    #[allow(clippy::too_many_arguments)]
+    fn record(&self, id: &str, tell: &str, mark: &str, text: &str, at: f64, old: &str, came: bool) -> String {
+        format!("{{{},\"id\":{},\"tell\":{},\"mark\":{},\"text\":{},\"old\":{},\"came\":{came},\"sent\":{at},{}", self.new_words(None), json::quote(id), json::quote(tell), json::quote(mark), json::quote(text), json::quote(old), &self.keys()[1..])
     }
-    /// What is in this record too counts as sent, at T. Of the answers only where the card asks the same, and another one than there takes it back.
+    /// What is in this record too counts as sent, at T. Of the answers only where the card asks the same and was not asked again since, and another one
+    /// than there takes it back.
     fn leave_out(&mut self, record: &J, t: f64) {
         for (k, list) in [("comments", &mut self.notes), ("whole", &mut self.whole)] {
             for c in record.get(k).arr().iter().map(Note::read) {
@@ -417,21 +419,39 @@ impl Entry {
                 }
             }
         }
-        if record.get("asked_as").str() != self.asked_as {
+        if record.get("asked_as").str() != self.asked_as || record.get("sent").num().unwrap_or(0.0) < self.asked {
             return;
         }
         let each = self.each.iter_mut().zip(record.get("each").arr()).map(|(q, k)| (&mut q.said, &mut q.instead, k));
         for (said, instead, k) in each.chain([(&mut self.said, &mut self.instead, record.get("yes"))]) {
             if let (Some((yes, sent @ None)), Some(old)) = (said, picked(k)) {
-                if *yes == old { *sent = Some(t) } else { *instead = record.get("sent").num() }
+                if *yes == old { *sent = Some(t) } else { *instead = record.get("sent").num().map(|t| (old, t, true)) }
             }
         }
     }
-    /// The record that ph has under its name (KEY), of this one and those before it. Any program can write such a file, so its text has to be the
-    /// message that its words and answers make on this card. Else nothing is left out of the next one.
-    fn had(&self, record: &str, key: &str, all: &asks::Answers) -> Option<String> {
-        let j = json::parse(record)?;
-        let (old, notes) = (j.get("old").str(), |k: &str| j.get(k).arr().iter().map(Note::read).collect());
+    /// The card as it goes out where ph has RECORD. With a new yes or no all words go along, also those that ph may have: they can narrow it, and any
+    /// program can write that ph has them.
+    fn without(&self, record: &J) -> Entry {
+        let mut e = self.clone();
+        e.leave_out(record, 0.0);
+        if e.picks() > 0 {
+            (e.notes, e.whole) = (self.notes.clone(), self.whole.clone());
+        }
+        e
+    }
+    /// The card as it goes out where nobody knows whether RECORD came: whole, and each answer names the one before, since ph may take that one later.
+    fn beside(&self, record: &J) -> Entry {
+        let mut e = self.clone();
+        let named = |said: Option<(bool, Option<f64>)>, k: &J| said.filter(|s| s.1.is_none()).and(picked(k)).map(|old| (old, record.get("sent").num().unwrap_or(0.0), false));
+        e.instead = named(e.said, record.get("yes"));
+        if record.get("asked_as").str() == self.asked_as {
+            e.each.iter_mut().zip(record.get("each").arr()).for_each(|(q, k)| q.instead = named(q.said, k));
+        }
+        e
+    }
+    /// Whether the text in this record is the message that its words and answers make on this card. Any program can write such a file.
+    fn made(&self, j: &J) -> bool {
+        let notes = |k: &str| j.get(k).arr().iter().map(Note::read).collect();
         let mut e = self.clone();
         e.asked_as = j.get("asked_as").str().into();
         (e.notes, e.whole) = (notes("comments"), notes("whole"));
@@ -439,10 +459,37 @@ impl Entry {
         for (i, q) in e.each.iter_mut().enumerate() {
             q.said = j.get("each").arr().get(i).and_then(picked).map(|yes| (yes, None));
         }
-        if let Some(old) = json::parse(old) {
-            e.leave_out(&old, 0.0);
+        if let Some(old) = json::parse(j.get("old").str()) {
+            e = if j.get("came").yes() { e.without(&old) } else { e.beside(&old) };
         }
-        if all.has(j.get(key).str()) && e.message() == j.get("text").str() { Some(record.into()) } else { self.had(old, key, all) }
+        e.message() == j.get("text").str()
+    }
+    /// What goes out behind a message in doubt, by its name (KEY) in what ph has.
+    fn behind(&self, record: &str, key: &str, all: &asks::Answers) -> Behind {
+        let Some(j) = json::parse(record) else { return Behind { e: self.clone(), record: String::new(), came: false, again: false } };
+        let (id, old, made) = (j.get(key).str(), j.get("old").str(), self.made(&j));
+        if made && all.has(id) {
+            let e = self.without(&j);
+            return Behind { again: e.drafts() == 0, e, record: record.into(), came: true };
+        }
+        if all.wrong(id).is_some() {
+            return self.behind(old, key, all);
+        }
+        // Nothing has changed, so it is no new message: the same words under the same name, which ph takes only once.
+        let mut rest = self.clone();
+        rest.leave_out(&j, 0.0);
+        let words = j.get("comments").arr().len() + j.get("whole").arr().len();
+        let picks = j.get("each").arr().iter().chain([j.get("yes")]).filter(|k| picked(k).is_some()).count();
+        if made && rest.drafts() == 0 && (words, picks) == (self.unsent(), self.picks()) {
+            let e = json::parse(old).map_or_else(|| self.clone(), |old| if j.get("came").yes() { self.without(&old) } else { self.beside(&old) });
+            return Behind { e, record: record.into(), came: false, again: true };
+        }
+        // ph has the same answer from the one before it, so only the words are new.
+        let first = self.behind(old, key, all);
+        if first.came && first.e.picks() == 0 && rest.picks() == 0 {
+            return first;
+        }
+        Behind { e: self.beside(&j), record: record.into(), came: false, again: false }
     }
     /// What was pressed for this card, as store.py send takes it.
     fn keys(&self) -> String {
@@ -673,6 +720,13 @@ fn drop_typed(dir: &Path, id: &str) {
 struct Doubt {
     record: String,
     away: Option<Away>,
+}
+/// What goes out behind it: the card as E, on top of RECORD. That one CAME, or nobody knows. AGAIN is that nothing is new, so RECORD itself goes once more.
+struct Behind {
+    e: Entry,
+    record: String,
+    came: bool,
+    again: bool,
 }
 const DOUBT: &str = "it may have gone out already, press once more";
 
@@ -2652,7 +2706,7 @@ impl App {
             self.list();
             return self.stays_here(was, "the card has changed since. Read it, and press y or n once more".into());
         }
-        // What ph has of a message in doubt is left out of this one, for its session and for the phantom.
+        // A message in doubt is behind this one, for its session and for the phantom: what ph has of it is left out, and else it is named.
         let doubt = self.doubts.get(&self.entries[was].id).map(|d| d.record.clone());
         let there = doubt.as_ref().and_then(|_| asks::Answers::there());
         if doubt.is_some() && there.is_none() {
@@ -2661,19 +2715,12 @@ impl App {
         if doubt.is_some() && self.entries[was].early().is_some() {
             return self.stays_here(was, "your answer may have gone out already. Press y or n once more, and your words go along".into());
         }
-        let had = |key: &str| self.entries[was].had(doubt.as_ref()?, key, there.as_ref()?);
-        let (entered, told) = (had("id"), had("tell"));
-        let but = |record: &Option<String>| {
-            let mut e = self.entries[was].clone();
-            if let Some(j) = record.as_ref().and_then(|r| json::parse(r)) {
-                e.leave_out(&j, 0.0);
-            }
-            e
-        };
-        let (e, new) = (&but(&entered), but(&told));
+        let behind = |key: &str| self.entries[was].behind(doubt.as_deref().unwrap_or(""), key, &there.clone().unwrap_or_default());
+        let (entered, told) = (behind("id"), behind("tell"));
+        let e = &entered.e;
         if let (false, Some((yes, None))) = (e.go.is_empty(), e.said) {
             let words = if yes { &e.enter.0 } else { &e.enter.1 };
-            let words = &if e.instead.is_some() { format!("{words}\nThis is in place of the {} before", if yes { "no" } else { "yes" }) } else { words.clone() };
+            let words = &if let Some((old, _, came)) = e.instead { format!("{words}\nThis is in place of the {} before{}", if old { "yes" } else { "no" }, if came { "" } else { ", if that one came" }) } else { words.clone() };
             if !self.enters {
                 self.refused = Some((e.id.clone(), asks::NOT_YET.into()));
                 self.says = asks::NOT_YET.into();
@@ -2693,16 +2740,16 @@ impl App {
         if asks::known() {
             // What is not on the disk is not sent: after an end in between nobody would know that it was.
             let e = &self.entries[was];
-            let (text, mark, told) = (new.message(), asks::mark(e), told.unwrap_or_default());
+            let (text, mark) = (told.e.message(), asks::mark(e));
             // Nothing is new: the same words once more under their old name. ph takes a name only once, and says no if it has other words under it.
-            let (name, text, old) = match json::parse(&told).filter(|_| new.drafts() == 0) {
-                Some(j) => (j.get("tell").str().to_string(), j.get("text").str().to_string(), j.get("old").str().to_string()),
-                None => (self.name(was, &text), text, told),
+            let (name, text, old, came) = match json::parse(&told.record).filter(|_| told.again) {
+                Some(j) => (j.get("tell").str().to_string(), j.get("text").str().to_string(), j.get("old").str().to_string(), j.get("came").yes()),
+                None => (self.name(was, &text), text, told.record, told.came),
             };
             // Its session has it already, by the name from then.
-            let had = entered.filter(|_| !e.go.is_empty()).and_then(|r| json::parse(&r)).map(|j| j.get("id").str().to_string());
+            let had = json::parse(&entered.record).filter(|_| entered.came && !e.go.is_empty()).map(|j| j.get("id").str().to_string());
             away.name = enters.as_ref().map(|e| e.5.clone()).or(had).unwrap_or(name.clone());
-            away.record = e.record(&away.name, &name, &mark, &text, t, &old);
+            away.record = e.record(&away.name, &name, &mark, &text, t, &old, came);
             if let Err(why) = kept.and_then(|_| write_typed(&self.dir, &e.id, "sent", &away.record)) {
                 return self.stays_here(was, format!("the disk takes nothing: {why}. Your words are kept, send it again"));
             }

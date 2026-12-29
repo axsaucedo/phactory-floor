@@ -380,7 +380,7 @@ pub(super) fn known() -> bool {
 }
 
 /// What ph says of an answer: its state, why, and how many stand before it.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(super) struct Answers {
     /// State, why, how many stand before it, and the session it is for, or nothing for the phantom.
     all: HashMap<String, (String, String, usize, String)>,

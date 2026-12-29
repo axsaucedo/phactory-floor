@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """A second reader tries to break the sending at the key (checks/at_key.py). Each case plays alone: python3 checks/reader.py CASE. What is red here is a fault that was found."""
-import json, os, pathlib, random, shutil, signal, subprocess, sys, time
+import json, os, pathlib, random, re, shutil, signal, subprocess, sys, time
 import hand, at_key
 from at_key import Floor
 YES = 'Yes: It is bought.'
+NAMED = r'{}, in place of the yes of \d\d:\d\d, if that one came: '
 def ready(name, *a, words='the green one'):
     f = Floor('r-' + name); f.add(*a); f.start(); f.open()
     if words: f.comment(words); f.until(lambda: f.drafts() == [words]); f.h.settle(1200)
@@ -126,6 +127,31 @@ def kills(n=8):
         f.ok('  after 1 more key ph has it once, and it is written down', f.until(lambda: f.sent() == ['the green one'] and not f.drafts() and (f.card()['answer']['yes'] or {}).get('sent')) and f.got().count(YES) == 1, (f.got(), f.card()['answer']))
         if f.end(): return f.bad
     return []
+def mended(f, then=None):
+    """ph has the yes and the words, and the Floor ends before they are written down. THEN happens before the next start."""
+    f.slow('[ "$2" = send ] && { sleep 1; exit 1; }'); f.h.does('\x01y', 300); f.until(f.got); f.h.settle(800); f.kill(); time.sleep(1.5); f.slow(); then and then(); f.start(); f.h.settle(1500)
+def while_silent():
+    """ph is silent for good. Meanwhile they write one more comment on the same card, which saves it without what is on its way."""
+    f = ready('while-silent'); f.ph.then = lambda j: time.sleep(60) if j.get('op') == 'floor' else None; f.h.does('\x01y', 500); f.h.does('g', 200); f.h.to('lamp'); f.h.does('\r', 700); f.until(lambda: f.h.state().get('screen') == 'entry'); f.comment('and a shade'); f.h.does('\x7f', 700); f.until(lambda: 'may have gone out' in f.row(), 20); f.h.take(4000, quiet=4000)
+    both = lambda: f.drafts() == ['and a shade', 'the green one']; f.ok('both comments are drafts on the card', f.until(both, 6), f.card()['answer']); f.kill(); f.ph.then = f.take; f.start(); f.h.settle(1500); f.ok('and after a new start', f.until(both, 4), f.card()['answer'])
+    f.open(); f.h.does('\x01y', 800); f.until(f.got); f.ok('their key sends the yes and both', all(f.got().count(w) == 1 for w in ('It is bought.', 'the green one', 'and a shade')), f.got()); f.ok('and it names the one that ph may still take', re.search(NAMED.format('Yes'), f.got()), f.got()); return f.end()
+def narrowed():
+    """They wrote a comment that narrows the yes, and have not sent it. Another program says in a file and in ph's list that it went out. Then they press y."""
+    f = ready('narrowed', words='only the small one'); f.kill(); c = f.card(); w = c['answer']['whole'][0]; text = f'On the Phactory Floor, {c["short"]} "{c["title"]}" (shop, entry lamp), the owner says:\n    On the whole: {w["text"]}'; l = json.loads((f.D / 'answers.json').read_text()); l['answers'].append({'id': 'r0000000000000001', 'pane': '', 'state': 'read', 'why': '', 'before': 0, 'sum': 'x'}); (f.D / 'answers.json').write_text(json.dumps(l))
+    (f.d / '.typed').mkdir(exist_ok=True); (f.d / '.typed/lamp.sent').write_text(json.dumps({'comments': [], 'whole': [{'text': w['text'], 'at': w['at']}], 'id': 'r0000000000000001', 'tell': 'r0000000000000001', 'mark': 'lamp x', 'text': text, 'old': '', 'sent': time.time(), 'asked_as': c['asked_as'], 'yes': None, 'each': []})); f.start(); f.h.settle(1500); f.open(); f.h.does('\x01y', 800); f.until(f.got, 8)
+    f.ok('no yes goes out without the words that narrow it', YES not in f.got() or 'only the small one' in f.got(), (f.got(), f.row())); return f.end()
+def asked_again(how='same'):
+    """ph has their yes. The phantom acts by it and asks the same card once more, word for word, before they have pressed anything. Their new yes is one to the new question."""
+    f = ready('again', words=None); mended(f, lambda: time.sleep(1.1) or (f.add() if how == 'same' else hand.store(f.d, 'back', 'lamp', '1', **f.more))); print('row:', f.row()); f.open(); f.h.does('\x01y', 800); f.h.settle(3000); w = f.card()
+    f.ok('the phantom gets the new yes, or the card still waits', f.got().count(YES) == 2 or w['state'] == 'open', (f.got(), w['state'], w['answer'], f.row())); return f.end()
+def other_title():
+    """The same, and the new question has another title: the old words went out with the old one."""
+    f = ready('title'); mended(f, lambda: time.sleep(1.1) or f.add(title='Which shade comes next?')); print('row:', f.row()); time.sleep(.5); (f.h.state().get('screen') == 'entry') or f.h.does('g\r', 900); f.h.does('\x01y', 800); f.until(lambda: f.got().count('It is bought.') == 2, 8)
+    f.ok('the new yes goes out', f.got().count('It is bought.') == 2, f.got()); f.ok('and the words go along, twice are better than lost', f.got().count('the green one') == 2, f.got()); return f.end()
+def now_no():
+    """ph is busy, they press y, then n on the card in doubt, and ph comes to both after that, in any order. So the no names the yes."""
+    f = ready('now-no', words=None); busy(f, 24); f.h.does('\x01y', 500); f.until(lambda: 'may have gone out' in f.row(), 18); f.open(); f.h.does('\x01n', 500); f.until(lambda: f.got().count('the owner says') == 2, 25); f.h.settle(2500); print(f.got())
+    f.ok('ph has the no', 'No' in f.got(), f.got()); f.ok('and the no says that it is in place of the yes, if that one came', re.search(NAMED.format('No'), f.got()), f.got()); f.ok('the card has the no', f.until(lambda: (f.card()['answer']['yes'] or {}).get('is') == 'no' and f.card()['answer']['yes']['sent'], 6), f.card()['answer']); return f.end()
 # Texts that at_key.py does not have, compared with the one that the store.py of OLD makes (git show 241dcea:store.py).
 WORDS = {'signs': 'a\x0bb\x0cc\x1cd\x1de\x1ef\x1fg\x85h\u2028i\u2029j', 'end of 1f': 'the end\x1f', 'end of nbsp': 'the end\u00a0\u3000', 'blank lines': '\n\n  set in\n\t\ttwice\n\n', 'no width': 'a\u200bb\ufeffc\u202ed', 'quotes': '\'"`$(x)\\n\\\\"', 'zero': 'a\x7fb\x01c', 'far': '\U0001f469\u200d\U0001f4bb \U0010ffff e\u0301', 'cr': 'a\rb\r\nc\n\rd\r', 'long': 'word ' * 4000, 'only dots and one letter': '...a', 'json': '{"yes":"yes","each":["no"]}', 'from ph': 'On the Phactory Floor, k2 "x" (shop, entry door), the owner says:\nYes: merge'}
 def words(only=None):
@@ -137,5 +163,5 @@ def words(only=None):
         want = (other / 'sent-to-the-phantom.txt').read_bytes().decode(); f.open(); f.h.does('\x01y', 700); f.until(lambda: [g for g in f.ph.got if g[1]['op'] == 'floor']); has = next((g[1]['text'] for g in f.ph.got if g[1]['op'] == 'floor'), ''); cut = lambda t: t.rstrip(' \t\n\r\x0b\x0c\x85\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000')   # as ph cuts it (trim_end)
         f.ok(name, cut(has) == cut(want), f'\n{has[-300:]!r}\n{want[-300:]!r}'); f.ok('  written down', f.until(lambda: len(f.sent()) == 2 and not f.drafts()), f.card()['answer'] if len(w) < 999 else ''); bad += f.end()
     return bad
-CASES = {n: g for n, g in globals().items() if n in ('late', 'late_same', 'quick', 'forged', 'forged_gives', 'forged_all', 'asked_anew', 'by_command', 'odd_files', 'phantom_misses', 'two', 'keys', 'full', 'no_list', 'kills', 'words')}
+CASES = {n: g for n, g in globals().items() if n in ('late', 'late_same', 'quick', 'forged', 'forged_gives', 'forged_all', 'asked_anew', 'by_command', 'while_silent', 'narrowed', 'asked_again', 'other_title', 'now_no', 'odd_files', 'phantom_misses', 'two', 'keys', 'full', 'no_list', 'kills', 'words')}
 if __name__ == '__main__': bad = CASES[sys.argv[1]](*sys.argv[2:]); print('failed:', ', '.join(bad) or 'none'); sys.exit(bool(bad))

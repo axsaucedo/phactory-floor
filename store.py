@@ -280,7 +280,7 @@ def unbook(id, keys):
     """ph does not have it, or nobody knows: its comments are drafts again, and its yes or no is only in the file. What was written since is one already."""
     a = answer_of(id)
     if is_booked(a, keys): return print('written down')
-    if keys.get('asked_as') == asked_as(id):
+    if keys.get('asked_as') == asked_as(id) and load(id).get('asked', 0) <= keys['sent']:
         pale = lambda x, k: x or (k and {'at': keys['sent'], 'sent': None, 'is': k})
         a['yes'] = pale(a['yes'], keys['yes'])
         if keys['each']: a['each'] = [pale(x, k) for x, k in zip((a.get('each') or []) + [None] * 6, keys['each'])]
