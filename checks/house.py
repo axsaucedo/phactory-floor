@@ -9,7 +9,7 @@ class House:
     def __init__(self, cols=130, rows=50):
         shutil.rmtree(P, ignore_errors=True); P.mkdir(parents=True)
         self.sock = pathlib.Path('/tmp') / f'floor-{os.getpid()}.s' if len(str(P / 's')) > 100 else P / 's'
-        self.env = {k: v for k, v in os.environ.items() if not k.startswith('PH_')} | {'PH_DIR': str(P), 'PH_SOCK': str(self.sock), 'PH_NOTIFY_DRY': str(P / 'banners'), 'PH_CAFFEINATE': '/usr/bin/true', 'PH_DEFAULT_CMD': '/bin/sh', 'PH_VIEW_OPEN': str(P / 'open'), 'BOARD_METRICS': '/usr/bin/false', 'PH_STORES': str(P / 'stores')}
+        self.env = {k: v for k, v in os.environ.items() if not k.startswith('PH_')} | {'PH_DIR': str(P), 'PH_SOCK': str(self.sock), 'PH_NOTIFY_DRY': str(P / 'banners'), 'PH_CAFFEINATE': '/usr/bin/true', 'PH_DEFAULT_CMD': '/bin/sh', 'PH_VIEW_OPEN': str(P / 'open'), 'BOARD_METRICS': '/usr/bin/false', 'PH_STORES': str(P / 'stores'), 'METRICS_DATA': str(P / 'metrics-data')}
         # Without this a ph of a check reads no history at all, and nobody would see if it read a real one.
         (P / 'stores').mkdir(); (P / 'stores/claude').symlink_to(hand.HOME / '.claude')
         (P / 'open').write_text(f'#!/bin/sh\necho "$1" >> "{P}/opened"\n'); (P / 'open').chmod(0o755)

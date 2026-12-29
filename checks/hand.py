@@ -26,7 +26,7 @@ def env(d, extra=None):
     t = TMP / 't'; t.mkdir(parents=True, exist_ok=True)
     e = {k: v for k, v in os.environ.items() if not k.startswith('PH_')}
     # bin/board finds the metrics of this Mac by itself: their strip would move every row, and count real work.
-    return {**e, 'BOARD_METRICS': '/usr/bin/false', 'PATH': f'{b}:{e["PATH"]}', 'BOARD_DIR': str(d), 'TMPDIR': str(t), **(extra or {})}
+    return {**e, 'BOARD_METRICS': '/usr/bin/false', 'PATH': f'{b}:{e["PATH"]}', 'BOARD_DIR': str(d), 'TMPDIR': str(t), 'METRICS_DATA': str(TMP / 'metrics-data'), **(extra or {})}
 
 def store(d, *a, inp='', place='99', **extra):
     """A command of the phantom, or of the board itself. Never through the real ph. A new card goes behind the others, if it says no place."""
