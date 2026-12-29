@@ -21,6 +21,7 @@ The Phactory Floor stands in ph beside the phantom. It shows what needs the host
 - **Nothing real goes into this repository:** no card, comment or word of a person, also not in a commit message, a test or a picture. Checks use made-up work.
 - **Before a card is changed or ended,** look whether something unsent is on it. It stays, and nobody is told what it says.
 - **Checks** are in `checks/`, and each ends with "failed: none". Each has a folder of its own, so `make test` plays them side by side, 11 at once and the longest first: about 3 minutes. `make test ONLY="top keys"` plays those. They never reach the ph that is in use: a stand-in for `ph` comes first in PATH, and a ph of our own has its phantom off.
+- **What is deleted is ours.** The Makefile goes to its own folder first and names a fixed one in it, and `checks/demo.py` empties only a folder with its own mark. Nothing that somebody hands in is deleted. `checks/deletes.py` plays it with a print for each delete.
 - **What the floor shows is pictures,** so `ph read` gives nothing. The program writes it in words to `.shown.txt` beside the cards: the list or the card, its parts, the line, and where comments are, never what an unsent one says. Its first line has the process ID.
 
 ## Rules of the design
@@ -89,7 +90,7 @@ The Phactory Floor stands in ph beside the phantom. It shows what needs the host
 
 **The work**
 
-- **It is the memory of the sessions, and the floor asks.** `ph work` keeps a file for each accepted piece: the yes with its source, who has it, its branch, its pieces with their checks, what was reported, and the end with its proof. The phantom adds, orders and ends, the session that has a piece reports. `checks/work.py` plays it with a stand-in for ph and at the end in a real one.
+- **It is the memory of the sessions, and the floor asks.** `ph work` keeps a file for each accepted piece: the yes with its source, who has it, its branch, its pieces with their checks, what was reported, and the end with its proof. The phantom adds, orders and ends, the session that has a piece reports. `checks/work.py` plays it with a stand-in for ph and at the end in a real one. Two commands that write wait for each other, and none waits for what ph does with a report.
 - **Where a piece stands is typed by nobody.** It is looked up each time: from its cards, the sessions of ph and git, in one order, and "unknown" stands where a source cannot be read. The step comes from its newest card. The order and why: [ADR-001 of 002](../.github/adrs/002-the-work-looks-its-state-up/adrs/ADR-001-the-work-looks-its-state-up.md). `checks/where.py` plays each source alone, two that differ, and each that is gone.
 - **A card names its pieces,** one or several, and `ph work ID` prints the file with all its cards and their answers.
 - The screen is the list of the floor in a second mode, so moving, opening, comments and the way back are the same. `checks/screen.py`.

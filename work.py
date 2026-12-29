@@ -42,20 +42,25 @@ Of the phantom alone:
                                 or in the chat, what is over and waits for its end, what stands still, what cannot be looked up, and what is
                                 under next though a session says it is at it. Sentences that are only perhaps a yes are counted; check --all lists them
   ph work skip SOURCE "WHY"     that yes needs no piece, or it was none"""
-import argparse, functools, gzip, json, os, pathlib, random, re, shlex, subprocess, sys, time, zlib
+import argparse, fcntl, functools, gzip, json, os, pathlib, random, re, shlex, subprocess, sys, time, zlib
 
 PH = pathlib.Path(os.environ.get('PH_DIR') or pathlib.Path.home() / '.ph'); BOARDS = pathlib.Path(os.environ.get('WORK_BOARD') or PH / 'phantom/board')
 WORK, BOARD, LEDGER, LOG = BOARDS.parent / 'work', BOARDS, PH / 'mandate-ledger.md', PH / 'phantom/log.md'
 ME = os.environ.get('PH_PANE', ''); NOW = float(os.environ.get('WORK_NOW') or time.time())
 STEPS = {'R': 'Research', 'A': 'ADRs', 'V': 'Verification'}; SIGNS = 'abcdefghjkmnpqrstuvwxyz23456789'   # as on the cards
 HEAD = ('id', 'title', 'project', 'session', 'branch', 'steps', 'page', 'ends', 'yes', 'yes at', 'source', 'cards', 'thought', 'guess', 'after', 'found in', 'order', 'started', 'ended', 'took', 'rest', 'imported', 'why', 'proof', 'seen by', 'replaced by')
-OPEN = ('next', 'going')
+OPEN = ('next', 'going'); LOCK = []
 PLACES = ('waits for the host user', 'to be ended', 'waits for a merge', 'stands still', 'unknown', 'at work', 'next', 'done', 'dropped')
 
 def refuse(why): sys.exit(f'work: refused, {why}')
 def stamp(t=None): return time.strftime('%Y-%m-%d %H:%M', time.gmtime(NOW if t is None else t))
 def when(s): return time.mktime(time.strptime(s, '%Y-%m-%d %H:%M')) - time.timezone if s else None
+def alone():
+    """From here on nobody else writes: two reports at the same moment would each write the page without the other's. It is over with the end of this command, or
+    once ph is told something, which comes after all writing and may take long."""
+    WORK.mkdir(parents=True, exist_ok=True); LOCK.append(open(WORK / '.lock', 'w')); fcntl.flock(LOCK[0], fcntl.LOCK_EX)
 def ph(*a, quiet=False):
+    if LOCK and a[0] != 'ls': LOCK.pop().close()
     r = subprocess.run([os.environ.get('PH_BIN', 'ph'), *a], capture_output=True, text=True)
     if r.returncode and not quiet: print(f'work: ph {a[0]} said: {(r.stderr or r.stdout).strip()}', file=sys.stderr)
     return r
@@ -315,14 +320,15 @@ def from_card(short):
     if not yes: return
     said = [x['text'] for k in ('comments', 'whole') for x in a.get(k) or [] if sent(x) and x['sent'] >= c.get('asked', 0)]; words, src = ' ... '.join(yes + said), f'card {short}'
     comment = f" The host user wrote beside the yes: \"{one_line(' / '.join(said))}\". If the comment changes what is to be done, ask the phantom before you begin." if said else ''; waits = bool(said) and c.get('kind') == 'permission'
-    there = lambda pane: pane and pane in (sessions() or {}); written = one_line(' / '.join(said))
+    there = lambda pane: pane and pane in (sessions() or {}); written = one_line(' / '.join(said)); tell = []
     for id in str(c.get('work') or '').split():
         w = load(id)
         if w['state'] not in OPEN: print(f"{id} is {w['state']}, and the yes changes nothing there"); continue
         report(w, 'answered', f'{words} ({src})'); save(w); pane = w['session']; print(f'{id} has the answer')
         if waits: print(f'it waits for you, since a comment stands beside the yes: "{written}". Then: ph work give {id} {pane or "PANE"}'); continue
         if not there(pane): print(f"no session has it: {pane or 'none'} is not there"); continue
-        ph('tell', pane, f"From the phantom, the host user said yes on card {short} to your piece {id}, {w['title']}: {' and '.join(yes)}{'' if yes[-1].endswith('.') else '.'}{comment} It stands at {step_of(w, cards())} now, and ph work {id} prints its page and its cards."); print(f'{pane} was told')
+        tell.append((pane, f"From the phantom, the host user said yes on card {short} to your piece {id}, {w['title']}: {' and '.join(yes)}{'' if yes[-1].endswith('.') else '.'}{comment} It stands at {step_of(w, cards())} now, and ph work {id} prints its page and its cards."))
+    for pane, text in tell: ph('tell', pane, text); print(f'{pane} was told')   # after all writing, since the first word to ph lets others write
     if c.get('work'): return
     begins = {'Research': 'A', 'ADRs': 'V'}.get(c.get('step'), 'V'); w, _ = made(['--title', c['title'], '--project', c['project'], '--yes', words, '--source', src, '--ends', c['ends'], '--steps', 'RAV' if c.get('step') in ('Research', 'ADRs') else 'V', '--begins', begins])
     save(w); id, pane = w['id'], c['gives']; print(f'{id} is made')
@@ -464,10 +470,10 @@ if __name__ == '__main__':
         if not a or a[0] == 'ls': show('--json' in a)
         elif a[0] in ('help', '--help', '-h'): print(__doc__)
         elif a[0] == 'check': check('--all' in a)
-        elif a[0] == 'card' and len(a) == 2: from_card(a[1])   # the floor calls it, and all it does is written on the card and in its answer
+        elif a[0] == 'card' and len(a) == 2: alone(); from_card(a[1])   # the floor calls it, and all it does is written on the card and in its answer
         elif a[0] in mine:
             if ME != 'phantom': refuse('only the phantom adds, orders, hands out and ends work. Report with: ph work ID going "COMMENT"')
-            mine[a[0]](*a[1:])
+            alone(); mine[a[0]](*a[1:])
         elif len(a) == 1: page(a[0])
-        else: hear(*a)
+        else: alone(); hear(*a)
     except TypeError: refuse(f'that is not how it goes. ph work help tells: {shlex.join(a)[:80]}')

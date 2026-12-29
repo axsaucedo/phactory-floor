@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """One key for each thing, and the yes and no of the card in every state of an entry. Each case has a board of its own, six at a time."""
-import subprocess, sys, time, zlib
+import shutil, subprocess, sys, time, zlib
 from multiprocessing import get_context
 import hand
 def px(b, col, row, end='M'): return f'\x1b[<{b};{col * 16};{row * 33}{end}'
@@ -21,7 +21,7 @@ BACK = {'Backspace goes back to the list': (['\x7f'], 'overview'), 'and from nor
 SEND = {'C-a y sends and returns to the list': (['\x01y'], 'overview', 'Yes: Lantern 2'), 'n does too': (['\x01n'], 'overview', 'No: '), 'with a comment both go': (['\r', 'abc', '\r', '\x01y'], 'overview', 'Yes: Lantern 2'), 'an o behind the y does no more': (['\x01y', 'o'], 'overview', 'Yes: Lantern 2'), 'and the same key twice does not answer the next one': (['\x01y', 'y', 'y'], 'overview', 'Yes: Lantern 2'), 'o sends a comment and returns to the list': (['\r', 'abc', '\r', '\x01\r'], 'overview', 'abc'), 'O sends and opens the next one': (['\r', 'abc', '\r', '\x01O'], 'entry', 'abc'), 'o from normal mode too': (['\r', 'abc', '\r', 'e', '\x01\r'], 'overview', 'abc'), 'Tab to send and Enter does as o': (['\r', 'abc', '\r', 'gg', '\x1b[Z', '\r'], 'overview', 'abc')}
 
 def board(name, cols=100):
-    d = hand.TMP / 'keys' / str(zlib.crc32(name.encode())) / 'board'
+    d = hand.TMP / 'keys' / str(zlib.crc32(name.encode())) / 'board'; shutil.rmtree(d.parent, ignore_errors=True)
     subprocess.run([sys.executable, str(hand.HERE / 'demo.py'), str(d)], check=True)
     (d / 'logo.md').write_text('# Which lantern?\n\nTake [the one](other.md) or [the other lantern](third.md).\n\nmore lantern\n\nlast\n'); (d / 'other.md').write_text('# The one\n\nIt is [here](third.md).\n')
     h = hand.Hand(d, cols, 40, pictures=False); h.does('\r', 700); return d, h
