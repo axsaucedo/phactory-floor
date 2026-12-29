@@ -115,7 +115,7 @@ def go_on(es):
     return all_of_them() if over else es
 def place(e):
     """The one order of all cards, by the place that the phantom gave each. One without a place comes last."""
-    return e['state'] != 'open', e.get('top') or 999, e['asked']
+    return e['state'] != 'open', e.get('top') or 999, e.get('asked', 0)
 def section(e):
     """On the screen the first five stand on top, then what is left of the blocking ones, then the rest, each in that order. The row of a session has no place, and stands first in its section."""
     n = e.get('top') or 0; return e['state'] != 'open', 0 if 1 <= n <= TOP else 1 if e['holds'] else 2, bool(e['parts']), place(e)
