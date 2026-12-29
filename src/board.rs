@@ -2064,9 +2064,11 @@ impl App {
             }
             self.entry &= self.open.is_some();
         }
-        // Its question went just now, while they read it: that is said, in place of what was said before.
+        // Its question went just now, while they read it: that is said, in place of what was said before. Only that an answer of theirs did
+        // not go out stays said.
         if self.entry && !over && self.open.as_ref().is_some_and(|o| self.entries[o.e].over) {
             self.says.clear();
+            self.refused = self.refused.take().filter(|r| r.1.starts_with("not sent"));
         }
         if let Some(says) = fresh {
             self.says = says;
