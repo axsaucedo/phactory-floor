@@ -37,5 +37,8 @@ try:
     ok('a comment reaches the phantom once, with the ID', until(lambda: 'shipping?' in sent()) and sent().count('shipping?') == 1 and C in sent(), sent()); h.does('\x7f', 600) if st().get('screen') == 'entry' else None; ok('Backspace goes back to the work', st().get('screen') == 'work', st()); h.does('\x7f', 600); ok('and once more to the floor', st().get('screen') == 'overview', st())
     ok('the work is not in the list of the floor', 'Every price' not in words(), words()); h.kill()
     if len(sys.argv) > 1: h = hand.Hand(d, 169, 51, **X); h.settle(6000); h.does('w', 900); until(lambda: C in words()); h.shot(sys.argv[1] + '-169.png'); h.kill()
+    # A stranger has no work and no command ph work, which is a plugin of its own.
+    new = d.parent / 'nobody/phantom/board'; new.mkdir(parents=True, exist_ok=True); h = hand.Hand(new, 100, 40, pictures=False); seen = lambda: (new / '.shown.txt').read_text() if (new / '.shown.txt').exists() else ''
+    until(lambda: seen()); h.does('w', 600); ok('without any work the page says how it gets there, and names no command', until(lambda: 'No work is accepted yet' in seen()) and 'ph work' not in seen(), seen()); h.kill()
 except Exception: h.kill(); raise
 print('failed:', ', '.join(bad) or 'none'); sys.exit(bool(bad))
