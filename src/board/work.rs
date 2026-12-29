@@ -29,6 +29,7 @@ pub(super) struct Work {
     checked: String,
     after: String,
     card: String,
+    session: String,
     last: String,
     took: i64,
     ready: bool,
@@ -53,7 +54,7 @@ impl Work {
     pub fn read(j: &J) -> Work {
         let s = |k: &str| j.get(k).str().to_string();
         let n = |k: &str| j.get(k).num().unwrap_or_else(|| j.get(k).str().parse().unwrap_or(0.0)) as i64;
-        Work { is: s("is"), by: s("by"), steps: s("steps").split_whitespace().map(String::from).collect(), step: s("step"), checked: s("checked"), after: s("after"), card: s("card"), last: s("last"), took: n("took"), ready: j.get("ready").yes(), imported: !s("imported").is_empty() }
+        Work { is: s("is"), by: s("by"), steps: s("steps").split_whitespace().map(String::from).collect(), step: s("step"), checked: s("checked"), after: s("after"), card: s("card"), session: s("session"), last: s("last"), took: n("took"), ready: j.get("ready").yes(), imported: !s("imported").is_empty() }
     }
     fn group(&self) -> usize {
         GROUPS.iter().position(|g| g.0 == self.is).unwrap_or(GROUPS.len())
@@ -72,6 +73,10 @@ impl Work {
             }
         };
         self.steps.iter().enumerate().map(mark).collect()
+    }
+    /// A session is at this piece now.
+    pub fn is_with(&self, pane: &str) -> bool {
+        self.session == pane && !["done", "dropped", "next"].contains(&self.is.as_str())
     }
     /// What is now, in a few words.
     fn now(&self) -> String {
@@ -127,7 +132,7 @@ impl App {
         m.one(&self.beside("\u{3c6}actory Work", vec![self.sum()]), 12.0, DIM, false, (right, ch * 0.75), w * 0.6, ch, true);
         let mut y = ch * 2.0;
         let mut rows = Vec::new();
-        // Where the columns begin in a wide window: the project, the steps, what is now, and the time.
+        // Where the columns begin in a wide window: the session, since the project stands in the title, then the steps, what is now, and the time.
         let at = [0.32, 0.43, 0.64, 0.84].map(|p| left + p * (right - left));
         for (g, (_, name)) in GROUPS.iter().enumerate() {
             let all = self.pieces(g);
@@ -146,7 +151,7 @@ impl App {
                 let x = left + 44.0 * u;
                 if wide {
                     m.one(&e.title, 13.5, title, !quiet, (x, y), at[0] - x - 10.0 * u, ch, false);
-                    m.one(&e.project, 12.0, (160, 142, 214), false, (at[0], y), at[1] - at[0] - 10.0 * u, ch, false);
+                    m.one(&p.session, 12.0, (160, 142, 214), false, (at[0], y), at[1] - at[0] - 10.0 * u, ch, false);
                     self.steps(&mut m, p, at[1], y, at[2] - at[1] - 10.0 * u);
                     m.one(&p.now(), 12.0, SOFT, false, (at[2], y), at[3] - at[2] - 14.0 * u, ch, false);
                     m.one(&p.times(), 12.0, DIM, false, (at[3], y), right - at[3], ch, false);
@@ -154,7 +159,7 @@ impl App {
                     let end = right - m.one(&p.times(), 11.5, DIM, false, (right, y), 170.0 * u, ch, true) - 10.0 * u;
                     m.one(&e.title, 13.5, title, !quiet, (x, y), end - x, ch, false);
                     let after = self.steps(&mut m, p, x, y + ch, right - x);
-                    let about = if g == DONE { p.now() } else { format!("{}   {}", e.project, p.now()) };
+                    let about = if g == DONE || p.session.is_empty() { p.now() } else { format!("{}   {}", p.session, p.now()) };
                     m.one(&about, 11.5, DIM, false, (after + 8.0 * u, y + ch), right - after - 8.0 * u, ch, false);
                 }
                 let high = if wide { ch } else { ch * 2.0 };
@@ -201,7 +206,7 @@ impl App {
             out += &format!("{name}\n");
             for (i, e, p) in all {
                 let steps: Vec<String> = p.marks().iter().map(|(m, s)| format!("{s}{}", match m { Mark::Done => " done", Mark::Waits => " waits for you", Mark::Runs => "", Mark::ToCome => " to come" })).collect();
-                out += &format!("{} {} {} ({}): {}; {}; {} min\n", if i == self.sel { ">" } else { " " }, e.short, e.title, e.project, steps.join(", "), p.now(), p.took);
+                out += &format!("{} {} {} ({}): {}; {}; {} min\n", if i == self.sel { ">" } else { " " }, e.short, e.title, p.session, steps.join(", "), p.now(), p.took);
             }
         }
         if (0..GROUPS.len()).all(|g| self.pieces(g).is_empty()) {
