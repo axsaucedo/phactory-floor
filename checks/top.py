@@ -48,5 +48,5 @@ h.kill(); h = hand.Hand(d, 65, 24); h.does('g', 600); n = lambda: int((re.search
 ok('on a small screen the foot says how many more wait below', 0 < first < all, (first, all)); seen = [first]
 for _ in range(30):
     if n(): h.does('\x1b[6~', 500); seen.append(n())
-ok('a click on it, which sends PageDown, shows the next ones each time, until none is left', len(seen) > 2 and seen[-1] == 0 and all(a > b for a, b in zip(seen, seen[1:])), seen); h.does('G', 900); ok('and none at the end', n() == 0, words())
+ok('a click on it, which sends PageDown, shows the next ones each time, until none is left', len(seen) > 2 and seen[-1] == 0 and seen == sorted(set(seen), reverse=True), seen); h.does('G', 900); ok('and none at the end', n() == 0, words())
 h.kill(); print('failed:', ', '.join(bad) or 'none'); sys.exit(bool(bad))
