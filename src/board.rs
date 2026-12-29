@@ -654,6 +654,8 @@ struct App {
     lit: Option<Instant>,
     /// The letters that ph was told last, and the way there.
     named: (String, Option<mpsc::Sender<String>>),
+    /// The IDs of all cards, as they were written down last.
+    ids: String,
     /// An answer that changes a setting for good was pressed once: on which card, for whom, and which.
     twice: Option<(String, Vec<String>, usize)>,
     trans: Option<Trans>,
@@ -790,7 +792,7 @@ pub fn run(mut tty: Tty, store: PathBuf, dir: PathBuf, size: Size) -> Result<(),
     tty.write("\x1b[2J");
     let mut a = App {
         pace, tty, size, left: 0, theme, dir, entries, pics: HashMap::new(), picked: Default::default(), next: 1, stamp: 0, tmp, old: Vec::new(), out: String::new(), after: String::new(), last: Vec::new(), made: false, uid: Cell::new(1),
-        at_work: false, other: String::new(), lit: None, named: (String::new(), asks::letters()), twice: None, card_foot: None, linked: false, over: None, over_hits: Vec::new(), sel: 0, cards, wide: std::array::from_fn(|g| kept.contains(&g.to_string())), otop: 0.0, otop_to: 0, list_top: 0, osel: 0.0, foot: None, typed: Typed::default(), line: (String::new(), None), head: None, yes: HashMap::new(), bare: None, open: None, at: At::Page, spare: (None, None), entry: false, trans: None, places: HashMap::new(), says: String::new(), moved: Instant::now(),
+        at_work: false, other: String::new(), lit: None, named: (String::new(), asks::letters()), ids: String::new(), twice: None, card_foot: None, linked: false, over: None, over_hits: Vec::new(), sel: 0, cards, wide: std::array::from_fn(|g| kept.contains(&g.to_string())), otop: 0.0, otop_to: 0, list_top: 0, osel: 0.0, foot: None, typed: Typed::default(), line: (String::new(), None), head: None, yes: HashMap::new(), bare: None, open: None, at: At::Page, spare: (None, None), entry: false, trans: None, places: HashMap::new(), says: String::new(), moved: Instant::now(),
         jobs: Some(jobs), pending, errs, lists, away: HashMap::new(), replies: (rep_tx, rep_rx), later: HashMap::new(), states: asks::Answers::default(), given: HashMap::new(), tries: HashMap::new(), written: 0, files: 0, news: None, read_at: 0, asks: Vec::new(), asks_due: false, answered: Vec::new(), words: Vec::new(), asked: String::new(), rows: None, wholes: Default::default(), enters, refused: None,
         graph: std::env::var("PH_GRAPH").ok().filter(|g| !g.trim().is_empty()), metrics: None, can: can(), row_was: String::new(), helping: false, asked_from: String::new(), beside: std::env::var_os("PH_NOTES").is_some(), state_file: std::env::var_os("BOARD_STATE").map(PathBuf::from), shown: String::new(),
     };
@@ -2358,6 +2360,52 @@ impl App {
         self.otop_to = self.otop_to.clamp(0, ((high / ch) as i64 - rows).max(0));
     }
 
+    /// A card opens by its ID from outside: ph reads in .ids which there are, and writes the one that was clicked into .open. True if the screen has changed.
+    fn asked_for(&mut self) -> bool {
+        let ids: String = self.entries.iter().filter(|e| !e.short.is_empty()).map(|e| format!("{}\n", e.short)).collect();
+        if ids != self.ids {
+            let new = self.dir.join(".ids.new");
+            if std::fs::write(&new, &ids).is_ok() && std::fs::rename(&new, self.dir.join(".ids")).is_ok() {
+                self.ids = ids;
+            }
+        }
+        let file = self.dir.join(".open");
+        let Ok(id) = std::fs::read_to_string(&file) else { return false };
+        let id = id.trim().to_string();
+        // What somebody types is never left for another card. It opens once that is ended.
+        if self.entry && self.open.as_ref().is_some_and(|o| o.typing()) {
+            let says = format!("#{id} waits: end your comment first");
+            return std::mem::replace(&mut self.says, says.clone()) != says;
+        }
+        let _ = std::fs::remove_file(&file);
+        self.help(false);
+        let Some(i) = self.entries.iter().position(|e| e.short == id) else {
+            self.says = format!("#{} is settled", id.chars().take(8).collect::<String>());
+            return true;
+        };
+        if self.entry && self.open.as_ref().is_some_and(|o| o.e == i && o.at_home()) {
+            return true;
+        }
+        if self.entry {
+            self.back();
+            self.trans = None;
+        }
+        let work = self.entries[i].group() == WORK;
+        if self.at_work != work {
+            self.show_work(work);
+        }
+        // Showing the work can move them.
+        let Some(i) = self.entries.iter().position(|e| e.short == id) else { return true };
+        if self.hidden(i) {
+            self.wide[self.entries[i].group()] = true;
+            self.over = None;
+        }
+        self.sel = i;
+        self.settle();
+        self.show(i, 0);
+        true
+    }
+
     /// The row of the screen that the chosen entry has in the overview.
     fn sel_row(&mut self) -> i64 {
         (self.osel_to() / self.size.cell.1 as f64) as i64 - self.otop_to
@@ -3041,7 +3089,7 @@ impl App {
             }
             if FRESH.swap(false, Relaxed) || seen.elapsed() >= Duration::from_secs(1) || self.news.is_some() {
                 seen = Instant::now();
-                if self.watch() {
+                if self.watch() | self.asked_for() {
                     more = true;
                     self.draw();
                 }
