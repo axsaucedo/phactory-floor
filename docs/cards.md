@@ -19,7 +19,7 @@ Read this before you put up, change or end a card, or act on an answer. `board` 
 
 ## The overview
 
-- The host user can decide from it alone. At most 14 lines and 1,300 letters, with bullets and no table.
+- The host user can decide from it alone. At most 20 lines and 1,900 letters, with bullets and no table.
 - No rows "Question", "Yes" or "No": the title, `--yes` and `--no` stand on the card already.
 - Leave out a row that wouldn't change the answer. A short card has no overview.
 - A bigger review links its documents below the overview. Something large gets a card of its own.
