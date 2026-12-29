@@ -21,11 +21,10 @@
                  the two is meant, before anything is sent
        board add ID ... --gives PANE --ends "WHERE IT ENDS" --guess MINUTES: a yes makes the piece of work by itself, with the words and
                  the card as its source, and gives it to that session. With --work ID in place of it the yes goes to that piece. You hear it in one line
-       board add ID ... --before OTHER, --after OTHER or --place N: how important it is. Each new card says it, since nothing stands
-                 somewhere by its age. One that is still open keeps its place without it
-  board top ID PLACE      to that place in the order of all cards, and the others close up. The first five are the Top 5
+       board add ID ... --before OTHER, --after OTHER or --place N: its place by priority. A new card needs one
+  board top ID PLACE      to that place among all cards. The first five are the Top 5
   board end ID "WHY"      it is settled: it goes from the list, and stands under Done
-  board back ID PLACE     they answered with words, and it needs them again, at that place. For the row of a session: board back PANE
+  board back ID PLACE     it needs them again, at that place. For the row of a session: board back PANE
   board ls                what is open, in its order, and what the owner has written and not sent is not shown
 
 Each entry also has a short ID of three signs, which the owner sees. It never changes and is not used again, and each
@@ -198,7 +197,7 @@ def where(a, was):
     es = [e for e in all_of_them() if e['id'] != a.id]; stand = tops(es); given = [x for x in (a.before, a.after, a.place) if x]
     if not given and was.get('state') == 'open' and was.get('top'): return was['top']
     if not given and not stand: return 1
-    if len(given) != 1: refuse('say how important it is, with one of --before ID, --after ID or --place N. The order now: ' + ', '.join(f'{n} {next(e["short"] for e in es if e["id"] == t)} {t}' for n, t in enumerate(stand, 1)))
+    if len(given) != 1: refuse('say its place by priority: --before ID, --after ID or --place N. The order now: ' + ', '.join(f'{n} {next(e["short"] for e in es if e["id"] == t)} {t}' for n, t in enumerate(stand, 1)))
     if a.place: return a.place if a.place > 0 else refuse('a place is 1 or more')
     by = whole(a.before or a.after); by in stand or refuse(f'{by} is not open')
     return stand.index(by) + (1 if a.before else 2)
