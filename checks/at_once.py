@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Each key of the board changes something on the screen within 100 ms, also while ph does not answer. The time is from the key to the first
+"""Each key of the board, and a click on its answers, changes something on the screen within 100 ms, also while ph does not answer. The time is from the key to the first
 letter that comes back. A busy Mac makes single ones slow, so each is pressed three times and the quickest counts: work that stands in the way of
 the screen is slow each time."""
-import json, os, pathlib, re, shutil, subprocess, sys, time
+import base64, json, os, pathlib, re, shutil, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
 import hand
 LIMIT = 100
@@ -26,12 +26,38 @@ def plain(name):
         took.append(first(h, key)); h.kill()
         if took[-1] <= LIMIT: break
     return min(took)
+# An answer as it is given in ph, which hands over C-a and the letter behind it by signs of its own, and by a click on Yes and No. Where it comes from, and what it says.
+# Each has to go out too, or the time would be that of a click beside the button.
+ANSWERS = {**{f"C-a {k[0]} by ph's own signs": ('signs', k) for k in ('yes', 'no')}, **{f'a click on {k} {where}': (where, k) for where in ('in the list', 'on a card') for k in ('yes', 'no')}}
+def button(h, word):
+    """Where that answer stands on the first card of the list: its letters are green or red, at the right."""
+    from PIL import Image
+    f = hand.TMP / f'button-{os.getpid()}.png'; h.settle(300); h.shot(f); i = Image.open(f).convert('RGB'); w, ink = i.size[0], {'yes': (104, 222, 150), 'no': (255, 94, 135)}[word]
+    return next(((x, y + 6) for y in range(33, 600) for x in range(w - 420, w - 60) if sum(abs(a - b) for a, b in zip(i.getpixel((x, y)), ink)) < 60), (0, 0))
+def answer(name):
+    where, word = ANSWERS[name]; took = []
+    for i in range(3):
+        d = board(f'answer-{list(ANSWERS).index(name)}'); more = {}; sock = pathlib.Path(f'/tmp/floor-once-{os.getpid()}.s')
+        if where == 'signs': asks = d.parent / 'asks.json'; asks.write_text('[]'); ph = hand.Ph(sock); ph.then = lambda j: ph.reply.update(text=base64.b64decode(j.get('data', '')).decode()); more = {'PH_ASKS': str(asks), 'PH_SOCK': str(sock)}
+        h = hand.Hand(d, 100, 40, pictures=where == 'in the list', **more); h.does('g', 300)
+        if where != 'in the list': h.does('\r', 700); hand.until(h, lambda: h.state().get('screen') == 'entry')
+        if where == 'signs':
+            sign = lambda n: f'\x1b[9{n:03}~'; hand.until(h, lambda: 'C-a_answer' in h.state().get('keys', '') and 'C-a_C-a' not in h.state().get('keys', '')); h.settle(400)
+            took.append(max(first(h, sign(1)), first(h, sign(ord(word[0])))))
+        else:   # the pointer goes there first and rests, as that of a person
+            x, y = button(h, word) if where == 'in the list' else (1600 - (166 if word == 'yes' else 90), 72); h.does(f'\x1b[<35;{x};{y}M', 1100); took.append(first(h, f'\x1b[<0;{x};{y}M\x1b[<0;{x};{y}m'))
+        said = lambda: hand.entry(d, 'logo')['answer']['yes'] or {}; went = hand.until(h, lambda: said().get('is') == word and said().get('sent')); s = h.state(); h.kill()
+        if where == 'signs': ph.s.close(); sock.unlink(missing_ok=True)
+        if not went: return f'that {word} did not go out: {said()} {s}'
+        if took[-1] <= LIMIT: break
+    return min(took)
 # The way of an answer is broken, each time for the question of an agent, a card that is answered in a session, and a comment to the phantom.
 # The board goes on at once, says in a sentence what became of it, keeps the words, and in the end exactly one has arrived.
 def way(name):
-    what, how = name.split(', '); d = board('way-' + re.sub(r'\W', '-', name)); base = d.parent; sock = pathlib.Path(f'/tmp/floor-once-{os.getpid()}.s'); ph = hand.Ph(sock); asks, floor, hang = base / 'asks.json', base / 'floor', base / 'hang'; asks.write_text('[]'); floor.write_text('')
-    cli = base / 'ph'; cli.write_text(f'#!/bin/sh\n[ "$1" = ls ] && echo \'[{{"pane":"shop","state":"blocked","needs":"x"}}]\' && exit\n[ "$1" = waiting ] && echo "[]" && exit\n[ "$1" = floor ] && {{ [ -e {hang} ] && exec sleep 20; cat >> {floor}; echo typed; }}\nexit 0\n'); cli.chmod(0o755)
+    what, how = name.split(', '); d = board('way-' + re.sub(r'\W', '-', name)); base = d.parent; sock = pathlib.Path(f'/tmp/floor-once-{os.getpid()}.s'); ph = hand.Ph(sock); asks, floor, hang, away = base / 'asks.json', base / 'floor', base / 'hang', base / 'away'; asks.write_text('[]'); floor.write_text('')
+    cli = base / 'ph'; cli.write_text(f'#!/bin/sh\n[ "$1" = ls ] && echo \'[{{"pane":"shop","state":"blocked","needs":"x"}}]\' && exit\n[ "$1" = waiting ] && echo "[]" && exit\n[ "$1" = floor ] && {{ [ -e {away} ] && {{ echo "ph does not run" >&2; exit 1; }}; [ -e {hang} ] && exec sleep 20; cat >> {floor}; echo typed; }}\nexit 0\n'); cli.chmod(0o755)
     more = {'PH_SOCK': str(sock), 'PH_ASKS': str(asks), 'PH_BIN': str(cli), 'PH_NOTES': str(base / 'notes'), 'PH_DIR': str(base)}
+    if name == 'a comment, gone': (base / 'answers.json').write_text('{"phantom": {"does": "rest"}, "answers": []}'); more['PH_ANSWERS'] = str(base / 'answers.json')   # without IDs it goes into the notes, and has arrived
     if what == 'a question': asks.write_text(json.dumps([{'code': 's1', 'pane': 'shop', 'name': 'the shop', 'kind': 'held', 'asks': 'approve Bash: ls', 'text': 'tool: Bash\nfolder: /shop\ncommand: gh repo edit x/lamps --visibility public', 'since': int(time.time()) - 60, 'yes': '', 'no': '', 'about': '', 'why': '', 'says': '', 'gone': False, 'cut': False, 'lasting': False}]))
     if what == 'a card': r = hand.store(d, 'add', 'sign', '--title', 'Shall the sign be hung?', '--project', 'shop', '--kind', 'permission', '--enter', 'shop', 'yes, hang it', 'no, wait', '--summary', 'The shop has a new sign. A yes costs an hour, a no costs nothing.', inp='The sign is there, and the hooks too.', **more); assert not r.returncode, r.stderr; hand.store(d, 'top', 'sign', '1')
     h = hand.Hand(d, 100, 40, pictures=False, **more); shown = lambda: (d / '.shown.txt').read_text(); title = {'a question': 'x/lamps', 'a card': 'Shall the sign', 'a comment': 'Which lantern'}[what]; row = lambda: next((l for l in shown().split('\n') if title in l and not l.startswith('entry')), '')
@@ -39,14 +65,14 @@ def way(name):
         end = time.time() + s
         while not f() and time.time() < end: h.take(100, quiet=100)
         return bool(f())
-    until(lambda: title in shown()); go = lambda: h.to('ask') if what == 'a question' else h.does('g', 300); go(); h.does('\r', 700); until(lambda: h.state().get('screen') == 'entry'); before = len(ph.got); sent = lambda: floor.read_text().count('hang it high') + sum(1 for l in ((base / 'notes').read_text() if (base / 'notes').exists() else '').split('\n') if 'hang it high' in l) if what == 'a comment' else sum(1 for g in ph.got[before:] if g[1].get('text') == 'yes' and ph.reply['ok'] and not g[1].get('data', '').startswith('VG8g'))
+    until(lambda: title in shown()); go = lambda: h.to('ask') if what == 'a question' else h.does('g', 300); go(); h.does('\r', 700); until(lambda: h.state().get('screen') == 'entry'); before = len(ph.got); sent = lambda: floor.read_text().count('hang it high') + sum(1 for l in ((base / 'notes').read_text() if (base / 'notes').exists() else '').split('\n') if 'hang it high' in l) + sum(g[1].get('op') == 'floor' and ph.reply['ok'] and 'hang it high' in g[1].get('text', '') for g in ph.got[before:]) if what == 'a comment' else sum(1 for g in ph.got[before:] if g[1].get('text') == 'yes' and ph.reply['ok'] and not g[1].get('data', '').startswith('VG8g'))
     if what == 'a comment': h.does('C', 400); h.does('hang it high'); h.does('\r', 700)
     if how == 'slow': ph.slow = 2; hang.write_text('') if what == 'a comment' else None
     if how == 'refused': ph.reply = {'ok': False, 'err': 'there is no session shop'}; d.chmod(0o555) if what == 'a comment' else None
-    if how == 'gone': sock.rename(sock.with_suffix('.away'))
+    if how == 'gone': sock.rename(sock.with_suffix('.away')); away.write_text('')
     o = first(h, '\x01' + ('\r' if what == 'a comment' else 'y')); time.sleep(.4); j = first(h, 'j'); out = [o, j]; said = ''
     if how in ('refused', 'gone'):
-        ok = until(lambda: 'not sent' in row()); said = row(); ph.reply = {'ok': True, 'text': ''}; d.chmod(0o755); sock.with_suffix('.away').rename(sock) if how == 'gone' else None; before = len(ph.got)
+        ok = until(lambda: 'not sent, send it again' in row()); said = row(); ph.reply = {'ok': True, 'text': ''}; d.chmod(0o755); (sock.with_suffix('.away').rename(sock), away.unlink()) if how == 'gone' else None; before = len(ph.got)
         go(); h.does('\r', 700); until(lambda: h.state().get('screen') == 'entry'); kept = until(lambda: h.state().get('drafts') == '1', 5); h.does('\x01\r', 500)
     else: ok = kept = True
     came = until(lambda: sent() == 1); until(lambda: 'sending' not in row()); h.take(2500, quiet=2500); once = sent() == 1; left = 'to send' not in row() and 'not sent, send' not in row() and ('progress' in row() or what == 'a question' and not row()); h.kill(); ph.s.close(); sock.unlink(missing_ok=True)
@@ -97,11 +123,11 @@ def ends(sent):
 ENDS = {'ended right after a letter, no word is lost': False, 'ended right after a send, the words and the yes are there as not sent': True}
 FIRST = 'an answer goes before the drafts of another card, and with the words on its own'
 ROW, LETTERS = 'a session that waits comes into the list', 'a new card comes soon after a comment, though each saving is slow'
-WAYS = [f'{a}, {b}' for a, b in (('a question', 'slow'), ('a card', 'slow'), ('a comment', 'slow'), ('a question', 'refused'), ('a card', 'refused'), ('a comment', 'refused'), ('a question', 'gone'), ('a card', 'gone'))]
+WAYS = [f'{a}, {b}' for a, b in (('a question', 'slow'), ('a card', 'slow'), ('a comment', 'slow'), ('a question', 'refused'), ('a card', 'refused'), ('a comment', 'refused'), ('a question', 'gone'), ('a card', 'gone'), ('a comment', 'gone'))]
 if __name__ == '__main__':
-    if len(sys.argv) > 1: print(json.dumps(row_comes() if sys.argv[1] == ROW else letters() if sys.argv[1] == LETTERS else before_drafts() if sys.argv[1] == FIRST else ends(ENDS[sys.argv[1]]) if sys.argv[1] in ENDS else plain(sys.argv[1]) if sys.argv[1] in KEYS else way(sys.argv[1]))); sys.exit()
+    if len(sys.argv) > 1: print(json.dumps(row_comes() if sys.argv[1] == ROW else letters() if sys.argv[1] == LETTERS else before_drafts() if sys.argv[1] == FIRST else ends(ENDS[sys.argv[1]]) if sys.argv[1] in ENDS else plain(sys.argv[1]) if sys.argv[1] in KEYS else answer(sys.argv[1]) if sys.argv[1] in ANSWERS else way(sys.argv[1]))); sys.exit()
     def one(n): r = subprocess.run([sys.executable, __file__, n], capture_output=True, text=True); return n, json.loads(r.stdout.strip().split('\n')[-1]) if r.returncode == 0 else r.stderr[-500:]
-    with ThreadPoolExecutor(4) as pool: all = list(pool.map(one, [ROW, LETTERS, FIRST, *ENDS, *WAYS, *KEYS]))
+    with ThreadPoolExecutor(4) as pool: all = list(pool.map(one, [ROW, LETTERS, FIRST, *ENDS, *WAYS, *KEYS, *ANSWERS]))
     bad = []
     for n, t in all:
         good = isinstance(t, int) and t <= {ROW: 900, LETTERS: 5000}.get(n, LIMIT) or isinstance(t, list) and max(t[0]) <= LIMIT and not t[1]; bad += [] if good else [n]
