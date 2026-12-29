@@ -64,8 +64,8 @@ def by_hand(name):
         rows.write_text(json.dumps(all)); waits = lambda: {e['go']: e['title'] for e in hand.entries(d) if e.get('go')}
         h = hand.Hand(d, 65, 47, PH_NOTES=str(d / 'sent-to-the-phantom.txt'), PH_BIN=str(ph)); want = {'docs': 'Is the old "sign" to go? It hangs askew.', 'cart': 'may it run?', 'new': 'trust this folder'}
         ok('what stands still is there by itself: once each, none that works or is closed, and none whose question has a card', soon(waits, want, h), waits())
-        shown = lambda: (d / '.shown.txt').read_text(); there = lambda: all[1]['message'].split('\n')[0] in shown() and shown().count('blocking, Waits for you') == 2; hand.until(h, there, 15); h.settle()
-        words = (d / '.shown.txt').read_text(); ok('a dialog is Blocking, and a question that a session asks is Open', all[1]['message'].split('\n')[0] in words and words.count('blocking, Waits for you') == 2 and words.count('open, Waits for you') == 1, words)
+        shown = lambda: (d / '.shown.txt').read_text(); there = lambda: all[1]['message'].split('\n')[0] in shown() and shown().count('Top 5 blocking, Waits for you') == 2; hand.until(h, there, 15); h.settle()
+        words = (d / '.shown.txt').read_text(); ok('a dialog is Blocking, and a question that a session asks is Open', all[1]['message'].split('\n')[0] in words and words.count('Top 5 blocking, Waits for you') == 2 and words.count('Top 5 open, Waits for you') == 1, words)
         h.does('g')
         for _ in range(9):
             if h.state().get('id') != 'wait-docs': h.does('j')
