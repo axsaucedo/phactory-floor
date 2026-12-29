@@ -17,12 +17,7 @@ def soon(f, want, h=None):
     end = time.time() + 15   # ph is asked every 4 s, and a busy Mac takes its time
     while f() != want and time.time() < end: time.sleep(.05); h and h.settle(50)
     return f() == want
-def walk(h, id):
-    """To this entry of the list, from its top. It ends also if the entry is not there."""
-    h.does('g', 200)
-    for _ in range(15):
-        if h.state().get('id') == id: return
-        h.does('j', 200)
+def walk(h, id): h.to(id, whole=True)
 def cards(a):
     """In every n-th card of a floor: a y or an n, none of it in the list, then at its top, on each part, and on a page that a link leads to. Each time the card waits anew."""
     folder, n, of = a; d = hand.TMP / 'answers' / f'all{n}' / 'board'; shutil.rmtree(d.parent, ignore_errors=True); d.parent.mkdir(parents=True); shutil.copytree(folder, d)
@@ -54,7 +49,7 @@ def floor(name):
     return d
 def by_hand(name):
     def anew(id):   # the same card waits again, without an answer
-        e = json.loads((d / f'{id}.json').read_text()); (d / f'{id}.answer.json').unlink(missing_ok=True); (d / f'{id}.json').write_text(json.dumps({**e, 'state': 'open'})); h.does('\x7f', 500) if h.state().get('screen') == 'entry' else None; h.settle(1800); walk(h, id)
+        e = json.loads((d / f'{id}.json').read_text()); (d / f'{id}.answer.json').unlink(missing_ok=True); (d / f'{id}.json').write_text(json.dumps({**e, 'state': 'open'})); h.does('\x7f', 500) if h.state().get('screen') == 'entry' else None; hand.until(h, lambda: any(f'becomes of the {id}?' in l and 'in progress' not in l for l in (d / '.shown.txt').read_text().split('\n'))); h.settle(1800); walk(h, id)
     d = floor(name); out = []; ok = lambda what, good, more='': out.append((what, bool(good), more)); note = lambda: (d / 'sent-to-the-phantom.txt').read_text() if (d / 'sent-to-the-phantom.txt').exists() else ''
     if name == 'waits':
         rows, went, ls = d.parent / 'rows.json', d.parent / 'went', d.parent / 'ls.json'; ls.write_text('[]'); ph = d.parent / 'ph'; ph.write_text(f'#!/bin/sh\n[ "$1" = waiting ] && cat {rows}; [ "$1" = ls ] && cat {ls}; [ "$1" = focus ] && echo "$2" >> {went}; exit 0\n'); ph.chmod(0o755)
@@ -87,19 +82,12 @@ def by_hand(name):
         sock = pathlib.Path(f'/tmp/floor-enter-{os.getpid()}.s'); srv = hand.Ph(sock); srv.reply = {'ok': True, 'text': 'taken'}; h = hand.Hand(d, 65, 47, PH_NOTES=str(d / 'sent-to-the-phantom.txt'), PH_BIN=str(ph), PH_ASKS=str(f), PH_SOCK=str(sock)); h.does('g', 300); ent = lambda: [g[1] for g in srv.got if g[1]['op'] == 'enter' and g[1]['text'] != 'ready']; b64 = lambda s: base64.b64encode(s.encode()).decode(); short = hand.entry(d, 'key')['short']; look = lambda n: h.shot(f'{sys.argv[2]}-{n}.png') if len(sys.argv) > 2 else None
         ok('it asks once whether ph can enter an answer', [g[1] for g in srv.got if g[1]['op'] == 'enter'] == [{'op': 'enter', 'text': 'ready', 'v': 5}], srv.got)
         kept = lambda title: soon(lambda: any(title in l and 'not sent, send it again' in l for l in (d / '.shown.txt').read_text().split('\n')), True, h)   # its row says so in the list
-        def to(id):   # one step at a time: on a busy Mac keys pile up, and it would go past the row
-            h.does('g', 200)
-            for _ in range(12):
-                was = h.state().get('id')
-                if was == id: return
-                h.does('j', 100); end = time.time() + 3
-                while h.state().get('id') == was and time.time() < end: h.settle(50)
-                if h.state().get('id') == was: return   # the end of the list
+        to = lambda id: walk(h, id)
         for k in 'yno': to('key'); h.does(k, 700); ok(f'{k} in the list answers nothing', h.state().get('screen') == 'overview' and said(d, 'key') is None and not ent() and not goes(), h.state())
         to('key'); h.does('\r', 700); h.does('C', 300); h.does('which wall?', 200); h.does('\r', 300); h.does('\x01\r', 900); ok('a comment alone goes to the phantom, and the card is in progress', soon(lambda: 'which wall?' in note(), True) and hand.entry(d, 'key')['state'] == 'progress' and not ent(), (note(), hand.entry(d, 'key')['state'])); h.does('\x7f', 400) if h.state().get('screen') == 'entry' else None; note0 = (d / 'sent-to-the-phantom.txt'); note0.unlink()
         to('key'); h.does('\r', 700); look('card'); srv.reply = {'ok': False, 'err': 'a half written line is in that tab'}; h.does('\x01y', 900); ok('what ph refuses is said in the list', kept('The sign goes out'), (d / '.shown.txt').read_text()); to('key'); h.does('\r', 700); ok('and the card keeps the yes, not sent', h.state().get('id') == 'key' and h.state().get('drafts') == '1' and len(ent()) == 1 and not note(), (h.state(), ent())); look('refused')
         srv.reply = {'ok': True, 'text': 'taken'}; h.does('\x01\r', 900); ok('the next o enters the very text of the card', ent()[-1] == {'op': 'enter', 'v': 5, 'pane': 'shop', 'name': short, 'text': 'yes', 'title': 'The sign goes out: may it?', 'data': b64('yes, hang it out')} and len(ent()) == 2 and srv.by[-1] == h.pid, ent()); ok('and the phantom hears of it', soon(lambda: 'Yes: yes, hang it out' in note(), True), note())
-        to('wait-docs'); h.does('\r', 500); ok('Enter opens the card of a session that waits, and goes to no tab', h.state().get('screen') == 'entry' and h.state().get('id') == 'wait-docs' and not goes(), h.state()); h.does('C', 300); h.does('it is dear to us', 300); look('wait'); h.does('\r', 700); h.does('\x01n', 1200)
+        hand.until(h, lambda: 'dialog open' in (d / '.shown.txt').read_text()); to('wait-docs'); h.does('\r', 500); ok('Enter opens the card of a session that waits, and goes to no tab', h.state().get('screen') == 'entry' and h.state().get('id') == 'wait-docs' and not goes(), h.state()); h.does('C', 300); h.does('it is dear to us', 300); look('wait'); h.does('\r', 700); h.does('\x01n', 1200)
         ok('a no goes there with the comment, once', ent()[-1] == {'op': 'enter', 'v': 5, 'pane': 'docs', 'name': 'docs', 'text': 'no', 'title': 'Is the old sign to go? It hangs askew.', 'data': b64('no. it is dear to us')} and len(ent()) == 3 and h.state().get('screen') == 'overview', (ent(), h.state()))
         to('wait-door'); h.does('\r', 500); look('dialog'); h.does('\x01y', 200); h.does('\x01\r', 300); ok('a dialog takes no words, and it says so', 'nothing_to_answer' in h.state().get('bar', '') and len(ent()) == 3, h.state()); h.does('t', 300); ok('t goes to its tab', soon(goes, ['door']), goes())
         pane('working', '', (docs,)); ok('its card stays open when the question is gone, and says so', soon(lambda: 'question_is_over' in h.state().get('bar', ''), True, h) and h.state().get('screen') == 'entry', h.state()); h.does('\x7f', 700); ok('and the row too', soon(lambda: 'dialog open' in (d / '.shown.txt').read_text(), False, h))

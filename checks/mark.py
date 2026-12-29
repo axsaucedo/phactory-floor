@@ -15,11 +15,7 @@ class Floor:
         self.h = hand.Hand(d, 65, 47); self.st = self.h.state; until(self.h, lambda: self.st().get('entries') == str(len(ids))); self.h.does('g', 400)
     def add(self, id, *a, title=None): r = hand.store(self.d, 'add', id, '--project', 'shop', '--title', title or f'What becomes of {id}?', '--kind', 'permission', '--yes', 'It is done.', '--no', 'It is not.', '--summary', 'The shop has room for one more, for an hour of work.', *a); assert not r.returncode, r.stderr
     def at(self): return self.st().get('id'), int(self.st().get('list') or 0)
-    def to(self, id):
-        self.h.does('g', 200)
-        for _ in range(20):
-            if self.st().get('id') == id: return
-            self.h.does('j', 120)
+    def to(self, id): self.h.to(id, whole=True)
     def key(self, id): self.to(id); was = self.at(); self.h.does('\r', 700); until(self.h, lambda: self.st().get('screen') == 'entry'); self.h.does('\x01y', 900); until(self.h, lambda: self.st().get('screen') == 'overview'); return was
     def nos(self):
         """The No of each card on the screen, from the top: where its red letters are."""
@@ -40,7 +36,7 @@ def middle_key():
 def last_key():
     f = Floor('last-key', MANY); f.key('c13'); f.answered(1); f.h.settle(1500); a = f.at(); ok('by key, the last one: the card above has the mark, and the list is not at its top', a[0] == 'c12' and a[1] > 5, a); f.h.kill()
 def middle_mouse():
-    f = Floor('middle-mouse', MANY); f.h.send('\x1b[<65;300;700M' * 6); f.h.settle(700); was = f.at()[1]; f.click(2); f.answered(1); f.h.settle(1500); no = min(f.said()); after = f'c{int(no[1:]) + 1:02}'
+    f = Floor('middle-mouse', MANY); f.h.send('\x1b[<65;300;700M' * 6); until(f.h, lambda: f.at()[1] == 6); f.h.settle(700); was = f.at()[1]; f.click(2); f.answered(1); f.h.settle(1500); no = min(f.said()); after = f'c{int(no[1:]) + 1:02}'
     ok('by mouse, after scrolling: the next card has the mark, and the list stays', was > 0 and f.at() == (after, was), (was, no, f.at())); f.h.kill()
 def last_mouse():
     f = Floor('last-mouse', MANY); f.h.does('G', 700); f.click(-1); f.answered(1); f.h.settle(1500); no = min(f.said()); a = f.at(); ok('by mouse, the last one: the card above has the mark, and the list is not at its top', no == 'c13' and a[0] == 'c12' and a[1] > 5, (no, a)); f.h.kill()

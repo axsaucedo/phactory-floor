@@ -14,7 +14,6 @@ The Phactory Floor stands in ph beside the phantom. It shows what needs the host
 
 - The floor becomes a plugin of ph, after the editor.
 - Reports of `ph work` wake the phantom one by one. ph will collect them.
-- Twice a waiting session was missing from the list in `checks/answers.py`, and not again in more than 20 runs. The cause is not known. If it comes back, it goes first.
 
 ## How the work goes
 

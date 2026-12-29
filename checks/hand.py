@@ -129,12 +129,14 @@ class Hand:
     def does(self, keys, ms=450):
         self.send(keys); self.settle(ms)
 
-    def to(self, id):
-        """The mark in the list goes to the row whose ID begins like this, wherever its place is."""
-        self.does('g', 200)
+    def to(self, id, whole=False):
+        """The mark in the list goes to the row whose ID begins like this, or is this, wherever its place is. Each key is waited for: on a full Mac they pile up, and the mark would go on after it was read."""
+        at = lambda: self.state().get('id', ''); self.does('g', 200); until(self, lambda: self.state().get('row') == '0')
         for _ in range(30):
-            if self.state().get('id', '').startswith(id): return True
+            was = at()
+            if was == id or not whole and was.startswith(id): return True
             self.does('j', 120)
+            if not until(self, lambda: at() != was, 10): return False   # the end of the list
         return False
 
     def state(self):
