@@ -92,10 +92,11 @@ def works():
         out.append({'id': id, 'short': w['id'], 'project': w['project'], 'title': named(w['project'], w['title']), 'asked': n, 'holds': False, 'state': 'work', 'work': w, 'parts': [{'name': 'The piece', 'file': f'.tasks/{id}.md'}], 'yes': ''})
     return out
 def asked_as(id):
-    """What a yes to this card is a yes to. If it is another one when the yes is sent, the yes does not count."""
+    """What a yes to this card is a yes to, with all that it sets in motion. If it is another one when the yes is sent, the yes does not count. The time, the score
+    and the place are not in it, and of the pages behind the card only their names: a session may still write on them."""
     if not file(id).exists(): return ''   # the Phactory Work asks nothing
-    e = json.loads(file(id).read_text()); words = [p.read_text() if (p := DIR / f'{id}{end}').exists() else '' for end in ('.md', '.summary.md')]
-    return hashlib.sha256(json.dumps([e['title'], e.get('yes'), e.get('no'), e.get('asks'), e.get('go'), e.get('enter'), e.get('enter_no'), *words]).encode()).hexdigest()[:16]
+    e = json.loads(file(id).read_text()); words = [p.read_text() if (p := DIR / x).is_file() else '' for x in (f'{id}.md', f'{id}.summary.md', *[p['file'] for p in e.get('parts', [])[:1]])]   # the first page is what is new, on a card that comes back
+    return hashlib.sha256(json.dumps([e['title'], e.get('yes'), e.get('no'), e.get('asks'), *[e.get(k) for k in ('go', 'enter', 'enter_no', 'ways', 'gives', 'ends', 'guess', 'work', 'step', 'project', 'parts')], *words]).encode()).hexdigest()[:16]
 def waits(es):
     """The sessions that stand still until the host user comes, from what ph says (the floor writes it down). None of one that goes on or is closed, no page that is open for reading, and none twice:
     what a session needs stands on its card if it has one. A dialog in its tab is another thing, unless the card is about just that."""
