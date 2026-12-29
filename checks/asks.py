@@ -34,7 +34,7 @@ try:
         h.does('j'); put(q('k3', TEXT)); ok('a question comes by itself', until(lambda: 'Claude Code asks' in (d / '.shown.txt').read_text())); words = (d / '.shown.txt').read_text().split('\n')
         ok('and stands first', 'Claude Code asks' in words[2], words[:5]); h.does('g', 300)
         if len(sys.argv) > 1: h.shot(sys.argv[1] + '-list.png')
-        for k in 'yno': h.does(k, 300); ok(f'{k} in the list only opens it', st().get('screen') == 'entry' and st()['id'].startswith('ask') and st()['pick'] == 'nothing' and not ph.got, (st(), ph.got)); h.does('\x7f', 300)
+        for k in 'yno': h.does(k, 300); ok(f'{k} in the list answers nothing', st().get('screen') == 'overview' and st()['id'].startswith('ask') and not ph.got, (st(), ph.got))
         h.does('\r', 400); h.does('\x01o', 200); ok('o without an answer sends nothing', not ph.got and st()['refused'] == '1', st()); h.shot(sys.argv[1] + '-card.png') if len(sys.argv) > 1 else None
         h.does('\x01y', 500); g = ph.got[-1][1] if ph.got else {}; ok('y sends it from the program itself, with the text of the card letter by letter', g == {'op': 'answer', 'v': 5, 'name': 'k3', 'text': 'yes', 'title': '', 'data': base64.b64encode(TEXT.encode()).decode()} and ph.by == [h.pid], (g, ph.by, h.pid))
         ok('and it is gone from the list', until(lambda: st().get('screen') == 'overview' and 'Claude Code asks' not in (d / '.shown.txt').read_text()), st()); put(); h.settle(1200); ph.got.clear()

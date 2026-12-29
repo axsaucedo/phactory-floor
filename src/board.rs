@@ -1731,7 +1731,7 @@ impl App {
                 }
             }
             "\r" if at == At::Send => return self.send(e, false),
-            "y" | "n" | "o" | "O" => (self.at, self.says) = (at, GUARD.into()),
+            "y" | "n" | "o" | "O" => (self.at, self.says) = (at, if self.lights() { GUARD } else { "nothing to answer here" }.into()),
             _ if arrow => self.at = self.arrow(e, at, k),
             // Escape ends what is typed or marked, which the reader does. Here only the marks of a search are left.
             "\x1b" => o.closed = o.r.key("\x0c"),
@@ -2488,7 +2488,12 @@ impl App {
         let at = y + self.otop.round() * ch;
         if let Some((i, k)) = self.over_hits.iter().find(|h| h.0.has(x, at)).map(|h| (h.1, h.2)) {
             self.sel = i;
-            return self.over_key(k);
+            return match k {
+                // It is answered only where all of it stands.
+                "y" | "n" if self.entries[i].ask || !self.entries[i].go.is_empty() => self.show(i, 0),
+                "y" | "n" => self.decide(i, k == "y"),
+                _ => self.over_key(k),
+            };
         }
         let hit = self.over.as_ref().and_then(|o| o.1.iter().find(|r| at >= r.y && at < r.y + r.high)).map(|r| r.e);
         if let Some(i) = hit {
@@ -2823,7 +2828,7 @@ impl App {
             }
             if let Some((mut child, since)) = self.can.take() {
                 match child.try_wait() {
-                    Ok(None) if since.elapsed() < Duration::from_secs(30) => self.can = Some((child, since)),
+                    Ok(None) if since.elapsed() < Duration::from_secs(3) => self.can = Some((child, since)),
                     Ok(Some(done)) if done.success() => {
                         self.metrics = metrics();
                         self.draw();

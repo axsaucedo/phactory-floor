@@ -94,13 +94,13 @@ def by_hand(name):
                 h.does('j', 100); end = time.time() + 3
                 while h.state().get('id') == was and time.time() < end: h.settle(50)
                 if h.state().get('id') == was: return   # the end of the list
-        for k in 'yno': to('key'); h.does(k, 700); ok(f'{k} in the list only opens it', h.state().get('screen') == 'entry' and said(d, 'key') is None and not ent() and not goes(), h.state()); h.does('\x7f', 500)
+        for k in 'yno': to('key'); h.does(k, 700); ok(f'{k} in the list answers nothing', h.state().get('screen') == 'overview' and said(d, 'key') is None and not ent() and not goes(), h.state())
         to('key'); h.does('\r', 700); h.does('C', 300); h.does('which wall?', 200); h.does('\r', 300); h.does('\x01o', 900); ok('a comment alone goes to the phantom, and the card is in progress', soon(lambda: 'which wall?' in note(), True) and hand.entry(d, 'key')['state'] == 'progress' and not ent(), (note(), hand.entry(d, 'key')['state'])); h.does('\x7f', 400) if h.state().get('screen') == 'entry' else None; note0 = (d / 'sent-to-the-phantom.txt'); note0.unlink()
         to('key'); h.does('\r', 700); look('card'); srv.reply = {'ok': False, 'err': 'a half written line is in that tab'}; h.does('\x01y', 900); ok('what ph refuses is said in the list', kept('The sign goes out'), (d / '.shown.txt').read_text()); to('key'); h.does('\r', 700); ok('and the card keeps the yes, not sent', h.state().get('id') == 'key' and h.state().get('drafts') == '1' and len(ent()) == 1 and not note(), (h.state(), ent())); look('refused')
         srv.reply = {'ok': True, 'text': 'taken'}; h.does('\x01o', 900); ok('the next o enters the very text of the card', ent()[-1] == {'op': 'enter', 'v': 5, 'pane': 'shop', 'name': short, 'text': 'yes', 'title': 'The sign goes out: may it?', 'data': b64('yes, hang it out')} and len(ent()) == 2 and srv.by[-1] == h.pid, ent()); ok('and the phantom hears of it', soon(lambda: 'Yes: yes, hang it out' in note(), True), note())
         to('wait-docs'); h.does('\r', 500); ok('Enter opens the card of a session that waits, and goes to no tab', h.state().get('screen') == 'entry' and h.state().get('id') == 'wait-docs' and not goes(), h.state()); h.does('C', 300); h.does('it is dear to us', 300); look('wait'); h.does('\r', 700); h.does('\x01n', 1200)
         ok('a no goes there with the comment, once', ent()[-1] == {'op': 'enter', 'v': 5, 'pane': 'docs', 'name': 'docs', 'text': 'no', 'title': 'Is the old sign to go? It hangs askew.', 'data': b64('no. it is dear to us')} and len(ent()) == 3 and h.state().get('screen') == 'overview', (ent(), h.state()))
-        to('wait-door'); h.does('\r', 500); look('dialog'); h.does('\x01y', 200); h.does('\x01o', 300); ok('a dialog takes no words, and it says so', h.state().get('refused') == '1' and len(ent()) == 3, h.state()); h.does('t', 300); ok('t goes to its tab', soon(goes, ['door']), goes())
+        to('wait-door'); h.does('\r', 500); look('dialog'); h.does('\x01y', 200); h.does('\x01o', 300); ok('a dialog takes no words, and it says so', 'nothing_to_answer' in h.state().get('bar', '') and len(ent()) == 3, h.state()); h.does('t', 300); ok('t goes to its tab', soon(goes, ['door']), goes())
         pane('working', '', (docs,)); ok('its card closes when the question is gone', soon(lambda: h.state().get('screen'), 'overview', h), h.state()); ok('and the row too', soon(lambda: 'dialog open' in (d / '.shown.txt').read_text(), False, h))
         pane('working', ''); r = hand.store(d, 'add', 'busy', *a[2:], '--enter', 'shop', 'yes, push it', 'no', '--blocks', inp=T, PH_BIN=str(ph)); e = json.loads((d / 'busy.json').read_text()); e['asked'] -= 60; (d / 'busy.json').write_text(json.dumps(e)); h.take(6000, until=b'never'); ok('one for a session at work stays, and is Blocking', r.returncode == 0 and hand.entry(d, 'busy')['state'] == 'open' and hand.entry(d, 'busy')['holds'], r.stderr); hand.store(d, 'end', 'busy')
         pane('blocked', 'may it?'); r = hand.store(d, 'add', 'late', *a[2:], '--enter', 'shop', 'yes, take it', 'no', inp=T, PH_BIN=str(ph)); assert not r.returncode, r.stderr
@@ -135,28 +135,28 @@ def by_hand(name):
         ok('a click on Yes in the list sends it', sweep(('list', ('yes', True)), 815, range(200, 260, 16))); anew('lamp'); ok('and one on No', sweep(('list', ('no', True)), 910, range(200, 260, 16)))
         anew('lamp'); h.does('\r', 700); ok('a click on Yes in the card', sweep(('card', ('yes', True)), 876, range(60, 90, 12))); anew('lamp'); h.does('\r', 700); ok('and on No there', sweep(('card', ('no', True)), 950, range(60, 90, 12)))
     if name == 'several':
-        h.does('j'); h.does('\x01y', 900); ok('one yes for all goes out at once', soon(lambda: each(d), [('yes', True)] * 3) and 'Yes to all: All three go out.' in note(), (each(d), note()))
+        h.does('j'); h.does('\r', 700); h.does('\x01y', 900); ok('one yes for all goes out at once', soon(lambda: each(d), [('yes', True)] * 3) and 'Yes to all: All three go out.' in note(), (each(d), note()))
         anew('three'); h.does('\r', 700); h.does(UP + DOWN + DOWN); a = at(); h.does('\x01y', 400); ok('y on one of them marks only that, and nothing goes', a == 'yes0' and soon(lambda: each(d), [('yes', False), None, None]) and h.state().get('screen') == 'entry', (a, each(d)))
         h.does('\x01y', 300); ok('y again takes it back', soon(lambda: each(d), [None, None, None]) or not each(d), each(d)); h.does('\x01y', 300); h.does('\x01o', 900)
         ok('o sends what is marked, and the card stays open for the rest', soon(lambda: hand.entry(d, 'three')['state'], 'open') and 'Yes, The shop opens' in note() and 'pushed' not in note().split('the owner says')[-1] and each(d) == [('yes', True), None, None], (note(), hand.entry(d, 'three')['state'], each(d)))
-        walk(h, 'three'); h.does('\r', 700); h.does(UP + DOWN + DOWN + DOWN); a = at(); h.does(RIGHT + '\r', 400); ok('Enter marks the one with the frame', a == 'yes1' and soon(lambda: each(d), [('yes', True), ('no', False), None]), (a, each(d))); h.does('\x7f', 700); walk(h, 'three')
+        walk(h, 'three'); h.does('\r', 700); h.does(UP + DOWN + DOWN + DOWN); a = at(); h.does(RIGHT + '\r', 400); ok('Enter marks the one with the frame', a == 'yes1' and soon(lambda: each(d), [('yes', True), ('no', False), None]), (a, each(d))); h.does('\x7f', 700); walk(h, 'three'); h.does('\r', 700)
         h.does('\x01y', 900); ok('y then answers what is left, and not over that no', soon(lambda: hand.entry(d, 'three')['state'], 'progress') and each(d) == [('yes', True), ('no', True), ('yes', True)] and 'Yes, The sign is hung' in note() and 'No, The page is pushed' in note(), (each(d), note()))
         r = hand.store(d, 'add', 'three', '--project', 'shop', '--title', 'And these three?', '--kind', 'permission', '--summary', 'The shop has room for one more lamp, and all are here.', '--yes', 'All go out.', '--no', 'None goes.', '--ask', 'One thing', '--ask', 'Another', inp='It is asked anew, in other words.'); h.settle(1500)
         walk(h, 'three')
-        ok('asked anew it has no answers', each(d) == [], each(d)); h.does('\x01n', 900); ok('and No to all is one line', soon(lambda: 'No to all: None goes.' in note(), True), note())
+        ok('asked anew it has no answers', each(d) == [], each(d)); h.does('\r', 700); h.does('\x01n', 900); ok('and No to all is one line', soon(lambda: 'No to all: None goes.' in note(), True), note())
     if name == 'pressed':
         wrote = lambda yes, *c: hand.store(d, 'save', 'lamp', inp=json.dumps({'comments': [], 'whole': [{'text': x} for x in c], 'yes': yes})); drops = lambda: note().split('On the Phactory Floor')[-1]
         on = lambda: [h.does('j') for _ in range(9) if h.state().get('id') != 'lamp'] and None
         def fresh():
             h.kill(); return hand.Hand(d, 65, 47)
-        wrote(True, 'is it dark there?'); h = fresh(); on(); h.does('\x01o', 900)
+        wrote(True, 'is it dark there?'); h = fresh(); on(); h.does('\r', 700); h.does('\x01o', 900)
         ok('a yes that a program wrote into the file stays, and only the comment goes out', soon(lambda: 'is it dark' in note(), True) and 'Yes' not in note() and said(d, 'lamp') == ('yes', False), (note(), said(d, 'lamp')))
-        walk(h, 'lamp')
+        walk(h, 'lamp'); h.does('\r', 700)
         h.does('\x01o', 600); ok('o alone sends nothing then', 'Yes' not in note(), note()); h.does('\x01y', 300); h.does('\x01o', 900); ok('with y pressed here it goes', soon(lambda: 'Yes: The red one is bought.' in note(), True), note())
         up = lambda: (lambda r: r.returncode and sys.exit(r.stderr))(hand.store(d, 'add', 'lamp', '--project', 'shop', '--title', 'What becomes of the lamp?', '--kind', 'permission', '--summary', S2, '--yes', 'The red one is bought.', '--no', 'The place stays empty.', inp='The shop needs one more lamp, as before.')); S2 = 'The shop has room for one more lamp. A yes costs an hour, a no costs nothing.'
-        up(); wrote(True); n = note(); h = fresh(); on(); h.does('\x01o', 600); ok('one that is only in the file is asked for again', note() == n and said(d, 'lamp') == ('yes', False), (note()[len(n):], said(d, 'lamp')))
+        up(); wrote(True); n = note(); h = fresh(); on(); h.does('\r', 700); h.does('\x01o', 600); ok('one that is only in the file is asked for again', note() == n and said(d, 'lamp') == ('yes', False), (note()[len(n):], said(d, 'lamp')))
         h.does('\x01n', 900); ok('one that is pressed goes at once', soon(lambda: 'No: The place stays empty.' in note()[len(n):], True), note()[len(n):])
-        up(); h = fresh(); on(); n = note(); f = d / 'lamp.json'; e = json.loads(f.read_text()); e['yes'] = 'The whole shop is sold.'; f.write_text(json.dumps(e)); h.does('\x01y', 900)
+        up(); h = fresh(); on(); h.does('\r', 700); n = note(); f = d / 'lamp.json'; e = json.loads(f.read_text()); e['yes'] = 'The whole shop is sold.'; f.write_text(json.dumps(e)); h.does('\x01y', 900)
         ok('the card asks something else at the moment of the y: it does not go', note() == n or 'The whole shop' not in note()[len(n):], (note()[len(n):], said(d, 'lamp')))
     h.kill(); return out
 def one(a): return cards(a[1]) if a[0] == 'cards' else by_hand(a[1])
