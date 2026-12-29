@@ -2,13 +2,17 @@
 """Phactory Floor, for the phantom:
 
   board add ID --title "QUESTION?" --project NAME --summary "OVERVIEW" --kind KIND [--step STEP] --yes "WHAT THEN HAPPENS" --no "WHAT THEN HAPPENS"
-            --place N | --before ID | --after ID [--ask "NAME. DETAILS"]... [--file "NAME=/WHOLE/PATH.md"]... [< TEXT.md]
+            --score NOW LATER --place N | --before ID | --after ID [--ask "NAME. DETAILS"]... [--file "NAME=/WHOLE/PATH.md"]... [< TEXT.md]
                  The title is the question, and the card shows it once. TEXT.md is optional: 1 sentence for what the title leaves out, at least 20 letters.
                  The same command with the same ID changes a card and opens it again.
        --summary the overview, in at most 14 lines and 1,300 letters. docs/cards.md has a template for each kind of card.
        --kind    review, decision or permission. A review has a --step: Research, ADRs or Verification, and --checked "2 of 4" says how much of a
                  Verification is proven.
        --place   a new card needs its place: --place N, --before ID or --after ID. An open card that you change keeps its place.
+       --score   how much agents have to work: NOW is what a yes starts at once, LATER what comes only after another yes. Both are hours in which
+                 one session works, two sessions for one hour are 2, and the card shows them without a unit. 0 only a look, 0.1 a command or a
+                 merge, 0.3 a small decision or a mend, 0.4 research or ADRs, 1 a small build, 2 a build in ph, 6 a new program. Add up the --ask.
+                 A new card needs it, and one that you change keeps its own. board score ID NOW LATER sets it alone.
        --ask     one of several things to approve. They can be answered by one yes, or each by itself.
        --ways "2" the overview has a numbered list, and a yes takes this number. A comment beside the yes goes along with it, and counts where it says
                  something else. A decision with a numbered list needs --ways or --ask.
@@ -140,7 +144,7 @@ def is_there(pane):
 
 def add(v):
     p = argparse.ArgumentParser(prog='board add'); p.add_argument('id'); p.add_argument('--title', required=True); p.add_argument('--project', required=True); p.add_argument('--summary', default=''); p.add_argument('--kind', default=''); p.add_argument('--step', default='')
-    p.add_argument('--yes', default=''); p.add_argument('--ways', default=''); p.add_argument('--no', default=''); p.add_argument('--ask', action='append', default=[]); p.add_argument('--holds', metavar='PANE'); p.add_argument('--blocks', action='store_true'); p.add_argument('--checked', default=''); p.add_argument('--work', default=''); p.add_argument('--from', metavar='PANE', dest='of', default=''); p.add_argument('--gives', metavar='PANE', default=''); p.add_argument('--ends', default=''); p.add_argument('--guess', type=int, default=0); p.add_argument('--enter', nargs=3, metavar=('PANE', 'YES', 'NO'), default=('', '', '')); p.add_argument('--before', default=''); p.add_argument('--after', default=''); p.add_argument('--place', type=int, default=0); p.add_argument('--new', metavar='PATH', default=''); p.add_argument('--file', action='append', default=[], metavar='NAME=PATH')
+    p.add_argument('--yes', default=''); p.add_argument('--ways', default=''); p.add_argument('--no', default=''); p.add_argument('--ask', action='append', default=[]); p.add_argument('--holds', metavar='PANE'); p.add_argument('--blocks', action='store_true'); p.add_argument('--score', nargs=2, type=float, metavar=('NOW', 'LATER')); p.add_argument('--checked', default=''); p.add_argument('--work', default=''); p.add_argument('--from', metavar='PANE', dest='of', default=''); p.add_argument('--gives', metavar='PANE', default=''); p.add_argument('--ends', default=''); p.add_argument('--guess', type=int, default=0); p.add_argument('--enter', nargs=3, metavar=('PANE', 'YES', 'NO'), default=('', '', '')); p.add_argument('--before', default=''); p.add_argument('--after', default=''); p.add_argument('--place', type=int, default=0); p.add_argument('--new', metavar='PATH', default=''); p.add_argument('--file', action='append', default=[], metavar='NAME=PATH')
     a = p.parse_args(v); f = file(a.id); text = '' if sys.stdin.isatty() else sys.stdin.read().strip()
     if not f.exists() and re.fullmatch(rf'[{SIGNS}]{{3}}', a.id) and re.search(r'\d', a.id): refuse(f'there is no entry {a.id}. A new one gets its three signs by itself')
     if a.id.startswith('tasks-'): refuse('IDs that begin with tasks- are for the list of tasks')
@@ -183,10 +187,15 @@ def add(v):
         if a.new:
             for k in ('comments', 'whole'): old['before'] = old.get('before', []) + [c for c in old[k] if c.get('sent')]; old[k] = [c for c in old[k] if not c.get('sent')]
         dump(w, old)
+    if not (a.score or was): refuse('a new card says how much work it is: --score NOW LATER, what a yes starts at once and what may come after it. board help has the scale')
+    score = scored(a.score) if a.score else was.get('score')
     at = where(a, was)
     if not a.new: brief and put(DIR / f'{a.id}.summary.md', brief + '\n'); text and put(DIR / f'{a.id}.md', text + '\n')
-    dump(f, {'id': a.id, 'short': was.get('short', ''), 'project': a.project, 'title': a.title, 'asked': time.time(), 'holds': bool(a.holds or a.blocks), 'go': go, 'stays': bool(go and not a.holds), 'enter': enter, 'enter_no': enter_no, 'pane': a.holds or go or a.of or was.get('pane', ''), 'state': 'open', 'top': was.get('top', 0) if was.get('state') == 'open' else 0, 'kind': a.kind, 'step': a.step, 'checked': a.checked, 'work': a.work, 'gives': a.gives, 'ways': a.ways.strip(), 'ends': a.ends.strip(), 'guess': a.guess, 'parts': parts, 'yes': a.yes, 'no': a.no, 'asks': a.ask})
+    dump(f, {'id': a.id, 'short': was.get('short', ''), 'project': a.project, 'title': a.title, 'asked': time.time(), 'holds': bool(a.holds or a.blocks), 'go': go, 'stays': bool(go and not a.holds), 'enter': enter, 'enter_no': enter_no, 'pane': a.holds or go or a.of or was.get('pane', ''), 'state': 'open', 'top': was.get('top', 0) if was.get('state') == 'open' else 0, 'kind': a.kind, 'step': a.step, 'checked': a.checked, 'score': score, 'work': a.work, 'gives': a.gives, 'ways': a.ways.strip(), 'ends': a.ends.strip(), 'guess': a.guess, 'parts': parts, 'yes': a.yes, 'no': a.no, 'asks': a.ask})
     shorts(); n = stand(a.id, at); print(f'{json.loads(f.read_text())["short"]} {a.id} is on the Phactory Floor, at place {n}' + (', opened again' if was else ''))
+def scored(two):
+    if not all(0 <= n < 1000 for n in two): refuse('a score is two numbers from 0 up')
+    return list(two)
 def set_top(es, tops):
     for e in es:
         n = tops.index(e['id']) + 1 if e['id'] in tops else 0
@@ -290,9 +299,13 @@ def goes_on(id):
     except subprocess.TimeoutExpired: line = 'nothing came back for a minute'
     if line: subprocess.run([os.environ.get('PH_BIN', 'ph'), 'tell', 'phantom', f'ph work, by the yes on card {e["short"]}: {line}'], capture_output=True)
 
+def words(score):
+    """As the picture of a card says it (src/board/bot.rs)."""
+    n = lambda x: f'{x:.0f}' if x >= 9.95 else f'{max(x, .1):.1f}'.removesuffix('.0') if x > 0 else '0'
+    return f' (score {n(score[0])}' + (f', later {n(score[1])}' if score[1] >= 1 else '') + ')' if score else ''
 def show(open_only=False):
     for e in sorted(all_of_them(), key=place):
-        if e['state'] == 'open' or e['state'] != 'done' and not open_only: print(f'{e.get("top") or " "} {e["short"]} {e["id"]:20} {"holds up work" if e["holds"] else e["state"]:14} {e["project"]}: {e["title"]}')
+        if e['state'] == 'open' or e['state'] != 'done' and not open_only: print(f'{e.get("top") or " "} {e["short"]} {e["id"]:20} {"holds up work" if e["holds"] else e["state"]:14} {e["project"]}: {e["title"]}{words(e.get("score"))}')
 
 def main():
     cmd, *a = sys.argv[1:] or ['help']; DIR.mkdir(parents=True, exist_ok=True)
@@ -309,6 +322,10 @@ def main():
         elif cmd == 'end' and a: end(*a[:2]); print(f'{a[0]} is settled')
         elif cmd == 'top' and a: top(*a[:2])
         elif cmd == 'back' and a: back(*a[:2]); print(f'{a[0]} waits for them again')
+        elif cmd == 'score' and len(a) == 3:
+            try: two = scored([float(x) for x in a[1:]])
+            except ValueError: refuse('a score is two numbers from 0 up')
+            f = file(whole(a[0])); f.exists() or refuse(f'there is no {a[0]}'); dump(f, {**json.loads(f.read_text()), 'score': two})
         elif cmd == 'ls': show()
         else: sys.exit(__doc__)
     # Not under the lock: the next comment must not wait for ph.

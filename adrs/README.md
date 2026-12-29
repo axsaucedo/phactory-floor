@@ -61,7 +61,8 @@ The Phactory Floor stands in ph beside the phantom. It shows what needs the host
 **The list**
 
 - One order over all open cards, by priority, which the phantom keeps. A card's age plays no part: a new one says its place or is refused. The first five are the Top 5, then comes what is left of the blocking ones, then Open, each in that order, and then what is in progress. Each card stands in one place only. All but the first show five rows and how many more there are, and Tab opens and closes a section. `checks/top.py`.
-- A card in the list is four rows: its ID, the pill "Blocking", its kind with the step and the age; the title in full; the project; Yes and No. What an answer does stands on the page.
+- A card in the list is four rows: its ID, the pill "Blocking", its kind with the step, the score and the age; the title in full; the project; Yes and No. What an answer does stands on the page.
+- **The score says how much agents have to work,** and stands beside the age and in the head of the open card: a number, our robot, and a second number. The first is what a yes starts at once, the second what may come after another yes, and only from 1 up. It has no unit on the screen. The phantom gives both with each new card (`--score`), and the order of the cards does not follow it. The robot is a list of boxes in `src/board/bot.rs`, so it needs no font. In words it is "score 4, later 1". `checks/scores.py`.
 - **Blocking is only a permission that approved work needs,** or a dialog on a session's screen. Reviews and proposals are Open, also when their session waits.
 - Sessions that wait come by themselves, from `ph waiting`: a dialog as Blocking, a question as Open.
 

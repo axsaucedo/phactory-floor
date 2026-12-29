@@ -3,6 +3,7 @@
 // made from what its row shows and kept under that, so a row that only moves is placed again and not drawn again.
 mod acts;
 mod asks;
+mod bot;
 mod pace;
 mod row;
 mod work;
@@ -108,6 +109,8 @@ pub struct Entry {
     message: String,
     does: (String, String),
     asked: f64,
+    /// How much work a yes starts (bot.rs). An older card has none.
+    score: Option<bot::Score>,
     holds: bool,
     /// Its place among all that is open, which the phantom gives. 1 to 5 are the Top 5. 0 is none, as for the row of a session.
     top: usize,
@@ -164,7 +167,7 @@ impl Entry {
         // The card shows the words that are sent, and not what a file says about them.
         let enters = |k: &str| (!j.get("parts").arr().is_empty() && !s(k).is_empty()).then(|| format!("enters in {}: {}", s("go"), asks::plain(&s(k))));
         Entry {
-            id: s("id"), short: s("short"), kind: s("kind"), step: s("step"), checked: s("checked"), ways: s("ways"), project: s("project"), title: s("title"), go: s("go"), ask: false, enter: (s("enter"), s("enter_no")), about: s("about"), message: s("message"), does: (s("does"), s("does_no")), asked: j.get("asked").num().unwrap_or(0.0), holds: j.get("holds").yes(), top: j.get("top").num().unwrap_or(0.0) as usize, state: s("state"), yes: enters("enter").unwrap_or(s("yes")), no: enters("enter_no").unwrap_or(s("no")),
+            id: s("id"), short: s("short"), kind: s("kind"), step: s("step"), checked: s("checked"), ways: s("ways"), project: s("project"), title: s("title"), go: s("go"), ask: false, enter: (s("enter"), s("enter_no")), about: s("about"), message: s("message"), does: (s("does"), s("does_no")), asked: j.get("asked").num().unwrap_or(0.0), score: match j.get("score").arr() { [now, later] => now.num().zip(later.num()), _ => None }, holds: j.get("holds").yes(), top: j.get("top").num().unwrap_or(0.0) as usize, state: s("state"), yes: enters("enter").unwrap_or(s("yes")), no: enters("enter_no").unwrap_or(s("no")),
             each: j.get("asks").arr().iter().enumerate().map(|(i, name)| { let s = a.get("each").arr().get(i).and_then(said); Ask { name: name.str().into(), said: sent(s), was: was(s) } }).collect(),
             parts: j.get("parts").arr().iter().map(|p| (p.get("name").str().into(), p.get("file").str().into())).collect(),
             notes: a.get("comments").arr().iter().map(note).collect(),
@@ -903,7 +906,7 @@ impl App {
                         m.ground(Rect { x: left, y: y - 1.0 * u, w: right - left, h: count(g) as f64 * ch + 5.0 * u }, (self.theme.lead[0], 0.08), ORANGE, 9.0 * u);
                     }
                     let (x, end) = (left + 12.0 * u, right - 12.0 * u);
-                    let long = m.one(&age(e.asked), 11.5, ORANGE, false, (end, y + 1.0 * u), 80.0 * u, ch, true) + 10.0 * u;
+                    let long = self.aged(&mut m, e, 11.5, ORANGE, (end, y + 1.0 * u), ch) + 10.0 * u;
                     let loud = e.drafts() > 0;
                     let says = if loud { e.answered().map_or(format!("{} to send", e.drafts()), |a| a.0) } else { String::new() };
                     let long = if loud { long + m.one(&says, 11.5, self.theme.lead[2], true, (end - long, y + 1.0 * u), 200.0 * u, ch, true) + 10.0 * u } else { long };
@@ -931,8 +934,8 @@ impl App {
                 m.one(&format!("#{}", e.short), 12.5, self.theme.lead[1], true, (end, y), 44.0 * u, if narrow { 19.0 * u } else { ch * 2.0 }, true);
                 end -= 38.0 * u;
                 // In half a window it stands beside the title, over the buttons.
-                m.one(&age(e.asked), 12.5, if e.holds { ORANGE } else { DIM }, false, (end, y), 80.0 * u, if narrow { 19.0 * u } else { ch * 2.0 }, true);
-                end -= 64.0 * u;
+                let long = self.aged(&mut m, e, 12.5, if e.holds { ORANGE } else { DIM }, (end, y), if narrow { 19.0 * u } else { ch * 2.0 });
+                end -= (64.0 * u).max(long + 12.0 * u);
                 if !narrow {
                     m.one(&e.project, 12.5, soft, false, (end, y), 130.0 * u, ch * 2.0, true);
                     end -= 140.0 * u;
@@ -1017,6 +1020,7 @@ impl App {
         let (x, right) = (x0 + 12.0 * u, x1 - 12.0 * u);
         let (blue, pink, one) = (self.theme.lead[1], self.theme.lead[2], 16.0 * u);
         let line = y + 6.0 * u;
+        let taken = self.aged(m, e, 11.5, if e.holds { ORANGE } else { DIM }, (right, line), one);
         let mut at = x;
         if !e.short.is_empty() {
             at += m.one(&format!("#{}", e.short), 11.5, blue, true, (at, line), right - at, one, false) + 9.0 * u;
@@ -1040,9 +1044,8 @@ impl App {
         }
         if !steps.is_empty() {
             let word = if e.checked.is_empty() { e.step.clone() } else { format!("{}, {} checked", e.step, e.checked) };
-            m.one(&word, 11.5, blue, true, (at + 6.0 * u, line), right - at - 60.0 * u, one, false);
+            m.one(&word, 11.5, blue, true, (at + 6.0 * u, line), right - taken - at - 18.0 * u, one, false);
         }
-        m.one(&age(e.asked), 11.5, if e.holds { ORANGE } else { DIM }, false, (right, line), 80.0 * u, one, true);
         let title = m.words(&e.title, 15.5, WHITE, true, (x, line + 17.0 * u), right - x, 18.5 * u, false);
         // The last line ends with the two answers, or with the one that was given.
         let mut end = right;
@@ -1263,7 +1266,7 @@ impl App {
         let asked = e.can_say() && (chosen || o.up == 0 && line == 1 || !first && part == 0);
         let (said_all, glows) = (e.all_said().map(|s| s.0), self.lit.is_some());
         let said = e.each.iter().filter(|q| q.said.is_some()).count();
-        let key = format!("{}|{}|{part}|{}|{asked}{first}{said_all:?}{said}{glows}{}|{:?}|{}", e.id, e.short, e.state, e.drafts() > 0, if chosen { at } else { At::Page }, e.holds);
+        let key = format!("{}|{}|{part}|{}|{asked}{first}{said_all:?}{said}{glows}{}|{:?}|{}{:?}", e.id, e.short, e.state, e.drafts() > 0, if chosen { at } else { At::Page }, e.holds, e.score);
         if let Some(t) = title {
             if let Some((k, c, _)) = &self.bare && *k == key {
                 let c = c.clone();
@@ -1359,7 +1362,8 @@ impl App {
         // In half a window the title has all of it: how long it waits stands on its card.
         let about = if self.size.cols < 75 { String::new() } else if e.asked == 0.0 { e.project.clone() } else { format!("{}   \u{b7}   asked {} ago", e.project, age(e.asked)) };
         let short = if e.short.is_empty() { 0.0 } else { m.one(&format!("#{}", e.short), 13.5, self.theme.lead[1], true, (right, 7.0 * u), 60.0 * u, 18.0 * u, true) + 12.0 * u };
-        let taken = short + m.one(&about, 12.0, DIM, false, (right - short, 8.0 * u), 240.0 * u, 18.0 * u, true);
+        let score = if e.score.is_none() { 0.0 } else { self.score(m, e, 12.0, (right - short, 8.0 * u), 18.0 * u) + 13.0 * u };
+        let taken = short + score + m.one(&about, 12.0, DIM, false, (right - short - score, 8.0 * u), 240.0 * u, 18.0 * u, true);
         right - 30.0 * u - taken - 24.0 * u
     }
 
@@ -2669,7 +2673,7 @@ impl App {
                     continue;
                 }
                 let group = format!("{}{}", ["Top 5", "blocking", "open", "in progress", "to read"][e.group()], e.mine().map_or(String::new(), |m| format!(", {m}")));
-                out += &format!("{} {:3} {group}, {}: {} ({} comments, {} not sent)\n", if i == self.sel { ">" } else { " " }, e.short, e.label(), e.title, e.notes.len() + e.whole.len(), e.drafts());
+                out += &format!("{} {:3} {group}, {}: {} ({} comments, {} not sent{})\n", if i == self.sel { ">" } else { " " }, e.short, e.label(), e.title, e.notes.len() + e.whole.len(), e.drafts(), e.score_says().map_or(String::new(), |s| format!(", {s}")));
             }
             for g in 1..LIST {
                 let more = (0..self.entries.len()).filter(|i| self.entries[*i].group() == g && self.hidden(*i)).count();
@@ -2688,6 +2692,7 @@ impl App {
             out += "a comment is open for typing\n";
         }
         out += &format!("entry {} {}, {}: {}\nat part {} of {}, line {line}\n", e.short, e.id, e.label(), e.title, p + 1, e.parts.len());
+        out += &e.score_says().map_or(String::new(), |s| s + "\n");
         for (i, (name, file)) in e.parts.iter().enumerate() {
             out += &format!("part {}: {name}\n", i + 1);
             for n in e.notes.iter().filter(|n| n.part == *file) {

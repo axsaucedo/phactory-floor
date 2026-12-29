@@ -47,6 +47,8 @@ enum Draw {
     /// The last is how much of the ground it covers, 1 all of it.
     Fill(Rect, Rgb, f64, f64),
     Frame(Rect, Rgb, f64),
+    /// Nothing is there again, and the ground of the terminal shows.
+    Cut(Rect, f64),
 }
 
 /// An empty page that is drawn on by hand. All numbers are pixels of the screen, from its top left.
@@ -138,6 +140,10 @@ impl Sheet {
         self.draws.push((r.y, r.y + r.h, Draw::Fill(r, c, round, 1.0)));
     }
 
+    pub fn cut(&mut self, r: Rect, round: f64) {
+        self.draws.push((r.y, r.y + r.h, Draw::Cut(r, round)));
+    }
+
     /// A box under all that is on the page already. Its tone covers only a little, so that the wallpaper of the terminal
     /// shows through it nearly as beside it.
     pub fn ground(&mut self, r: Rect, fill: (Rgb, f64), line: Rgb, round: f64) {
@@ -184,6 +190,13 @@ impl Sheet {
                 CGContext::set_rgb_fill_color(c, part(k.0), part(k.1), part(k.2), *much);
                 path(r, *round);
                 CGContext::fill_path(c);
+            }
+            Draw::Cut(r, round) => {
+                CGContext::save_g_state(c);
+                CGContext::set_blend_mode(c, CGBlendMode::Clear);
+                path(r, *round);
+                CGContext::fill_path(c);
+                CGContext::restore_g_state(c);
             }
             Draw::Frame(r, k, round) => {
                 CGContext::set_rgb_stroke_color(c, part(k.0), part(k.1), part(k.2), 1.0);
