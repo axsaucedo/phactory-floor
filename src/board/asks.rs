@@ -814,7 +814,12 @@ impl App {
             if words.is_empty() {
                 return refuse(self, "yes or no first, or a comment".into());
             }
-            let still = if self.entries[was].over { "which waits no more" } else { "it still waits" };
+            let still = match e.said {
+                _ if e.over => "which waits no more",
+                Some((true, _)) => "answered with yes",
+                Some(_) => "answered with no",
+                None => "it still waits",
+            };
             let text = format!("On the Phactory Floor, on the question \"{title}\" (session {pane}, {still}), the owner says:\n    {words}\n    Answer it on the card: asks/{pane}.md beside the cards.\n");
             let (at, name) = (now(), self.name(was, &text));
             if let Err(why) = write_down(&self.dir, &mark(&self.entries[was]), at, &name) {
@@ -1067,8 +1072,12 @@ impl App {
         });
     }
 
+    /// All that is new on it goes out at this time, the yes or no too: a comment that comes later does not take it along again.
     fn sent_words(&mut self, was: usize, t: f64) {
         let e = &mut self.entries[was];
+        if let Some((_, sent @ None)) = &mut e.said {
+            *sent = Some(t);
+        }
         e.notes.iter_mut().chain(e.whole.iter_mut()).filter(|n| n.sent.is_none()).for_each(|n| n.sent = Some(t));
     }
 

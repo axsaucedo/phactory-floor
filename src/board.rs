@@ -2233,7 +2233,8 @@ impl App {
         cards.extend(new);
         for e in cards.iter_mut().filter(|e| e.ask) {
             if let Some(old) = old.iter_mut().find(|o| o.id == e.id) {
-                e.said = old.said.filter(|_| e.asked_as == old.asked_as);
+                // A yes that was sent is to that question only: when the same is asked once more, it takes another.
+                e.said = old.said.filter(|s| e.asked_as == old.asked_as && (s.1.is_none() || asks::mark(e) == asks::mark(old)));
                 (e.notes, e.whole) = (std::mem::take(&mut old.notes), std::mem::take(&mut old.whole));
                 asks::about(e, &old.title);
             } else if let Some(j) = self.cut_rows.remove(&e.id) {
@@ -2431,12 +2432,12 @@ impl App {
             self.says = "not sent: only a dot. Write a word".into();
             return;
         }
-        if self.entries[was].ask {
-            return self.ask_send(was);
-        }
         if self.away.contains_key(&self.entries[was].id) {
             self.says = "that is on its way".into();
             return;
+        }
+        if self.entries[was].ask {
+            return self.ask_send(was);
         }
         let mut enters = None;
         if self.entries[was].drafts() == 0 {
