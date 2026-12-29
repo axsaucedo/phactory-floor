@@ -116,7 +116,7 @@ def by_hand(name):
         def sweep(want, x, ys):
             hand.until(h, lambda: any('What becomes' in l and 'you answered' not in l for l in (d / '.shown.txt').read_text().split('\n')))   # the list has read the card anew
             for y in ys:
-                click(x, y); time.sleep(.15)
+                h.take(1100, until=b'never'); click(x, y); time.sleep(.15)   # a click so near to the last one counts once the pointer has rested
                 if h.state().get('screen') != 'overview' and want[0] == 'list': h.does('\x7f', 500); continue
                 if said(d, 'lamp') == want[1]: return True
                 time.sleep(.6)
