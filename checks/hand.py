@@ -20,7 +20,8 @@ def env(d, extra=None):
     p.write_text('#!/bin/sh\necho "stand-in ph, not the real one: $*" >&2\nexit 1\n'); p.chmod(0o755)
     t = TMP / 't'; t.mkdir(parents=True, exist_ok=True)
     e = {k: v for k, v in os.environ.items() if not k.startswith('PH_')}
-    return {**e, 'PATH': f'{b}:{e["PATH"]}', 'BOARD_DIR': str(d), 'TMPDIR': str(t), **(extra or {})}
+    # bin/board finds the metrics of this Mac by itself: their strip would move every row, and count real work.
+    return {**e, 'BOARD_METRICS': '/usr/bin/false', 'PATH': f'{b}:{e["PATH"]}', 'BOARD_DIR': str(d), 'TMPDIR': str(t), **(extra or {})}
 
 def store(d, *a, inp='', **extra):
     """A command of the phantom, or of the board itself. Never through the real ph."""
@@ -54,11 +55,11 @@ def letters(text, cols):
 class Ph:
     """Stands in for ph's socket: keeps what it is told and by which process, and answers with `reply`."""
     def __init__(self, path):
-        self.slow = 0; self.got, self.by, self.reply = [], [], {'ok': True, 'text': ''}; path.unlink(missing_ok=True); self.s = socket.socket(socket.AF_UNIX); self.s.bind(str(path)); self.s.listen(); threading.Thread(target=self.run, daemon=True).start()
+        self.slow = 0; self.then = None; self.got, self.by, self.reply = [], [], {'ok': True, 'text': ''}; path.unlink(missing_ok=True); self.s = socket.socket(socket.AF_UNIX); self.s.bind(str(path)); self.s.listen(); threading.Thread(target=self.run, daemon=True).start()
     def run(self):
         while True:
             c, _ = self.s.accept(); h = c.recv(5, socket.MSG_WAITALL); b = c.recv(struct.unpack('>I', h[1:])[0], socket.MSG_WAITALL); self.by.append(struct.unpack('i', c.getsockopt(0, 2, 4))[0]); self.got.append((h[:1], json.loads(b)))
-            time.sleep(self.slow); r = json.dumps(self.reply).encode(); c.sendall(b'J' + struct.pack('>I', len(r)) + r); c.close()
+            self.then and self.then(json.loads(b)); time.sleep(self.slow); r = json.dumps(self.reply).encode(); c.sendall(b'J' + struct.pack('>I', len(r)) + r); c.close()
 
 class Hand:
     def __init__(self, d, cols=100, rows=55, command=None, pictures=True, **extra):

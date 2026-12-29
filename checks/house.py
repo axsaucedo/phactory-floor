@@ -9,7 +9,7 @@ class House:
     def __init__(self, cols=130, rows=50):
         shutil.rmtree(P, ignore_errors=True); P.mkdir(parents=True)
         self.sock = pathlib.Path('/tmp') / f'floor-{os.getpid()}.s' if len(str(P / 's')) > 100 else P / 's'
-        self.env = {k: v for k, v in os.environ.items() if not k.startswith('PH_')} | {'PH_DIR': str(P), 'PH_SOCK': str(self.sock), 'PH_NOTIFY_DRY': str(P / 'banners'), 'PH_CAFFEINATE': '/usr/bin/true', 'PH_DEFAULT_CMD': '/bin/sh', 'PH_VIEW_OPEN': str(P / 'open')}
+        self.env = {k: v for k, v in os.environ.items() if not k.startswith('PH_')} | {'PH_DIR': str(P), 'PH_SOCK': str(self.sock), 'PH_NOTIFY_DRY': str(P / 'banners'), 'PH_CAFFEINATE': '/usr/bin/true', 'PH_DEFAULT_CMD': '/bin/sh', 'PH_VIEW_OPEN': str(P / 'open'), 'BOARD_METRICS': '/usr/bin/false'}
         (P / 'open').write_text(f'#!/bin/sh\necho "$1" >> "{P}/opened"\n'); (P / 'open').chmod(0o755)
         # A new ph starts its phantom, which is a real session. Here there is none, and if one came it would be a program that only waits.
         (P / 'settings.json').write_text('{"phantom": "off"}'); (P / 'bin').mkdir()

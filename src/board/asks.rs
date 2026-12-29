@@ -29,6 +29,12 @@ pub(super) struct Ask {
     why: String,
     /// It has left the screen: a yes lets Claude Code try it once more, from its list of what was stopped.
     gone: bool,
+    /// Why their last answer did not get in, by ph.
+    failed: String,
+    /// A no ends the whole turn of that session.
+    ends: bool,
+    /// claude, codex or copilot, or nothing from a ph that does not say it.
+    agent: String,
     /// A yes is remembered, and there is no other.
     lasting: bool,
 }
@@ -36,7 +42,7 @@ pub(super) struct Ask {
 impl Ask {
     fn read(j: &J) -> Ask {
         let s = |k: &str| j.get(k).str().to_string();
-        Ask { code: s("code"), pane: s("pane"), name: s("name"), about: s("about"), folder: s("folder"), asks: s("asks"), text: s("text"), since: j.get("since").num().unwrap_or(0.0), keys: if s("kind") == "dialog" { (s("yes"), s("no")) } else { Default::default() }, cut: j.get("cut").yes(), says: s("says"), command: None, why: String::new(), gone: j.get("gone").yes(), lasting: j.get("lasting").yes() }.with_command(s("kind") == "dialog")
+        Ask { agent: s("agent"), failed: s("failed"), ends: j.get("ends").yes(), code: s("code"), pane: s("pane"), name: s("name"), about: s("about"), folder: s("folder"), asks: s("asks"), text: s("text"), since: j.get("since").num().unwrap_or(0.0), keys: if s("kind") == "dialog" { (s("yes"), s("no")) } else { Default::default() }, cut: j.get("cut").yes(), says: s("says"), command: None, why: String::new(), gone: j.get("gone").yes(), lasting: j.get("lasting").yes() }.with_command(s("kind") == "dialog")
     }
     /// ph uses its codes again.
     fn id(&self) -> String {
@@ -89,7 +95,8 @@ impl Ask {
     }
     /// A question that ph reads from the screen of the session, and not one that it holds.
     fn on_screen(&self) -> bool {
-        !self.keys.0.is_empty()
+        // Each has a no. One that is cut has no yes here.
+        !self.keys.1.is_empty()
     }
     /// Whose it is and what it does, in one line. What matters most in the command goes before the words of the session: those
     /// could leave it out.
@@ -104,6 +111,15 @@ impl Ask {
         };
         let what = flat(&what);
         format!("{}: {}?", self.name, if what.chars().count() > 70 { format!("{}\u{2026}", what.chars().take(69).collect::<String>().trim_end()) } else { what })
+    }
+    /// Who asks: by what ph says, or by what stands in the question.
+    fn who(&self) -> &'static str {
+        match self.agent.as_str() {
+            "codex" => "Codex",
+            "copilot" => "Copilot",
+            "" if self.text.contains("Codex") => "Codex",
+            _ => "Claude Code",
+        }
     }
     /// What the session says that the command does, if it says something.
     fn said(&self) -> Option<&str> {
@@ -178,13 +194,19 @@ fn card(asks: &[&Ask], words: Option<&Words>, whole: bool) -> Entry {
         ("the session goes on, this once.", "it does not do it.")
     };
     (e.yes, e.no) = (line("- **Yes:**").unwrap_or(yes.into()), line("- **No:**").unwrap_or(no.into()));
+    if asks.iter().any(|a| a.ends) {
+        e.no = format!("{} It ends the whole turn of that session.", e.no.trim_end());
+    }
+    e.in_tab = asks.iter().any(|a| a.cut && a.on_screen() && a.keys.0.is_empty());
+    // The session went on without it: nothing stands still for this, so it does not stand with what does.
+    (e.past, e.failed_as) = (first.gone, asks.iter().map(|a| plain(&a.failed)).find(|f| !f.is_empty()).unwrap_or_default());
     let names = asks.iter().map(|a| plain(&a.name)).collect::<Vec<_>>().join(", ");
     let mut page = String::new();
     if let Some(b) = &body {
         page += &format!("{}\n\n", b.trim_end_matches(['-', '\n', ' ']));
         page += "*The words above are the phantom's. What follows comes from the session's own screen or command, and that is what a yes is for.*\n\n";
     } else {
-        page += &format!("# {}\n\n`Permission` `Blocking` \u{b7} {names}\n\n", e.title);
+        page += &format!("# {}\n\n`Permission` `{}` \u{b7} {names}\n\n", e.title, if first.gone { "Refused, and the session went on" } else { "Blocking" });
         if !first.about.is_empty() {
             page += &format!("The session works on: {}\n\n", plain(&first.about));
         }
@@ -212,15 +234,18 @@ fn card(asks: &[&Ask], words: Option<&Words>, whole: bool) -> Entry {
         }
     }
     if first.gone {
-        page += "**The question has left its screen,** and the session went on without it.\n\n";
+        page += "**The question has left its screen:** Claude Code's own check refused this, and the session went on without it. It is not needed any more, unless you want it tried again.\n\n";
+    }
+    if !e.failed_as.is_empty() {
+        page += &format!("**Your answer did not get in:** {}. Nothing was run.\n\n", e.failed_as.trim_end_matches('.'));
     }
     if first.lasting {
         page += "**A yes is remembered** for this folder, and it does not ask again. There is no yes for just this once.\n\n";
     }
     if first.cut {
-        page += "**Claude Code itself has cut this,** so not all of it stands here. `t` goes to its tab.\n\n";
+        page += &format!("**{} itself has cut this,** so not all of it stands here. {}\n\n", first.who(), if e.in_tab { "Here you can only say no. The yes is in its own tab, where you can read it whole: `t` goes there." } else { "`t` goes to its tab." });
     }
-    let keys = if first.on_screen() && !first.gone { format!(" A yes presses `{}` there, a no `{}`.", first.keys.0, first.keys.1) } else { String::new() };
+    let keys = if e.in_tab { String::new() } else if first.on_screen() && !first.gone { format!(" A yes presses `{}` there, a no `{}`.", first.keys.0, first.keys.1) } else { String::new() };
     // What cannot be taken back is shown to the last letter, and never in short.
     let act = first.command.as_deref().is_some_and(|c| acts(&all).first().is_some_and(|a| a.weight < 4) || held(c));
     let whole = whole || act;
@@ -246,9 +271,9 @@ fn card(asks: &[&Ask], words: Option<&Words>, whole: bool) -> Entry {
     e.parts = vec![("The question".into(), e.id.clone())];
     // Whose it is stands in the title that is made here, so under it stands what that session works on.
     e.project = if words.is_some() || first.about.is_empty() { names } else { plain(&first.about).replace('\n', " ") };
-    (e.asked, e.holds, e.ask, e.go) = (asks.iter().map(|a| a.since).fold(f64::MAX, f64::min), true, true, first.pane.clone());
+    (e.asked, e.holds, e.ask, e.go) = (asks.iter().map(|a| a.since).fold(f64::MAX, f64::min), !first.gone, true, first.pane.clone());
     // Who asks, by what stands in its question.
-    e.step = if asks.iter().any(|a| a.text.contains("Codex")) { "Codex" } else { "Claude Code" }.into();
+    e.step = first.who().into();
     e.of = asks.iter().map(|a| a.id()).collect();
     e
 }
@@ -269,6 +294,52 @@ pub(super) fn plain(text: &str) -> String {
 }
 
 /// One request to ph and its reply: the byte J, the length in 4 bytes, and JSON.
+const SILENT: &str = "ph did not answer";
+
+/// Whether ph knows answers by an ID, and says in a file what became of each.
+pub(super) fn known() -> bool {
+    std::env::var_os("PH_ANSWERS").is_some()
+}
+
+/// What ph says of an answer: its state, why, and how many stand before it.
+#[derive(Default)]
+pub(super) struct Answers {
+    /// State, why, how many stand before it, and the session it is for, or nothing for the phantom.
+    all: HashMap<String, (String, String, usize, String)>,
+    busy: bool,
+}
+
+impl Answers {
+    pub(super) fn read() -> Answers {
+        let j = std::env::var_os("PH_ANSWERS").and_then(|p| std::fs::read_to_string(p).ok()).and_then(|t| json::parse(&t)).unwrap_or(J::Null);
+        let one = |a: &J| (a.get("id").str().to_string(), (a.get("state").str().to_string(), a.get("why").str().to_string(), a.get("before").num().unwrap_or(0.0) as usize, a.get("pane").str().to_string()));
+        Answers { all: j.get("answers").arr().iter().map(one).collect(), busy: j.get("phantom").get("does").str() == "work" }
+    }
+    /// How far it is, in words behind "you answered 14:05". Nothing where ph says nothing of it.
+    pub(super) fn words(&self, id: &str) -> Option<String> {
+        let (state, _, before, pane) = self.all.get(id)?;
+        Some(match state.as_str() {
+            "read" => "the phantom has it".into(),
+            "arrived" if !pane.is_empty() => format!("{pane} gets it next"),
+            "arrived" if *before > 0 => format!("yours is number {}", before + 1),
+            "arrived" if self.busy => "the phantom works on something else first".into(),
+            "arrived" => "it has arrived".into(),
+            "entered" => format!("{pane} has it"),
+            "not known" => format!("ph does not know whether {pane} has it, t looks"),
+            _ => return None,
+        })
+    }
+    /// Why it does not count, if it does not.
+    pub(super) fn wrong(&self, id: &str) -> Option<String> {
+        let (state, why, ..) = self.all.get(id)?;
+        match state.as_str() {
+            "not entered" => Some(why.clone()),
+            "read" if !why.is_empty() => Some("ph has no proof that it was your key".into()),
+            _ => None,
+        }
+    }
+}
+
 fn request(json: &str, secs: u64) -> Result<String, String> {
     let sock = std::env::var_os("PH_SOCK").ok_or("ph has no socket here")?;
     let go = || -> std::io::Result<Vec<u8>> {
@@ -282,7 +353,7 @@ fn request(json: &str, secs: u64) -> Result<String, String> {
         s.take(u32::from_be_bytes([head[1], head[2], head[3], head[4]]) as u64).read_to_end(&mut all)?;
         Ok(all)
     };
-    let all = go().map_err(|e| format!("ph did not answer, so look at the tab of the session: {e}"))?;
+    let all = go().map_err(|e| format!("{SILENT}, so look at the tab of the session: {e}"))?;
     let j = json::parse(&String::from_utf8_lossy(&all)).ok_or("ph said something that is no answer")?;
     if j.get("ok").yes() { Ok(j.get("text").str().into()) } else { Err(j.get("err").str().into()) }
 }
@@ -300,9 +371,25 @@ pub(super) fn enters() -> bool {
 }
 
 /// These very words into that session, as an answer of the host user. ph takes it only from this process and right after a key here.
-pub(super) fn enter(pane: &str, card: &str, yes: bool, title: &str, words: &str) -> Result<String, String> {
-    let json = format!("{{\"op\":\"enter\",\"v\":5,\"pane\":{},\"name\":{},\"text\":\"{}\",\"title\":{},\"data\":\"{}\"}}", json::quote(pane), json::quote(card), if yes { "yes" } else { "no" }, json::quote(title), b64(words));
-    request(&json, 3).map(|how| if how == "queued" { format!("{pane} is at work and gets it next") } else { format!("{pane} has it") })
+pub(super) fn enter(pane: &str, card: &str, yes: bool, title: &str, words: &str, name: &str) -> Result<String, String> {
+    let id = if name.is_empty() || !known() { String::new() } else { format!(",\"id\":{}", json::quote(name)) };
+    let json = format!("{{\"op\":\"enter\",\"v\":5,\"pane\":{},\"name\":{},\"text\":\"{}\",\"title\":{},\"data\":\"{}\"{id}}}", json::quote(pane), json::quote(card), if yes { "yes" } else { "no" }, json::quote(title), b64(words));
+    // With an ID the same answer goes in only once, so what ph did not confirm is asked again.
+    let mut how = request(&json, 3);
+    for _ in 0..if id.is_empty() { 0 } else { 2 } {
+        if !how.as_ref().is_err_and(|e| e.starts_with(SILENT)) {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(500));
+        how = request(&json, 3);
+    }
+    let how = how?;
+    match how.split_once(": ").unwrap_or((&how, "")) {
+        ("not entered", why) => Err(why.into()),
+        ("not known", why) => Ok(format!("ph does not know whether {pane} has it, t looks: {why}")),
+        ("queued", _) => Ok(format!("{pane} is at work and gets it next")),
+        _ => Ok(format!("{pane} has it")),
+    }
 }
 
 pub(super) const NOT_YET: &str = "ph cannot pass your answer on yet. Its next version does, and until then t goes to the tab";
@@ -333,9 +420,9 @@ pub(super) fn wait_card(e: &mut Entry) {
 /// What became of an answer that was on its way.
 pub(super) enum Reply {
     /// The words for a session.
-    Entered(String, Result<String, String>),
+    Entered(String, String, Result<String, String>),
     /// What store.py sends.
-    Job(String, Result<(), String>),
+    Job(String, Result<String, String>),
     Asks { id: String, done: Vec<Ask>, bad: Vec<String>, yes: bool, words: String, title: String },
 }
 
@@ -349,16 +436,21 @@ pub(super) fn mark(e: &Entry) -> String {
     format!("{} {:016x}", e.id, std::hash::Hasher::finish(&h))
 }
 
-pub(super) fn wrote(dir: &Path) -> HashMap<String, f64> {
+/// When, and by which ID ph knows the answer, or nothing where ph knows none.
+pub(super) fn wrote(dir: &Path) -> HashMap<String, (f64, String)> {
     let all = std::fs::read_to_string(dir.join(WROTE)).unwrap_or_default();
-    all.lines().filter_map(|l| l.rsplit_once(' ').and_then(|(m, at)| Some((m.to_string(), at.parse().ok()?)))).collect()
+    all.lines().filter_map(|l| {
+        let mut w = l.rsplitn(3, ' ');
+        let (id, at, mark) = (w.next()?, w.next()?, w.next()?);
+        Some((mark.to_string(), (at.parse().ok()?, id.trim_matches('-').to_string())))
+    }).collect()
 }
 
 /// Those of the last two days, and this one.
-fn write_down(dir: &Path, mark: &str, at: f64) -> std::io::Result<()> {
+pub(super) fn write_down(dir: &Path, mark: &str, at: f64, id: &str) -> std::io::Result<()> {
     let mut all = wrote(dir);
-    all.retain(|_, t| at - *t < 172800.0);
-    all.insert(mark.into(), at);
+    all.retain(|_, t| at - t.0 < 172800.0);
+    all.insert(mark.into(), (at, id.into()));
     put(dir, &all)
 }
 
@@ -369,14 +461,14 @@ fn strike(dir: &Path, mark: &str) -> std::io::Result<()> {
     put(dir, &all)
 }
 
-fn put(dir: &Path, all: &HashMap<String, f64>) -> std::io::Result<()> {
+fn put(dir: &Path, all: &HashMap<String, (f64, String)>) -> std::io::Result<()> {
     let new = dir.join(format!("{WROTE}.new"));
-    std::fs::write(&new, all.iter().map(|(m, t)| format!("{m} {t}\n")).collect::<String>())?;
+    std::fs::write(&new, all.iter().map(|(m, (t, id))| format!("{m} {t} {}\n", if id.is_empty() { "-" } else { id })).collect::<String>())?;
     std::fs::rename(new, dir.join(WROTE))
 }
 
 /// Their comments on such a page as one line, since that is what a session gets.
-fn comments(e: &Entry) -> String {
+pub(super) fn comments(e: &Entry) -> String {
     let flat = |s: &str| s.split_whitespace().collect::<Vec<_>>().join(" ");
     let new = |n: &&Note| n.sent.is_none() && !n.text.trim().is_empty();
     let on = e.notes.iter().filter(new).map(|n| if n.quote.trim().is_empty() { flat(&n.text) } else { format!("on \"{}\": {}", flat(&n.quote).chars().take(80).collect::<String>(), flat(&n.text)) });
@@ -444,13 +536,14 @@ impl App {
             if words.is_empty() {
                 return refuse(self, "y or n first, or a comment".into());
             }
-            let text = format!("On the Phactory Floor, on the question \"{title}\" (session {pane}, it still waits), the owner says:\n    {words}\n    Answer it on the card: asks/{pane}.md beside the cards.\n");
-            let at = now();
-            if let Err(why) = write_down(&self.dir, &mark(&self.entries[was]), at) {
+            let still = if self.entries[was].over { "which waits no more" } else { "it still waits" };
+            let text = format!("On the Phactory Floor, on the question \"{title}\" (session {pane}, {still}), the owner says:\n    {words}\n    Answer it on the card: asks/{pane}.md beside the cards.\n");
+            let (at, name) = (now(), self.name(was, &text));
+            if let Err(why) = write_down(&self.dir, &mark(&self.entries[was]), at, &name) {
                 return refuse(self, format!("not sent: {why}. Your words are kept, o tries again"));
             }
             self.sent_words(was, at);
-            self.job(Job::Tell(id.clone(), text));
+            self.job(Job::Tell(id.clone(), name, text));
             return self.leave(was, at);
         };
         // They have read the page, so it has to be the one that was made here: a file any program can change.
@@ -465,13 +558,17 @@ impl App {
                 return refuse(self, NOT_YET.into());
             }
             let to = self.replies.0.clone();
-            std::thread::spawn(move || drop(to.send(Reply::Entered(id, enter(&pane, &pane, yes, &title, &line)))));
-            return self.leave(was, now());
+            let name = self.name(was, &line);
+            std::thread::spawn(move || drop(to.send(Reply::Entered(id, name.clone(), enter(&pane, &pane, yes, &title, &line, &name)))));
+            let at = now();
+            self.sent_words(was, at);
+            return self.leave(was, at);
         }
         let its: Vec<Ask> = self.asks.iter().filter(|a| self.entries[was].of.contains(&a.id())).cloned().collect();
         let to = self.replies.0.clone();
         std::thread::spawn(move || {
             let (mut done, mut bad) = (Vec::new(), Vec::new());
+            let several = its.len() > 1;
             for a in its {
                 // A question that ph holds takes the words of a no itself.
                 let held = !yes && !a.on_screen();
@@ -479,12 +576,15 @@ impl App {
                 // What has left the screen is looked up in a list first, and that takes ph some seconds.
                 match request(&json, if a.gone { 10 } else { 3 }) {
                     Ok(_) => done.push(a),
-                    Err(why) => bad.push(format!("{}: {why}", a.name)),
+                    Err(why) => bad.push(if several { format!("{}: {why}", a.name) } else { why }),
                 }
             }
             let _ = to.send(Reply::Asks { id, done, bad, yes, words, title });
         });
-        self.leave(was, now());
+        // The words went along with it.
+        let at = now();
+        self.sent_words(was, at);
+        self.leave(was, at);
     }
 
     /// An answer is on its way: its card leaves what waits for them, and the list is there. Nobody stands still for ph.
@@ -508,26 +608,35 @@ impl App {
     pub(super) fn hear_replies(&mut self) -> bool {
         let Ok(r) = self.replies.1.try_recv() else { return false };
         match r {
-            Reply::Entered(id, how) => {
+            Reply::Entered(id, name, how) => {
                 let row = self.entries.iter().position(|e| e.id == id);
                 match (how, self.later.remove(&id)) {
                     // A card is in a file, and only what is sent is written there as sent.
                     (Ok(how), Some(job)) => {
                         self.says = how;
+                        if let Some(e) = row {
+                            let _ = write_down(&self.dir, &mark(&self.entries[e]), now(), &name);
+                        }
                         self.job(job);
                     }
                     (Ok(how), None) => {
                         self.says = how;
                         self.away.remove(&id);
                         if let Some(e) = row {
-                            let _ = write_down(&self.dir, &mark(&self.entries[e]), now());
+                            let _ = write_down(&self.dir, &mark(&self.entries[e]), now(), &name);
                         }
                     }
                     (Err(why), _) => self.not_sent(&id, why),
                 }
             }
-            Reply::Job(id, Ok(())) => {
-                self.says = format!("you answered {}, it has arrived", clock(self.away.remove(&id).map_or_else(now, |a| a.at)));
+            Reply::Job(id, Ok(name)) => {
+                let at = self.away.remove(&id).map_or_else(now, |a| a.at);
+                self.says = format!("you answered {}, it has arrived", clock(at));
+                // What it was sent as came back from store.py. One that went into a session has that already, and there it matters more.
+                let had = wrote(&self.dir);
+                if let Some(e) = self.entries.iter().find(|e| e.id == id && !e.ask && had.get(&mark(e)).is_none_or(|w| w.0 < at)) {
+                    let _ = write_down(&self.dir, &mark(e), at, name.trim());
+                }
             }
             Reply::Job(id, Err(why)) => self.not_sent(&id, why),
             Reply::Asks { id, done, bad, yes, words, title } => {
@@ -553,12 +662,48 @@ impl App {
         true
     }
 
+    /// The ID of an answer: the same one again has the same, and another try after ph had refused it a new one.
+    pub(super) fn name(&self, was: usize, words: &str) -> String {
+        let e = &self.entries[was];
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        let at: Vec<u64> = e.notes.iter().chain(&e.whole).filter(|n| n.sent.is_none()).map(|n| n.at.to_bits()).collect();
+        std::hash::Hash::hash(&(mark(e), words, at, self.tries.get(&e.id)), &mut h);
+        format!("r{:016x}", std::hash::Hasher::finish(&h))
+    }
+
+    /// What ph says later of an answer that it had taken: it did not get in, or there is no proof of their key. Then the card waits again.
+    pub(super) fn come_back(&mut self) {
+        if !known() {
+            return;
+        }
+        let wrote = wrote(&self.dir);
+        for i in 0..self.entries.len() {
+            let m = mark(&self.entries[i]);
+            let Some(why) = wrote.get(&m).and_then(|w| self.states.wrong(&w.1)) else { continue };
+            // What was sent last on it, by the card itself: ph and store.py have times of their own.
+            let e = &self.entries[i];
+            let said = e.each.iter().map(|q| q.said).chain([e.said]).filter_map(|s| s?.1);
+            let at = e.notes.iter().chain(&e.whole).filter_map(|n| n.sent).chain(said).fold(0.0, f64::max);
+            let _ = strike(&self.dir, &m);
+            let (id, ask) = (self.entries[i].id.clone(), self.entries[i].ask);
+            self.away.insert(id.clone(), Away { at, was: ("open".into(), false, 0) });
+            self.not_sent(&id, why);
+            if !ask {
+                self.job(Job::Again(id));
+            }
+        }
+    }
+
     /// It did not go out: the card waits again, with their words and what they picked, and says why.
     fn not_sent(&mut self, id: &str, why: String) {
         let was = self.away.remove(id);
         let at = was.as_ref().map(|w| w.at);
         self.later.remove(id);
         let why = why.lines().last().unwrap_or("").trim_start_matches("floor: refused, ").to_string();
+        // What ph never confirmed is tried with the same ID, and what it refused with a new one.
+        if !why.starts_with(SILENT) && !why.starts_with("ph does not answer") {
+            *self.tries.entry(id.into()).or_insert(0) += 1;
+        }
         self.says = format!("not sent: {why}. Your words are kept, o tries again");
         self.refused = Some((id.into(), self.says.clone()));
         if let Some(e) = self.entries.iter_mut().find(|e| e.id == id) {
@@ -591,9 +736,9 @@ impl App {
         std::thread::spawn(move || {
             let line = format!("To your question that I have just answered with {}: {words}", if yes { "yes" } else { "no" });
             let end = Instant::now() + Duration::from_secs(4);
-            while enter(&pane, &pane, yes, &title, &line).is_err() {
+            while enter(&pane, &pane, yes, &title, &line, "").is_err() {
                 if Instant::now() > end {
-                    let _ = jobs.send(Job::Tell(String::new(), format!("On the Phactory Floor, on the question \"{title}\" (session {pane}, answered with {}), the owner says:\n    {words}\n    The session could not take these words, so please give them to it.\n", if yes { "yes" } else { "no" })));
+                    let _ = jobs.send(Job::Tell(String::new(), String::new(), format!("On the Phactory Floor, on the question \"{title}\" (session {pane}, answered with {}), the owner says:\n    {words}\n    The session could not take these words, so please give them to it.\n", if yes { "yes" } else { "no" })));
                     return;
                 }
                 std::thread::sleep(Duration::from_millis(400));

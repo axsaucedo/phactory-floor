@@ -67,10 +67,15 @@ impl App {
     pub(super) fn go_to(&mut self, mut k: String) {
         loop {
             self.says.clear();
+            // The page of keys leads back to where it was asked for.
+            let from = std::mem::take(&mut self.asked_from);
             let (command, failed) = match k.as_str() {
                 "m" => (self.graph.clone(), "the graph did not start"),
                 "s" => (self.metrics.clone(), "the metrics did not start"),
-                "?" => return self.help(true),
+                "?" => {
+                    self.asked_from = from;
+                    return self.help(true);
+                }
                 "w" | "f" => {
                     self.help(false);
                     if self.entry {
@@ -86,7 +91,10 @@ impl App {
             };
             self.help(false);
             match self.lend(command, &k, failed) {
-                Some(next) if next != k => k = next,
+                Some(next) if next != k => {
+                    self.asked_from = k;
+                    k = next;
+                }
                 _ => return,
             }
         }
@@ -119,15 +127,25 @@ impl App {
     }
 
     pub(super) fn help_page(&self) -> String {
-        let here = if self.entry { "On a card" } else if self.at_work { "In the Work" } else { "On the Floor" };
-        let all: &[(&str, &str)] = if self.entry {
+        let here = match self.asked_from.as_str() {
+            "m" => "On the map",
+            "s" => "In the metrics",
+            _ if self.entry => "On a card",
+            _ if self.at_work => "In the Work",
+            _ => "On the Floor",
+        };
+        let all: &[(&str, &str)] = if self.asked_from == "m" {
+            &[("arrows", "from session to session"), ("enter", "open, and to its tab"), ("n  N", "the next that waits, and the one before"), ("backspace", "one step back")]
+        } else if self.asked_from == "s" {
+            &[("1 2 3 4", "now, day, week, month"), ("t", "the target"), ("left right", "earlier, later"), ("enter", "who waits for you, and there"), ("backspace", "one step back")]
+        } else if self.entry {
             &[("y  n", "yes, no"), ("o", "send, and back to the list"), ("O", "send, and the next card"), ("enter", "write a comment here"), ("C", "a comment on the whole card"), ("l  e", "the cursor, to go over words"), ("v", "mark words with the keys"), ("/", "search"), ("tab", "yes and no, and the parts"), ("up  down", "the links"), ("a", "all of a long command, or in short"), ("t", "to the tab of its session")]
         } else {
-            &[("j  k", "down, up"), ("enter", "open"), ("y  n", "yes, no"), ("o", "send"), ("O", "send, and the next card"), ("tab", "all of a section, or five"), ("v", "cards or lines"), ("t", "to the tab of its session"), ("q", if self.beside { "to the phantom" } else { "close" })]
+            &[("j  k", "down, up"), ("enter", "open"), ("y  n", "yes, no"), ("o", "send"), ("O", "send, and the next card"), ("tab", "all of a section, or five"), ("v", "cards or lines"), ("p", "the pace at the top, or not"), ("t", "to the tab of its session"), ("q", if self.beside { "to the phantom" } else { "close" })]
         };
         let (lead, soft) = (self.theme.lead[1], SOFT);
-        let line = |y: usize, k: &str, what: &str| format!("\x1b[{};{}H\x1b[38;2;{};{};{}m{k:<11}\x1b[38;2;{};{};{}m{what}\x1b[0m", y, self.left + 4, lead.0, lead.1, lead.2, soft.0, soft.1, soft.2);
-        let mut out = format!("\x1b[2;{}H\x1b[38;2;255;255;255m{here}\x1b[0m", self.left + 4);
+        let line = |y: usize, k: &str, what: &str| format!("\x1b[{};{}H\x1b[38;2;{};{};{}m{k:<11}\x1b[38;2;{};{};{}m{what}\x1b[0m", self.pace.rows + y, self.left + 4, lead.0, lead.1, lead.2, soft.0, soft.1, soft.2);
+        let mut out = format!("\x1b[{};{}H\x1b[38;2;255;255;255m{here}\x1b[0m", self.pace.rows + 2, self.left + 4);
         for (i, (k, what)) in all.iter().enumerate().take(self.size.rows.saturating_sub(5)) {
             out += &line(4 + i, k, what);
         }

@@ -1,0 +1,83 @@
+#!/usr/bin/env python3
+"""An answer says how far it is, by what ph says of it: arrived, which number it is, the phantom has it, a session has it. What ph does not take as theirs
+comes back to the card with the words, and whatever goes wrong on the way, exactly one arrives. ph is a stand-in that keeps IDs as ph does."""
+import base64, json, os, pathlib, shutil, subprocess, sys, time
+from concurrent.futures import ThreadPoolExecutor
+import hand
+PH = '''#!/usr/bin/env python3
+import fcntl, hashlib, json, os, sys, time
+D = os.path.dirname(os.path.abspath(__file__)); a = sys.argv[1:]; P = D + '/answers.json'
+if a[:1] == ['ls']: print('[{"pane":"shop","state":"blocked","needs":"x","message":"x"}]'); sys.exit()
+if a[:1] == ['waiting']: print(open(D + '/rows.json').read()); sys.exit()
+if a[:1] != ['floor']: sys.exit()
+id, text = a[2], sys.stdin.read(); open(D + '/calls', 'a').write(id + chr(10))
+if os.path.exists(D + '/hangs'):
+    n = int(open(D + '/hangs').read() or 0)
+    if n: open(D + '/hangs', 'w').write(str(n - 1))
+lock = open(D + '/lock', 'w'); fcntl.flock(lock, fcntl.LOCK_EX); j = json.load(open(P)); s = hashlib.sha256(text.encode()).hexdigest(); had = next((x for x in j['answers'] if x['id'] == id), None)
+if os.path.exists(D + '/refuses'): sys.exit('ph: the file cannot be written')
+if had and had['sum'] != s: sys.exit('ph: that id stands for another answer')
+if not had:
+    j['answers'].append({'id': id, 'pane': '', 'sum': s, 'state': 'arrived', 'why': '', 'arrived': int(time.time() * 1000), 'since': 0, 'before': sum(x['state'] == 'arrived' for x in j['answers'])}); open(P + '.n', 'w').write(json.dumps(j)); os.rename(P + '.n', P); open(D + '/got', 'a').write(text)
+lock.close()
+if os.path.exists(D + '/hangs') and n: time.sleep(30)
+print(had['state'] if had else 'typed')
+'''
+def case(name):
+    D = hand.TMP / f'states-{name}'; shutil.rmtree(D, ignore_errors=True); d = D / 'phantom/board'; d.mkdir(parents=True); bad = []
+    (D / 'ph').write_text(PH.replace('\\\\n', '\\n')); (D / 'ph').chmod(0o755); P, got, calls = D / 'answers.json', D / 'got', D / 'calls'; got.write_text(''); calls.write_text('')
+    def says(does='rest', *more): P.write_text(json.dumps({'phantom': {'does': does, 'since': 1}, 'answers': list(more)}))
+    def change(**k): j = json.loads(P.read_text()); j['answers'][-1].update(k); (D / 'a.new').write_text(json.dumps(j)); (D / 'a.new').replace(P)
+    def ok(what, good, more=''):
+        print('ok  ' if good else 'FAIL', what, '' if good else more, flush=True)
+        if not good: bad.append(what)
+    says(); (D / 'rows.json').write_text(json.dumps([{'n': 1, 'pane': 'docs', 'who': 'docs', 'state': 'blocked', 'message': 'Red or green?', 'kind': 'needs', 'group': 'holds', 'waiting_since': 100.0, 'about': ''}] if name == 'row' else []))
+    sock = pathlib.Path(f'/tmp/floor-states-{os.getpid()}.s'); ph = hand.Ph(sock); (D / 'asks.json').write_text('[]'); more = {'PH_BIN': str(D / 'ph'), 'PH_NOTES': str(D / 'notes'), 'PH_DIR': str(D), 'PH_ANSWERS': str(P), 'PH_ASKS': str(D / 'asks.json'), 'PH_SOCK': str(sock)}
+    enter = ('--enter', 'shop', 'yes, hang it', 'no, wait') if name in ('session', 'refused') else ('--yes', 'It is bought.', '--no', 'The place stays empty.')
+    if name != 'row': r = hand.store(d, 'add', 'lamp', '--title', 'Which lamp comes next?', '--project', 'shop', '--kind', 'decision', '--summary', 'The shop has room for one more lamp. A yes costs an hour, a no costs nothing.', *enter, inp='The shop needs a second lamp.', **more); assert not r.returncode, r.stderr
+    title = 'Red or green?' if name == 'row' else 'Which lamp'; h = hand.Hand(d, 73, 40, pictures=False, **more); row = lambda: next((l for l in ((d / '.shown.txt').read_text() if (d / '.shown.txt').exists() else '').split('\n') if title in l and not l.startswith('entry')), ''); until = lambda f, s=20: hand.until(h, f, s)
+    until(lambda: row()); h.does('g\r', 700); until(lambda: h.state().get('screen') == 'entry'); entered = lambda: [g[1] for g in ph.got if g[1]['op'] == 'enter' and g[1]['text'] != 'ready']
+    def comment(words): h.does('C', 400); h.does(words); h.does('\r', 700)
+    if name in ('far', 'row'):
+        says('work', {'id': 'other', 'pane': '', 'sum': 'x', 'state': 'arrived', 'why': '', 'arrived': 1, 'since': 1, 'before': 0}); comment('the green one'); h.does('o', 600); ok('it says which number it is', until(lambda: 'yours is number 2' in row()), row())
+        change(before=0); ok('then that the phantom works on something else', until(lambda: 'the phantom works on something else first' in row()), row()); change(state='read'); ok('then that the phantom has it', until(lambda: 'you answered' in row() and 'the phantom has it' in row()), row())
+        h.kill(); h = hand.Hand(d, 73, 40, pictures=False, **more); ok('also after a new start', until(lambda: 'the phantom has it' in row()), row()); ok('and exactly one arrived', got.read_text().count('the green one') == 1 and len(set(calls.read_text().split())) == 1, got.read_text())
+    if name == 'silent':   # ph takes it and does not say so, twice
+        (D / 'hangs').write_text('2'); comment('the green one'); h.does('o', 600); ok('after three seconds it says that ph has not confirmed', until(lambda: 'ph has not confirmed yet' in row(), 8), row()); ok('it is tried again and arrives', until(lambda: 'it has arrived' in row(), 25), row()); ok('with the same ID, and once', len(calls.read_text().split()) == 3 and len(set(calls.read_text().split())) == 1 and got.read_text().count('the green one') == 1 and not (D / 'notes').exists(), (calls.read_text(), got.read_text()))
+    if name == 'proof':   # ph handed it on without proof of a key
+        comment('the green one'); h.does('y', 300); h.does('o', 600); until(lambda: 'it has arrived' in row()); change(state='read', why='without proof that they typed it'); ok('without proof of their key it comes back, and says why', until(lambda: 'not sent, o tries again' in row() and 'open' in row()), row())
+        h.does('g\r', 900); ok('the words are there', until(lambda: h.state().get('drafts') in ('1', '2')), h.state()); h.does('y', 400) if h.state().get('pick') != 'yes' else None; h.does('o', 600); ok('and once more they go out with a new ID', until(lambda: 'it has arrived' in row() and len(set(calls.read_text().split())) == 2), (row(), calls.read_text())); ok('with the yes and the words', got.read_text().count('the green one') == 2 and got.read_text().count('Yes: It is bought.') == 2, got.read_text())
+    if name == 'full':
+        (D / 'refuses').write_text(''); comment('the green one'); h.does('o', 600); ok('what ph cannot take is not sent, and says so', until(lambda: 'not sent, o tries again' in row()), row()); (D / 'refuses').unlink(); h.does('g\r', 900); until(lambda: h.state().get('drafts') == '1'); h.does('o', 600); ok('o sends it, once', until(lambda: 'it has arrived' in row()) and got.read_text().count('the green one') == 1, (row(), got.read_text()))
+    if name in ('session', 'refused'):
+        ph.reply = {'ok': True, 'text': 'queued'}; h.does('y', 300); h.does('o', 600); until(lambda: 'Yes: yes, hang it' in got.read_text()); id = entered()[-1].get('id', ''); ok('an answer for a session has an ID too', id, entered())
+        j = json.loads(P.read_text()); j['answers'].append({'id': id, 'pane': 'shop', 'sum': 'y', 'state': 'arrived', 'why': '', 'arrived': 1, 'since': 1, 'before': 0}); (D / 'a.new').write_text(json.dumps(j)); (D / 'a.new').replace(P); ok('it says that the session gets it next', until(lambda: 'shop gets it next' in row()), row())
+        if name == 'session': change(state='entered'); ok('and that it has it', until(lambda: 'shop has it' in row()), row())
+        else: change(state='not entered', why='the session was closed'); ok('one that did not get in comes back', until(lambda: 'not sent, o tries again' in row()), row()); h.does('g\r', 900); h.does('y', 400) if h.state().get('pick') != 'yes' else None; h.does('o', 700); ok('and goes out with a new ID', until(lambda: len(entered()) == 2) and entered()[-1]['id'] != id, entered())
+    h.kill(); sock.unlink(missing_ok=True); return bad
+def swallowed():
+    """Claude Code refused something by itself, and the session went on. The yes comes later, ph does not find it any more, and lets go of the question before it replies."""
+    D = hand.TMP / 'states-swallowed'; shutil.rmtree(D, ignore_errors=True); d = D / 'phantom/board'; d.mkdir(parents=True); bad = []
+    def ok(what, good, more=''):
+        print('ok  ' if good else 'FAIL', what, '' if good else more, flush=True)
+        if not good: bad.append(what)
+    sock = pathlib.Path(f'/tmp/floor-states-{os.getpid()}.s'); ph = hand.Ph(sock); asks = D / 'asks.json'; since = int(time.time()) - 2220
+    def put(*all): (D / 'q.new').write_text(json.dumps(all)); (D / 'q.new').replace(asks)
+    q = {'code': 'w6', 'pane': 'shop', 'name': 'the shop', 'about': 'the lamps', 'folder': '/shop', 'asks': 'Run anyway?', 'text': 'Run anyway? Auto mode blocked it\n│ Claude says: Remember where the oil stands\n│ │ write notes/oil.md', 'since': since, 'kind': 'dialog', 'yes': 'x', 'no': 'd', 'says': 'Remember where the oil stands', 'gone': True}
+    put(q); why = 'that action is no longer among the recently blocked ones, to the letter; nothing was pressed'
+    h = hand.Hand(d, 73, 40, pictures=False, PH_ASKS=str(asks), PH_SOCK=str(sock)); row = lambda: next((l for l in ((d / '.shown.txt').read_text() if (d / '.shown.txt').exists() else '').split('\n') if 'oil' in l and not l.startswith('entry')), ''); until = lambda f, s=20: hand.until(h, f, s)
+    ok('what was refused is not Blocking, and says when', until(lambda: 'open, refused at ' + time.strftime('%H:%M', time.localtime(since)) in row() and 'the session went on' in row()), row())
+    h.does('g\r', 700); until(lambda: h.state().get('screen') == 'entry'); page = next((d / '.pages').glob('ask*.md')).read_text(); ok('and its page says that nobody needs it any more', 'not needed any more' in page and '`Blocking`' not in page, page)
+    ph.reply = {'ok': False, 'err': why}; ph.then = lambda j: (put(), time.sleep(2)) if j.get('op') == 'answer' and j.get('text') == 'yes' else None; h.does('y', 400); h.does('o', 500); ok('a yes that cannot be carried out stays, with the reason', until(lambda: 'your answer did not get in: that action is no longer among' in row()), row())
+    time.sleep(4); h.settle(); ok('and is still there after the next reading', 'did not get in' in row(), row()); h.does('g\r', 900); until(lambda: h.state().get('screen') == 'entry'); ok('on its card too', h.state().get('refused') == '1', h.state()); h.does('\x7f', 900); ok('once it is read it goes', until(lambda: not row()), row())
+    q.update(code='w7', failed='Claude Code did not show its list of blocked actions'); ph.then = None; put(q); ok('one that ph keeps with its reason says it too', until(lambda: 'your answer did not get in: Claude Code did not show' in row()), row()); put(); until(lambda: not row())
+    put({**q, 'code': 'x1', 'failed': '', 'gone': False, 'kind': 'held', 'text': 'tool: Bash\nfolder: /shop\ncommand: rm oil.txt', 'asks': 'approve: rm', 'says': 'Take the oil away', 'ends': True}); until(lambda: row()); h.does('g\r', 700); until(lambda: h.state().get('id', '').startswith('ask-x1')); page = next((d / '.pages').glob('ask-x1*.md')).read_text(); ok('a no that ends the turn says so', 'It ends the whole turn of that session.' in page, page[:600])
+    h.does('\x7f', 700); put(); until(lambda: not row()); put({**q, 'code': 'c1', 'agent': 'codex', 'failed': '', 'gone': False, 'cut': True, 'yes': '', 'no': 'Escape', 'text': 'Would you like to run this?\n$ cat oil.txt | long ...', 'says': 'Count the oil', 'ends': True}); ok('one that is cut says who asks', until(lambda: 'Codex asks' in row()), row()); until(lambda: row()); h.does('g\r', 700); until(lambda: h.state().get('id', '').startswith('ask-c1'))
+    n = len(ph.got); h.does('y', 400); h.does('o', 600); ok('it has no yes here', h.state().get('pick') == 'nothing' and len(ph.got) == n, h.state()); page = next((d / '.pages').glob('ask-c1*.md')).read_text(); ok('and its page says where', 'Codex itself has cut this' in page and 'The yes is in its own tab' in page, page[:900]); ph.reply = {'ok': True, 'text': ''}; h.does('n', 400); h.does('o', 600); ok('its no goes out', until(lambda: len(ph.got) > n and ph.got[-1][1]['text'] == 'no'), ph.got[n:])
+    h.kill(); sock.unlink(missing_ok=True); return bad
+CASES = ('silent', 'far', 'row', 'proof', 'full', 'session', 'refused', 'swallowed')
+if __name__ == '__main__':
+    if len(sys.argv) > 1: sys.exit(bool(swallowed() if sys.argv[1] == 'swallowed' else case(sys.argv[1])))
+    def one(n): r = subprocess.run([sys.executable, __file__, n], capture_output=True, text=True); print(f'-- {n}\n{(r.stdout + r.stderr[-700:]).strip()}', flush=True); return n if r.returncode else None
+    with ThreadPoolExecutor(4) as pool: bad = [b for b in pool.map(one, CASES) if b]
+    print('failed:', ', '.join(bad) or 'none'); sys.exit(bool(bad))

@@ -17,6 +17,8 @@
                  If it is about several things, each is an --ask: they can be answered by one yes, or each by itself.
                  The summary is its first part, at most 8 lines: what it is and why now, what a yes gains and costs,
                  the real alternatives, and the advice with its reason. The text does not say it again.
+       board add ID ... --ways "way 3": the card offers several ways, and its yes takes this one. With a comment beside the yes it asks which of
+                 the two is meant, before anything is sent
        board add ID ... --gives PANE --ends "WHERE IT ENDS" --guess MINUTES: a yes makes the piece of work by itself, with the words and
                  the card as its source, and gives it to that session. With --work ID in place of it the yes goes to that piece. You hear it in one line
   board top ID [PLACE]   into the Top 5, at place 1 to 5 or behind the others. The sixth goes down to its section. 0 takes it out
@@ -34,6 +36,7 @@ DIR = pathlib.Path(os.environ.get('BOARD_DIR', '.')).absolute()
 KINDS = ('review', 'decision', 'permission'); STEPS = ('Research', 'ADRs', 'Verification'); TOP = 5
 SIGNS = 'abcdefghjkmnpqrstuvwxyz23456789'   # without those that look alike: 0 and o, 1 and l and i
 
+NAMES = {}   # the ID of what was sent, for the board
 def refuse(why): sys.exit(f'floor: refused, {why}')
 def put(p, text):
     if p.exists() and p.read_text() == text: return
@@ -130,7 +133,7 @@ def is_there(pane):
 
 def add(v):
     p = argparse.ArgumentParser(prog='board add'); p.add_argument('id'); p.add_argument('--title', required=True); p.add_argument('--project', required=True); p.add_argument('--summary', default=''); p.add_argument('--kind', default=''); p.add_argument('--step', default='')
-    p.add_argument('--yes', default=''); p.add_argument('--no', default=''); p.add_argument('--ask', action='append', default=[]); p.add_argument('--holds', metavar='PANE'); p.add_argument('--blocks', action='store_true'); p.add_argument('--checked', default=''); p.add_argument('--work', default=''); p.add_argument('--from', metavar='PANE', dest='of', default=''); p.add_argument('--gives', metavar='PANE', default=''); p.add_argument('--ends', default=''); p.add_argument('--guess', type=int, default=0); p.add_argument('--enter', nargs=3, metavar=('PANE', 'YES', 'NO'), default=('', '', '')); p.add_argument('--new', metavar='PATH', default=''); p.add_argument('--file', action='append', default=[], metavar='NAME=PATH')
+    p.add_argument('--yes', default=''); p.add_argument('--ways', default=''); p.add_argument('--no', default=''); p.add_argument('--ask', action='append', default=[]); p.add_argument('--holds', metavar='PANE'); p.add_argument('--blocks', action='store_true'); p.add_argument('--checked', default=''); p.add_argument('--work', default=''); p.add_argument('--from', metavar='PANE', dest='of', default=''); p.add_argument('--gives', metavar='PANE', default=''); p.add_argument('--ends', default=''); p.add_argument('--guess', type=int, default=0); p.add_argument('--enter', nargs=3, metavar=('PANE', 'YES', 'NO'), default=('', '', '')); p.add_argument('--new', metavar='PATH', default=''); p.add_argument('--file', action='append', default=[], metavar='NAME=PATH')
     a = p.parse_args(v); f = file(a.id); text = '' if sys.stdin.isatty() else sys.stdin.read().strip()
     if not f.exists() and re.fullmatch(rf'[{SIGNS}]{{3}}', a.id) and re.search(r'\d', a.id): refuse(f'there is no entry {a.id}. A new one gets its three signs by itself')
     if a.id.startswith('tasks-'): refuse('IDs that begin with tasks- are for the list of tasks')
@@ -145,6 +148,8 @@ def add(v):
     if (a.holds or a.blocks) and a.kind != 'permission': refuse('only a permission that approved work needs is Blocking. A review or a proposal is Open: leave --holds and --blocks out, and name the session with --from')
     if a.kind == 'permission' and not a.blocks: a.holds = a.holds or go
     if not go and not (a.yes.strip() and a.no.strip()): refuse('--yes and --no are missing: each card is a question, and both say in one line what happens then')
+    if a.ways and (go or a.ask or not a.ways.strip() or len(a.ways) > 20 or not a.ways.isprintable()): refuse('--ways is what y takes, as "way 3", in up to 20 letters, on a card without --ask and --enter')
+    if not (a.ways or a.ask or a.new) and all(re.search(rf'\bway {n}\b', a.summary + text, re.I) for n in (1, 2)): refuse('this card offers several ways. Say with --ways "way N" which one its yes takes: with a comment beside the yes it then asks which of the two is meant')
     if len(a.ask) == 1 or len(a.ask) > 6: refuse('--ask is for 2 to 6 things that one card asks for')
     if a.step not in (*STEPS, '') or a.kind == 'review' and not a.step: refuse('--step is Research, ADRs or Verification, and a review needs one')
     if a.work and not (DIR.parent / 'work' / f'{a.work}.md').exists(): refuse(f'there is no work {a.work}. ph work lists it')
@@ -172,7 +177,7 @@ def add(v):
             for k in ('comments', 'whole'): old['before'] = old.get('before', []) + [c for c in old[k] if c.get('sent')]; old[k] = [c for c in old[k] if not c.get('sent')]
         dump(w, old)
     if not a.new: put(DIR / f'{a.id}.summary.md', brief + '\n'); put(DIR / f'{a.id}.md', text + '\n')
-    dump(f, {'id': a.id, 'short': was.get('short', ''), 'project': a.project, 'title': a.title, 'asked': time.time(), 'holds': bool(a.holds or a.blocks), 'go': go, 'stays': bool(go and not a.holds), 'enter': enter, 'enter_no': enter_no, 'pane': a.holds or go or a.of or was.get('pane', ''), 'state': 'open', 'top': was.get('top', 0), 'kind': a.kind, 'step': a.step, 'checked': a.checked, 'work': a.work, 'gives': a.gives, 'ends': a.ends.strip(), 'guess': a.guess, 'parts': parts, 'yes': a.yes, 'no': a.no, 'asks': a.ask})
+    dump(f, {'id': a.id, 'short': was.get('short', ''), 'project': a.project, 'title': a.title, 'asked': time.time(), 'holds': bool(a.holds or a.blocks), 'go': go, 'stays': bool(go and not a.holds), 'enter': enter, 'enter_no': enter_no, 'pane': a.holds or go or a.of or was.get('pane', ''), 'state': 'open', 'top': was.get('top', 0), 'kind': a.kind, 'step': a.step, 'checked': a.checked, 'work': a.work, 'gives': a.gives, 'ways': a.ways.strip(), 'ends': a.ends.strip(), 'guess': a.guess, 'parts': parts, 'yes': a.yes, 'no': a.no, 'asks': a.ask})
     shorts(); print(f'{json.loads(f.read_text())["short"]} {a.id} is on the Phactory Floor' + (', opened again' if was else ''))
 def set_top(es, tops):
     for e in es:
@@ -206,9 +211,19 @@ def save(id, new):
     yes = old['yes'] if old['yes'] and old['yes'].get('sent') else ({'at': now, 'sent': None, 'is': 'no' if new['yes'] == 'no' else 'yes'} if new.get('yes') else None)
     was = old.get('each') or []; each = [w if w and w.get('sent') else {'at': now, 'sent': None, 'is': 'no' if n == 'no' else 'yes'} if n else None for n, w in zip(new.get('each', []), was + [None] * 6)]
     dump(file(id, '.answer'), {**old, 'each': each, 'comments': keep('comments') + fresh('comments'), 'whole': keep('whole') + fresh('whole'), 'yes': yes})
-def hand_over(text):
-    """To ph, which knows whether a key of the host user was seen on our pane. If it cannot take it, into the file, so nothing is lost."""
+def hand_over(text, id=''):
+    """To ph, which knows whether a key of the host user was seen on our pane. With an ID it takes the same answer only once, so what it does not confirm is
+    tried again, and what it does not take was not sent. A ph that knows no IDs gets it as before: if it cannot take it, it goes into the file."""
     notes = os.environ.get('PH_NOTES')
+    if notes and id and os.environ.get('PH_ANSWERS'):
+        why = 'ph does not answer'
+        for wait in (3, 5, 8):
+            try: r = subprocess.run([os.environ.get('PH_BIN', 'ph'), 'floor', '--id', id], input=text, capture_output=True, text=True, timeout=wait)
+            except subprocess.TimeoutExpired: continue
+            except OSError as e: refuse(f'{why}: {e.strerror}')
+            if r.returncode == 0: return
+            why = (r.stderr or r.stdout).strip().split('\n')[-1] or why; time.sleep(.5)
+        refuse(why)
     if notes:
         try: r = subprocess.run([os.environ.get('PH_BIN', 'ph'), 'floor'], input=text, capture_output=True, text=True, timeout=10)
         except (OSError, subprocess.TimeoutExpired): r = None
@@ -236,11 +251,20 @@ def send(id, keys):
     # If this cannot be written down as sent, it is not sent: else it would go out twice.
     probe = DIR / '.can-write'; probe.write_text(''); probe.unlink()
     lines = [f'On the Phactory Floor, {e["short"] + " " if e.get("short") else ""}"{e["title"]}" ({e["project"]}, entry {id}), the owner says:'] + [l for o in out for l in o.splitlines()]
-    hand_over('\n    '.join(lines) + '\n')
+    # The same answer once more has the same ID, and another try after ph had no proof of a key has a new one.
+    text = '\n    '.join(lines) + '\n'; name = 'c' + hashlib.sha256(json.dumps([id, e.get('asked'), a.get('tries', 0), text, [c.get('at') for c in a['comments'] + a['whole'] if c['sent'] == now]]).encode()).hexdigest()[:30]
+    hand_over(text, name); NAMES[id] = name
     # What was not pressed stays as it was found: the floor shows it, and wants the key.
     dump(file(id, '.answer'), {**a, 'yes': a['yes'] or found['yes'], 'each': [x or y for x, y in zip(each, (found.get('each') or []) + [None] * 6)]})
     got = [bool(x) for x in each]   # what asks for several things stays until each has its answer
     if file(id).exists() and not left and not (any(got) and not all(got)): d = json.loads(file(id).read_text()); dump(file(id), {**d, 'state': 'progress', 'holds': False, 'top': 0}); es = all_of_them(); set_top(es, tops(es))
+
+def again(id):
+    """What was sent last on a card did not arrive as theirs: it is a draft again, and the card waits. What they picked wants its key."""
+    e = load(id); a = e['answer']; all = [a.get('yes'), *(a.get('each') or []), *a['comments'], *a['whole']]; last = max((c['sent'] for c in all if c and c.get('sent')), default=None)
+    for c in all:
+        if c and c.get('sent') and c['sent'] == last: c['sent'] = None
+    dump(file(id, '.answer'), {k: v for k, v in {**a, 'tries': a.get('tries', 0) + 1}.items()}); d = json.loads(file(id).read_text()); dump(file(id), {**d, 'state': 'open'})
 
 def goes_on(id):
     """A yes that was just sent goes into the accepted work by itself: a new piece for the session that the card names, or the next step of the one it is about."""
@@ -262,8 +286,9 @@ def main():
         if a and cmd in ('save', 'send', 'add', 'end', 'top', 'back'): a[0] = whole(a[0])
         if cmd == 'cards': print(json.dumps(listed(), ensure_ascii=False))
         elif cmd == 'save': save(a[0], json.load(sys.stdin))
-        elif cmd == 'tell': hand_over(sys.stdin.read())
-        elif cmd == 'send': before = load(a[0])['answer']; given = '' if sys.stdin.isatty() else sys.stdin.read().strip(); send(a[0], json.loads(given or '{}'))
+        elif cmd == 'tell': hand_over(sys.stdin.read(), *a[:1])
+        elif cmd == 'again' and a: again(a[0])
+        elif cmd == 'send': before = load(a[0])['answer']; given = '' if sys.stdin.isatty() else sys.stdin.read().strip(); send(a[0], json.loads(given or '{}')); print(NAMES.get(a[0], ''))
         elif cmd == 'add': add(a)
         elif cmd == 'end' and a: end(*a[:2]); print(f'{a[0]} is settled')
         elif cmd == 'top' and a: top(*a[:2])
