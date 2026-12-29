@@ -77,7 +77,7 @@ def project_of(pane):
     """The project of the piece that a session is at."""
     try: rows = json.loads((DIR / '.work').read_text())
     except (OSError, ValueError): return ''
-    return next((w['project'] for w in rows if w['session'] == pane and w['is'] not in ('done', 'dropped', 'next')), '')
+    return next((w['project'] for w in rows if w['session'] == pane and w['at']), '')
 def works():
     """The accepted work as ph work has it (the floor writes it down), each piece as a page to read and comment on. It stands on a screen of its own."""
     try: rows = json.loads((DIR / '.work').read_text())

@@ -30,6 +30,8 @@ pub(super) struct Work {
     after: String,
     card: String,
     session: String,
+    /// Its session is at this one of its pieces now, and not at another.
+    at: bool,
     last: String,
     took: i64,
     ready: bool,
@@ -54,7 +56,7 @@ impl Work {
     pub fn read(j: &J) -> Work {
         let s = |k: &str| j.get(k).str().to_string();
         let n = |k: &str| j.get(k).num().unwrap_or_else(|| j.get(k).str().parse().unwrap_or(0.0)) as i64;
-        Work { is: s("is"), by: s("by"), steps: s("steps").split_whitespace().map(String::from).collect(), step: s("step"), checked: s("checked"), after: s("after"), card: s("card"), session: s("session"), last: s("last"), took: n("took"), ready: j.get("ready").yes(), imported: !s("imported").is_empty() }
+        Work { is: s("is"), by: s("by"), steps: s("steps").split_whitespace().map(String::from).collect(), step: s("step"), checked: s("checked"), after: s("after"), card: s("card"), session: s("session"), at: j.get("at").yes(), last: s("last"), took: n("took"), ready: j.get("ready").yes(), imported: !s("imported").is_empty() }
     }
     fn group(&self) -> usize {
         GROUPS.iter().position(|g| g.0 == self.is).unwrap_or(GROUPS.len())
@@ -76,7 +78,7 @@ impl Work {
     }
     /// A session is at this piece now.
     pub fn is_with(&self, pane: &str) -> bool {
-        self.session == pane && !["done", "dropped", "next"].contains(&self.is.as_str())
+        self.session == pane && self.at
     }
     /// What is now, in a few words.
     fn now(&self) -> String {

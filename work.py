@@ -214,6 +214,11 @@ def took(w):
 def last_word(w):
     """The last report of its session: the word and what is behind it."""
     return next(((m[1], m[2]) for r in reversed(w['reports']) if (m := re.match(r'.{16} (given|going|review|question|stuck|done|piece|checked|failed)\b[^:]*: (.*)', r))), ('', ''))
+def is_at(w, p, all):
+    """Whether the session P is at this one of its pieces: yes, no, or nothing if it does not say. What it asks counts before what it says it is doing."""
+    open = [x['id'] for x in all if x['session'] == w['session'] and x['state'] in OPEN]; said = []
+    for text in (p.get('needs'), p.get('about')): said = said or [i for i in open if re.search(rf'\b{i}\b', text or '')]
+    return w['id'] in said if said else True if open == [w['id']] else None
 def standing(w, panes, floor, all):
     """Where it is, and by what. The first source that says something counts, and the order is in .github/adrs/002."""
     if w['state'] not in OPEN: return w['state'], ''
@@ -221,12 +226,10 @@ def standing(w, panes, floor, all):
     who = w['session']; p, at, asks = None, None, False
     if who and panes is None: return 'unknown', 'ph does not say what its session does'
     if p := (panes or {}).get(who) if who else None:
-        others = [x['id'] for x in all if x['session'] == who and x['state'] in OPEN]; asks = p.get('state') == 'blocked' or bool(p.get('needs'))
-        said = [i for i in others if re.search(rf'\b{i}\b', p.get('needs') or '')] if asks else []; said = said or [i for i in others if re.search(rf'\b{i}\b', p.get('about') or '')]
-        at = w['id'] in said if said else True if len(others) == 1 else None   # nothing: it does not say
+        asks, at = p.get('state') == 'blocked' or bool(p.get('needs')), is_at(w, p, all)
         if asks and at: return 'waits for the host user', f'{who} asks'
         if p.get('state') == 'working' and at: return 'at work', who
-        if p.get('state') == 'working' and at is None and last_word(w)[0] != 'done': return 'unknown', f'{who} works, has {len(others)} pieces and names none of them in ph about'
+        if p.get('state') == 'working' and at is None and last_word(w)[0] != 'done': return 'unknown', f'{who} works, has several pieces and names none of them in ph about'
     git, by = built(w)
     if git == 'unknown': return git, by
     if git == 'ahead': return 'waits for a merge', by
@@ -397,7 +400,7 @@ def looked_up(all, floor):
     panes = sessions()
     for w in all:
         where, by = standing(w, panes, floor, all); t = took(w) if w['state'] == 'going' and w['started'] else (w['took'] or 0, w['rest'] or 0); n = sum(p[0] for p in w['pieces']); step = step_of(w, floor)
-        yield {**{k: w[k] for k in HEAD}, 'state': w['state'], 'step': step, 'checked': f"{n} of {len(w['pieces'])}" if w['pieces'] and step == STEPS['V'] else '', 'is': where, 'by': by, 'card': by[5:] if by.startswith('card ') else '', 'end': ending(w) if where == 'to be ended' else '', 'took': t[0], 'rest': t[1], 'last': one_line((w['reports'] or [''])[-1])[17:]}
+        yield {**{k: w[k] for k in HEAD}, 'state': w['state'], 'step': step, 'checked': f"{n} of {len(w['pieces'])}" if w['pieces'] and step == STEPS['V'] else '', 'is': where, 'by': by, 'at': bool(w['state'] in OPEN and (p := (panes or {}).get(w['session'])) and is_at(w, p, all)), 'card': by[5:] if by.startswith('card ') else '', 'end': ending(w) if where == 'to be ended' else '', 'took': t[0], 'rest': t[1], 'last': one_line((w['reports'] or [''])[-1])[17:]}
 def rows():
     out = list(looked_up(all_work(), cards())); ended = {r['id'] for r in out if r['state'] not in OPEN}
     for r in out: r['ready'] = r['is'] == 'next' and (not r['after'] or r['after'] in ended)
