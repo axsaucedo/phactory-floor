@@ -74,7 +74,8 @@ def link(name):
 
 # What cannot be done says so, in place of nothing. Keys, what is in the way (a folder where the setting is kept, or a ph that does not find the tab), and what the line says.
 FAILS = {'t in the list, and ph does not find the tab': (['g', 't'], '', 'no_pane_shop'), 't on a card, and ph does not find the tab': (['g', '\r', 't'], '', 'no_pane_shop'),
-    'v, and it cannot be kept': (['v'], '.view', 'not_kept_for_the_next_start'), 'Tab, and it cannot be kept': (['jjjjj', '\t'], '.wide', 'not_kept_for_the_next_start'), 'p, and it cannot be kept': (['p'], '.pace', 'not_kept_for_the_next_start')}
+    'v, and it cannot be kept': (['v'], '.view', 'not_kept_for_the_next_start'), 'Tab, and it cannot be kept': (['jjjjj', '\t'], '.wide', 'not_kept_for_the_next_start'), 'p, and it cannot be kept': (['p'], '.pace', 'not_kept_for_the_next_start'),
+    'p once more, with no metrics for the strip, and it cannot be kept': (['p', 'j', 'p'], '.pace', 'not_kept_for_the_next_start')}
 def fails(name):
     keys, kept, words = FAILS[name]; d = hand.TMP / 'keys' / str(zlib.crc32(name.encode())) / 'board'; shutil.rmtree(d.parent, ignore_errors=True); subprocess.run([sys.executable, str(hand.HERE / 'demo.py'), str(d)], check=True)
     ph = d.parent / 'ph'; ph.write_text('#!/bin/sh\ncase "$1" in ls) echo \'[{"pane":"shop","state":"blocked","needs":"x"}]\';; waiting) echo "[]";; focus) echo "ph: no pane $2" >&2; exit 1;; esac\n'); ph.chmod(0o755)
