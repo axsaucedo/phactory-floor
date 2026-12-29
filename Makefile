@@ -6,7 +6,7 @@ override HERE := $(patsubst %/,%,$(dir $(abspath $(lastword $(MAKEFILE_LIST)))))
 export HERE
 # Our reader, at one commit. EDITOR_FROM=FOLDER takes it from a checkout, and VIM= and MERMAID= do so for its two engines.
 EDITOR_FROM ?= https://github.com/axsaucedo/md-editor.git
-EDITOR_AT := 57518a7ed496c13fe5e42d75a779f5a2afe339f2
+EDITOR_AT := dd3e3c643111be6496b00c662cdbfa98ba6b09c4
 export CARGO_NET_OFFLINE ?= true
 
 .PHONY: help setup build run try test lint speed film plugin clean
