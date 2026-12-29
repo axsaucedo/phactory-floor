@@ -68,11 +68,13 @@ def load(id):
     f = WORK / f'{id}.md'
     if not re.fullmatch(f'[{SIGNS}]{{3}}', id) or not f.exists(): refuse(f'there is no work {id}. ph work lists it')
     head, _, rest = f.read_text().partition('\n\n'); w = {k: '' for k in HEAD} | dict(l.split(': ', 1) if ': ' in l else (l.rstrip(':'), '') for l in head.split('\n')); w['id'] = id
-    pieces, _, reports = rest.partition('## Reports\n'); w['pieces'] = [(m[1] == 'x', m[2], m[3] or '') for m in re.finditer(r'^- \[(.)\] (.*?)(?:\. Proof: (.*))?$', pieces, re.M)]; w['reports'] = [l[2:] for l in reports.strip().split('\n') if l.startswith('- ')]; return w
+    pieces, _, reports = rest.partition('## Reports\n'); w['pieces'] = [(m[1] == 'x', m[2], m[3] or '') for m in re.finditer(r'^- \[(.)\] (.*?)(?:\. Proof: (.*))?$', pieces, re.M)]; lines = reports.strip('\n').split('\n'); n = next((i for i, l in enumerate(lines) if not l.startswith('- ')), len(lines)); w['reports'] = [l[2:] for l in lines[:n]]
+    # What somebody wrote on the page by hand is theirs, and stands behind the reports from then on.
+    w['own'] = '\n'.join([l for l in pieces.split('\n') if l.strip() and not l.startswith('## Pieces, each') and not re.match(r'- \[.\] ', l)] + lines[n:]).strip('\n'); return w
 def save(w):
     n = sum(p[0] for p in w['pieces']); w['checked'] = f"{n} of {len(w['pieces'])}" if w['pieces'] and w['step'] == STEPS['V'] else ''
     text = '\n'.join(f'{k}: {one_line(w[k])}'.rstrip() for k in HEAD if w.get(k) not in ('', None)) + '\n\n## Pieces, each with its check\n\n'
-    text += '\n'.join(f"- [{'x' if d else ' '}] {what}" + (f'. Proof: {p}' if p else '') for d, what, p in w['pieces']) + '\n\n## Reports\n\n' + '\n'.join(f'- {r}' for r in w['reports']) + '\n'
+    text += '\n'.join(f"- [{'x' if d else ' '}] {what}" + (f'. Proof: {p}' if p else '') for d, what, p in w['pieces']) + '\n\n## Reports\n\n' + '\n'.join(f'- {r}' for r in w['reports']) + '\n' + (f"\n{w['own']}\n" if w.get('own') else '')
     WORK.mkdir(parents=True, exist_ok=True); f = WORK / f"{w['id']}.md"; new = f.with_suffix('.new'); new.write_text(text); new.replace(f)
 def all_work(): return [load(f.stem) for f in sorted(WORK.glob('???.md'))]
 def report(w, word, text): w['reports'].append(f'{stamp()} {word}: {one_line(text)}')
