@@ -23,8 +23,9 @@ def env(d, extra=None):
     # bin/board finds the metrics of this Mac by itself: their strip would move every row, and count real work.
     return {**e, 'BOARD_METRICS': '/usr/bin/false', 'PATH': f'{b}:{e["PATH"]}', 'BOARD_DIR': str(d), 'TMPDIR': str(t), **(extra or {})}
 
-def store(d, *a, inp='', **extra):
-    """A command of the phantom, or of the board itself. Never through the real ph."""
+def store(d, *a, inp='', place='99', **extra):
+    """A command of the phantom, or of the board itself. Never through the real ph. A new card goes behind the others, if it says no place."""
+    if a[0] == 'add' and place and not {'--place', '--before', '--after'} & set(a): a += ('--place', place)
     return subprocess.run([str(BOARD), *a], input=inp, capture_output=True, text=True, env=env(d, extra))
 def entries(d): return json.loads(store(d, 'cards').stdout)
 def entry(d, id): return next(e for e in entries(d) if e['id'] == id)

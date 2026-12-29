@@ -53,7 +53,7 @@ def floor(name):
     d = hand.TMP / 'answers' / name / 'board'; shutil.rmtree(d.parent, ignore_errors=True); d.mkdir(parents=True); q = d.parent / 'lamps.md'; q.write_text('# Lamps\n\nA red one and [a green one](end.md).\n' + '\nMore of it.\n' * 60); (d.parent / 'end.md').write_text('# The green one\n\nIt is green.\n')
     S = 'The shop has room for one more lamp. A yes costs an hour, a no costs nothing.'
     def add(id, *a): r = hand.store(d, 'add', id, '--project', 'shop', '--title', f'What becomes of the {id}?', '--kind', 'permission', '--summary', S, *a, inp='The shop needs one more lamp, and [three are there](' + str(q) + ').'); assert not r.returncode, r.stderr
-    add('three', '--yes', 'All three go out.', '--no', 'All three stay here.', '--ask', 'The shop opens', '--ask', 'The page is pushed', '--ask', 'The sign is hung'); add('lamp', '--yes', 'The red one is bought.', '--no', 'The place stays empty.', '--file', f'Lamps={q}')   # the newest stands first
+    add('lamp', '--yes', 'The red one is bought.', '--no', 'The place stays empty.', '--file', f'Lamps={q}'); add('three', '--yes', 'All three go out.', '--no', 'All three stay here.', '--ask', 'The shop opens', '--ask', 'The page is pushed', '--ask', 'The sign is hung')
     return d
 def by_hand(name):
     d = floor(name); out = []; ok = lambda what, good, more='': out.append((what, bool(good), more)); note = lambda: (d / 'sent-to-the-phantom.txt').read_text() if (d / 'sent-to-the-phantom.txt').exists() else ''

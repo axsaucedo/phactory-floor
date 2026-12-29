@@ -21,11 +21,12 @@
                  the two is meant, before anything is sent
        board add ID ... --gives PANE --ends "WHERE IT ENDS" --guess MINUTES: a yes makes the piece of work by itself, with the words and
                  the card as its source, and gives it to that session. With --work ID in place of it the yes goes to that piece. You hear it in one line
-  board top ID [PLACE]   into the Top 5, at place 1 to 5 or behind the others. The sixth goes down to its section. 0 takes it out
-  board order ID ID ...   these stand first under Open, in this order. A newer card stands above them
+       board add ID ... --before OTHER, --after OTHER or --place N: how important it is. Each new card says it, since nothing stands
+                 somewhere by its age. One that is still open keeps its place without it
+  board top ID PLACE      to that place in the order of all cards, and the others close up. The first five are the Top 5
   board end ID "WHY"      it is settled: it goes from the list, and stands under Done
-  board back ID or PANE   they answered with words, and it needs them again: a card, or the row of a session that waits
-  board ls                what is open, and what the owner has written and not sent is not shown
+  board back ID PLACE     they answered with words, and it needs them again, at that place. For the row of a session: board back PANE
+  board ls                what is open, in its order, and what the owner has written and not sent is not shown
 
 Each entry also has a short ID of three signs, which the owner sees. It never changes and is not used again, and each
 command takes it in place of the ID.
@@ -113,12 +114,15 @@ def go_on(es):
     for e in over: end(e['id'], 'the session goes on')
     return all_of_them() if over else es
 def place(e):
-    """The Top 5 by their places, then what holds up work, the oldest first, then the others, the newest first unless the phantom has put one higher."""
-    return e['state'] != 'open', e.get('top') or TOP + 1, not e['holds'], e['asked'] if e['holds'] or e['state'] != 'open' else -max(e['asked'], e.get('order') or 0)
+    """The one order of all cards, by the place that the phantom gave each. One without a place comes last."""
+    return e['state'] != 'open', e.get('top') or 999, e['asked']
+def section(e):
+    """On the screen the first five stand on top, then what is left of the blocking ones, then the rest, each in that order. The row of a session has no place, and stands first in its section."""
+    n = e.get('top') or 0; return e['state'] != 'open', 0 if 1 <= n <= TOP else 1 if e['holds'] else 2, bool(e['parts']), place(e)
 def listed():
-    es = sorted((e for e in go_on(all_of_them()) if e['state'] != 'done'), key=place)
+    es = sorted((e for e in go_on(all_of_them()) if e['state'] != 'done'), key=section)
     cards = [{**load(e['id']), 'asked_as': asked_as(e['id'])} for e in es]
-    return sorted(cards + waits(es), key=place) + [{**f, 'answer': load(f['id'])['answer']} for f in works()]
+    return sorted(cards + waits(es), key=section) + [{**f, 'answer': load(f['id'])['answer']} for f in works()]
 
 def stands_still(pane):
     """Whether a session waits, by what ph says and not by what anybody thinks."""
@@ -137,7 +141,7 @@ def is_there(pane):
 
 def add(v):
     p = argparse.ArgumentParser(prog='board add'); p.add_argument('id'); p.add_argument('--title', required=True); p.add_argument('--project', required=True); p.add_argument('--summary', default=''); p.add_argument('--kind', default=''); p.add_argument('--step', default='')
-    p.add_argument('--yes', default=''); p.add_argument('--ways', default=''); p.add_argument('--no', default=''); p.add_argument('--ask', action='append', default=[]); p.add_argument('--holds', metavar='PANE'); p.add_argument('--blocks', action='store_true'); p.add_argument('--checked', default=''); p.add_argument('--work', default=''); p.add_argument('--from', metavar='PANE', dest='of', default=''); p.add_argument('--gives', metavar='PANE', default=''); p.add_argument('--ends', default=''); p.add_argument('--guess', type=int, default=0); p.add_argument('--enter', nargs=3, metavar=('PANE', 'YES', 'NO'), default=('', '', '')); p.add_argument('--new', metavar='PATH', default=''); p.add_argument('--file', action='append', default=[], metavar='NAME=PATH')
+    p.add_argument('--yes', default=''); p.add_argument('--ways', default=''); p.add_argument('--no', default=''); p.add_argument('--ask', action='append', default=[]); p.add_argument('--holds', metavar='PANE'); p.add_argument('--blocks', action='store_true'); p.add_argument('--checked', default=''); p.add_argument('--work', default=''); p.add_argument('--from', metavar='PANE', dest='of', default=''); p.add_argument('--gives', metavar='PANE', default=''); p.add_argument('--ends', default=''); p.add_argument('--guess', type=int, default=0); p.add_argument('--enter', nargs=3, metavar=('PANE', 'YES', 'NO'), default=('', '', '')); p.add_argument('--before', default=''); p.add_argument('--after', default=''); p.add_argument('--place', type=int, default=0); p.add_argument('--new', metavar='PATH', default=''); p.add_argument('--file', action='append', default=[], metavar='NAME=PATH')
     a = p.parse_args(v); f = file(a.id); text = '' if sys.stdin.isatty() else sys.stdin.read().strip()
     if not f.exists() and re.fullmatch(rf'[{SIGNS}]{{3}}', a.id) and re.search(r'\d', a.id): refuse(f'there is no entry {a.id}. A new one gets its three signs by itself')
     if a.id.startswith('tasks-'): refuse('IDs that begin with tasks- are for the list of tasks')
@@ -180,32 +184,35 @@ def add(v):
         if a.new:
             for k in ('comments', 'whole'): old['before'] = old.get('before', []) + [c for c in old[k] if c.get('sent')]; old[k] = [c for c in old[k] if not c.get('sent')]
         dump(w, old)
+    at = where(a, was)
     if not a.new: put(DIR / f'{a.id}.summary.md', brief + '\n'); put(DIR / f'{a.id}.md', text + '\n')
-    dump(f, {'id': a.id, 'short': was.get('short', ''), 'project': a.project, 'title': a.title, 'asked': time.time(), 'holds': bool(a.holds or a.blocks), 'go': go, 'stays': bool(go and not a.holds), 'enter': enter, 'enter_no': enter_no, 'pane': a.holds or go or a.of or was.get('pane', ''), 'state': 'open', 'top': was.get('top', 0), 'kind': a.kind, 'step': a.step, 'checked': a.checked, 'work': a.work, 'gives': a.gives, 'ways': a.ways.strip(), 'ends': a.ends.strip(), 'guess': a.guess, 'parts': parts, 'yes': a.yes, 'no': a.no, 'asks': a.ask})
-    shorts(); print(f'{json.loads(f.read_text())["short"]} {a.id} is on the Phactory Floor' + (', opened again' if was else ''))
+    dump(f, {'id': a.id, 'short': was.get('short', ''), 'project': a.project, 'title': a.title, 'asked': time.time(), 'holds': bool(a.holds or a.blocks), 'go': go, 'stays': bool(go and not a.holds), 'enter': enter, 'enter_no': enter_no, 'pane': a.holds or go or a.of or was.get('pane', ''), 'state': 'open', 'top': was.get('top', 0) if was.get('state') == 'open' else 0, 'kind': a.kind, 'step': a.step, 'checked': a.checked, 'work': a.work, 'gives': a.gives, 'ways': a.ways.strip(), 'ends': a.ends.strip(), 'guess': a.guess, 'parts': parts, 'yes': a.yes, 'no': a.no, 'asks': a.ask})
+    shorts(); n = stand(a.id, at); print(f'{json.loads(f.read_text())["short"]} {a.id} is on the Phactory Floor, at place {n}' + (', opened again' if was else ''))
 def set_top(es, tops):
     for e in es:
         n = tops.index(e['id']) + 1 if e['id'] in tops else 0
         if e.get('top', 0) != n: dump(file(e['id']), {**e, 'top': n})
-def tops(es): return [e['id'] for e in sorted(es, key=lambda e: e.get('top', 0)) if e.get('top') and e['state'] == 'open']
-def top(id, place=None):
-    """Into the Top 5, at a place or behind the others. What is sixth then goes down to its section."""
-    es = all_of_them(); e = next((e for e in es if e['id'] == id), None) or refuse(f'there is no {id}')
+def tops(es): return [e['id'] for e in sorted(es, key=place) if e['state'] == 'open']
+def where(a, was):
+    """The place that a card is to have. A new one has to say it: nothing stands somewhere by its age."""
+    es = [e for e in all_of_them() if e['id'] != a.id]; stand = tops(es); given = [x for x in (a.before, a.after, a.place) if x]
+    if not given and was.get('state') == 'open' and was.get('top'): return was['top']
+    if not given and not stand: return 1
+    if len(given) != 1: refuse('say how important it is, with one of --before ID, --after ID or --place N. The order now: ' + ', '.join(f'{n} {next(e["short"] for e in es if e["id"] == t)} {t}' for n, t in enumerate(stand, 1)))
+    if a.place: return a.place if a.place > 0 else refuse('a place is 1 or more')
+    by = whole(a.before or a.after); by in stand or refuse(f'{by} is not open')
+    return stand.index(by) + (1 if a.before else 2)
+def stand(id, n):
+    """At this place among all that is open, and the others close up. Behind the last one if there are not so many."""
+    es = all_of_them(); others = [t for t in tops(es) if t != id]; others.insert(n - 1, id); set_top(es, others); return others.index(id) + 1
+def top(id, n=''):
+    e = next((e for e in all_of_them() if e['id'] == id), None) or refuse(f'there is no {id}')
     if e['state'] != 'open': refuse(f'{id} is not open')
-    if place is not None and place not in '012345': refuse('a place is 1 to 5, or 0 to take it out')
-    others = [t for t in tops(es) if t != id]; n = len(others[:TOP - 1]) + 1 if place is None else int(place)
-    if n: others.insert(n - 1, id)
-    set_top(es, others[:TOP]); by = {e['id']: e for e in es}
-    print('\n'.join(f'{i}  {by[t]["short"]} {t}' for i, t in enumerate(others[:TOP], 1)))
-def order(ids):
-    """These stand first among what is open, in this order. What comes later stands above them, until it is ordered again."""
-    es = {e['id']: e for e in all_of_them() if e['state'] == 'open'}; now = time.time()
-    for id in ids: id in es or refuse(f'{id} is not open')
-    for n, id in enumerate(ids): dump(file(id), {**es[id], 'order': now - n / 1000})
-    print('\n'.join(f'{es[id]["short"]} {id}' for id in ids))
-def back(id):
+    if not re.fullmatch(r'[1-9]\d*', n): refuse('a place is 1 or more: 1 to 5 are the Top 5')
+    stand(id, int(n)); show(open_only=True)
+def back(id, n=''):
     """What has their answer waits for them again: a card, or the row of a session by its pane."""
-    if file(id).exists(): e = json.loads(file(id).read_text()); dump(file(id), {**e, 'state': 'open', 'asked': time.time()}); return
+    if file(id).exists(): e = json.loads(file(id).read_text()); re.fullmatch(r'[1-9]\d*', n) or refuse('say its place, 1 or more'); dump(file(id), {**e, 'state': 'open', 'asked': time.time()}); stand(id, int(n)); return
     f = DIR / '.wrote'; all = f.read_text().splitlines() if f.exists() else []; left = [l for l in all if l.split(' ')[0] not in (f'wait-{id}', id) and not l.startswith(f'ask-{id}-')]
     if len(left) == len(all): refuse(f'nothing of {id} has an answer here')
     put(f, ''.join(l + '\n' for l in left))
@@ -284,9 +291,9 @@ def goes_on(id):
     except subprocess.TimeoutExpired: line = 'nothing came back for a minute'
     if line: subprocess.run([os.environ.get('PH_BIN', 'ph'), 'tell', 'phantom', f'ph work, by the yes on card {e["short"]}: {line}'], capture_output=True)
 
-def show():
-    for e in all_of_them():
-        if e['state'] != 'done': print(f'{e.get("top") or " "} {e["short"]} {e["id"]:20} {"holds up work" if e["holds"] else e["state"]:14} {e["project"]}: {e["title"]}')
+def show(open_only=False):
+    for e in sorted(all_of_them(), key=place):
+        if e['state'] == 'open' or e['state'] != 'done' and not open_only: print(f'{e.get("top") or " "} {e["short"]} {e["id"]:20} {"holds up work" if e["holds"] else e["state"]:14} {e["project"]}: {e["title"]}')
 
 def main():
     cmd, *a = sys.argv[1:] or ['help']; DIR.mkdir(parents=True, exist_ok=True)
@@ -302,8 +309,7 @@ def main():
         elif cmd == 'add': add(a)
         elif cmd == 'end' and a: end(*a[:2]); print(f'{a[0]} is settled')
         elif cmd == 'top' and a: top(*a[:2])
-        elif cmd == 'order' and a: order([whole(x) for x in a])
-        elif cmd == 'back' and a: back(a[0]); print(f'{a[0]} waits for them again')
+        elif cmd == 'back' and a: back(*a[:2]); print(f'{a[0]} waits for them again')
         elif cmd == 'ls': show()
         else: sys.exit(__doc__)
     # Not under the lock: the next comment must not wait for ph.

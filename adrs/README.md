@@ -59,7 +59,7 @@ The Phactory Floor stands in ph beside the phantom. It shows what needs the host
 
 **The list**
 
-- The Top 5, which the phantom chooses, then Blocking, Open and what is in progress. Each card stands in one place only. All but the first show five rows and how many more there are, and Tab opens and closes a section. `checks/top.py`.
+- One order over all open cards, by priority, which the phantom keeps. A card's age plays no part: a new one says its place or is refused. The first five are the Top 5, then comes what is left of the blocking ones, then Open, each in that order, and then what is in progress. Each card stands in one place only. All but the first show five rows and how many more there are, and Tab opens and closes a section. `checks/top.py`.
 - A card in the list is four rows: its ID, the pill "Blocking", its kind with the step and the age; the title in full; the project; Yes and No. What an answer does stands on the page.
 - **Blocking is only a permission that approved work needs,** or a dialog on a session's screen. Reviews and proposals are Open, also when their session waits.
 - Sessions that wait come by themselves, from `ph waiting`: a dialog as Blocking, a question as Open.

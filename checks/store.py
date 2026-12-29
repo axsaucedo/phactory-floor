@@ -47,7 +47,7 @@ ok('one that comes back with --new has that page alone', r.returncode == 0 and [
 ok('what was sent is put aside and not lost, and a draft stays', [c['text'] for c in a['answer']['comments'] + a['answer']['whole']] == ['not yet sent'] and [c['text'][:8] for c in w['before']] == ['how red?', 'soon ple'], w)
 ok('--new is refused for a new card, with a summary, and without its page', all('--new' in hand.store(d, 'add', i, *K, '--new', n, *m).stderr for i, n, m in (('nope', str(page), ()), ('lantern', str(page), ('--summary', brief)), ('lantern', '/not/there.md', ()))))
 hand.store(d, 'save', 'lantern', inp=json.dumps({'comments': [], 'whole': []}))
-add('lantern2', '--title', 'And one for the cellar?'); add('lantern3', '--title', 'And one for the roof?'); hand.store(d, 'top', 'lantern3')
+add('lantern2', '--title', 'And one for the cellar?'); add('lantern3', '--title', 'And one for the roof?'); hand.store(d, 'top', 'lantern3', '1')
 for f in (*d.glob('lantern2.*'), *d.glob('lantern3.*')): f.unlink()
 hand.store(d, 'end', 'cart', 'it is open since noon'); ok('one that is settled goes from the list, and keeps the why', 'cart' not in {e['id'] for e in hand.entries(d)} and json.loads((d / 'cart.json').read_text())['why'] == 'it is open since noon')
 ok('ls names what is open, for the phantom', 'lantern' in (o := hand.store(d, 'ls').stdout) and 'tasks' not in o, o)

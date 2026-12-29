@@ -109,7 +109,7 @@ pub struct Entry {
     does: (String, String),
     asked: f64,
     holds: bool,
-    /// Its place in the Top 5, or 0.
+    /// Its place among all that is open, which the phantom gives. 1 to 5 are the Top 5. 0 is none, as for the row of a session.
     top: usize,
     state: String,
     /// Name and file.
@@ -132,8 +132,6 @@ pub struct Entry {
     /// The piece of work that it is, or the ID of the one that a card belongs to.
     work: Option<work::Work>,
     work_id: String,
-    /// When the phantom gave it its place among what is open, or 0.
-    order: f64,
     /// When they last sent something on it since it was asked, or 0. And whether that is still on its way.
     wrote: f64,
     /// How far that is, by what ph says.
@@ -178,7 +176,6 @@ impl Entry {
             of: Vec::new(),
             work: (s("state") == "work").then(|| work::Work::read(j.get("work"))),
             work_id: s("work"),
-            order: j.get("order").num().unwrap_or(0.0),
             wrote: 0.0,
             how: String::new(),
             stuck: false,
@@ -204,7 +201,7 @@ impl Entry {
             "work" => WORK,
             _ if self.stuck => 2,
             "progress" => 3,
-            _ if self.top > 0 || !self.of.is_empty() && !self.past => 0,
+            _ if (1..=FEW).contains(&self.top) || !self.of.is_empty() && !self.past => 0,
             _ if self.holds => 1,
             _ => 2,
         }
@@ -681,9 +678,10 @@ fn in_order(all: &J) -> Vec<Entry> {
     entries
 }
 
-/// The Top 5 by their places, and what is open with the newest first, unless the phantom has put it higher. All else as it came.
+/// The one order that the phantom gave: its first five on top, then what is left of the blocking ones, then the rest. A row that
+/// is no card has no place and stands first in its section, as does an answer that did not arrive. All else as it came.
 fn sorted(entries: &mut [Entry]) {
-    let place = |e: &Entry| (e.group(), e.top, if e.group() == 2 { -e.asked.max(e.order) } else { e.asked });
+    let place = |e: &Entry| (e.group(), e.top == 0 && !e.stuck && !e.parts.is_empty(), e.top, e.asked);
     entries.sort_by(|a, b| place(a).partial_cmp(&place(b)).unwrap_or(std::cmp::Ordering::Equal));
 }
 
