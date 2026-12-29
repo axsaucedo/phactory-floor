@@ -95,5 +95,7 @@ CASES = ('38', '65', 'low', 'key', 'old', 'typed', 'moves wide', 'moves narrow',
 if __name__ == '__main__':
     if len(sys.argv) > 1: sys.exit(bool(ways(sys.argv[1])))
     def one(n): r = subprocess.run([sys.executable, __file__, n], capture_output=True, text=True); print((r.stdout + r.stderr[-900:]).strip(), flush=True); return n if r.returncode else None
-    with ThreadPoolExecutor(3) as ex: bad = [n for n in ex.map(one, CASES) if n]
+    # A movement is judged by its pictures. Beside other cases it gets too few of them, so each has the program for itself.
+    with ThreadPoolExecutor(3) as ex: bad = [n for n in ex.map(one, [c for c in CASES if not c.startswith('moves')]) if n]
+    bad += [n for n in map(one, [c for c in CASES if c.startswith('moves')]) if n]
     print('failed:', ', '.join(bad) if bad else 'none'); sys.exit(bool(bad))
