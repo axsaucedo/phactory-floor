@@ -4,6 +4,8 @@ use super::*;
 
 /// So often it is asked for anew. One count takes about 5 seconds of a processor.
 const EVERY: Duration = Duration::from_secs(300);
+/// And while it has none, for a Mac that is busy at the start.
+const AGAIN: Duration = Duration::from_secs(10);
 /// Leaving the pane says nothing, so the box of a pointer that rests goes by itself.
 const RESTS: Duration = Duration::from_secs(10);
 const BOX: Rgb = (27, 17, 48);
@@ -36,7 +38,8 @@ impl Shape {
                 return (false, true);
             }
         }
-        if self.runs.is_none() && self.began.is_none_or(|b| b.elapsed() >= EVERY) {
+        let every = if self.read.is_none() { AGAIN } else { EVERY };
+        if self.runs.is_none() && self.began.is_none_or(|b| b.elapsed() >= every) {
             let Some(m) = std::env::var_os("BOARD_METRICS") else { return (false, false) };
             let none = std::process::Stdio::null;
             let run = std::process::Command::new(m).args(["strip", &self.size.0.to_string(), &self.size.1.to_string()]).arg(&out).stdin(none()).stdout(none()).stderr(none()).spawn();
@@ -63,7 +66,7 @@ pub(super) struct Pace {
     pub on: bool,
     /// The rows that it takes of the pane now.
     pub rows: usize,
-    /// It cannot be had here: the metrics are missing, or too old to know it.
+    /// It cannot be had now: the metrics are missing, too old to know it, or did not answer. It is asked for all the same.
     pub gone: bool,
     /// The whole pane, with the rows of the strip and of the keys.
     pane: Option<Size>,
@@ -82,7 +85,15 @@ impl Pace {
     }
     /// Its rows over a list in this pane. Over a card it has none, since that needs the room.
     pub fn high(&self) -> usize {
-        if !self.on || self.gone { 0 } else { match self.pane.map_or(0, |s| s.rows) { 30.. => 7, 16.. => 2, _ => 0 } }
+        if self.gone { 0 } else { self.tall() }
+    }
+    /// The same, if it can be had.
+    fn tall(&self) -> usize {
+        if !self.on { 0 } else { match self.pane.map_or(0, |s| s.rows) { 30.. => 7, 16.. => 2, _ => 0 } }
+    }
+    /// For whoever looks after the Floor: whether it is as it should be.
+    pub fn says(&self) -> &'static str {
+        if self.tall() == 0 { "no chart" } else if self.gone || self.now.read.is_none() { "chart missing" } else { "chart there" }
     }
 }
 
@@ -94,7 +105,7 @@ impl App {
         p.rows = if reads { 0 } else { p.high() };
         self.left = size.cols.saturating_sub(WIDEST) / 2;
         self.size = Size { cols: size.cols.min(WIDEST), rows: size.rows.saturating_sub(1 + p.rows).max(2), ..size };
-        let px = (self.size.cols * self.size.cell.0, p.high() * self.size.cell.1);
+        let px = (self.size.cols * self.size.cell.0, p.tall() * self.size.cell.1);
         if p.now.size != px {
             p.now = Shape { size: px, runs: p.now.runs.take(), ..Default::default() };
         }
@@ -128,16 +139,20 @@ impl App {
     pub(super) fn pace_due(&mut self) -> bool {
         let p = &mut self.pace;
         // Also while a card is read, so that it is right when one goes back.
-        if p.high() == 0 {
+        if p.tall() == 0 {
             return false;
         }
         let (new, gone) = p.now.due(&self.tmp);
-        if gone {
-            p.gone = true;
+        if gone != p.gone && (gone || new) {
+            p.gone = gone;
             RESIZED.store(true, Relaxed);
+        }
+        if gone {
             return false;
         }
         if new {
+            // What draws it can also open them.
+            self.metrics = self.metrics.take().or_else(metrics);
             p.ids.clear();
             return p.rows > 0;
         }

@@ -535,6 +535,11 @@ fn can() -> Option<(std::process::Child, Instant)> {
     Command::new(path).arg("can").stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().ok().map(|c| (c, Instant::now()))
 }
 
+/// The command that opens the metrics in the place of the Floor.
+fn metrics() -> Option<String> {
+    std::env::var("BOARD_METRICS").ok().map(|m| format!("'{}' floor", m.replace('\'', "'\\''")))
+}
+
 /// An answer that is on its way: since when, and where its card stood, for the case that it does not go out.
 struct Away {
     at: f64,
@@ -2635,7 +2640,7 @@ impl App {
     /// What is on the screen, in words, for sessions: they cannot read pictures. Of a comment only its line and whether it
     /// was sent, since what is not sent yet is nobody's business.
     fn in_words(&self) -> String {
-        let mut out = format!("program {} of {}\n", std::process::id(), env!("CARGO_PKG_VERSION"));
+        let mut out = format!("program {} of {}, {}\n", std::process::id(), env!("CARGO_PKG_VERSION"), self.pace.says());
         let Some(o) = self.open.as_ref().filter(|_| self.entry) else {
             if self.at_work {
                 return out + &self.work_words();
@@ -2805,9 +2810,9 @@ impl App {
             }
             if let Some((mut child, since)) = self.can.take() {
                 match child.try_wait() {
-                    Ok(None) if since.elapsed() < Duration::from_secs(3) => self.can = Some((child, since)),
+                    Ok(None) if since.elapsed() < Duration::from_secs(30) => self.can = Some((child, since)),
                     Ok(Some(done)) if done.success() => {
-                        self.metrics = std::env::var("BOARD_METRICS").ok().map(|m| format!("'{}' floor", m.replace('\'', "'\\''")));
+                        self.metrics = metrics();
                         self.draw();
                     }
                     Ok(Some(_)) => (self.pace.gone, _) = (true, RESIZED.store(true, Relaxed)),
