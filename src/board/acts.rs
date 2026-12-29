@@ -6,6 +6,8 @@ use std::ops::Range;
 pub struct Cmd {
     pub at: Range<usize>,
     words: Vec<String>,
+    /// What it says goes into the next one.
+    pipes: bool,
 }
 
 /// Something that cannot simply be taken back. The lower its weight, the sooner it is the title.
@@ -42,9 +44,17 @@ pub fn commands(text: &str) -> Vec<Cmd> {
                 i += 1;
             }
             (None, ' ' | '\t') => close(&mut words, &mut word),
-            (None, '&') if text[..p].ends_with('>') || at(i) == Some('>') => word.push(c),
+            // An arrow is a word of its own with what stands right before it, a number, & or <, also without a space: cat a>b.
+            (None, '&' | '|') if text[..p].ends_with('>') => word.push(c),
+            (None, '>' | '&') if c == '>' || at(i) == Some('>') => {
+                if !text[..p].ends_with('>') && !word.chars().all(|c| c.is_ascii_digit()) && !["&", "<"].contains(&word.as_str()) {
+                    close(&mut words, &mut word);
+                }
+                word.push(c);
+            }
             (None, ';' | '&' | '|' | '\n') => {
                 close(&mut words, &mut word);
+                let pipes = c == '|' && at(i) != Some('|');
                 if c == '\n' {
                     for name in std::mem::take(&mut end_of) {
                         while i < chars.len() {
@@ -67,7 +77,7 @@ pub fn commands(text: &str) -> Vec<Cmd> {
                 if words.is_empty() {
                     continue;
                 }
-                all.push(Cmd { at: start..to, words: std::mem::take(&mut words) });
+                all.push(Cmd { at: start..to, words: std::mem::take(&mut words), pipes });
                 start = to;
             }
             (_, c) => word.push(c),
@@ -75,7 +85,7 @@ pub fn commands(text: &str) -> Vec<Cmd> {
     }
     words.extend(Some(word).filter(|w| !w.is_empty()));
     if !words.is_empty() {
-        all.push(Cmd { at: start..text.len(), words });
+        all.push(Cmd { at: start..text.len(), words, pipes: false });
     } else if let Some(last) = all.last_mut() {
         last.at.end = text.len();
     }
@@ -189,10 +199,12 @@ impl Cmd {
     fn writes(&self) -> Vec<&str> {
         let mut to = Vec::new();
         for (i, w) in self.words.iter().enumerate() {
-            let Some((from, file)) = w.split_once('>').filter(|(n, _)| n.is_empty() || *n == "1" || *n == "2" || *n == "&") else { continue };
-            let file = file.trim_start_matches('>');
+            let Some((_, file)) = w.split_once('>').filter(|(n, _)| n.chars().all(|c| c.is_ascii_digit()) || ["&", "<"].contains(n)) else { continue };
+            // 2>&1 and >&- lead to what is open already, and >( to another command.
+            let on = file.strip_prefix('&').is_some_and(|n| n == "-" || !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()));
+            let file = file.trim_start_matches(['>', '|', '&']);
             let file = if file.is_empty() { self.words.get(i + 1).map_or("", |w| w) } else { file };
-            if from != "2" && !file.is_empty() && !file.starts_with('&') && file != "/dev/null" {
+            if !on && !file.is_empty() && !file.starts_with('(') && file != "/dev/null" {
                 to.push(file);
             }
         }
@@ -235,21 +247,25 @@ pub fn steps(all: &[Cmd]) -> Vec<String> {
     out
 }
 
-/// The commands in short, a row for each that can do more than read, with a word behind what matters. One that can run another
+/// The commands in short, a row for each that can do more than read or that feeds one that can, with a word behind what matters. One that can run another
 /// program stands there to its end.
 pub fn short(all: &[Cmd]) -> String {
     let (mut rows, mut left): (Vec<(String, &str)>, usize) = (Vec::new(), 0);
-    for c in all {
+    let mut stands: Vec<bool> = all.iter().map(|c| !c.only_reads() || c.name() == "cd").collect();
+    for i in (1..all.len()).rev() {
+        stands[i - 1] |= all[i - 1].pipes && stands[i];
+    }
+    for (c, stands) in all.iter().zip(stands) {
         let mark = c.act().first().map_or("", |a| match a.weight {
             0 | 6 => "deletes",
             2 => "overwrites",
             _ => "public",
         });
-        if c.only_reads() && c.name() != "cd" {
+        if !stands {
             left += 1;
             continue;
         }
-        let mut row = c.words.iter().map(|w| if c.runs() { w.clone() } else { brief(w) }).collect::<Vec<_>>().join(" ");
+        let mut row = c.words.iter().map(|w| if !c.runs() { brief(w) } else if w.contains(' ') { format!("\"{w}\"") } else { w.clone() }).collect::<Vec<_>>().join(" ");
         if mark.is_empty() && !c.runs() && row.chars().count() > 110 {
             row = format!("{}\u{2026}", row.chars().take(100).collect::<String>().trim_end());
         }
