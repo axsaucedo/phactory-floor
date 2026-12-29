@@ -1121,7 +1121,7 @@ impl App {
         let (says, ink) = if self.says.is_empty() && below > 0 { (format!("{below} more below"), self.theme.lead[1]) } else { (self.says.clone(), self.theme.lead[2]) };
         let right = m.one(&says, 11.5, ink, self.says.is_empty(), (w - 30.0 * u, 0.0), w * 0.5, ch, true);
         if self.says.is_empty() && below > 0 {
-            hits.push((w - 36.0 * u - right, w, "\x04"));
+            hits.push((w - 36.0 * u - right, w, "\x1b[6~"));
         }
         let mut scratch = self.blank();
         let mut wide = |t: &(&str, &str, &str, u8)| scratch.one(t.0, 11.5, DIM, true, (0.0, 0.0), w, ch, false) + scratch.one(t.1, 11.5, DIM, false, (0.0, 0.0), w, ch, false) + 24.0 * u;
@@ -2036,6 +2036,19 @@ impl App {
                 let to = self.osel_to() + if k == "\x04" { by } else { -by };
                 let near = self.over.as_ref().and_then(|o| o.1.iter().min_by(|a, b| (a.y - to).abs().total_cmp(&(b.y - to).abs()))).map(|r| r.e);
                 self.sel = near.unwrap_or(self.sel);
+            }
+            // The first that waits below the screen comes to its top. Where only hidden ones are left, their section opens.
+            "\x1b[6~" if self.below() > 0 => {
+                let from = self.entries.iter().filter(|e| e.group() < 3).count() - self.below();
+                if let Some(i) = (from..n).find(|i| !self.hidden(*i) && self.entries[*i].group() < 3) {
+                    self.sel = i;
+                    self.otop_to = i64::MAX / 2;
+                } else {
+                    self.sel = from.saturating_sub(1);
+                    if self.folds() == Some(false) {
+                        return self.over_key("\t");
+                    }
+                }
             }
             "j" | "\x1b[B" => self.sel = (self.sel + 1..n).find(|i| !self.hidden(*i)).unwrap_or(self.sel),
             "k" | "\x1b[A" => self.sel = (0..self.sel).rfind(|i| !self.hidden(*i)).unwrap_or(self.sel),

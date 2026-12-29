@@ -28,7 +28,7 @@ def walk():
 got = walk(); ok('each stands once, the Top 5 first, then all that is blocking, and five of the others', got == T + H + O[:5], got)
 h.does('g', 120); h.does('G', 200); ok('G goes to the last that is shown', S('id') == 'o1', S('id'))
 words = lambda: (d / '.shown.txt').read_text(); ok('it says how many more there are', words().count('and 1 more') == 1, words())
-h.does('g\t'); ok('Tab does nothing in the Top 5', S('id') == 'o8' and words().count('more') == 1)
+h.does('g\t', 600); ok('Tab does nothing in the Top 5', S('id') == 'o8' and words().count('and 1 more') == 1, (S('id'), words()))
 h.does('jjjjj'); h.shot(d / 'lines.png'); h.does('\t', 600); h.shot(d / 'cards.png'); ok('Tab in Blocking makes cards of its lines', (d / 'lines.png').read_bytes() != (d / 'cards.png').read_bytes()); got = walk(); ok('and shows the same', got == T + H + O[:5], got)
 h.does('G' + '\t'); got = walk(); ok('and in the next one', got == T + H + O, got)
 h.kill(); h = hand.Hand(d, 65, 47); got = walk(); ok('a new start remembers it', got == T + H + O, got)
@@ -36,10 +36,17 @@ h.does('g' + 'j' * 16); a = S('id'); h.does('\t'); ok('closed again, one stands 
 h.does('gyo', 900); time.sleep(1.5); h.settle(); ok('one of the Top 5 that is answered leaves it, and the others move up', order() == T[1:] and hand.entry(d, 'o8')['state'] == 'progress' and S('id') == 'o4', (order(), h.state()))
 hand.store(d, 'end', 'o4'); ok('one that is ended too', order() == T[2:] and [e['top'] for e in hand.entries(d) if e.get('top')] == [1, 2, 3], order())
 # What is open goes by what the phantom says, and what came later stands above it.
-hand.store(d, 'order', 'o1', 'o9', 'o0'); h.does('G' + '\t', 1500); W = [i for i in walk() if i[0] == 'o' and i not in order()]; ok('the phantom gives what is open its order, and all else follows, the newest first', W[:3] == ['o1', 'o9', 'o0'] and W[3:] == sorted(W[3:], reverse=True) and len(W) > 4, W)
-card('new', 9000); time.sleep(1.5); h.settle(); W = [i for i in walk() if i not in order() and i[0] != 'h']; ok('a new one is the first of them, until the phantom orders again', W[:4] == ['new', 'o1', 'o9', 'o0'], W)
+def rest(): return [i for i in walk() if i not in order() and i[0] != 'h' and hand.entry(d, i)['state'] == 'open']   # what stands under Open
+hand.store(d, 'order', 'o1', 'o9', 'o0'); time.sleep(1.5); h.settle(); h.does('g')
+for _ in range(30):
+    if S('id') != 'o1': h.does('j', 120)
+h.does('\t', 600); W = rest(); ok('the phantom gives what is open its order, and all else follows, the newest first', W[:3] == ['o1', 'o9', 'o0'] and W[3:] == sorted(W[3:], reverse=True) and len(W) > 4, W)
+card('new', 0, asked=time.time()); time.sleep(1.5); h.settle(); W = rest(); ok('a new one is the first of them, until the phantom orders again', W[:4] == ['new', 'o1', 'o9', 'o0'], W)
 store = [e['id'] for e in json.loads(hand.store(d, 'cards').stdout) if e['state'] == 'open' and not e.get('top') and not e['holds']]; ok('and the files say the same order as the screen', store == W, store)
-r = hand.store(d, 'order', 'o1', 'nobody'); ok('an order with one that is not open changes nothing', r.returncode and [i for i in walk() if i not in order() and i[0] != 'h'] == W)
+r = hand.store(d, 'order', 'o1', 'nobody'); ok('an order with one that is not open changes nothing', r.returncode and rest() == W)
 h.kill(); h = hand.Hand(d, 65, 24); h.does('g', 600); n = lambda: int((re.search(r'^(\d+) more below', words(), re.M) or [0, 0])[1]); all = len([e for e in hand.entries(d) if e['state'] == 'open']); first = n(); h.shot(d / 'below.png')
-ok('on a small screen the foot says how many more wait below', 0 < first < all, (first, all)); h.does('\x04', 600); ok('and fewer once one goes down', n() < first, (first, n())); h.does('G', 900); ok('and none at the end', n() == 0, words())
+ok('on a small screen the foot says how many more wait below', 0 < first < all, (first, all)); seen = [first]
+for _ in range(30):
+    if n(): h.does('\x1b[6~', 500); seen.append(n())
+ok('a click on it, which sends PageDown, shows the next ones each time, until none is left', len(seen) > 2 and seen[-1] == 0 and all(a > b for a, b in zip(seen, seen[1:])), seen); h.does('G', 900); ok('and none at the end', n() == 0, words())
 h.kill(); print('failed:', ', '.join(bad) or 'none'); sys.exit(bool(bad))
