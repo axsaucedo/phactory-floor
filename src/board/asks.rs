@@ -393,6 +393,15 @@ impl Answers {
         let one = |a: &J| (a.get("id").str().to_string(), (a.get("state").str().to_string(), a.get("why").str().to_string(), a.get("before").num().unwrap_or(0.0) as usize, a.get("pane").str().to_string()));
         Answers { all: j.get("answers").arr().iter().map(one).collect(), busy: j.get("phantom").get("does").str() == "work" }
     }
+    /// The same, or nothing where ph's file cannot be read: then nobody can say that ph does not have an answer.
+    pub(super) fn there() -> Option<Answers> {
+        let t = std::fs::read_to_string(std::env::var_os("PH_ANSWERS")?).ok()?;
+        matches!(json::parse(&t)?.get("answers"), J::Arr(_)).then(Answers::read)
+    }
+    /// ph has it, and as theirs.
+    pub(super) fn has(&self, id: &str) -> bool {
+        self.all.contains_key(id) && self.wrong(id).is_none()
+    }
     /// How far it is, in words behind "you answered 14:05". Nothing where ph says nothing of it.
     pub(super) fn words(&self, id: &str) -> Option<String> {
         let (state, why, before, pane) = self.all.get(id)?;
@@ -451,6 +460,29 @@ fn request(json: &str, secs: u64) -> Result<String, String> {
     if j.get("ok").yes() { Ok(j.get("text").str().into()) } else { Err(j.get("err").str().into()) }
 }
 
+/// With an ID ph takes the same only once, so what it did not confirm is asked again, and it says what became of it.
+fn again(json: &str, secs: u64) -> Result<String, String> {
+    let mut how = request(json, secs);
+    for _ in 0..2 {
+        if !how.as_ref().is_err_and(|e| e.starts_with(SILENT)) {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(500));
+        how = request(json, secs);
+    }
+    how
+}
+
+/// A message for the phantom with its ID. ph takes it only from this process and right after a key here.
+pub(super) fn floor(text: &str, name: &str) -> Result<String, String> {
+    again(&format!("{{\"op\":\"floor\",\"v\":5,\"id\":{},\"text\":{}}}", json::quote(name), json::quote(text)), 3).or_else(|why| match why.starts_with(SILENT) {
+        // It has it, and only its reply did not come.
+        true if Answers::read().all.contains_key(name) => Ok(String::new()),
+        true => Err(SILENT.into()),
+        false => Err(why),
+    })
+}
+
 /// Each answer goes to ph with the very text of its question. What ph took, with the ID that it knows it by, and what not.
 fn hand_in(its: Vec<Ask>, name: &str, yes: bool, no: &str) -> (Vec<(Ask, String)>, Vec<String>) {
     let (mut done, mut bad) = (Vec::new(), Vec::new());
@@ -462,16 +494,8 @@ fn hand_in(its: Vec<Ask>, name: &str, yes: bool, no: &str) -> (Vec<(Ask, String)
         let words = if a.on_screen() { "" } else { no };
         let json = format!("{{\"op\":\"answer\",\"v\":5,\"name\":{},\"text\":\"{}\",\"title\":{},\"data\":\"{}\"{id}}}", json::quote(&a.code), a.answer(yes), json::quote(words), b64(&a.text));
         // What has left the screen is looked up in a list first, and that takes ph some seconds.
-        // With an ID ph presses nothing twice, so what it did not confirm is asked again, and it says what became of it.
         let wait = if a.gone { 10 } else { 3 };
-        let mut how = request(&json, wait);
-        for _ in 0..if id.is_empty() { 0 } else { 2 } {
-            if !how.as_ref().is_err_and(|e| e.starts_with(SILENT)) {
-                break;
-            }
-            std::thread::sleep(Duration::from_millis(500));
-            how = request(&json, wait);
-        }
+        let how = if id.is_empty() { request(&json, wait) } else { again(&json, wait) };
         let how = how.and_then(|h| match h.split_once(": ") {
             Some(("not entered" | "no effect" | "not known", why)) => Err(why.to_string()),
             _ => Ok(h),
@@ -500,17 +524,8 @@ pub(super) fn enters() -> bool {
 pub(super) fn enter(pane: &str, card: &str, yes: bool, title: &str, words: &str, name: &str) -> Result<String, String> {
     let id = if name.is_empty() || !known() { String::new() } else { format!(",\"id\":{}", json::quote(name)) };
     let json = format!("{{\"op\":\"enter\",\"v\":5,\"pane\":{},\"name\":{},\"text\":\"{}\",\"title\":{},\"data\":\"{}\"{id}}}", json::quote(pane), json::quote(card), if yes { "yes" } else { "no" }, json::quote(title), b64(words));
-    // With an ID the same answer goes in only once, so what ph did not confirm is asked again.
-    // Without one ph is heard out: it says within 4 s whether the words went in, and a second time they would stand there twice.
-    let mut how = request(&json, if id.is_empty() { 10 } else { 3 });
-    for _ in 0..if id.is_empty() { 0 } else { 2 } {
-        if !how.as_ref().is_err_and(|e| e.starts_with(SILENT)) {
-            break;
-        }
-        std::thread::sleep(Duration::from_millis(500));
-        how = request(&json, 3);
-    }
-    let how = how?;
+    // Without an ID ph is heard out: it says within 4 s whether the words went in, and a second time they would stand there twice.
+    let how = if id.is_empty() { request(&json, 10) } else { again(&json, 3) }?;
     match how.split_once(": ").unwrap_or((&how, "")) {
         ("not entered", why) => Err(why.into()),
         ("not known", why) => Ok(format!("ph does not know whether {pane} has it, t looks: {why}")),
@@ -600,7 +615,7 @@ pub(super) fn still(why: &str) -> bool {
 pub(super) enum Reply {
     /// The words for a session.
     Entered(String, String, Result<String, String>),
-    /// What store.py sends.
+    /// What store.py sends or writes down, and what ph has with the ID that it is given back.
     Job(String, Result<String, String>),
     /// Which card, what ph took and what not, and for a yes or no the words that go along. At the end what was answered.
     Asks { id: String, done: Vec<(Ask, String)>, bad: Vec<String>, yes: bool, words: String, title: String, what: String },
@@ -868,7 +883,7 @@ impl App {
     /// An answer is on its way: its card leaves what waits for them, and the list is there. Nobody stands still for ph.
     pub(super) fn leave(&mut self, was: usize, at: f64, what: String) {
         let e = &mut self.entries[was];
-        self.away.insert(e.id.clone(), Away { at, was: (e.state.clone(), e.holds), what: what.clone(), mark: mark(e) });
+        self.away.insert(e.id.clone(), Away { at, was: (e.state.clone(), e.holds), what: what.clone(), mark: mark(e), ..Away::default() });
         (e.state, e.holds, e.wrote, e.away) = ("progress".into(), false, at, true);
         let id = e.id.clone();
         (self.refused, self.over, self.open, self.spare, self.entry, self.at) = (None, None, None, (None, None), false, At::Page);
@@ -892,6 +907,9 @@ impl App {
                         if let Some(m) = mark {
                             let _ = write_down(&self.dir, &m, now(), &name);
                         }
+                        if let Some(a) = self.away.get_mut(&id) {
+                            a.entered = true;
+                        }
                         self.job(job);
                     }
                     (Ok(how), None) => {
@@ -908,6 +926,7 @@ impl App {
                     }
                 }
             }
+            Reply::Job(id, how) if self.away.get(&id).is_some_and(|a| !a.record.is_empty() && (a.has || a.entered || how.is_ok())) => self.arrived(id, how.err()),
             Reply::Job(id, Ok(name)) => {
                 let (at, what) = self.away.remove(&id).map_or_else(|| (now(), String::new()), |a| (a.at, a.what));
                 self.has(&id);
@@ -961,7 +980,7 @@ impl App {
     /// Nothing of it is on its way any more: what is still not sent is what the disk keeps of it.
     fn has(&mut self, id: &str) {
         match self.entries.iter().position(|e| e.id == id) {
-            Some(e) if self.entries[e].ask || self.entries[e].drafts() > 0 => self.save(e),
+            Some(e) if self.entries[e].ask || self.entries[e].drafts() > 0 => drop(self.save(e)),
             Some(_) => {
                 self.unsaved.remove(id);
                 super::drop_typed(&self.dir, id);
@@ -971,14 +990,47 @@ impl App {
         }
     }
 
-    /// The ID of an answer: the same one again has the same. Another try after ph had refused it has a new one, and so has one to a question that
-    /// the phantom brought back (store.py back).
+    /// ph has the answer to a card, so it never counts as not sent again. It is written down beside the screen, and that is tried until it works. WHY is
+    /// what went wrong with it.
+    fn arrived(&mut self, id: String, why: Option<String>) {
+        let Some(a) = self.away.get_mut(&id) else { return };
+        let (first, record, at) = (!a.has, a.record.clone(), a.at);
+        a.has = true;
+        if first {
+            self.says = why.map_or(format!("sent: {}", a.what), |why| format!("its session has it, and the phantom does not: {why}"));
+            // One that went into a session has its line already, and there it matters more.
+            if wrote(&self.dir).get(&a.mark).is_none_or(|w| w.0 < at) {
+                let _ = write_down(&self.dir, &a.mark, at, &a.name);
+            }
+            if let Some(e) = self.entries.iter_mut().find(|e| e.id == id) {
+                (e.away, e.how) = (false, "it has arrived".into());
+            }
+            return self.job(Job::Send(id, record));
+        }
+        let Some(why) = why else {
+            self.away.remove(&id);
+            return self.has(&id);
+        };
+        self.says = format!("it has arrived, and is not written down yet: {}", why.lines().last().unwrap_or(""));
+        let Some(jobs) = self.jobs.clone() else { return };
+        self.pending.fetch_add(1, Relaxed);
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_secs(3));
+            let _ = jobs.send(Job::Send(id, record));
+        });
+    }
+
+    /// The ID of an answer: the same one again has the same, also after a new start. Another try after ph had refused it has a new one, and so has
+    /// one to a question that the phantom brought back (store.py back).
     pub(super) fn name(&self, was: usize, words: &str) -> String {
         let e = &self.entries[was];
+        let (answers, back) = (Answers::read(), wrote(&self.dir).get(&format!("{} back", e.id)).map(|w| w.0));
+        (self.tries.get(&e.id).copied().unwrap_or(0)..).map(|n| Self::named_as(e, words, back, n)).find(|id| answers.wrong(id).is_none()).unwrap_or_default()
+    }
+    fn named_as(e: &Entry, words: &str, back: Option<f64>, tries: u32) -> String {
         let mut h = std::collections::hash_map::DefaultHasher::new();
-        let back = wrote(&self.dir).get(&format!("{} back", e.id)).map(|w| w.0);
         let at: Vec<u64> = e.notes.iter().chain(&e.whole).filter(|n| n.sent.is_none()).map(|n| n.at).chain(back).map(f64::to_bits).collect();
-        std::hash::Hash::hash(&(mark(e), words, at, self.tries.get(&e.id)), &mut h);
+        std::hash::Hash::hash(&(mark(e), words, at, tries), &mut h);
         format!("r{:016x}", std::hash::Hasher::finish(&h))
     }
 
@@ -990,6 +1042,9 @@ impl App {
         let wrote = wrote(&self.dir);
         for i in 0..self.entries.len() {
             let m = mark(&self.entries[i]);
+            if self.away.contains_key(&self.entries[i].id) {
+                continue;
+            }
             let Some(why) = wrote.get(&m).and_then(|w| self.states.wrong(&w.1)) else { continue };
             // What was sent last on it, by the card itself: ph and store.py have times of their own.
             let e = &self.entries[i];
@@ -997,7 +1052,7 @@ impl App {
             let at = e.notes.iter().chain(&e.whole).filter_map(|n| n.sent).chain(said).fold(0.0, f64::max);
             let _ = strike(&self.dir, &m);
             let (id, ask) = (self.entries[i].id.clone(), self.entries[i].ask);
-            self.away.insert(id.clone(), Away { at, was: ("open".into(), false), what: String::new(), mark: m });
+            self.away.insert(id.clone(), Away { at, was: ("open".into(), false), mark: m, ..Away::default() });
             self.not_sent(&id, why);
             if !ask {
                 self.job(Job::Again(id));
@@ -1023,6 +1078,9 @@ impl App {
     fn not_sent(&mut self, id: &str, why: String) {
         let was = self.away.remove(id);
         let at = was.as_ref().map(|w| w.at);
+        if let Some(w) = was.as_ref().filter(|w| !w.record.is_empty()) {
+            self.job(Job::Back(id.into(), w.record.clone()));
+        }
         self.later.remove(id);
         let why = why.lines().last().unwrap_or("").trim_start_matches("floor: refused, ").to_string();
         // What ph never confirmed is tried with the same ID, and what it refused with a new one.

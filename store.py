@@ -37,7 +37,6 @@ DIR = pathlib.Path(os.environ.get('BOARD_DIR', '.')).absolute()
 KINDS = ('review', 'decision', 'permission'); STEPS = ('Research', 'ADRs', 'Verification'); TOP = 5
 SIGNS = 'abcdefghjkmnpqrstuvwxyz23456789'   # without those that look alike: 0 and o, 1 and l and i
 
-NAMES = {}   # the ID of what was sent, for the board
 def refuse(why): sys.exit(f'floor: refused, {why}')
 def put(p, text):
     if p.exists() and p.read_text() == text: return
@@ -95,12 +94,13 @@ def words_of(p):
     """A page as it is. One that nobody can read is empty, and holds up no other card."""
     try: return p.read_text('utf-8', 'backslashreplace')
     except OSError: return ''
-def asked_as(id):
-    """What a yes to this card is a yes to, with all that it sets in motion. If it is another one when the yes is sent, the yes does not count. The time, the score
-    and the place are not in it, and of the pages behind the card only their names: a session may still write on them."""
-    if not file(id).exists(): return ''   # the Phactory Work asks nothing
+def asked_of(id):
+    """What a yes to this card is a yes to, with all that it sets in motion. If it is another one when the yes is sent, the yes does not count: the floor looks at
+    their key (changed in src/board.rs). The time, the score and the place are not in it, and of the pages behind the card only their names: a session may still write on them."""
+    if not file(id).exists(): return None   # the Phactory Work asks nothing
     e = json.loads(file(id).read_text()); words = [words_of(DIR / x) for x in (f'{id}.md', f'{id}.summary.md', *[p['file'] for p in e.get('parts', [])[:1]])]   # the first page is what is new, on a card that comes back
-    return hashlib.sha256(json.dumps([e['title'], e.get('yes'), e.get('no'), e.get('asks'), *[e.get(k) for k in ('go', 'enter', 'enter_no', 'ways', 'gives', 'ends', 'guess', 'work', 'step', 'project', 'parts')], *words]).encode()).hexdigest()[:16]
+    return [e['title'], e.get('yes'), e.get('no'), e.get('asks'), *[e.get(k) for k in ('go', 'enter', 'enter_no', 'ways', 'gives', 'ends', 'guess', 'work', 'step', 'project', 'parts')], *words]
+def asked_as(id): of = asked_of(id); return hashlib.sha256(json.dumps(of).encode()).hexdigest()[:16] if of else ''
 def waits(es):
     """The sessions that stand still until the host user comes, from what ph says (the floor writes it down). None of one that goes on or is closed, no page that is open for reading, and none twice:
     what a session needs stands on its card if it has one. A dialog in its tab is another thing, unless the card is about just that."""
@@ -140,7 +140,7 @@ def order(rows=None):
     here[TOP:TOP] = [i for i in [*cards, *(rows or [])] if i not in here]; put(f, ''.join(i + '\n' for i in here)); return here
 def listed(rows=None):
     here = order(rows); es = sorted((settled(e) for e in go_on(all_of_them()) if e['state'] != 'done' or wrote(e['id'])), key=lambda e: (e['state'] != 'open', here.index(e['id']) if e['id'] in here else 0, e.get('asked', 0)))
-    return [{**load(e['id']), **e, 'asked_as': asked_as(e['id'])} for e in es] + waits([e for e in es if not e.get('over')]) + [{**f, 'answer': load(f['id'])['answer']} for f in works()]
+    return [{**load(e['id']), **e, 'asked_as': asked_as(e['id']), 'asked_of': asked_of(e['id'])} for e in es] + waits([e for e in es if not e.get('over')]) + [{**f, 'answer': load(f['id'])['answer']} for f in works()]
 
 def stands_still(pane):
     """Whether a session waits, by what ph says and not by what anybody thinks."""
@@ -246,27 +246,47 @@ def save(id, new):
     yes = old['yes'] if old['yes'] and old['yes'].get('sent') else ({'at': now, 'sent': None, 'is': 'no' if new['yes'] == 'no' else 'yes'} if new.get('yes') else None)
     was = old.get('each') or []; each = [w if w and w.get('sent') else {'at': now, 'sent': None, 'is': 'no' if n == 'no' else 'yes'} if n else None for n, w in zip(new.get('each', []), was + [None] * 6)]
     dump(file(id, '.answer'), {**old, 'each': each, 'comments': keep('comments') + fresh('comments'), 'whole': keep('whole') + fresh('whole'), 'yes': yes})
-def hand_over(text, id=''):
-    """To ph, which knows whether a key of the host user was seen on our pane. With an ID it takes the same answer only once, so what it does not confirm is
-    tried again, and what it does not take was not sent. A ph that knows no IDs gets it as before: if it cannot take it, it goes into the file."""
+def hand_over(text):
+    """To a ph that knows no IDs. If it cannot take it, it goes into the file. One that knows them gets it from the floor itself."""
     notes = os.environ.get('PH_NOTES')
-    if notes and id and os.environ.get('PH_ANSWERS'):
-        why = 'ph does not answer'
-        for wait in (3, 5, 8):
-            try: r = subprocess.run([os.environ.get('PH_BIN', 'ph'), 'floor', '--id', id], input=text, capture_output=True, text=True, timeout=wait)
-            except subprocess.TimeoutExpired: continue
-            except OSError as e: refuse(f'{why}: {e.strerror}')
-            if r.returncode == 0: return
-            why = (r.stderr or r.stdout).strip().split('\n')[-1] or why; time.sleep(.5)
-        refuse(why)
     if notes:
         try: r = subprocess.run([os.environ.get('PH_BIN', 'ph'), 'floor'], input=text, capture_output=True, text=True, timeout=10)
         except (OSError, subprocess.TimeoutExpired): r = None
         if r and r.returncode == 0 and r.stdout.strip() in ('typed', 'not typed'): return
     with open(notes or DIR / 'sent-to-the-phantom.txt', 'a') as f: f.write(text)
+def answer_of(id): f = file(id, '.answer'); return {'comments': [], 'whole': [], 'yes': None, **(json.loads(f.read_text()) if f.exists() else {})}
+def is_booked(a, keys): return any(c and c.get('sent') == keys['sent'] for c in [a['yes'], *(a.get('each') or []), *a['comments'], *a['whole'], *a.get('past', [])])
+def book(id, keys):
+    """ph has it: what was in the message is written down as sent, and nothing else is, whatever they wrote and the phantom changed since. KEYS is what the floor wrote down at their key. A second time changes nothing."""
+    a = answer_of(id); now = keys['sent']; f = file(id); e = json.loads(f.read_text()) if f.exists() else {}; booked = is_booked(a, keys)
+    asked = e.get('asked', 0) <= now; same = asked and keys['asked_as'] == asked_as(id); had = a.get('each') or []; past = a.get('past', [])
+    if not booked:
+        for k in ('comments', 'whole'):
+            new = [{**c, 'sent': now} for c in keys[k]]; left = [c for c in a[k] if not c.get('sent')]; is_ = lambda c: [c.get(w) for w in ('part', 'line', 'quote', 'text')]
+            for c in new:
+                n = next((n for n, d in enumerate(left) if is_(d) == is_(c)), None)
+                if n is not None: left.pop(n)
+            a[k] = [c for c in a[k] if c.get('sent')] + new + left
+        picked = lambda k: {'at': now, 'sent': now, 'is': k}
+        if same:
+            if keys['yes'] and not (a['yes'] or {}).get('sent'): a['yes'] = picked(keys['yes'])
+            if keys['each']: a['each'] = [picked(k) if k and not (x or {}).get('sent') else x for x, k in zip(had + [None] * 6, keys['each'])]
+        # It was the answer to another question, so it is kept and answers nothing.
+        else: past = past + [picked(k) for k in [keys['yes'], *keys['each']] if k]
+    got = [bool(x and x.get('sent')) for x in a.get('each') or []]   # what asks for several things stays until each has its answer
+    if asked and e.get('state', 'done') != 'done' and (same or not any([keys['yes'], *keys['each']])) and not (any(got) and not all(got)): dump(f, {**e, 'state': 'progress', 'holds': False})
+    if not booked: dump(file(id, '.answer'), {**a, **({'past': past} if past else {})})
+def unbook(id, keys):
+    """ph does not have it, so its comments are drafts again. What was written since is one already."""
+    a = answer_of(id)
+    if is_booked(a, keys): return
+    for k in ('comments', 'whole'): a[k] = [c for c in a[k] if c.get('sent')] + [{**c, 'sent': None} for c in keys[k] if not any(not d.get('sent') and d['text'] == c['text'] and d.get('at') == c['at'] for d in a[k])] + [c for c in a[k] if not c.get('sent')]
+    dump(file(id, '.answer'), a)
 def send(id, keys):
     """What is new becomes one message. Its first line is not set in and the others are: so ph tells one from the next.
-    KEYS is what was pressed in the floor for this card, and only such a yes or no goes out: one that is just in the file, anybody can have written."""
+    KEYS is what was pressed in the floor for this card, and only such a yes or no goes out: one that is just in the file, anybody can have written.
+    For a ph that knows IDs the floor makes the same message (message in src/board.rs)."""
+    if os.environ.get('PH_ANSWERS'): refuse('the floor hands that over itself')
     e = load(id); a = e['answer']; now = time.time(); names = {p['file']: p['name'] for p in e['parts']}; out = []
     left, found = False, a
     same = keys.get('asked_as') == asked_as(id)
@@ -286,9 +306,7 @@ def send(id, keys):
     # If this cannot be written down as sent, it is not sent: else it would go out twice.
     probe = DIR / '.can-write'; probe.write_text(''); probe.unlink()
     lines = [f'On the Phactory Floor, {e["short"] + " " if e.get("short") else ""}"{e["title"]}" ({e["project"]}, entry {id}), the owner says:'] + [l for o in out for l in o.splitlines()]
-    # The same answer once more has the same ID, and another try after ph had no proof of a key has a new one.
-    text = '\n    '.join(lines) + '\n'; name = 'c' + hashlib.sha256(json.dumps([id, e.get('asked'), a.get('tries', 0), text, [c.get('at') for c in a['comments'] + a['whole'] if c['sent'] == now]]).encode()).hexdigest()[:30]
-    hand_over(text, name); NAMES[id] = name
+    hand_over('\n    '.join(lines) + '\n')
     # What was not pressed stays as it was found: the floor shows it, and wants the key.
     dump(file(id, '.answer'), {**a, 'yes': a['yes'] or found['yes'], 'each': [x or y for x, y in zip(each, (found.get('each') or []) + [None] * 6)]})
     got = [bool(x) for x in each]   # what asks for several things stays until each has its answer
@@ -299,7 +317,7 @@ def again(id):
     e = load(id); a = e['answer']; all = [a.get('yes'), *(a.get('each') or []), *a['comments'], *a['whole']]; last = max((c['sent'] for c in all if c and c.get('sent')), default=None)
     for c in all:
         if c and c.get('sent') and c['sent'] == last: c['sent'] = None
-    dump(file(id, '.answer'), {k: v for k, v in {**a, 'tries': a.get('tries', 0) + 1}.items()}); d = json.loads(file(id).read_text()); d['state'] == 'done' or dump(file(id), {**d, 'state': 'open'})
+    dump(file(id, '.answer'), a); d = json.loads(file(id).read_text()); d['state'] == 'done' or dump(file(id), {**d, 'state': 'open'})
 
 def goes_on(id):
     """A yes that was just sent goes into the accepted work by itself: a new piece for the session that the card names, or the next step of the one it is about."""
@@ -326,12 +344,13 @@ def main():
     with open(DIR / '.lock', 'w') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         shorts()
-        if a and cmd in ('save', 'send', 'add', 'end', 'top', 'back'): a[0] = whole(a[0])
+        if a and cmd in ('save', 'send', 'unsent', 'add', 'end', 'top', 'back'): a[0] = whole(a[0])
         if cmd == 'cards': print(json.dumps(listed(a[1:] if a[:1] == ['rows'] else None), ensure_ascii=False))
         elif cmd == 'save': save(a[0], json.load(sys.stdin))
-        elif cmd == 'tell': hand_over(sys.stdin.read(), *a[:1])
+        elif cmd == 'tell': hand_over(sys.stdin.read())
         elif cmd == 'again' and a: again(a[0])
-        elif cmd == 'send': before = load(a[0])['answer']; given = '' if sys.stdin.isatty() else sys.stdin.read().strip(); send(a[0], json.loads(given or '{}')); print(NAMES.get(a[0], ''))
+        elif cmd == 'send': before = answer_of(a[0]); keys = json.loads(('' if sys.stdin.isatty() else sys.stdin.read().strip()) or '{}'); (book if keys.get('id') else send)(a[0], keys)
+        elif cmd == 'unsent' and a: unbook(a[0], json.load(sys.stdin))
         elif cmd == 'add': add(a)
         elif cmd == 'end' and a: end(*a[:2]); print(f'{a[0]} is settled')
         elif cmd == 'top' and len(a) > 1: top(*a[:2])
@@ -343,7 +362,7 @@ def main():
         elif cmd == 'ls': show()
         else: sys.exit(__doc__)
     # By itself: it writes to sessions, and that takes as long as they are busy. The next answer must not wait for it, since ph looks for its key.
-    if cmd == 'send' and [load(a[0])['answer'].get(k) for k in ('yes', 'each')] != [before.get(k) for k in ('yes', 'each')]: subprocess.Popen([sys.executable, os.path.abspath(__file__), 'goes-on', a[0]], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    if cmd == 'send' and [answer_of(a[0]).get(k) for k in ('yes', 'each')] != [before.get(k) for k in ('yes', 'each')]: subprocess.Popen([sys.executable, os.path.abspath(__file__), 'goes-on', a[0]], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 
 if __name__ == '__main__':
     try: main()
