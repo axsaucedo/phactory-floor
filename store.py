@@ -21,11 +21,10 @@
                  the two is meant, before anything is sent
        board add ID ... --gives PANE --ends "WHERE IT ENDS" --guess MINUTES: a yes makes the piece of work by itself, with the words and
                  the card as its source, and gives it to that session. With --work ID in place of it the yes goes to that piece. You hear it in one line
-       board add ID ... --before OTHER, --after OTHER or --place N: its place by priority. A new card needs one
-  board top ID PLACE      to that place among all cards. The first five are the Top 5
+  board top ID [PLACE]   into the Top 5, at place 1 to 5 or behind the others. The sixth goes down to its section. 0 takes it out
   board end ID "WHY"      it is settled: it goes from the list, and stands under Done
-  board back ID PLACE     it needs them again, at that place. For the row of a session: board back PANE
-  board ls                what is open, in its order, and what the owner has written and not sent is not shown
+  board back ID or PANE   they answered with words, and it needs them again: a card, or the row of a session that waits
+  board ls                what is open, and what the owner has written and not sent is not shown
 
 Each entry also has a short ID of three signs, which the owner sees. It never changes and is not used again, and each
 command takes it in place of the ID.
@@ -197,7 +196,7 @@ def where(a, was):
     es = [e for e in all_of_them() if e['id'] != a.id]; stand = tops(es); given = [x for x in (a.before, a.after, a.place) if x]
     if not given and was.get('state') == 'open' and was.get('top'): return was['top']
     if not given and not stand: return 1
-    if len(given) != 1: refuse('say its place by priority: --before ID, --after ID or --place N. The order now: ' + ', '.join(f'{n} {next(e["short"] for e in es if e["id"] == t)} {t}' for n, t in enumerate(stand, 1)))
+    if len(given) != 1: refuse('one of the arguments --before --after --place is required')
     if a.place: return a.place if a.place > 0 else refuse('a place is 1 or more')
     by = whole(a.before or a.after); by in stand or refuse(f'{by} is not open')
     return stand.index(by) + (1 if a.before else 2)
@@ -207,11 +206,11 @@ def stand(id, n):
 def top(id, n=''):
     e = next((e for e in all_of_them() if e['id'] == id), None) or refuse(f'there is no {id}')
     if e['state'] != 'open': refuse(f'{id} is not open')
-    if not re.fullmatch(r'[1-9]\d*', n): refuse('a place is 1 or more: 1 to 5 are the Top 5')
-    stand(id, int(n)); show(open_only=True)
+    if not re.fullmatch(r'\d*', n): refuse('a place is a number')
+    stand(id, int(n or TOP) or TOP + 1); show(open_only=True)
 def back(id, n=''):
     """What has their answer waits for them again: a card, or the row of a session by its pane."""
-    if file(id).exists(): e = json.loads(file(id).read_text()); re.fullmatch(r'[1-9]\d*', n) or refuse('say its place, 1 or more'); dump(file(id), {**e, 'state': 'open', 'asked': time.time()}); stand(id, int(n)); return
+    if file(id).exists(): e = json.loads(file(id).read_text()); re.fullmatch(r'\d*', n) or refuse('a place is a number'); dump(file(id), {**e, 'state': 'open', 'asked': time.time()}); stand(id, int(n or 0) or TOP + 1); return
     f = DIR / '.wrote'; all = f.read_text().splitlines() if f.exists() else []; left = [l for l in all if l.split(' ')[0] not in (f'wait-{id}', id) and not l.startswith(f'ask-{id}-')]
     if len(left) == len(all): refuse(f'nothing of {id} has an answer here')
     put(f, ''.join(l + '\n' for l in left))

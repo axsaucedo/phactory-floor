@@ -16,7 +16,8 @@ ok('they stand in the order in which they were put there', order() == ['o3', 'h2
 top('o8', '1'); ok('one at the first place pushes the fifth down', all_order()[:6] == ['o8', 'o3', 'h2', 'o4', 'o5', 'h1'], all_order())
 top('o4', '2'); ok('one of them changes its place', order() == ['o8', 'o4', 'o3', 'h2', 'o5'], order())
 top('o3', '7'); ok('one goes further down, and the sixth moves up', all_order()[:7] == ['o8', 'o4', 'h2', 'o5', 'h1', 'h0', 'o3'], all_order()); top('o3', '3')
-ok('a place is a number from 1 on', all('a place is 1 or more' in top('o3', *p).stderr for p in (('0',), ('x',), ())))
+ok('a place is a number', 'a place is a number' in top('o3', 'x').stderr)
+top('o3', '0'); ok('0 takes one out of the Top 5, to right below them', all_order()[5] == 'o3', all_order()); top('o3'); ok('and without a place it goes into them, behind the others', all_order()[4] == 'o3', all_order()); top('o3', '3')
 T = ['o8', 'o4', 'o3', 'h2', 'o5']; H = ['h1', 'h0', 'h3', 'h4', 'h5', 'h6']; O = ['o0', 'o1', 'o2', 'o6', 'o7', 'o9']   # one order: its first five, then what is left of the blocking ones, then the rest
 card('o9', 30)
 h = hand.Hand(d, 65, 47); S = lambda k: h.state().get(k)
@@ -45,7 +46,7 @@ h.does('g', 600)
 for _ in range(30):
     if S('id') != 'o0': h.does('j', 120)
 h.does('\t', 600); top('o2', '6'); ok('the phantom puts one before the others', soon(['o2', 'o0', 'o1', 'o6', 'o7', 'o9']), rest())
-r = add('new', place=''); ok('a new card without a place is refused, and hears the order', r.returncode and '--before' in r.stderr and ' o2' in r.stderr and 'new' not in all_order(), r.stderr)
+r = add('new', place=''); ok('a new card without a place is refused, and hears what is missing', r.returncode and '--before' in r.stderr and 'new' not in all_order(), r.stderr)
 r = add('new', '--after', 'o2'); h.settle(1500); ok('with one it stands there', rest()[:3] == ['o2', 'new', 'o0'], (r.stderr, rest()))
 was = all_order(); r = add('new', place=''); ok('one that is changed stays where it is', not r.returncode and all_order() == was, (r.stderr, all_order()))
 r = add('also', '--before', 'nobody'); ok('and before one that is not there is refused', r.returncode and 'also' not in all_order(), r.stderr)
