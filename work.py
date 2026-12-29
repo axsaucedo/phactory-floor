@@ -310,8 +310,8 @@ def hear(id, word, *a):
     if ME == 'phantom': return
     if word in ('question', 'stuck'): ph('needs', say)
     else: ph('needs', '--done', quiet=True)
-    # Until ph collects the reports itself, a review and an end are told to the phantom.
-    if word in ('review', 'done'): ph('tell', 'phantom', f'ph work, {word}: {say}')
+    # A review and an end are told to the phantom. ph wakes it at once for words such as "ready" and "done", and gives it all others up to 15 minutes later.
+    if word in ('review', 'done'): ph('tell', 'phantom', f"ph work, {'ready for review' if word == 'review' else word}: {say}")
     if word == 'done': ph('done', say)
 def rows():
     panes, floor = json.loads(ph('ls', '--json').stdout or '[]'), cards(); out = []

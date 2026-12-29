@@ -13,7 +13,6 @@ The Phactory Floor stands in ph beside the phantom. It shows what needs the host
 ## What is open
 
 - The floor becomes a plugin of ph, after the editor.
-- Reports of `ph work` wake the phantom one by one. ph will collect them.
 - Twice a waiting session was missing from the list in `checks/answers.py`, and not again in more than 20 runs. The cause is not known. If it comes back, it goes first.
 
 ## How the work goes
@@ -90,7 +89,7 @@ The Phactory Floor stands in ph beside the phantom. It shows what needs the host
 
 **The work**
 
-- `ph work` keeps a page for each accepted piece. The phantom adds, orders and ends, the session that has a piece reports. `checks/work.py` plays it with a stand-in for ph and at the end in a real one. Two commands that write wait for each other, and none waits for what ph does with a report.
+- `ph work` keeps a page for each accepted piece. The phantom adds, orders and ends, the session that has a piece reports. A question, a review and an end wake the phantom at once. Progress and checks, also one that fails, stand only on the page. `checks/work.py` plays it with a stand-in for ph and at the end in a real one. Two commands that write wait for each other, and none waits for what ph does with a report.
 - The screen is the list of the floor in a second mode, so moving, opening, comments and the way back are the same. `checks/screen.py`.
 
 **The names on the screen:** the Phactory Floor is what needs a person, the Phactory Work what they accepted, and the Phactory Backlog what is not decided. In code and file names the word board stays.
