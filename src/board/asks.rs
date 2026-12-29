@@ -641,6 +641,23 @@ fn strike(dir: &Path, mark: &str) -> std::io::Result<()> {
     put(dir, &all)
 }
 
+/// Until when the words on this question went out with the last answer to it. One that the last Floor sent and that ph does not know did not
+/// arrive: it is struck, and all of them are still to be sent. The oldest is the time of the first of these words.
+pub(super) fn sent_until(dir: &Path, e: &Entry, oldest: f64) -> f64 {
+    let states = Answers::read();
+    let Some((at, id)) = wrote(dir).remove(&mark(e)) else { return 0.0 };
+    if at < oldest || states.all.contains_key(&id) && states.wrong(&id).is_none() {
+        return at;
+    }
+    let _ = strike(dir, &mark(e));
+    0.0
+}
+
+/// The question of a session, which is in no file.
+pub(super) fn is_row(id: &str) -> bool {
+    ["ask-", "asks-", "wait-"].iter().any(|s| id.starts_with(s))
+}
+
 fn put(dir: &Path, all: &HashMap<String, (f64, String)>) -> std::io::Result<()> {
     let new = dir.join(format!("{WROTE}.new"));
     std::fs::write(&new, all.iter().map(|(m, (t, id))| format!("{m} {t} {}\n", if id.is_empty() { "-" } else { id })).collect::<String>())?;
@@ -854,6 +871,7 @@ impl App {
                     }
                     (Ok(how), None) => {
                         self.says = how;
+                        self.row_has(&id);
                         self.away.remove(&id);
                         if let Some(e) = row {
                             let _ = write_down(&self.dir, &mark(&self.entries[e]), now(), &name);
@@ -863,6 +881,7 @@ impl App {
                 }
             }
             Reply::Job(id, Ok(name)) => {
+                self.row_has(&id);
                 let (at, what) = self.away.remove(&id).map_or_else(|| (now(), String::new()), |a| (a.at, a.what));
                 self.says = if what.is_empty() { format!("you answered {}, it has arrived", clock(at)) } else { format!("sent: {what}") };
                 // What it was sent as came back from store.py. One that went into a session has that already, and there it matters more.
@@ -884,6 +903,7 @@ impl App {
                     }
                 }
                 if bad.is_empty() {
+                    self.row_has(&id);
                     let at = self.away.remove(&id).map_or_else(now, |a| a.at);
                     // A ph that says nothing of it in its file does not know IDs here.
                     self.states = Answers::read();
@@ -905,6 +925,15 @@ impl App {
         self.asks_due = true;
         self.list();
         true
+    }
+
+    /// The words on the question of a session that are still not sent are what the disk keeps of it.
+    fn row_has(&mut self, id: &str) {
+        match self.entries.iter().position(|e| e.id == id) {
+            Some(e) if self.entries[e].ask => self.save(e),
+            None if is_row(id) => super::drop_typed(&self.dir, id),
+            _ => {}
+        }
     }
 
     /// The ID of an answer: the same one again has the same, and another try after ph had refused it a new one.
@@ -961,6 +990,7 @@ impl App {
             }
             if e.ask {
                 let _ = strike(&self.dir, &mark(e));
+                self.row_has(id);
             }
         }
         // In its place again at once, and the mark stays on the row where it is. While they read a card, it waits for the next reading.
@@ -1006,7 +1036,7 @@ impl App {
         for f in std::fs::read_dir(self.dir.join(".pages")).into_iter().flatten().flatten() {
             let name = f.file_name().to_string_lossy().into_owned();
             let id = name.split('.').next().unwrap_or("");
-            if ["ask-", "asks-", "wait-"].iter().any(|s| id.starts_with(s)) && !self.entries.iter().any(|e| e.id == id) && self.open.as_ref().is_none_or(|o| o.id != id) {
+            if is_row(id) && !self.entries.iter().any(|e| e.id == id) && self.open.as_ref().is_none_or(|o| o.id != id) {
                 let _ = std::fs::remove_file(f.path());
             }
         }

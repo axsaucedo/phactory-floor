@@ -528,13 +528,24 @@ fn has_typed(dir: &Path, id: &str, answer: &str) {
         let _ = std::fs::remove_file(typed(dir, id));
     }
 }
+fn drop_typed(dir: &Path, id: &str) {
+    let _one = TYPED.lock();
+    let _ = std::fs::remove_file(typed(dir, id));
+}
 /// What the last Floor could not hand over any more.
-fn cut_off(store: &Path, dir: &Path) {
+fn cut_off(store: &Path, dir: &Path) -> HashMap<String, J> {
+    let mut rows = HashMap::new();
     for f in std::fs::read_dir(dir.join(".typed")).into_iter().flatten().flatten().map(|f| f.path()) {
-        if let (Some(id), Ok(answer)) = (f.file_stem().and_then(|s| s.to_str()), std::fs::read_to_string(&f)) && store_run(store, dir, &["save", id], &answer).is_ok() {
-            has_typed(dir, id, &answer);
+        if let (Some(id), Ok(answer)) = (f.file_stem().and_then(|s| s.to_str()), std::fs::read_to_string(&f)) {
+            // The question of a session has no file. Its words wait here until it is asked.
+            if asks::is_row(id) && !dir.join(format!("{id}.json")).exists() {
+                rows.extend(json::parse(&format!("{{\"answer\":{answer}}}")).map(|j| (id.into(), j)));
+            } else if store_run(store, dir, &["save", id], &answer).is_ok() {
+                has_typed(dir, id, &answer);
+            }
         }
     }
+    rows
 }
 
 /// Which one is next. What they send goes before all drafts, since ph looks for their key and only for some seconds. But first comes what they
@@ -742,6 +753,8 @@ struct App {
     says: String,
     moved: Instant,
     jobs: Option<mpsc::Sender<Job>>,
+    /// What the last Floor had on the questions of sessions and did not send, until each is asked here.
+    cut_rows: HashMap<String, J>,
     pending: Arc<AtomicUsize>,
     errs: mpsc::Receiver<(String, Result<(), String>)>,
     /// The cards of which the disk did not take the last words, and since when. They are only here, and are written again.
@@ -864,7 +877,7 @@ pub fn run(mut tty: Tty, store: PathBuf, dir: PathBuf, size: Size) -> Result<(),
     }
     // What an earlier start wrote down there is old by now, and a card may end by it.
     let _ = std::fs::remove_file(dir.join(".waiting"));
-    cut_off(&store, &dir);
+    let cut_rows = cut_off(&store, &dir);
     let all = json::parse(&store_run(&store, &dir, &["cards"], "")?).ok_or("store.py gave no JSON")?;
     let entries = in_order(&all, &dir);
     // The pictures of a board that was killed are still there.
@@ -906,7 +919,7 @@ pub fn run(mut tty: Tty, store: PathBuf, dir: PathBuf, size: Size) -> Result<(),
     let mut a = App {
         pace, tty, size, left: 0, theme, dir, entries, pics: HashMap::new(), picked: Default::default(), next: 1, stamp: 0, tmp, old: Vec::new(), out: String::new(), after: String::new(), last: Vec::new(), made: false, uid: Cell::new(1),
         at_work: false, other: String::new(), lit: None, named: (String::new(), asks::letters()), one: false, ids: String::new(), card_foot: None, linked: false, over: None, over_hits: Vec::new(), sel: 0, cards, wide: std::array::from_fn(|g| kept.contains(&g.to_string())), otop: 0.0, otop_to: 0, list_top: 0, osel: 0.0, foot: None, typed: Typed::default(), line: (String::new(), None), head: None, yes: HashMap::new(), bare: None, open: None, at: At::Page, spare: (None, None), entry: false, trans: None, places: HashMap::new(), says: String::new(), moved: Instant::now(),
-        jobs: Some(jobs), pending, errs, unsaved: HashMap::new(), lists, away: HashMap::new(), replies: (rep_tx, rep_rx), later: HashMap::new(), states: asks::Answers::default(), given: HashMap::new(), tries: HashMap::new(), written: 0, files: 0, news: None, read_at: 0, asks: Vec::new(), asks_due: false, answered: Vec::new(), words: Vec::new(), asked: String::new(), rows: None, wholes: Default::default(), enters, refused: None,
+        jobs: Some(jobs), cut_rows, pending, errs, unsaved: HashMap::new(), lists, away: HashMap::new(), replies: (rep_tx, rep_rx), later: HashMap::new(), states: asks::Answers::default(), given: HashMap::new(), tries: HashMap::new(), written: 0, files: 0, news: None, read_at: 0, asks: Vec::new(), asks_due: false, answered: Vec::new(), words: Vec::new(), asked: String::new(), rows: None, wholes: Default::default(), enters, refused: None,
         graph: std::env::var("PH_GRAPH").ok().filter(|g| !g.trim().is_empty()), metrics: None, can: can(), row_was: String::new(), helping: false, asked_from: String::new(), beside: std::env::var_os("PH_NOTES").is_some(), state_file: std::env::var_os("BOARD_STATE").map(PathBuf::from), shown: String::new(),
         on: OnScreen { place: String::new(), cards: Vec::new(), since: Instant::now(), up: 0, pointer: None, quiet: Instant::now(), moved: false }, pointer: None, pressed: Some(press_tx),
     };
@@ -2089,15 +2102,21 @@ impl App {
 
     fn save(&mut self, e: usize) {
         let e = &self.entries[e];
-        // What is only in memory has no file. Its comments are in the notes of the reader.
-        if e.ask {
-            return;
+        let (id, answer, row) = (e.id.clone(), e.answer(), e.ask);
+        // The question of a session has no file but this one, and only while words on it are not sent.
+        if row && e.unsent() == 0 {
+            self.unsaved.remove(&id);
+            return drop_typed(&self.dir, &id);
         }
-        let (id, answer) = (e.id.clone(), e.answer());
-        if let Err(e) = write_typed(&self.dir, &id, &answer) {
+        let wrote = write_typed(&self.dir, &id, &answer);
+        if let Err(e) = &wrote {
             self.says = format!("your words are only in memory, the disk takes nothing: {e}");
         }
-        self.job(Job::Save(id, answer));
+        match (row, wrote) {
+            (false, _) => self.job(Job::Save(id, answer)),
+            (true, Ok(())) => drop(self.unsaved.remove(&id)),
+            (true, Err(_)) => drop(self.unsaved.insert(id, Instant::now())),
+        }
     }
 
     /// A number for how the files are now: the entries, their parts and the list of tasks.
@@ -2199,6 +2218,16 @@ impl App {
             if let Some(old) = old.iter_mut().find(|o| o.id == e.id) {
                 e.said = old.said.filter(|_| e.asked_as == old.asked_as);
                 (e.notes, e.whole) = (std::mem::take(&mut old.notes), std::mem::take(&mut old.whole));
+            } else if let Some(j) = self.cut_rows.remove(&e.id) {
+                let cut = Entry::read(&j);
+                let until = asks::sent_until(&self.dir, e, cut.notes.iter().chain(&cut.whole).map(|n| n.at).fold(f64::MAX, f64::min));
+                (e.notes, e.whole) = (cut.notes, cut.whole);
+                for list in [&mut e.notes, &mut e.whole] {
+                    list.retain(|n| n.at > until);
+                }
+                if e.unsent() == 0 {
+                    drop_typed(&self.dir, &e.id);
+                }
             }
         }
         // A question that is over goes from the list, but not what they wrote on it: that stays until it is sent or taken away.

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """No word that somebody wrote is lost, and none is said to have arrived that did not: when the disk takes nothing for a moment, when the phantom ends
-the card. Each case has a board, a ph and a session of its own, all made up. `kept.py CASE` plays one."""
+the card, and when the Floor is ended in the middle. Each case has a board, a ph and a session of its own, all made up. `kept.py CASE` plays one."""
 import json, shutil, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
 import hand
@@ -33,7 +33,20 @@ def ended():
     p.ok('a card that is ended stays while words on it are not sent', '1 not sent' in p.row(LAMP) and 'It is settled' in p.row(LAMP), p.row(LAMP)); p.ok('and one without words goes', not p.row('three spikes')); p.again(); p.ok('it is there after a start too', p.until(lambda: '1 not sent' in p.row(LAMP)), p.row(LAMP))
     if not p.row(LAMP): return p
     p.on('logo'); p.h.does('\x01y', 700); p.ok('it takes no yes', not hand.store(p.d, 'cards').stdout.count('"is": "yes"') and p.words('logo') == [(TEXT, False)], p.words('logo')); p.h.does('\x01\r', 900); p.ok('and its words are sent', p.until(lambda: p.words('logo') == [(TEXT, True)]), p.words('logo')); return p
-CASES = {'full': full, 'ended': ended}
+def row_typed():
+    p = Play('row-typed', floor='cat >> GOT; echo typed', rows=[NAIL]); p.until(lambda: p.row(NAIL)); p.on('wait-docs'); p.write(); p.again()
+    p.ok('words on the question of a session are there after a start', p.until(lambda: 'Waits for you' in p.row(NAIL) and '1 not sent' in p.row(NAIL)), p.row(NAIL)); p.ok('and nothing went out', not p.got.read_text())
+    p.on('wait-docs'); p.h.does('\x01\r', 900); p.ok('they are sent then', p.until(lambda: p.got.read_text().count(TEXT) == 1), p.got.read_text()); p.until(lambda: 'you answered' in p.row(NAIL)); p.again(); p.ok('and are no draft after the next start', p.until(lambda: 'you answered' in p.row(NAIL)) and '0 not sent' in p.row(NAIL), p.row(NAIL))
+    p.on('wait-docs'); p.write('and red'); p.again(); p.ok('words after an answer are there too, and the answer still counts', p.until(lambda: '1 not sent' in p.row(NAIL) and 'you answered' in p.row(NAIL)), p.row(NAIL)); return p
+def row_sent():
+    p = Play('row-sent', floor='sleep 5; cat >> GOT; echo typed', rows=[NAIL]); p.until(lambda: p.row(NAIL)); p.on('wait-docs'); p.write(); p.h.does('\x01\r', 400); p.h.kill(); p.start(); p.until(lambda: p.row(NAIL)); p.h.settle(1500)
+    p.ok('a row does not say answered for words that ph never took', 'you answered' not in p.row(NAIL) and '1 not sent' in p.row(NAIL), p.row(NAIL)); return p
+def row_full():
+    p = Play('row-full', rows=[NAIL]); p.until(lambda: p.row(NAIL)); p.on('wait-docs'); p.d.chmod(0o555)
+    try: p.write(); p.h.does('\x7f', 1500)
+    finally: p.d.chmod(0o755)
+    f = p.d / '.typed' / 'wait-docs.json'; p.ok('words on the question of a session are written too once the disk takes them', p.until(lambda: f.exists() and TEXT in f.read_text())); p.again(); p.ok('and are there after a start', p.until(lambda: '1 not sent' in p.row(NAIL)), p.row(NAIL)); return p
+CASES = {'full': full, 'ended': ended, 'row-typed': row_typed, 'row-sent': row_sent, 'row-full': row_full}
 if __name__ == '__main__':
     if len(sys.argv) > 1: p = CASES[sys.argv[1]](); p.h.kill(); sys.exit(bool(p.bad))
     def one(n): r = subprocess.run([sys.executable, __file__, n], capture_output=True, text=True); print(f'-- {n}\n{(r.stdout + r.stderr[-700:]).strip()}', flush=True); return n if r.returncode else None
