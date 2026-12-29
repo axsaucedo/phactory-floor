@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""No word that somebody wrote is lost, and none is said to have arrived that did not: when the disk takes nothing for a moment. Each case has a board, a ph and a session of its own, all made up. `kept.py CASE` plays one."""
+"""No word that somebody wrote is lost, and none is said to have arrived that did not: when the disk takes nothing for a moment, when the phantom ends
+the card. Each case has a board, a ph and a session of its own, all made up. `kept.py CASE` plays one."""
 import json, shutil, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
 import hand
@@ -27,7 +28,12 @@ def full():
     finally: p.d.chmod(0o755)
     p.card('late', 'Who brings the ladder?'); p.until(lambda: p.row('ladder')); p.h.settle(1200)
     p.ok('words that the disk did not take are still there after the next list', '1 not sent' in p.row(LAMP), p.row(LAMP)); p.ok('and are written once the disk takes them', p.until(lambda: p.words('logo') == [(TEXT, False)]), p.words('logo')); return p
-CASES = {'full': full}
+def ended():
+    p = Play('ended'); p.on('logo'); p.write(); p.h.does('\x7f', 900); p.until(lambda: p.words('logo')); hand.store(p.d, 'end', 'logo', 'bought'); hand.store(p.d, 'end', 'done', 'read'); p.until(lambda: not p.row('three spikes')); p.h.settle(1200)
+    p.ok('a card that is ended stays while words on it are not sent', '1 not sent' in p.row(LAMP) and 'It is settled' in p.row(LAMP), p.row(LAMP)); p.ok('and one without words goes', not p.row('three spikes')); p.again(); p.ok('it is there after a start too', p.until(lambda: '1 not sent' in p.row(LAMP)), p.row(LAMP))
+    if not p.row(LAMP): return p
+    p.on('logo'); p.h.does('\x01y', 700); p.ok('it takes no yes', not hand.store(p.d, 'cards').stdout.count('"is": "yes"') and p.words('logo') == [(TEXT, False)], p.words('logo')); p.h.does('\x01\r', 900); p.ok('and its words are sent', p.until(lambda: p.words('logo') == [(TEXT, True)]), p.words('logo')); return p
+CASES = {'full': full, 'ended': ended}
 if __name__ == '__main__':
     if len(sys.argv) > 1: p = CASES[sys.argv[1]](); p.h.kill(); sys.exit(bool(p.bad))
     def one(n): r = subprocess.run([sys.executable, __file__, n], capture_output=True, text=True); print(f'-- {n}\n{(r.stdout + r.stderr[-700:]).strip()}', flush=True); return n if r.returncode else None

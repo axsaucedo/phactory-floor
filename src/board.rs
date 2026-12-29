@@ -189,7 +189,7 @@ impl Entry {
             stuck: false,
             away: false,
             failed: false,
-            over: false,
+            over: j.get("over").yes(),
             past: false,
             in_tab: false,
             tab_only: false,
@@ -229,6 +229,7 @@ impl Entry {
     }
     fn label(&self) -> String {
         match self.kind.as_str() {
+            k if self.over && self.unsent() > 0 && !matches!(k, "waits" | "asks") => "It is settled, Send gives your words to the phantom".into(),
             "review" => format!("Review: {}", self.step),
             "decision" => "Decision".into(),
             "permission" => "Permission".into(),

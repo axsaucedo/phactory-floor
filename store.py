@@ -117,6 +117,10 @@ def waits(es):
 def unsent(id):
     """An answer that ph did not take yet, or a comment that was not sent, stays until the host user sends it or takes it back."""
     a = load(id)['answer']; return any(c and not c.get('sent') for c in [a.get('yes'), *(a.get('each') or []), *a['comments'], *a['whole']])
+def wrote(id):
+    """Words on a card that are not sent. One that is ended stays in the list with them: only the host user sends them or takes them away."""
+    a = load(id)['answer']; return any(not c.get('sent') for c in a['comments'] + a['whole'])
+def settled(e): return {**e, 'state': 'open', 'holds': False, 'over': True} if e['state'] == 'done' else e
 def go_on(es):
     """A card that is answered in a session is over when its session waits no more, by what the floor wrote down after the card came."""
     f = DIR / '.waiting'
@@ -135,8 +139,8 @@ def order(rows=None):
     here = [i for i in had if i in cards or (not (DIR / f'{i}.json').exists() if rows is None else i in rows)]
     here[TOP:TOP] = [i for i in [*cards, *(rows or [])] if i not in here]; put(f, ''.join(i + '\n' for i in here)); return here
 def listed(rows=None):
-    here = order(rows); es = sorted((e for e in go_on(all_of_them()) if e['state'] != 'done'), key=lambda e: (e['state'] != 'open', here.index(e['id']) if e['id'] in here else 0, e.get('asked', 0)))
-    return [{**load(e['id']), 'asked_as': asked_as(e['id'])} for e in es] + waits(es) + [{**f, 'answer': load(f['id'])['answer']} for f in works()]
+    here = order(rows); es = sorted((settled(e) for e in go_on(all_of_them()) if e['state'] != 'done' or wrote(e['id'])), key=lambda e: (e['state'] != 'open', here.index(e['id']) if e['id'] in here else 0, e.get('asked', 0)))
+    return [{**load(e['id']), **e, 'asked_as': asked_as(e['id'])} for e in es] + waits([e for e in es if not e.get('over')]) + [{**f, 'answer': load(f['id'])['answer']} for f in works()]
 
 def stands_still(pane):
     """Whether a session waits, by what ph says and not by what anybody thinks."""
