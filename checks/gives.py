@@ -48,8 +48,10 @@ def a_permission(s): s.add('Put the lamp into the window for all to see?', *GIVE
 def a_plain_permission(s): s.add('Put the bell into the window too?', *GIVES, kind='permission'); s.ok('and without a comment it does not', s.play(lambda: s.mine('is with painter'), 'y') and len(s.heard('painter')) == 1, s.told.read_text())
 def several(s):
     s.add('Which of them shall be cleaned?', *GIVES, '--ask', 'The lamps', '--ask', 'The door', '--ask', 'The bell')
-    hand.store(s.B, 'send', 'card', inp=json.dumps({'yes': None, 'each': ['yes', None, None], 'asked_as': hand.entry(s.B, 'card')['asked_as']}), **s.more); s.ok('while one of several things has no answer nothing begins', 'Yes, The lamps' in s.floor.read_text() and not s.pieces(), s.floor.read_text())
-    hand.store(s.B, 'send', 'card', inp=json.dumps({'yes': None, 'each': [None, 'no', 'yes'], 'asked_as': hand.entry(s.B, 'card')['asked_as']}), **s.more); s.ok('then those with a yes are in one piece', len(s.pieces()) == 1 and 'yes: The lamps ... The bell\n' in s.pieces()[0] and len(s.heard('painter')) == 1, (s.pieces(), s.told.read_text()))
+    hand.store(s.B, 'send', 'card', inp=json.dumps({'yes': None, 'each': ['yes', None, None], 'asked_as': hand.entry(s.B, 'card')['asked_as']}), **s.more); time.sleep(3)   # the work begins by itself, a moment after the answer
+    s.ok('while one of several things has no answer nothing begins', 'Yes, The lamps' in s.floor.read_text() and not s.pieces(), s.floor.read_text())
+    hand.store(s.B, 'send', 'card', inp=json.dumps({'yes': None, 'each': [None, 'no', 'yes'], 'asked_as': hand.entry(s.B, 'card')['asked_as']}), **s.more); [time.sleep(.2) for _ in range(75) if not s.heard('painter')]
+    s.ok('then those with a yes are in one piece', len(s.pieces()) == 1 and 'yes: The lamps ... The bell\n' in s.pieces()[0] and len(s.heard('painter')) == 1, (s.pieces(), s.told.read_text()))
 def the_next_step(s):
     s.add('The plan for the shop: shall it be built?', *GIVES, '--step', 'Research', kind='review'); s.ok('a yes to the Research begins with the ADRs', s.play(lambda: s.mine('is with painter'), 'y') and 'step: ADRs' in s.pieces()[0] and 'steps: R A V' in s.pieces()[0], s.pieces()); w = s.pieces()[0][4:7]
     hand.store(s.B, 'end', 'card', **s.more); s.told.write_text(''); s.add('The three decisions: like this?', '--work', w, '--step', 'ADRs', id='second', kind='review')

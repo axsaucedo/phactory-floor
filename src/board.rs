@@ -485,9 +485,11 @@ fn worker(rx: mpsc::Receiver<Job>, store: PathBuf, dir: PathBuf, pending: Arc<At
             }
         }
         queue.extend(rx.try_iter());
-        let Some(job) = queue.pop_front() else { continue };
+        // What they answered and wrote goes before a new reading of the list, in its own order. ph looks for their key, and only for some seconds.
+        let next = queue.iter().position(|j| !matches!(j, Job::List(_))).unwrap_or(0);
+        let Some(job) = queue.remove(next) else { continue };
         // A newer draft of the same entry comes right after: this one is old.
-        let stale = matches!((&job, queue.front()), (Job::Save(a, _), Some(Job::Save(b, _))) if a == b);
+        let stale = matches!((&job, queue.front()), (Job::Save(a, _), Some(Job::Save(b, _))) if a == b) || matches!((&job, queue.front()), (Job::List(_), Some(_)));
         let done = match &job {
             _ if stale => Ok(String::new()),
             Job::Save(id, answer) => store_run(&store, &dir, &["save", id], answer),
