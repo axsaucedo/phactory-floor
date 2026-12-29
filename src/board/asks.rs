@@ -306,7 +306,7 @@ fn card(asks: &[&Ask], words: Option<&Words>, whole: bool) -> Entry {
     if !first.alike.is_empty() && !first.options.is_empty() {
         e.id = format!("asks-{}-{}", first.alike.replace(|c: char| !c.is_ascii_alphanumeric(), "-"), first.options.len());
     }
-    e.parts = vec![("The question".into(), e.id.clone())];
+    e.parts = vec![(if first.options.is_empty() { "The question" } else { "On the screen" }.into(), e.id.clone())];
     // Whose it is stands in the title that is made here, so under it stands what that session works on.
     e.project = if words.is_some() || first.about.is_empty() { names } else { flat(&first.about) };
     (e.asked, e.holds, e.ask, e.go) = (asks.iter().map(|a| a.since).fold(f64::MAX, f64::min), !first.gone, true, first.pane.clone());

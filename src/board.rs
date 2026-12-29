@@ -1223,7 +1223,10 @@ impl App {
         if self.lit.is_some() {
             return items;
         }
-        items.push(("enter", match self.at { At::Yes => "send yes", At::No => "send no", At::Each(_, true) => "mark yes", At::Each(_, false) => "mark no", At::Send => "send", _ if opens => "open the link", _ => "comment" }.into(), "\r", 7));
+        // A marked session is answered by a number, and Enter does nothing there.
+        if !(matches!(self.at, At::Each(..)) && !en.options.is_empty()) {
+            items.push(("enter", match self.at { At::Yes => "send yes", At::No => "send no", At::Each(_, true) => "mark yes", At::Each(_, false) => "mark no", At::Send => "send", _ if opens => "open the link", _ => "comment" }.into(), "\r", 7));
+        }
         if !en.go.is_empty() {
             items.push(("t", "its tab".into(), "t", 4));
         }

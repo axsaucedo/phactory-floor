@@ -35,7 +35,7 @@ def all_of_them():
     h.does(A + '1', 900); until(h, lambda: len(f.got()) == 4); g = f.got(); ok('C-a 1 answers each with its own code and its own words', len(g) == 4 and all(right(x, a, 1) for x, a in zip(g, FOUR)) and not any('yes' in x for x in g), g)
     ok('and the list is there', until(h, lambda: f.st().get('screen') == 'overview'), f.st()); f.put([]); ok('from which it goes', until(h, lambda: 'how do they go on' not in f.shows()), f.shows()[:300]); h.kill()
 def one_of_them():
-    f = Floor('one', FOUR); h = f.h; f.opens(); h.does('\x1b[C', 300); h.does('\x1b[B', 300); f.look('one'); ok('the arrows choose a session', f.st().get('at') == 'yes1', f.st()); h.does('\r', 300); ok('Enter answers nothing there', not f.got(), f.got()); h.does(A + '2', 700); until(h, f.got); g = f.got()
+    f = Floor('one', FOUR); h = f.h; f.opens(); h.does('\x1b[C', 300); h.does('\x1b[B', 300); f.look('one'); ok('the arrows choose a session', f.st().get('at') == 'yes1', f.st()); ok('and the line of keys does not promise a yes by Enter', 'enter_' not in f.st().get('keys', '') and 'C-a' in f.st().get('keys', ''), f.st()); h.does('\r', 300); ok('Enter answers nothing there', not f.got(), f.got()); h.does(A + '2', 700); until(h, f.got); g = f.got()
     ok('C-a 2 then answers that one alone', len(g) == 1 and right(g[0], FOUR[1], 2), g); f.put([FOUR[0], *FOUR[2:]]); ok('the others stay on the card', until(h, lambda: '3 sessions: how do they go on?' in f.shows()), (f.st(), f.shows()[:600])); h.does(A + '1', 200) if f.st().get('screen') == 'entry' else (f.opens(), h.does('\x1b[A', 200), h.does(A + '1', 200))
     until(h, lambda: len(f.got()) > 1); ok('and nobody who has moved on is asked again', all(x['name'] != 'b2' for x in f.got()[1:]) and len(f.got()) > 1, f.got()); h.kill()
 def lasting():
@@ -49,7 +49,9 @@ def others():
     trust = [('Use this and all future servers', False, True), ('Use this server', False, True), ('Continue without', False, True)]
     f = Floor('others', [*FOUR[:2], asks('e5', 'garden', '', '', trust, 'servers', '  New server found in this project: lamps'), asks('f6', 'till', '', '', WORDS[:2])]); h = f.h; ok('another question, or other answers to it, is a card of its own', f.st().get('entries') == '3', f.shows()[:500])
     h.kill(); f = Floor('servers', [asks('e5', 'garden', '', '', trust, 'servers', '  New server found in this project: lamps')]); h = f.h; f.opens(); f.look('servers'); h.does(A + '2', 500); n = len(f.got()); h.does(A + '2', 700); ok('where all of them last, each takes the second press', n == 0 and until(h, lambda: [g.get('yes') for g in f.got()] == ['twice']), f.got()); h.kill()
-CASES = {'all': all_of_them, 'one': one_of_them, 'lasting': lasting, 'alone': alone, 'others': others}
+def two():   # what the card looks like, plain and with C-a
+    f = Floor('two', FOUR[:2]); f.opens(); f.look('two'); f.h.does(A, 400); ok('two sessions, and the numbers glow with C-a', f.st().get('lit') == '1' and '2 sessions' in f.shows(), f.st()); f.look('two-lit'); f.h.kill()
+CASES = {'two': two, 'all': all_of_them, 'one': one_of_them, 'lasting': lasting, 'alone': alone, 'others': others}
 if __name__ == '__main__':
     if case := os.environ.get('CASE'): CASES[case](); sys.exit(bool(bad))
     def one(c): r = subprocess.run([sys.executable, __file__, *sys.argv[1:]], env={**os.environ, 'CASE': c}, capture_output=True, text=True); print((r.stdout + r.stderr[-900:]).strip(), flush=True); return c if r.returncode else None
