@@ -9,7 +9,7 @@ const NONE: &str = "No work is accepted yet. A yes on a card that names a sessio
 const GROUPS: [(&str, &str); 5] = [("waits for the host user", "waits for you"), ("stands still", "stands still"), ("at work", "at work"), ("next", "next"), ("done", "done today")];
 
 /// What ph work says of a piece.
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub(super) struct Work {
     is: String,
     steps: Vec<String>,

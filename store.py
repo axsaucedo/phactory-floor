@@ -277,16 +277,20 @@ def book(id, keys):
     if asked and e.get('state', 'done') != 'done' and (same or not any([keys['yes'], *keys['each']])) and not (any(got) and not all(got)): dump(f, {**e, 'state': 'progress', 'holds': False})
     if not booked: dump(file(id, '.answer'), {**a, **({'past': past} if past else {})})
 def unbook(id, keys):
-    """ph does not have it, so its comments are drafts again. What was written since is one already."""
+    """ph does not have it, or nobody knows: its comments are drafts again, and its yes or no is only in the file. What was written since is one already."""
     a = answer_of(id)
-    if is_booked(a, keys): return
+    if is_booked(a, keys): return print('written down')
+    if keys.get('asked_as') == asked_as(id):
+        pale = lambda x, k: x or (k and {'at': keys['sent'], 'sent': None, 'is': k})
+        a['yes'] = pale(a['yes'], keys['yes'])
+        if keys['each']: a['each'] = [pale(x, k) for x, k in zip((a.get('each') or []) + [None] * 6, keys['each'])]
     for k in ('comments', 'whole'): a[k] = [c for c in a[k] if c.get('sent')] + [{**c, 'sent': None} for c in keys[k] if not any(not d.get('sent') and d['text'] == c['text'] and d.get('at') == c['at'] for d in a[k])] + [c for c in a[k] if not c.get('sent')]
     dump(file(id, '.answer'), a)
 def send(id, keys):
     """What is new becomes one message. Its first line is not set in and the others are: so ph tells one from the next.
     KEYS is what was pressed in the floor for this card, and only such a yes or no goes out: one that is just in the file, anybody can have written.
     For a ph that knows IDs the floor makes the same message (message in src/board.rs)."""
-    if os.environ.get('PH_ANSWERS'): refuse('the floor hands that over itself')
+    if os.environ.get('PH_ANSWERS') or keys.get('id'): refuse('the floor hands that over itself, at a key')
     e = load(id); a = e['answer']; now = time.time(); names = {p['file']: p['name'] for p in e['parts']}; out = []
     left, found = False, a
     same = keys.get('asked_as') == asked_as(id)
@@ -349,7 +353,7 @@ def main():
         elif cmd == 'save': save(a[0], json.load(sys.stdin))
         elif cmd == 'tell': hand_over(sys.stdin.read())
         elif cmd == 'again' and a: again(a[0])
-        elif cmd == 'send': before = answer_of(a[0]); keys = json.loads(('' if sys.stdin.isatty() else sys.stdin.read().strip()) or '{}'); (book if keys.get('id') else send)(a[0], keys)
+        elif cmd == 'send': before = answer_of(a[0]); keys = json.loads(('' if sys.stdin.isatty() else sys.stdin.read().strip()) or '{}'); (book if keys.get('id') and os.environ.get('BOARD_KEY') else send)(a[0], keys)
         elif cmd == 'unsent' and a: unbook(a[0], json.load(sys.stdin))
         elif cmd == 'add': add(a)
         elif cmd == 'end' and a: end(*a[:2]); print(f'{a[0]} is settled')

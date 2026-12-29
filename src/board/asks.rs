@@ -1074,12 +1074,47 @@ impl App {
         }
     }
 
+    /// ph has taken what it was silent about. It was a key of theirs in this Floor, so it is written down now, and what they wrote since stays a draft.
+    pub(super) fn turned_up(&mut self) {
+        if self.doubts.values().all(|d| d.away.is_none()) {
+            return;
+        }
+        let Some(there) = Answers::there() else { return };
+        let ids: Vec<String> = self.doubts.iter().filter(|(id, d)| d.away.as_ref().is_some_and(|a| there.has(&a.name)) && !self.away.contains_key(*id)).map(|d| d.0.clone()).collect();
+        for id in ids {
+            let Some(super::Doubt { record, away: Some(mut away) }) = self.doubts.remove(&id) else { continue };
+            let j = json::parse(&record).unwrap_or(J::Null);
+            let _ = std::fs::rename(super::typed(&self.dir, &id, "doubt"), super::typed(&self.dir, &id, "sent"));
+            if let Some(e) = self.entries.iter_mut().find(|e| e.id == id) {
+                e.leave_out(&j, away.at);
+            }
+            self.refused.take_if(|r| r.0 == id);
+            let tell = j.get("tell").str();
+            away.entered = tell != away.name;
+            let missing = away.entered && !there.has(tell);
+            self.away.insert(id.clone(), away);
+            if missing { self.job(Job::Tell(id, tell.into(), j.get("text").str().into())) } else { self.arrived(id, None) }
+            self.asks_due = true;
+        }
+    }
+
     /// It did not go out: the card waits again, with their words and what they picked, and says why.
     fn not_sent(&mut self, id: &str, why: String) {
         let was = self.away.remove(id);
         let at = was.as_ref().map(|w| w.at);
-        if let Some(w) = was.as_ref().filter(|w| !w.record.is_empty()) {
-            self.job(Job::Back(id.into(), w.record.clone()));
+        // ph may still take what it was silent about, so that is in doubt. What it refused is not, but the one before it is again.
+        let record = was.as_ref().map(|w| w.record.clone()).unwrap_or_default();
+        let silent = why.starts_with(SILENT) && !record.is_empty();
+        let old = json::parse(&record).map(|j| j.get("old").str().to_string()).filter(|o| !o.is_empty() && !silent);
+        if silent {
+            let _ = std::fs::rename(super::typed(&self.dir, id, "sent"), super::typed(&self.dir, id, "doubt"));
+            self.doubts.insert(id.into(), super::Doubt { record, away: was.clone() });
+        } else if !record.is_empty() {
+            if let Some(record) = old {
+                let _ = super::write_typed(&self.dir, id, "doubt", &record);
+                self.doubts.insert(id.into(), super::Doubt { record, away: None });
+            }
+            self.job(Job::Back(id.into(), record));
         }
         self.later.remove(id);
         let why = why.lines().last().unwrap_or("").trim_start_matches("floor: refused, ").to_string();
@@ -1087,13 +1122,13 @@ impl App {
         if !why.starts_with(SILENT) && !why.starts_with("ph does not answer") {
             *self.tries.entry(id.into()).or_insert(0) += 1;
         }
-        self.says = format!("not sent: {why}. Your words are kept, send it again");
+        self.says = if silent { format!("{SILENT}: {}. Your words are kept", super::DOUBT) } else { format!("not sent: {why}. Your words are kept, send it again") };
         self.refused = Some((id.into(), self.says.clone()));
         if let Some(e) = self.entries.iter_mut().find(|e| e.id == id) {
             let back = |t: &mut Option<f64>| if t.is_some() && *t == at { *t = None };
             e.notes.iter_mut().chain(&mut e.whole).for_each(|n| back(&mut n.sent));
             e.said.iter_mut().chain(e.each.iter_mut().filter_map(|q| q.said.as_mut())).for_each(|s| back(&mut s.1));
-            (e.wrote, e.away, e.failed) = (0.0, false, true);
+            (e.wrote, e.away, e.failed) = (0.0, false, !silent);
             let mark = was.as_ref().map_or_else(|| mark(e), |w| w.mark.clone());
             if let Some(w) = was {
                 (e.state, e.holds) = w.was;
@@ -1103,6 +1138,7 @@ impl App {
                 self.has(id);
             }
         }
+        self.doubted();
         // In its place again at once, and the mark stays on the row where it is. While they read a card, it waits for the next reading.
         if !self.entry {
             let on = self.entries.get(self.sel).map(|e| e.id.clone());
