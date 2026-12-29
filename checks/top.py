@@ -36,7 +36,7 @@ h.does('G' + '\t'); got = walk(); ok('and in the next one', got == T + H + O, go
 h.kill(); h = hand.Hand(d, 65, 47); got = walk(); ok('a new start remembers it', got == T + H + O, got)
 h.does('g' + 'j' * 16); a = S('id'); h.does('\t'); ok('closed again, one stands on the last that is shown', (a, S('id')) == ('o9', 'o7'), (a, S('id')))
 h.does('g\r', 700); hand.until(h, lambda: S('screen') == 'entry'); h.does('\x01y', 900); time.sleep(1.5); h.settle(); ok('one of the Top 5 that is answered leaves it, and the others move up', order() == T[1:] + ['h1'] and hand.entry(d, 'o8')['state'] == 'progress' and S('id') == 'o4', (order(), h.state()))
-hand.store(d, 'end', 'o4'); ok('one that is ended too', order() == T[2:] + ['h1', 'h0'] and len(all_order()) == len(set(all_order())) == 14, all_order())
+hand.store(d, 'end', 'o4'); ok('one that is ended too', order() == T[2:] + ['h1', 'h0'] and len(all_order()) == len(set(all_order())) == 15, all_order())
 # The order is that of the phantom, and no card stands somewhere by its age.
 def opened(): state = {e['id']: e['state'] for e in hand.entries(d)}; return [i for i in walk() if state.get(i) == 'open']
 def rest(): return [i for i in opened() if i not in order() and i[0] != 'h']   # what stands under Open
@@ -64,7 +64,7 @@ d = hand.TMP / 'top' / 'seven' / 'board'; d.mkdir(parents=True); shown = d / '.s
 for n in range(7): card(f'c{n}', n, **({'top': 7 - n} if n else {'top': 7, 'holds': True}))
 ok('the cards from before keep the order that they had on the screen', all_order() == ['c6', 'c5', 'c4', 'c3', 'c2', 'c0', 'c1'], all_order())
 for n in range(7): top(f'c{n}', str(n + 1))
-def five(text): return [m for m in re.findall(r'^[> ] \S+ +Top 5, .*?: (?:.*?: )?What becomes of (\w+)\?', text, re.M)] + ['ASK' for l in text.split('\n') if ' Top 5' in l and 'What becomes' not in l]
+def five(text): return [m for m in re.findall(r'^[> ] \S+ +Top 5 \w+, .*?: (?:.*?: )?What becomes of (\w+)\?', text, re.M)] + ['ASK' for l in text.split('\n') if ' Top 5' in l and 'What becomes' not in l]
 sock = d.parent / 's'; sock = sock if len(str(sock)) < 100 else __import__('pathlib').Path(f'/tmp/floor-top-{os.getpid()}.s'); ph = hand.Ph(sock); more = {'PH_ASKS': str(asks), 'PH_SOCK': str(sock)}
 h = hand.Hand(d, 65, 60, **more); S = lambda k: h.state().get(k); hand.until(h, lambda: shown.exists() and five(shown.read_text()) == [f'c{n}' for n in range(5)]); ok('the first five are on top', five(shown.read_text()) == [f'c{n}' for n in range(5)], shown.read_text())
 h.does('g\r', 700); hand.until(h, lambda: S('screen') == 'entry'); h.send('\x01y'); seen, end = [], time.time() + 6

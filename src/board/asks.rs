@@ -39,6 +39,8 @@ pub(super) struct Ask {
     lasting: bool,
     /// The answers that its screen offers by number, where they are no yes and no. What is the same question in several sessions has a word in common.
     options: Vec<Opt>,
+    /// It stands on the session's screen, and is not held by ph.
+    dialog: bool,
     alike: String,
     /// How old the session is, and how much it holds.
     size: String,
@@ -57,6 +59,7 @@ impl Ask {
     fn read(j: &J) -> Ask {
         let s = |k: &str| j.get(k).str().to_string();
         Ask { agent: s("agent"), failed: s("failed"), ends: j.get("ends").yes(), code: s("code"), pane: s("pane"), name: s("name"), about: s("about"), folder: s("folder"), asks: s("asks"), text: s("text"), since: j.get("since").num().unwrap_or(0.0), keys: if s("kind") == "dialog" { (s("yes"), s("no")) } else { Default::default() }, cut: j.get("cut").yes(), says: s("says"), command: None, why: String::new(), gone: j.get("gone").yes(), lasting: j.get("lasting").yes(),
+            dialog: s("kind") == "dialog",
             options: j.get("options").arr().iter().map(|o| Opt { n: o.get("n").num().unwrap_or(0.0) as usize, words: flat(o.get("words").str()), recommended: o.get("recommended").yes(), lasting: o.get("lasting").yes() }).filter(|o| (1..=9).contains(&o.n)).collect(),
             alike: s("same"), size: [("age", " old"), ("size", "")].iter().filter(|x| !s(x.0).is_empty()).map(|x| s(x.0) + x.1).collect::<Vec<_>>().join(", ") }.with_command(s("kind") == "dialog")
     }
@@ -111,14 +114,26 @@ impl Ask {
     }
     /// A question that ph reads from the screen of the session, and not one that it holds.
     fn on_screen(&self) -> bool {
-        // Each has a no. One that is cut has no yes here.
-        !self.keys.1.is_empty() || !self.options.is_empty()
+        self.dialog
     }
     /// Whose it is and what it does, in one line. What matters most in the command goes before the words of the session: those
     /// could leave it out.
+    /// The numbers of its answers for a yes and a no, where it has some that are a yes and a no: what it recommends itself, and the one other that does
+    /// not last. What changes a setting for good is none, so there it is answered in its tab.
+    fn picks(&self) -> Option<(usize, usize)> {
+        let once: Vec<&Opt> = self.options.iter().filter(|o| !o.lasting).collect();
+        match once[..] {
+            [a, b] if self.alike == "resume" && a.recommended != b.recommended => Some(if a.recommended { (a.n, b.n) } else { (b.n, a.n) }),
+            _ => None,
+        }
+    }
+    /// What ph gets as the answer.
+    fn answer(&self, yes: bool) -> String {
+        self.picks().map_or(if yes { "yes" } else { "no" }.into(), |p| if yes { p.0 } else { p.1 }.to_string())
+    }
     fn title(&self) -> String {
-        if self.alike == "resume" {
-            return format!("{}: how does it go on?", self.name);
+        if self.picks().is_some() {
+            return format!("{}: go on from a summary?", self.name);
         } else if !self.options.is_empty() {
             return format!("{}: {}", self.name, flat(self.text.lines().find(|l| !l.trim().is_empty()).unwrap_or(&self.asks)));
         }
@@ -204,7 +219,9 @@ fn card(asks: &[&Ask], words: Option<&Words>, whole: bool) -> Entry {
     let body = words.map(|w| w.text.split("\n**Command").next().unwrap_or("").trim().to_string());
     let line = |start: &str| body.as_deref().and_then(|b| b.lines().find_map(|l| l.trim().strip_prefix(start))).map(|l| plain(l.trim()));
     e.title = line("# ").unwrap_or_else(|| first.title());
-    let (yes, no) = if first.gone {
+    let (yes, no) = if first.picks().is_some() {
+        ("it goes on from a summary.", "it goes on with the whole session.")
+    } else if first.gone {
         ("Claude Code may try it once more, and its check looks at it again.", "nothing happens, and it stays stopped.")
     } else if first.command.is_some() {
         ("it runs, this once. The next time it asks again.", "nothing of it runs.")
@@ -214,12 +231,10 @@ fn card(asks: &[&Ask], words: Option<&Words>, whole: bool) -> Entry {
         ("the session goes on, this once.", "it does not do it.")
     };
     (e.yes, e.no) = (line("- **Yes:**").unwrap_or(yes.into()), line("- **No:**").unwrap_or(no.into()));
-    if !first.options.is_empty() {
-        e.options = first.options.clone();
-        if asks.len() > 1 {
-            e.title = line("# ").unwrap_or_else(|| if first.alike == "resume" { format!("{} sessions: how do they go on?", asks.len()) } else { format!("{} sessions: {}", asks.len(), first.title().split_once(": ").map_or(String::new(), |t| t.1.into())) });
-            e.each = asks.iter().map(|a| super::Ask { name: format!("{}. {}", plain(&a.name), a.size), said: None, was: None }).collect();
-        }
+    if first.picks().is_some() && asks.len() > 1 {
+        e.title = line("# ").unwrap_or_else(|| format!("{} sessions: go on from a summary?", asks.len()));
+    } else if first.dialog && first.picks().is_none() && first.keys == Default::default() && !first.gone {
+        (e.yes, e.no, e.tab_only) = (String::new(), String::new(), true);
     }
     if asks.iter().any(|a| a.ends) {
         e.no = format!("{} It ends the whole turn of that session.", e.no.trim_end());
@@ -233,14 +248,20 @@ fn card(asks: &[&Ask], words: Option<&Words>, whole: bool) -> Entry {
         page += &format!("{}\n\n", b.trim_end_matches(['-', '\n', ' ']));
         page += "*The words above are the phantom's. What follows comes from the session's own screen or command, and that is what a yes is for.*\n\n";
     } else {
-        // The question stands above the page already, where it has numbered answers.
-        let head = if first.options.is_empty() { format!("# {}\n\n`Permission` ", e.title) } else { String::new() };
+        // The question stands above the page already, where it is a yes or no of ours.
+        let head = if first.picks().is_none() { format!("# {}\n\n`Permission` ", e.title) } else { String::new() };
         page += &format!("{head}`{}` \u{b7} {names}\n\n", if first.gone { "Refused, and the session went on" } else { "Blocking" });
         if !first.about.is_empty() {
             page += &format!("The session works on: {}\n\n", flat(&first.about));
         }
         if let Some(says) = first.said() {
             page += &format!("Its own words for this: \"{}\"\n\n", flat(says));
+        }
+        for a in asks.iter().filter(|a| a.picks().is_some() && !a.size.is_empty()) {
+            page += &format!("- {}: {}\n", plain(&a.name), a.size);
+        }
+        if first.picks().is_some() {
+            page += "\n";
         }
         if first.options.is_empty() {
             page += &format!("**Question: {}**\n\n- **Yes:** {}\n- **No:** {}\n\n", if first.command.is_some() { "may it run?" } else { "shall it go on?" }, e.yes, e.no);
@@ -303,7 +324,7 @@ fn card(asks: &[&Ask], words: Option<&Words>, whole: bool) -> Entry {
     e.text = page;
     (e.id, e.kind, e.state) = (if asks.len() > 1 { format!("asks-{}", asks.iter().map(|a| a.pane.as_str()).collect::<Vec<_>>().join("-")) } else { first.id() }, "asks".into(), "open".into());
     // The same card while more sessions come to the same question.
-    if !first.alike.is_empty() && !first.options.is_empty() {
+    if first.picks().is_some() {
         e.id = format!("asks-{}-{}", first.alike.replace(|c: char| !c.is_ascii_alphanumeric(), "-"), first.options.len());
     }
     e.parts = vec![(if first.options.is_empty() { "The question" } else { "On the screen" }.into(), e.id.clone())];
@@ -417,7 +438,7 @@ fn request(json: &str, secs: u64) -> Result<String, String> {
 }
 
 /// Each answer goes to ph with the very text of its question. What ph took, with the ID that it knows it by, and what not.
-fn hand_in(its: Vec<Ask>, name: &str, text: &str, no: &str, twice: bool) -> (Vec<(Ask, String)>, Vec<String>) {
+fn hand_in(its: Vec<Ask>, name: &str, yes: bool, no: &str) -> (Vec<(Ask, String)>, Vec<String>) {
     let (mut done, mut bad) = (Vec::new(), Vec::new());
     let several = its.len() > 1;
     for (i, a) in its.into_iter().enumerate() {
@@ -425,7 +446,7 @@ fn hand_in(its: Vec<Ask>, name: &str, text: &str, no: &str, twice: bool) -> (Vec
         let id = if known() { format!(",\"id\":{}", json::quote(&one)) } else { String::new() };
         // A question that ph holds takes the words of a no itself.
         let words = if a.on_screen() { "" } else { no };
-        let json = format!("{{\"op\":\"answer\",\"v\":5,\"name\":{},\"text\":\"{text}\",\"title\":{},\"data\":\"{}\"{id}{}}}", json::quote(&a.code), json::quote(words), b64(&a.text), if twice { ",\"yes\":\"twice\"" } else { "" });
+        let json = format!("{{\"op\":\"answer\",\"v\":5,\"name\":{},\"text\":\"{}\",\"title\":{},\"data\":\"{}\"{id}}}", json::quote(&a.code), a.answer(yes), json::quote(words), b64(&a.text));
         // What has left the screen is looked up in a list first, and that takes ph some seconds.
         // With an ID ph presses nothing twice, so what it did not confirm is asked again, and it says what became of it.
         let wait = if a.gone { 10 } else { 3 };
@@ -702,7 +723,7 @@ impl App {
         while !left.is_empty() {
             let a = left.remove(0);
             // The same question with the very same answers is asked once, for all sessions that stand at it.
-            let (more, rest): (Vec<&Ask>, Vec<&Ask>) = left.iter().partition(|b| !a.alike.is_empty() && !a.options.is_empty() && a.alike == b.alike && a.options == b.options);
+            let (more, rest): (Vec<&Ask>, Vec<&Ask>) = left.iter().partition(|b| a.picks().is_some() && a.alike == b.alike && a.options == b.options);
             out.push(self.ask_card(&[vec![a], more].concat(), None));
             left = rest;
         }
@@ -722,45 +743,6 @@ impl App {
             self.wholes.insert(id);
         }
         self.asks_due = true;
-    }
-
-    /// One of the numbered answers, for the session that is chosen or for all on the card. What lasts goes to one session, and by a second press.
-    pub(super) fn choose(&mut self, e: usize, n: usize) {
-        let en = &self.entries[e];
-        let Some(opt) = en.options.iter().find(|o| o.n == n).cloned() else { return };
-        let one = if let At::Each(i, _) = self.at { Some(i) } else { None };
-        let its: Vec<Ask> = self.asks.iter().filter(|a| en.of.contains(&a.id())).cloned().collect();
-        let all = its.len();
-        let its: Vec<Ask> = its.into_iter().enumerate().filter(|(i, _)| one.is_none_or(|o| o == *i)).map(|x| x.1).collect();
-        let twice = opt.lasting.then(|| (en.id.clone(), its.iter().map(|a| a.id()).collect::<Vec<_>>(), n));
-        if opt.lasting && its.len() > 1 {
-            self.says = format!("\"{}\" lasts, so it goes to one session: choose it with the arrows", opt.words);
-            return;
-        } else if opt.lasting && self.twice != twice {
-            self.says = format!("\"{}\" changes a setting for good. The same once more does it", opt.words);
-            self.twice = twice;
-            return;
-        }
-        self.twice = None;
-        let page = self.dir.join(".pages").join(format!("{}.md", en.id));
-        if self.open.as_ref().is_some_and(|o| self.entry && o.e == e) && std::fs::read_to_string(page).unwrap_or_default() != self.open.as_ref().map_or("", |o| &o.text) {
-            self.says = "another program has changed this page: Backspace, open it again, and read it".into();
-            return;
-        }
-        let codes = its.iter().map(|a| a.id()).collect::<Vec<_>>().join(" ");
-        let (id, title, name, to) = (en.id.clone(), en.title.clone(), self.name(e, &format!("{n} {codes}")), self.replies.0.clone());
-        let (few, what) = (its.len() < all, format!("{n}, {}", opt.words));
-        let said = what.clone();
-        std::thread::spawn(move || {
-            let (done, bad) = hand_in(its, &name, &n.to_string(), "", opt.lasting);
-            let _ = to.send(Reply::Asks { id, done, bad, yes: true, words: String::new(), title, what });
-        });
-        // Those that were not chosen still wait on it.
-        if few {
-            self.says = format!("sending: {said}");
-        } else {
-            self.leave(e, now(), said);
-        }
     }
 
     /// The answer goes to ph with the very text of each question, right after their key here. What they wrote goes to the
@@ -809,10 +791,11 @@ impl App {
         }
         let its: Vec<Ask> = self.asks.iter().filter(|a| self.entries[was].of.contains(&a.id())).cloned().collect();
         let to = self.replies.0.clone();
-        let name = self.name(was, if yes { "yes" } else { "no" });
+        // The same card comes again with other sessions, and their answer is another one.
+        let name = self.name(was, &format!("{} {}", if yes { "yes" } else { "no" }, its.iter().map(|a| a.id()).collect::<Vec<_>>().join(" ")));
         std::thread::spawn(move || {
             let word = if yes { "yes" } else { "no" };
-            let (done, bad) = hand_in(its, &name, word, if yes { "" } else { &words }, false);
+            let (done, bad) = hand_in(its, &name, yes, if yes { "" } else { &words });
             let _ = to.send(Reply::Asks { id, done, bad, yes, words, title, what: word.into() });
         });
         // The words went along with it.
@@ -831,10 +814,7 @@ impl App {
         (self.refused, self.over, self.open, self.spare, self.entry, self.at) = (None, None, None, (None, None), false, At::Page);
         self.places.remove(&id);
         super::sorted(&mut self.entries, &self.dir);
-        self.sel = was.min(self.entries.len().saturating_sub(1));
-        if self.hidden(self.sel) {
-            self.sel = (0..self.entries.len()).find(|i| !self.hidden(*i)).unwrap_or(0);
-        }
+        self.sel = self.stays(was).or((0..self.entries.len()).find(|i| !self.hidden(*i))).unwrap_or(0);
         self.says = format!("sending: {what}");
         self.settle();
     }

@@ -36,7 +36,9 @@ def robots(name, h, top=0):
                 for c in ((a + 1, b), (a - 1, b), (a, b + 1), (a, b - 1)):
                     if c not in seen and 0 <= c[0] < w and 0 <= c[1] < high and near(px[c]): seen.add(c); todo.append(c)
             wide, tall = box[2] - box[0] + 1, box[3] - box[1] + 1
-            if 17 <= wide <= 26 and 19 <= tall <= 30 and n > 200: out.append((*box, [not near(px[round(box[0] + wide * k), round(box[1] + tall * .6)]) for k in (.32, .68)]))
+            eyes = lambda: [not near(px[round(box[0] + wide * k), round(box[1] + tall * .6)]) for k in (.32, .68)]
+            # The signs of a card's ID have the same blue, and one of them can be as large. None has two eyes.
+            if 17 <= wide <= 26 and 19 <= tall <= 30 and n > 200 and all(eyes()): out.append((*box, eyes()))
     return out
 for cols in (62, 73, 120):
     h = hand.Hand(d, cols, 60); shown = lambda: (d / '.shown.txt').read_text() if (d / '.shown.txt').exists() else ''

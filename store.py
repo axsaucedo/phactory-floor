@@ -116,13 +116,13 @@ def order(rows=None):
     """The one order of all that waits for the host user, an ID in each line of .order: the open cards, and the questions of sessions, which the floor names.
     Whatever has no place yet begins right behind the first five. What waits no more is not in it, so what comes after it has moved up. The floor makes its
     sections out of it (sorted in src/board.rs)."""
-    f = DIR / '.order'; cards = {e['id']: e for e in sorted(all_of_them(), key=lambda e: e['asked']) if e['state'] == 'open'}
+    f = DIR / '.order'; cards = {e['id']: e for e in sorted(all_of_them(), key=lambda e: e.get('asked', 0)) if e['state'] == 'open'}
     # The first time, by the places that the cards had, in the order in which they stood on the screen.
     had = f.read_text().split() if f.exists() else sorted((i for i in cards if cards[i].get('top')), key=lambda i: (0 if cards[i]['top'] <= TOP else 1 if cards[i]['holds'] else 2, cards[i]['top']))
     here = [i for i in had if i in cards or (not (DIR / f'{i}.json').exists() if rows is None else i in rows)]
     here[TOP:TOP] = [i for i in [*cards, *(rows or [])] if i not in here]; put(f, ''.join(i + '\n' for i in here)); return here
 def listed(rows=None):
-    here = order(rows); es = sorted((e for e in go_on(all_of_them()) if e['state'] != 'done'), key=lambda e: (e['state'] != 'open', here.index(e['id']) if e['id'] in here else 0, e['asked']))
+    here = order(rows); es = sorted((e for e in go_on(all_of_them()) if e['state'] != 'done'), key=lambda e: (e['state'] != 'open', here.index(e['id']) if e['id'] in here else 0, e.get('asked', 0)))
     return [{**load(e['id']), 'asked_as': asked_as(e['id'])} for e in es] + waits(es) + [{**f, 'answer': load(f['id'])['answer']} for f in works()]
 
 def stands_still(pane):
