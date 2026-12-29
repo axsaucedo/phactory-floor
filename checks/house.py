@@ -14,7 +14,7 @@ class House:
         # A new ph starts its phantom, which is a real session. Here there is none, and if one came it would be a program that only waits.
         (P / 'settings.json').write_text('{"phantom": "off"}'); (P / 'bin').mkdir()
         (P / 'bin/claude').write_text('#!/bin/sh\nexec cat\n'); (P / 'bin/claude').chmod(0o755); self.env['PATH'] = f'{P / "bin"}:{self.env["PATH"]}'
-        self.before()
+        self.before(); assert self.env['HOME'] == str(hand.HOME), 'a ph of a check never starts in the home of a person'
         self.daemon = subprocess.Popen([PH, 'daemon', str(self.sock), str(P / 'layout.json'), str(P / 'log.jsonl')], env=self.env, cwd=P, stdin=subprocess.DEVNULL, stdout=open(P / 'daemon.log', 'w'), stderr=subprocess.STDOUT)
         for _ in range(100):
             if self.sock.exists(): break
@@ -44,7 +44,14 @@ class House:
             self.buf = self.buf[last:][-20000:]
         return came, gone
 
+    def read(self):
+        """The transcripts that this ph has read, by its own index."""
+        self.ph('index'); return [s['path'] for l in (P / 'index/sessions.jsonl').read_text().splitlines() if 'path' in (s := json.loads(l))]
+
     def close(self):
+        read = self.read(); self.stop(); assert read == [str(hand.made)], f'it read {len(read)} transcripts, and not only the made-up one'
+
+    def stop(self):
         self.daemon.send_signal(signal.SIGTERM)
         try: self.daemon.wait(5)
         except subprocess.TimeoutExpired: self.daemon.kill()

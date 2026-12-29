@@ -7,6 +7,11 @@ HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent
 TMP = ROOT / 'tmp' / 'checks'
 BOARD = ROOT / 'bin' / 'board'
+# All that a check starts has this home, with one made-up session in it: a real ph reads the whole history of the agents that it finds there.
+HOME, SESSION = TMP / 'home', '00000000-0000-4000-8000-00000000000a'
+os.environ['HOME'] = str(HOME); [os.environ.pop(k, None) for k in ('CLAUDE_CONFIG_DIR', 'CODEX_HOME', 'COPILOT_HOME', 'ZDOTDIR')]
+if not (made := HOME / '.claude/projects/-shop' / f'{SESSION}.jsonl').exists():
+    made.parent.mkdir(parents=True, exist_ok=True); new = made.with_suffix(f'.{os.getpid()}'); new.write_text(json.dumps({'type': 'user', 'sessionId': SESSION, 'cwd': '/shop', 'timestamp': '2026-01-01T10:00:00.000Z', 'message': {'role': 'user', 'content': 'Which lantern becomes the sign?'}}) + '\n'); new.replace(made)
 ANSWERS = b'\x1b[6;33;16t\x1b_Gi=1;OK\x1b\\\x1b[?62;22c'   # a cell of 16 by 33 pixels, and pictures are shown
 END = b'\x1b[?2026l'
 MARKS = [c for a, b in re.findall(r'\((0x[0-9a-f]+), (0x[0-9a-f]+)\)', (ROOT / 'src/place.rs').read_text()) for c in range(int(a, 16), int(b, 16) + 1)]
