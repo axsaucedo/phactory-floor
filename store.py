@@ -1,35 +1,36 @@
 #!/usr/bin/env python3
 """Phactory Floor, for the phantom:
 
-  board add ID --title "THE QUESTION" --project NAME --summary "WHAT IS NEEDED TO DECIDE" --kind KIND [--step STEP] --yes "WHAT A YES DOES" --no "WHAT A NO DOES" [--ask "ONE OF SEVERAL"]... [--holds PANE | --from PANE [--blocks]]
-                 --holds and --blocks are only for a permission that approved work needs: to publish, push, merge, delete, change a
-                 setting. --blocks where no session stands still at it. A review and a proposal are always Open
-       board add ID ... --new /WHOLE/PATH, in place of --summary, --file and a text: a card that comes back after comments. The page says only
-                 what is new since they saw it, with one link to all the rest. The comments that were sent are put aside, and none is lost
-       board add ID ... --enter PANE "TEXT OF A YES" "TEXT OF A NO", in place of --yes and --no: a yes or no on the card is entered in that
-                 session to the letter, as if the host user had typed it there. The card shows both texts, and leaves when the session goes on.
-                 With --blocks it is for a session that does not stand still at it: the card stays, and ph enters the words also while it works
-                 The card has one button, which goes there, and leaves by itself when the session goes on [--file "NAME=/WHOLE/PATH.md"]... < TEXT.md
-                 puts up an entry, or changes the one with that ID and opens it again. The text comes in as Markdown.
-                 KIND is review, decision or permission. A review has a STEP: Research, ADRs or Verification (RAV), and --checked "2 of 4" says how much of a Verification is proven. --work ID is the piece of work that it belongs to. With --holds it is
-                 shown as blocking.
-                 Each card is a question with a yes and a no. A yes is the permission for just what --yes names, so it names the act.
-                 If it is about several things, each is an --ask: they can be answered by one yes, or each by itself.
-                 The summary is its first part, at most 8 lines: what it is and why now, what a yes gains and costs,
-                 the real alternatives, and the advice with its reason. The text does not say it again.
-       board add ID ... --ways "way 3": the card offers several ways, and its yes takes this one. With a comment beside the yes it asks which of
-                 the two is meant, before anything is sent
-       board add ID ... --gives PANE --ends "WHERE IT ENDS" --guess MINUTES: a yes makes the piece of work by itself, with the words and
-                 the card as its source, and gives it to that session. With --work ID in place of it the yes goes to that piece. You hear it in one line
-  board top ID [PLACE]   into the Top 5, at place 1 to 5 or behind the others. The sixth goes down to its section. 0 takes it out
+  board add ID --title "QUESTION?" --project NAME --summary "OVERVIEW" --kind KIND [--step STEP] --yes "WHAT THEN HAPPENS" --no "WHAT THEN HAPPENS"
+            --place N | --before ID | --after ID [--ask "NAME. DETAILS"]... [--file "NAME=/WHOLE/PATH.md"]... [< TEXT.md]
+                 The title is the question, and the card shows it once. TEXT.md is optional: 1 sentence for what the title leaves out, at least 20 letters.
+                 The same command with the same ID changes a card and opens it again.
+       --summary the overview, in at most 14 lines and 1,300 letters. docs/cards.md has a template for each kind of card.
+       --kind    review, decision or permission. A review has a --step: Research, ADRs or Verification, and --checked "2 of 4" says how much of a
+                 Verification is proven.
+       --place   a new card needs its place: --place N, --before ID or --after ID. An open card that you change keeps its place.
+       --ask     one of several things to approve. They can be answered by one yes, or each by itself.
+       --ways "2" the overview has a numbered list, and a yes takes this number. A comment beside the yes goes along with it, and counts where it says
+                 something else. A decision with a numbered list needs --ways or --ask.
+       --work ID the piece of work that it belongs to. A yes goes to that piece.
+       --holds PANE, --blocks, --from PANE   only for a permission that approved work needs: to publish, push, merge, delete, change a setting. With
+                 --holds that session stands still at it, with --blocks none does. A review and a decision are always Open.
+       --enter PANE "TEXT OF A YES" "TEXT OF A NO", in place of --yes and --no: the answer is entered in that session to the letter, as if the host
+                 user had typed it there. The card shows both texts, and leaves when the session goes on. With --blocks it is for a session that does
+                 not stand still at it: the card stays, and ph enters the words also while it works.
+       --gives PANE --ends "WHERE IT ENDS" --guess MINUTES: a yes makes the piece of work by itself, with the words and the card as its source, and
+                 gives it to that session. You hear it in one line.
+       --new /WHOLE/PATH, in place of --summary, --file and a text: a card that comes back after comments. The page says only what is new since they
+                 saw it, with one link to all the rest. The comments that were sent are put aside, and none is lost.
+  board top ID PLACE      move an open card to this place, 1 or more. The others move down
   board end ID "WHY"      it is settled: it goes from the list, and stands under Done
-  board back ID or PANE   they answered with words, and it needs them again: a card, or the row of a session that waits
-  board ls                what is open, and what the owner has written and not sent is not shown
+  board back ID PLACE     they answered with words, and it needs them again, at that place. For the row of a session that waits: board back PANE
+  board ls                what is open, in its order. What the host user has written and not sent is not shown
 
-Each entry also has a short ID of three signs, which the owner sees. It never changes and is not used again, and each
+Each entry also has a short ID of three signs, which the host user sees. It never changes and is not used again, and each
 command takes it in place of the ID.
 
-Only what needs the owner belongs there. How to write one: docs/for-the-phantom.md beside this file.
+How to write a card: docs/cards.md beside this file.
 The floor itself uses cards, save ID and send ID. Entries are files in $BOARD_DIR, and what is sent is added to $PH_NOTES."""
 import argparse, hashlib, fcntl, json, os, pathlib, random, re, subprocess, sys, time
 DIR = pathlib.Path(os.environ.get('BOARD_DIR', '.')).absolute()

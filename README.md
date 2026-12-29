@@ -44,7 +44,7 @@ ph phantom                     # go there
 `C-l` or a click goes over to the floor, and `q` goes back to the phantom. Then tell the phantom of the floor, since ph does not. This prints the sentence to paste there:
 
 ```sh
-echo "Read $PWD/docs/for-the-phantom.md and put up a card when something needs me."
+echo "Read $PWD/docs/cards.md and put up a card when something needs me."
 ```
 
 It puts up the cards with `bin/board add`, and that page tells it how. The cards are files in `~/.ph/phantom/board`, and the accepted work is a page for each piece in `~/.ph/phantom/work`.

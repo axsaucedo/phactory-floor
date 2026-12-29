@@ -4,7 +4,7 @@ The Phactory Floor stands in ph beside the phantom. It shows what needs the host
 
 ## Where it is
 
-- `bin/board` is the floor, and the phantom's command for cards ([for-the-phantom.md](../docs/for-the-phantom.md), with how to write one). `make build`, `make test`, `make try` (made-up cards, nothing is sent).
+- `bin/board` is the floor, and the phantom's command for cards ([cards.md](../docs/cards.md), with how to write one). `make build`, `make test`, `make try` (made-up cards, nothing is sent).
 - `src/board.rs`: the list, cards, head, moves and sending. `src/entry.rs`: one page of all parts of a card, and its comments. `src/draw.rs`: the few things that we draw. `store.py`: the files.
 - `src/board/asks.rs`: what a session asks on its screen, as a page, and the answer to it. `src/board/acts.rs`: what a command does, in words.
 - `bin/work` and `work.py`: `ph work`, called by the plugin in `plugin/work`. `src/board/work.rs`: its screen.
