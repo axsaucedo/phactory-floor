@@ -204,6 +204,10 @@ impl Entry {
         self.wrote = self.notes.iter().chain(&self.whole).filter_map(|n| n.sent).chain(said).filter(|t| *t >= self.asked).fold(0.0, f64::max);
         self
     }
+    /// It asks nothing any more and is only here for the words on it, so it stands behind all that waits.
+    fn past_asking(&self) -> bool {
+        self.over && self.failed_as.is_empty()
+    }
     /// 0 holds up work, 1 open, 2 in progress, 4 on the screen of the work.
     pub fn group(&self) -> usize {
         match self.state.as_str() {
@@ -863,12 +867,15 @@ fn in_order(all: &J, dir: &Path) -> Vec<Entry> {
 /// place yet begins right behind the first five.
 fn sorted(entries: &mut [Entry], dir: &Path) {
     let order = std::fs::read_to_string(dir.join(ORDER)).unwrap_or_default();
-    let (mut here, new): (Vec<&Entry>, Vec<&Entry>) = entries.iter().filter(|e| e.state == "open").partition(|e| order.lines().any(|l| l == e.id));
+    let (mut here, new): (Vec<&Entry>, Vec<&Entry>) = entries.iter().filter(|e| e.state == "open" && !e.past_asking()).partition(|e| order.lines().any(|l| l == e.id));
     here.sort_by_key(|e| order.lines().position(|l| l == e.id));
     let at = FEW.min(here.len());
     here.splice(at..at, new);
     let here: Vec<String> = here.iter().map(|e| e.id.clone()).collect();
-    entries.iter_mut().for_each(|e| e.top = here.iter().position(|i| *i == e.id).map_or(0, |n| n + 1));
+    entries.iter_mut().for_each(|e| {
+        let behind = if e.state == "open" && e.past_asking() { FEW + here.len() + 1 } else { 0 };
+        e.top = here.iter().position(|i| *i == e.id).map_or(behind, |n| n + 1);
+    });
     // In progress what they answered last stands first, and what is on its way before that: so an answer is in sight when it has left what waits.
     let late = |e: &Entry| if e.group() == 3 { e.wrote } else { 0.0 };
     entries.sort_by(|a, b| (a.group(), a.top, !a.away).cmp(&(b.group(), b.top, !b.away)).then(late(b).total_cmp(&late(a))).then(a.asked.total_cmp(&b.asked)));
@@ -2280,7 +2287,7 @@ impl App {
         sorted(&mut cards, &self.dir);
         self.entries = cards;
         // The questions of sessions are in no file, so store.py hears here which of them wait.
-        let rows: Vec<String> = self.entries.iter().filter(|e| e.top > 0 && (e.ask || e.parts.is_empty())).map(|e| e.id.clone()).collect();
+        let rows: Vec<String> = self.entries.iter().filter(|e| e.top > 0 && !e.past_asking() && (e.ask || e.parts.is_empty())).map(|e| e.id.clone()).collect();
         if self.rows.as_ref() != Some(&rows) {
             self.rows = Some(rows);
             self.list();
@@ -2406,7 +2413,7 @@ impl App {
     /// The entry that comes once this one is sent.
     fn after(&self, was: usize) -> Option<usize> {
         let n = self.entries.len();
-        (was + 1..n).chain(0..was).find(|i| self.entries[*i].state == "open" && self.entries[*i].go.is_empty() && !self.entries[*i].ask)
+        (was + 1..n).chain(0..was).find(|i| self.entries[*i].state == "open" && !self.entries[*i].over && self.entries[*i].go.is_empty() && !self.entries[*i].ask)
     }
 
     /// Where the mark goes in the list once a card has its answer and the others have moved up: to what stands in its place now, or above that if

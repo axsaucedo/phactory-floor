@@ -35,6 +35,10 @@ def ended():
     if not p.row(LAMP): return p
     p.on('logo'); p.h.does('\x01y', 700); p.ok('it takes no yes', not hand.store(p.d, 'cards').stdout.count('"is": "yes"') and p.words('logo') == [(TEXT, False)], p.words('logo')); p.h.does('\x01\r', 900); p.ok('and its words are sent', p.until(lambda: p.words('logo') == [(TEXT, True)]), p.words('logo'))
     p.ok('then it goes', p.until(lambda: not p.row(LAMP)), p.row(LAMP)); p.h.settle(1500); p.again(); p.until(lambda: p.row('How is the board')); p.ok('and stays away, as the phantom ended it', not p.row(LAMP) and p.state('logo') == 'done', (p.row(LAMP), p.state('logo'))); return p
+def ended_place():
+    p = Play('ended-place'); [p.card(f'c{n}', f'What becomes of box {n}?') for n in range(1, 4)]; p.until(lambda: p.row('box 3')); p.on('logo'); p.write(); p.h.does('\x7f', 900); p.until(lambda: p.words('logo')); hand.store(p.d, 'end', 'logo', 'bought'); p.until(lambda: 'It is settled' in p.row(LAMP)); p.h.settle(1200)
+    def lines(): all = (p.d / '.shown.txt').read_text().split('\n'); at = lambda t: next((n for n, l in enumerate(all) if t in l), -1); return at(LAMP), [at(f'box {n}') for n in range(1, 4)]
+    own, others = lines(); p.ok('a settled card is not in the Top 5', 'Top 5' not in p.row(LAMP) and 'Top 5' in p.row('box 3'), p.row(LAMP)); p.ok('and stands behind all open ones', own > max(others) and min(others) >= 0, (own, others)); p.card('c4', 'What becomes of box 4?'); p.ok('also behind one that comes later', p.until(lambda: 'Top 5' in p.row('box 4')) and 'Top 5' not in p.row(LAMP), (p.row('box 4'), p.row(LAMP))); return p
 def ended_back():
     f = hand.TMP / 'ended-back' / 'answers.json'; says = lambda *a: (f.with_suffix('.new').write_text(json.dumps({'phantom': {'does': 'rest', 'since': 1}, 'answers': list(a)})), f.with_suffix('.new').rename(f))
     p = Play('ended-back', floor='cat > /dev/null; echo "$3" >> GOT; echo typed', PH_ANSWERS=str(f)); says(); p.on('logo'); p.write(); p.h.does('\x7f', 900); p.until(lambda: p.words('logo')); hand.store(p.d, 'end', 'logo', 'bought'); p.until(lambda: 'It is settled' in p.row(LAMP))
@@ -63,14 +67,14 @@ def refused():
     p.on('logo'); p.h.does('\x01\r', 100); p.until(lambda: 'sending' in p.row(LAMP), 3); p.on('logo'); p.write('and a red one'); p.h.does('\x7f', 900); both = [(TEXT, False), ('and a red one', False)]
     p.until(lambda: 'not sent, send it again' in p.row(LAMP), 25); p.h.settle(1500); p.ok('so are those that were written while it was on its way', p.until(lambda: sorted(p.words('logo')) == sorted(both)) and '2 not sent' in p.row(LAMP), (p.row(LAMP), p.words('logo'))); p.again(); p.ok('both are there after a start', p.until(lambda: '2 not sent' in p.row(LAMP)), p.row(LAMP)); return p
 def row_next():
-    sock = pathlib.Path(f'/tmp/floor-kept-{os.getpid()}.s'); ph = hand.Ph(sock); asks = hand.TMP / 'row-next.asks.json'; asks.write_text('[]'); p = Play('row-next', rows=[NAIL], PH_ASKS=str(asks), PH_SOCK=str(sock)); entered = lambda: [base64.b64decode(g[1]['data']).decode() for g in ph.got if g[1].get('op') == 'enter' and g[1]['text'] != 'ready']
+    sock = pathlib.Path(f'/tmp/floor-kept-{os.getpid()}.s'); ph = hand.Ph(sock); asks = hand.TMP / 'row-next.asks.json'; hand.TMP.mkdir(parents=True, exist_ok=True); asks.write_text('[]'); p = Play('row-next', rows=[NAIL], PH_ASKS=str(asks), PH_SOCK=str(sock)); entered = lambda: [base64.b64decode(g[1]['data']).decode() for g in ph.got if g[1].get('op') == 'enter' and g[1]['text'] != 'ready']
     page = lambda: (p.d / '.pages' / 'wait-docs.notes.txt').read_text(); marked = f'On your earlier question "{NAIL}": {TEXT}'
     def opens(title): p.until(lambda: '1 not sent' in p.row(title), 20); p.h.settle(1200); p.on('wait-docs'); said = page(); p.h.does('\x7f', 900); return said
     p.until(lambda: p.row(NAIL)); p.on('wait-docs'); p.write(); p.h.does('\x7f', 900); p.waits(NEXT); p.until(lambda: p.row(NEXT)); said = opens(NEXT); p.ok('words on a question say so when its session asks the next one', marked in said, said)
     p.again(); said = opens(NEXT); p.ok('also after a start', marked in said, said); p.waits(NAIL); p.until(lambda: p.row(NAIL)); said = opens(NAIL); p.ok('and are as they were written when it asks the same again', TEXT in said and 'earlier' not in said, said); p.waits(NEXT); opens(NEXT)
     p.on('wait-docs'); p.write('mind the cat'); p.h.does('\x01y', 900); p.until(entered); p.ok('a yes to the next one goes out with them, last and with their question', len(entered()) == 1 and entered()[0].endswith(f'mind the cat; {marked}') and entered()[0].startswith('yes'), entered())
     p.ok('and nothing is left to send', p.until(lambda: '0 not sent' in p.row(NEXT)), p.row(NEXT)); sock.unlink(missing_ok=True); return p
-CASES = {'full': full, 'ended': ended, 'ended-back': ended_back, 'refused': refused, 'row-typed': row_typed, 'row-sent': row_sent, 'row-full': row_full, 'row-next': row_next}
+CASES = {'full': full, 'ended': ended, 'ended-back': ended_back, 'ended-place': ended_place, 'refused': refused, 'row-typed': row_typed, 'row-sent': row_sent, 'row-full': row_full, 'row-next': row_next}
 if __name__ == '__main__':
     if len(sys.argv) > 1: p = CASES[sys.argv[1]](); p.h.kill(); sys.exit(bool(p.bad))
     def one(n): r = subprocess.run([sys.executable, __file__, n], capture_output=True, text=True); print(f'-- {n}\n{(r.stdout + r.stderr[-700:]).strip()}', flush=True); return n if r.returncode else None
