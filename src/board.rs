@@ -433,12 +433,11 @@ fn ph() -> std::process::Command {
     c
 }
 
-/// Whoever reads it at any moment gets all of it, the old or the new.
+/// Whoever reads it at any moment gets all of it, the old or the new. A folder that takes no new file may still take it in its place.
 fn write_whole(file: &Path, words: &str) -> std::io::Result<()> {
     let mut new = file.as_os_str().to_owned();
     new.push(".new");
-    std::fs::write(&new, words)?;
-    std::fs::rename(new, file)
+    std::fs::write(&new, words).and_then(|_| std::fs::rename(new, file)).or_else(|_| std::fs::write(file, words))
 }
 
 /// Each key and click that answers has a line in .pressed, beside the cards and on this Mac alone. About 2000 are kept.
@@ -788,16 +787,24 @@ struct App {
     pressed: Option<mpsc::Sender<String>>,
 }
 
-/// What was drawn last, and since when it stands there: where the list is, and of each card its ID, what it asks and its title.
+/// What was drawn last: how the screen is laid out, and each card of the list, or the open one.
 struct OnScreen {
     place: String,
-    cards: Vec<(String, String, String)>,
+    cards: Vec<Drawn>,
     since: Instant,
-    /// It has stood for STOOD, and no key was waiting then: so each key from now on is for it.
-    calm: bool,
+    /// How far the questions of the open card have gone out at the top.
+    up: i64,
+    pointer: Option<(f64, f64)>,
+    /// When no key was waiting last: each one from now on is for what stood there then.
+    quiet: Instant,
     /// The row with the mark has gone, and the mark is on another one.
     moved: bool,
-    /// Where the pointer was when it was drawn.
+}
+
+/// A card as it was drawn: its ID, what it asks, its title and its row, since when it stands there like that, and where the pointer was then.
+struct Drawn {
+    is: (String, String, String, i64),
+    since: Instant,
     pointer: Option<(f64, f64)>,
 }
 
@@ -889,7 +896,7 @@ pub fn run(mut tty: Tty, store: PathBuf, dir: PathBuf, size: Size) -> Result<(),
         at_work: false, other: String::new(), lit: None, named: (String::new(), asks::letters()), one: false, ids: String::new(), card_foot: None, linked: false, over: None, over_hits: Vec::new(), sel: 0, cards, wide: std::array::from_fn(|g| kept.contains(&g.to_string())), otop: 0.0, otop_to: 0, list_top: 0, osel: 0.0, foot: None, typed: Typed::default(), line: (String::new(), None), head: None, yes: HashMap::new(), bare: None, open: None, at: At::Page, spare: (None, None), entry: false, trans: None, places: HashMap::new(), says: String::new(), moved: Instant::now(),
         jobs: Some(jobs), pending, errs, lists, away: HashMap::new(), replies: (rep_tx, rep_rx), later: HashMap::new(), states: asks::Answers::default(), given: HashMap::new(), tries: HashMap::new(), written: 0, files: 0, news: None, read_at: 0, asks: Vec::new(), asks_due: false, answered: Vec::new(), words: Vec::new(), asked: String::new(), rows: None, wholes: Default::default(), enters, refused: None,
         graph: std::env::var("PH_GRAPH").ok().filter(|g| !g.trim().is_empty()), metrics: None, can: can(), row_was: String::new(), helping: false, asked_from: String::new(), beside: std::env::var_os("PH_NOTES").is_some(), state_file: std::env::var_os("BOARD_STATE").map(PathBuf::from), shown: String::new(),
-        on: OnScreen { place: String::new(), cards: Vec::new(), since: Instant::now(), calm: false, moved: false, pointer: None }, pointer: None, pressed: Some(press_tx),
+        on: OnScreen { place: String::new(), cards: Vec::new(), since: Instant::now(), up: 0, pointer: None, quiet: Instant::now(), moved: false }, pointer: None, pressed: Some(press_tx),
     };
     a.fit_in(size);
     a.osel = a.osel_to();
@@ -1860,7 +1867,10 @@ impl App {
             "\t" | "\x1b[Z" if at == At::Page && o.r.tab(k == "\t") => self.linked = true,
             "\t" | "\x1b[Z" => self.tab(at, k == "\t"),
             // Enter does what Tab has chosen, and one stays there. On the last line it is the reader's.
-            "t" => focus(&self.entries[e].go),
+            "t" => match self.stands(&self.entries[e].id.clone(), false) {
+                true => focus(&self.entries[e].go),
+                false => self.says = LOOK.into(),
+            },
             "a" => self.ask_whole(e),
             "\r" if chosen || at == At::Send => {
                 let counts = match at {
@@ -1928,32 +1938,51 @@ impl App {
         };
     }
 
-    /// Where the list is and what stands in it, or the card that is open.
-    fn on_screen(&self) -> (String, Vec<(String, String, String)>) {
-        let row = |e: &Entry| (e.id.clone(), e.asked_as.clone(), e.title.clone());
-        match self.open.as_ref().filter(|_| self.entry) {
-            _ if self.helping => ("the keys".into(), Vec::new()),
-            Some(o) => ("a card".into(), vec![row(&self.entries[o.e])]),
-            None => (format!("the list {} {} {} {} {:?} {}", self.at_work, self.otop_to, self.pace.rows, self.cards, self.wide, self.size.rows), self.entries.iter().map(row).collect()),
+    /// How the screen is laid out, and the cards on it.
+    fn on_screen(&mut self) -> (String, Vec<(String, String, String, i64)>) {
+        let size = format!("{} {} {} {} {:?}", self.size.cols, self.size.rows, self.left, self.pace.rows, self.size.cell);
+        let is = |e: &Entry, y: i64| (e.id.clone(), e.asked_as.clone(), e.title.clone(), y);
+        if self.helping {
+            return ("the keys".into(), Vec::new());
         }
+        if let Some(o) = self.open.as_ref().filter(|_| self.entry) {
+            return (format!("a card, {size}"), vec![is(&self.entries[o.e], 0)]);
+        }
+        self.overview();
+        let rows = self.over.as_ref().map_or(Vec::new(), |o| o.1.iter().filter_map(|r| Some(is(self.entries.get(r.e)?, r.y as i64))).collect());
+        (format!("the list, {size} {} {}", self.at_work, self.otop_to), rows)
     }
-    /// Whether what stands in the program is what was drawn, and has stood there for a moment.
-    fn stands(&self) -> bool {
+    /// Whether this card is there as it was drawn, and has been for a moment. For a click also whether the pointer has come to where it is since
+    /// then, or has rested there: a second click on the same place is for what was there before.
+    fn stands(&mut self, id: &str, click: bool) -> bool {
         let (place, cards) = self.on_screen();
-        self.on.calm && self.on.place == place && self.on.cards == cards
+        let up = self.gone_up();
+        let Some(d) = self.on.cards.iter().find(|d| d.is.0 == id && self.on.place == place && cards.contains(&d.is)) else { return false };
+        let points = |since: Instant, was: Option<(f64, f64)>| since.elapsed() >= RESTED || self.pointer.zip(was).is_none_or(|(a, b)| (a.0 - b.0).hypot(a.1 - b.1) > self.size.cell.1 as f64);
+        let stood = self.on.quiet.saturating_duration_since(d.since.max(self.on.since)) >= STOOD;
+        stood && (!click || up == self.on.up && points(d.since, d.pointer) && points(self.on.since, self.on.pointer))
     }
-    /// Whether the pointer has come to where it is since that was drawn. A second click on the same place is for what was there before.
-    fn points(&self) -> bool {
-        let far = |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).hypot(a.1 - b.1) > self.size.cell.1 as f64;
-        self.on.since.elapsed() >= RESTED || self.pointer.zip(self.on.pointer).is_none_or(|(a, b)| far(a, b))
+    fn gone_up(&mut self) -> i64 {
+        let open = self.open.as_ref().filter(|_| self.entry).map(|o| o.e);
+        open.map_or(0, |e| self.above(e).1)
     }
     /// Every key and click that answers comes through here. It counts for the card that is shown, and else it changes nothing. True if it counts.
     fn press(&mut self, e: usize, key: &str, act: impl FnOnce(&mut App)) -> bool {
-        let (at, counts, stood) = (now(), self.stands() && (!key.starts_with("a click") || self.points()), self.on.since.elapsed().as_millis());
+        let id = self.entries[e].id.clone();
+        let (at, counts) = (now(), self.stands(&id, key.starts_with("a click")));
         let e = &self.entries[e];
-        let id = e.id.clone();
-        let drawn = self.on.cards.iter().find(|c| c.0 == id).map_or("", |c| &c.2);
-        let line = format!("{{\"at\":\"{}\",\"key\":{},\"id\":{},\"short\":{},\"asked_as\":{},\"title\":{},\"stood_ms\":{stood}", utc(at), json::quote(key), json::quote(&id), json::quote(&e.short), json::quote(&e.asked_as), json::quote(drawn));
+        let drawn = self.on.cards.iter().find(|d| d.is.0 == id);
+        let stood = drawn.map_or(0, |d| d.since.max(self.on.since).elapsed().as_millis());
+        // The question of a session is its whole text, so here is only a number for it. Of an agent's there is no title: its command can stand in that.
+        let asked = if e.asked_as.len() == 16 && !e.ask && e.go.is_empty() {
+            e.asked_as.clone()
+        } else {
+            let mut h = std::collections::hash_map::DefaultHasher::new();
+            e.asked_as.hash(&mut h);
+            format!("{:016x}", h.finish())
+        };
+        let drawn = drawn.filter(|_| !e.ask).map_or("", |d| &d.is.2);
+        let line = format!("{{\"at\":\"{}\",\"key\":{},\"id\":{},\"short\":{},\"asked_as\":{},\"title\":{},\"stood_ms\":{stood}", utc(at), json::quote(key), json::quote(&id), json::quote(&e.short), json::quote(&asked), json::quote(drawn));
         let (was_away, picks) = (self.away.contains_key(&id), e.picks());
         if counts { act(self) } else { self.says = LOOK.into() }
         let is = match self.entries.iter().find(|e| e.id == id) {
@@ -2816,7 +2845,7 @@ impl App {
         let at = y + self.otop.round() * ch;
         if let Some((i, k)) = self.over_hits.iter().find(|h| h.0.has(x, at)).map(|h| (h.1, h.2)) {
             let answers = matches!(k, "y" | "n") && !self.entries[i].ask && self.entries[i].go.is_empty();
-            if !answers && !self.stands() {
+            if !answers && !self.stands(&self.entries[i].id.clone(), false) {
                 return self.says = LOOK.into();
             }
             self.sel = i;
@@ -2829,7 +2858,7 @@ impl App {
         }
         let hit = self.over.as_ref().and_then(|o| o.1.iter().find(|r| at >= r.y && at < r.y + r.high)).map(|r| r.e);
         if let Some(i) = hit {
-            if !self.stands() {
+            if !self.stands(&self.entries[i].id.clone(), false) {
                 return self.says = LOOK.into();
             }
             self.sel = i;
@@ -2901,14 +2930,19 @@ impl App {
 
     fn draw(&mut self) {
         // C-a is for the card that it was pressed on.
-        if self.entry && self.on_screen().1 != self.on.cards {
+        let now = self.on_screen().1;
+        if self.entry && !self.on.cards.iter().map(|d| &d.is).eq(&now) {
             self.lit = None;
         }
         self.paint();
         let (place, cards) = self.on_screen();
-        if (&place, &cards) != (&self.on.place, &self.on.cards) {
-            self.on = OnScreen { place, cards, since: Instant::now(), calm: false, moved: self.on.moved, pointer: self.pointer };
+        let (now, pointer) = (Instant::now(), self.pointer);
+        self.on.up = self.gone_up();
+        if place != self.on.place {
+            (self.on.place, self.on.since, self.on.pointer) = (place, now, pointer);
         }
+        let mut was: HashMap<String, Drawn> = std::mem::take(&mut self.on.cards).into_iter().map(|d| (d.is.0.clone(), d)).collect();
+        self.on.cards = cards.into_iter().map(|is| was.remove(&is.0).filter(|d| d.is == is).unwrap_or(Drawn { is, since: now, pointer })).collect();
     }
 
     fn paint(&mut self) {
@@ -3173,7 +3207,9 @@ impl App {
             let wait = if self.entry { wait.min(500) } else { wait };
             let wait = if self.typed.held.is_some() || self.can.is_some() || !self.away.is_empty() { wait.min(20) } else { wait };
             let wait = if self.pace_waits() { wait.min(100) } else { wait };
-            let wait = if self.on.calm { wait } else { wait.min(STOOD.saturating_sub(self.on.since.elapsed()).as_millis() as i32 + 1) };
+            // A look for keys right when the last of it has stood long enough.
+            let last = self.on.cards.iter().map(|d| d.since).fold(self.on.since, Instant::max) + STOOD;
+            let wait = if self.on.quiet >= last { wait } else { wait.min(last.saturating_duration_since(Instant::now()).as_millis() as i32 + 1) };
             if !self.tty.wait(wait) {
                 break;
             }
@@ -3221,8 +3257,9 @@ impl App {
                 self.pointer = Some((*x, *y));
             }
             events.retain(|e| !matches!(e, In::Mouse(b, _, y, _) if b & 0x23 == 0x23 && *y >= strip && !self.pace_on()));
-            if events.is_empty() && self.on.since.elapsed() >= STOOD {
-                (self.on.calm, self.on.moved) = (true, false);
+            if events.is_empty() {
+                self.on.quiet = Instant::now();
+                self.on.moved &= self.on.cards.iter().map(|d| d.since).fold(self.on.since, Instant::max).elapsed() < STOOD;
             }
             // A key comes before a new reading of the list.
             if events.is_empty() && self.look_again(&mut seen, 1) {

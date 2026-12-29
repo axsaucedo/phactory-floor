@@ -73,7 +73,7 @@ def session():
     shown('Is the old sign'); h.to('wait-docs'); h.does('\r', 900); waits('Is the garden sold?'); shows(f, 'Is the garden'); h.send(A + 'y'); h.settle(1500); ok('a yes to a session that waits is for the question that is shown', not sent() and h.state().get('id') == 'wait-docs', (sent(), h.state()))
     h.does(A + 'y', 900); ok('and then it goes', hand.until(h, lambda: sent() == ['enter']), (sent(), h.state())); srv.got.clear()
     h.state().get('screen') == 'entry' and h.does('\x7f', 700); put(asks, [q('k1', 'gh repo view shop/lamps', 1000)]); shown('Claude Code asks'); h.to('ask-k1'); h.does('\r', 900); put(asks, [q('k2', 'gh repo delete shop/lamps', 2000)]); hand.until(h, lambda: 'over' in h.state().get('bar', '')); h.send(A + 'y'); h.settle(1500); ok('a yes to an agent is for the question that is shown', not sent(), (sent(), h.state()))
-    h.does('\x7f', 700); shown('shop/lamps'); h.to('ask-k2'); h.send('\r' + A + 'y'); h.settle(1500); ok('and counts once that is shown', not sent() and h.state().get('id', '').startswith('ask-k2'), (sent(), h.state())); h.does(A + 'y', 900); ok('and then goes too', hand.until(h, lambda: sent() == ['answer']), (sent(), h.state())); h.kill(); sock.unlink(missing_ok=True)
+    h.does('\x7f', 700); shown('shop/lamps'); h.to('ask-k2'); h.send('\r' + A + 'y'); h.settle(1500); ok('and counts once that is shown', not sent() and h.state().get('id', '').startswith('ask-k2'), (sent(), h.state())); h.does(A + 'y', 900); ok('and then goes too', hand.until(h, lambda: sent() == ['answer']), (sent(), h.state())); line = lambda: (d / '.pressed').read_text().splitlines()[-1]; hand.until(h, lambda: 'went out' in line()); ok('its line in .pressed has a number for the question, and none of its text', len(json.loads(line())['asked_as']) == 16 and not any(w in line() for w in ('delete', 'lamps')), line()); h.kill(); sock.unlink(missing_ok=True)
 def by_ph():
     """The letters as ph hands them over, by signs of its own."""
     asks = hand.TMP / 'seen-by-ph.json'; asks.parent.mkdir(parents=True, exist_ok=True); asks.write_text('[]'); sock = pathlib.Path(f'/tmp/floor-seen-{os.getpid()}.s'); srv = hand.Ph(sock); srv.then = lambda j: srv.reply.update(text=base64.b64decode(j.get('data', '')).decode()); sign = lambda c: f'\x1b[9{ord(c):03}~'
@@ -87,6 +87,18 @@ def right_ones():
     f.to('e'); f.h.does('\r', 100); f.h.take(450, until=b'never')
     for i in range(6): f.h.send('jk'[i % 2]); f.h.take(60, until=b'never')
     f.h.send(A + 'y'); ok('a card that is only drawn again has stood on: its yes goes at once', f.answered(4) and 'e' in f.said(), (f.said(), f.st())); f.h.kill()
+def resized():
+    f = open_b('resized'); size = lambda c: hand.fcntl.ioctl(f.h.fd, hand.termios.TIOCSWINSZ, hand.struct.pack('HHHH', 47, c, 0, 0)); was = f.st().get('pics'); size(80); os.kill(f.h.pid, signal.SIGWINCH); hand.until(f.h, lambda: f.st().get('pics') != was); f.h.send(A + 'y'); said, s = end(f); ok('in a window of another size a card is answered once it has stood there', not said and s.get('id') == 'b', (said, s))
+def neighbour():
+    """Another card changes each half second."""
+    f = Floor('neighbour', list('abcdef')); at = f.nos()[1]; on = True; f.h.send(f'\x1b[<35;{at[0]};{at[1]}M')
+    def writes(n=0):
+        while on: n += 1; f.add('f', title=f'What becomes of f, for the {n}th time?'); time.sleep(.5)
+    t = threading.Thread(target=writes); t.start(); shows(f, 'for the 2th time'); f.h.take(900, until=b'never'); f.h.send(click(*at)); ok('a click on a card that stands still goes while another one changes', f.answered(1) and f.said() == {'b'}, (f.said(), f.st()))
+    f.to('c'); f.h.send('\r'); f.h.take(900, until=b'never'); f.h.send(A + 'y'); ok('and a yes on an open one', f.answered(2) and f.said() == {'b', 'c'}, (f.said(), f.st())); on = False; t.join(); f.h.kill()
+def wheel():
+    f = Floor('wheel', list('abc')); f.add('b', *[w for q in ('One', 'Two', 'Three', 'Four', 'Five') for w in ('--ask', f'{q} of the lamps')]); f.h.settle(2500); f.to('b'); f.h.does('\r', 900); f.h.settle(1500); x, y = 950, 317; each = lambda: [bool(q) for q in hand.entry(f.d, 'b')['answer'].get('each') or []]
+    f.h.does(click(x, y), 1200); first = each(); f.h.does(click(x, y), 1200); f.h.send(f'\x1b[<65;{x};{y}M' + click(x, y)); f.h.settle(1500); ok('a click on one of several questions is for the one that is shown there', any(first) and (each() == first or not any(each())), (first, each(), f.st())); f.h.kill()
 def keeps_coming():
     f = Floor('coming', mark.MANY); on = True
     def types():
@@ -106,7 +118,7 @@ def whole_files():
     on = False; t.join(); ok('what the Floor writes for others is whole at each moment', not any(none.values()), {p.name: n for p, n in none.items()}); f.h.kill()
 def walks():
     f = Floor('walks', mark.MANY); f.to('c03'); os.kill(f.h.pid, signal.SIGSTOP); threading.Timer(1.5, os.kill, (f.h.pid, signal.SIGCONT)).start(); f.to('c03'); time.sleep(2); f.h.settle(); ok('a check that walks to a row stands on it, however slow the Floor is', f.at()[0] == 'c03', f.at()); f.h.kill()
-CASES = {f.__name__: f for f in (session, enter_in_list, click_in_list, click_title, yes_on_page, click_on_page, other_opens, card_moves, card_ends, lead, just_drawn, ahead, clicks, by_ph, right_ones, keeps_coming, pressed, whole_files, walks)}
+CASES = {f.__name__: f for f in (session, enter_in_list, click_in_list, click_title, yes_on_page, click_on_page, other_opens, card_moves, card_ends, lead, just_drawn, ahead, clicks, by_ph, right_ones, resized, neighbour, wheel, keeps_coming, pressed, whole_files, walks)}
 if __name__ == '__main__':
     if case := os.environ.get('CASE'): CASES[case](); sys.exit(bool(bad))
     def one(c): r = subprocess.run([sys.executable, __file__], env={**os.environ, 'CASE': c}, capture_output=True, text=True); print((r.stdout + r.stderr[-900:]).strip(), flush=True); return c if r.returncode else None
