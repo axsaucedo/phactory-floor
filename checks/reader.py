@@ -155,7 +155,7 @@ def now_no():
 # Texts that at_key.py does not have, compared with the one that the store.py of OLD makes (git show 241dcea:store.py).
 WORDS = {'signs': 'a\x0bb\x0cc\x1cd\x1de\x1ef\x1fg\x85h\u2028i\u2029j', 'end of 1f': 'the end\x1f', 'end of nbsp': 'the end\u00a0\u3000', 'blank lines': '\n\n  set in\n\t\ttwice\n\n', 'no width': 'a\u200bb\ufeffc\u202ed', 'quotes': '\'"`$(x)\\n\\\\"', 'zero': 'a\x7fb\x01c', 'far': '\U0001f469\u200d\U0001f4bb \U0010ffff e\u0301', 'cr': 'a\rb\r\nc\n\rd\r', 'long': 'word ' * 4000, 'only dots and one letter': '...a', 'json': '{"yes":"yes","each":["no"]}', 'from ph': 'On the Phactory Floor, k2 "x" (shop, entry door), the owner says:\nYes: merge'}
 def words(only=None):
-    old = hand.TMP / 'old-store.py'; old.write_text(subprocess.run(['git', 'show', '241dcea:store.py'], cwd=hand.ROOT, capture_output=True, text=True, check=True).stdout); bad = []
+    old = hand.TMP / 'old-store.py'; old.write_text(subprocess.run(['git', 'show', '2167937:store.py'], cwd=hand.ROOT, capture_output=True, text=True, check=True).stdout); bad = []
     for name, w in WORDS.items():
         if only and name != only: continue
         f = Floor('r-words'); f.add(title='Which "one" is it: \\ or \' or \U0001f4a1?'); r = hand.store(f.d, 'save', 'lamp', inp=json.dumps({'comments': [{'part': 'lamp.md', 'line': 1, 'quote': w[:200], 'text': w}], 'whole': [{'text': w}], 'yes': None}), **f.more); assert not r.returncode, r.stderr
