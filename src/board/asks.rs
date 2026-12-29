@@ -341,6 +341,10 @@ impl Answers {
     fn done(&self, id: &str) -> bool {
         self.all.get(id).is_some_and(|a| a.0 == "done")
     }
+    /// Why ph cannot say whether it counted, for a question that it answered with keys.
+    fn open(&self, id: &str) -> Option<String> {
+        self.all.get(id).filter(|a| a.0 == "not known").map(|a| a.1.clone())
+    }
     /// Why it does not count, if it does not.
     pub(super) fn wrong(&self, id: &str) -> Option<String> {
         let (state, why, ..) = self.all.get(id)?;
@@ -445,8 +449,8 @@ const MINUTE: f64 = 55.0;
 
 /// What a yes that did not count is called: where keys were pressed, it did get in.
 pub(super) fn fault(why: &str) -> &'static str {
-    let went_in = ["the keys were pressed", "Claude Code has it", "ph stopped", "ph has not said", "its session ended before"];
-    if went_in.iter().any(|w| why.starts_with(w)) { "had no effect" } else { "did not get in" }
+    let went_in = ["the keys were pressed", "Claude Code has it", "ph stopped", "ph has not said", "r was pressed", "its session has ended since"];
+    if went_in.iter().any(|w| why.starts_with(w)) { "may have had no effect" } else { "did not get in" }
 }
 
 /// The same as a sentence for its row. Where the same words still stand on the screen it can be the next question, or a program that has read
@@ -537,7 +541,7 @@ impl App {
         for (id, g) in std::mem::take(&mut self.given) {
             let late = now() - g.at > MINUTE;
             let done = g.ids.iter().all(|i| states.done(i));
-            let why = g.ids.iter().find_map(|i| states.wrong(i)).or((late && !done).then(|| "ph has not said what came of it".into()));
+            let why = g.ids.iter().find_map(|i| states.wrong(i).or_else(|| states.open(i))).or((late && !done).then(|| "ph has not said what came of it".into()));
             if why.is_none() && !(late && done) {
                 self.given.insert(id, g);
                 continue;
