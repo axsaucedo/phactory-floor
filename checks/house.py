@@ -1,9 +1,13 @@
 """A ph of our own, and a window of it that does what Ghostty does with a picture: it opens the file when the picture is sent.
 For checks inside ph. The owner's ph is not touched: folder, socket and the stand-in named ph are ours, and the daemon is ended by its id."""
-import base64, json, os, pathlib, re, select, shutil, signal, socket, subprocess, sys, time
+import base64, ctypes, json, os, pathlib, re, select, shutil, signal, socket, subprocess, sys, time
 import hand
 P = pathlib.Path(hand.TMP) / 'p'
 PH = shutil.which('ph')
+
+def me():
+    """This program by its whole path. As PH_TERMINAL of a ph of our own its keys count there as those of a person at a terminal, and nowhere else."""
+    b = ctypes.create_string_buffer(4096); ctypes.CDLL('/usr/lib/libproc.dylib').proc_pidpath(os.getpid(), b, 4096); return b.value.decode()
 
 class House:
     def __init__(self, cols=130, rows=50):
