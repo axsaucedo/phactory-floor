@@ -38,7 +38,7 @@ def case(name):
     if not was_sent: h.does('gg'); h.does(']c'); w = h.state(); shown = w['part'] == '3' and (not line or int(w['line']) == line)
     good = len(first) == 1 and shown and ', Review: ADRs: Which' in words and not any(w in (d / '.pages/lamp.md').read_text() for w in ('step 2', ' of 4', 'Which of the lamps')) and f', {"sent" if was_sent else "not sent"}\n' in words.split('part 3')[1].split('part 4')[0] and 'why green' not in words and len(c) == 1 and c[0]['text'] == 'why green?' and bool(c[0]['sent']) == bool(was_sent)
     if good and was_sent and 'add' in does:   # Another comment goes out alone, and the first is not sent again.
-        h.does('C'); h.does('and soon'); h.does('\r'); h.does('\x01o', 700); gone('and soon'); time.sleep(.5); t = out.read_text(); good = t.count('why green?') == 1 and t.count('and soon') == 1
+        h.does('C'); h.does('and soon'); h.does('\r'); h.does('\x01\r', 700); gone('and soon'); time.sleep(.5); t = out.read_text(); good = t.count('why green?') == 1 and t.count('and soon') == 1
     h.shot(hand.TMP / 'again' / f'case{list(CASES).index(name)}.png'); h.kill(); return name, good, (len(first), at, s, c)
 if __name__ == '__main__':
     with get_context('spawn').Pool(6) as p: all = p.map(case, list(CASES), 1)

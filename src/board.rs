@@ -565,7 +565,7 @@ const WORD: Duration = Duration::from_millis(300);
 const LIT: Duration = Duration::from_secs(5);
 /// What a plain y, n or o says on a card. ph keeps the first C-a, and passes on the second.
 const GUARD_N: &str = "Nothing was answered: C-a C-a, and then a number";
-const GUARD: &str = "Nothing was answered: C-a C-a, and then y, n or o";
+const GUARD: &str = "Nothing was answered: C-a C-a, and then y, n or Enter";
 
 #[derive(Default)]
 struct Typed {
@@ -1085,7 +1085,7 @@ impl App {
         let (n, own) = (e.notes.len() + e.whole.len(), e.drafts() - e.picks());
         let many = |n: usize| if n == 1 { "1 comment".to_string() } else { format!("{n} comments") };
         let picked = e.picks() > 0;
-        for (says, ink) in [(if own > 0 { format!("{} to send", many(own)) } else if let Some(mine) = e.mine() { self.brief(mine) } else if n > 0 { many(n) } else { String::new() }, if own > 0 { pink } else { DIM }), (if picked { "C-a C-a o sends it".into() } else if e.each.is_empty() { String::new() } else { format!("{} {}", e.each.len(), if e.options.is_empty() { "things" } else { "sessions" }) }, if picked { pink } else { DIM })] {
+        for (says, ink) in [(if own > 0 { format!("{} to send", many(own)) } else if let Some(mine) = e.mine() { self.brief(mine) } else if n > 0 { many(n) } else { String::new() }, if own > 0 { pink } else { DIM }), (if picked { "C-a C-a Enter sends it".into() } else if e.each.is_empty() { String::new() } else { format!("{} {}", e.each.len(), if e.options.is_empty() { "things" } else { "sessions" }) }, if picked { pink } else { DIM })] {
             if !says.is_empty() && at < end {
                 at += m.one(&says, 11.5, ink, ink == pink, (at, title), end - at, one, false) + 12.0 * u;
             }
@@ -1222,7 +1222,7 @@ impl App {
             items.extend([("y", yes, "y", 9), ("n", no, "n", 9)].into_iter().filter(|x| !(x.0 == "y" && en.in_tab)));
         }
         if en.drafts() > 0 && self.lit.is_some() {
-            items.push(("o", if en.picks() > 0 { "send all" } else if en.unsent() == 1 { "send only the comment" } else { "send only the comments" }.into(), "o", 8));
+            items.push(("enter", if en.picks() > 0 { "send all" } else if en.unsent() == 1 { "send only the comment" } else { "send only the comments" }.into(), "\r", 8));
         }
         if self.lit.is_some() {
             return items;
@@ -1316,10 +1316,11 @@ impl App {
         let mut from = right;
         if e.can_say() {
             // As they are read from the left: Send, Yes, No. With C-a each is its key.
-            for (word, key, to) in [("No", "n", At::No), ("Yes", "y", At::Yes), ("Send", "o", At::Send)].into_iter().filter(|x| !(x.2 == At::Yes && e.in_tab) && (e.options.is_empty() || x.2 == At::Send && e.drafts() > 0)) {
+            for (word, key, to) in [("No", "n", At::No), ("Yes", "y", At::Yes), ("Send", "Enter", At::Send)].into_iter().filter(|x| !(x.2 == At::Yes && e.in_tab) && (e.options.is_empty() || x.2 == At::Send && e.drafts() > 0)) {
                 let (yes, send) = (to == At::Yes, to == At::Send);
                 let word = word.to_string();
-                let wide = self.blank().one(&word, 11.0, WHITE, true, (0.0, 0.0), 1e6, 18.0 * u, false) + 15.0 * u;
+                // As wide as its word or its key, so that nothing moves with C-a.
+                let wide = [(&word[..], 11.0), (key, 12.0)].map(|t| self.blank().one(t.0, t.1, WHITE, true, (0.0, 0.0), 1e6, 18.0 * u, false)).into_iter().fold(0.0, f64::max) + 15.0 * u;
                 let r = Rect { x: from - wide, y: 27.0 * u, w: wide, h: 18.0 * u };
                 let can = if send { e.drafts() > 0 } else { e.asks() };
                 if glows && can && (send || !matches!(at, At::Each(..))) {
@@ -1589,13 +1590,13 @@ impl App {
         if en.picks() > 0 {
             let all = en.all_said().filter(|s| s.1.is_none()).map(|s| s.0);
             return Some(match all {
-                Some(yes) => (format!("{}{}: {}", word(yes), if en.each.is_empty() { String::new() } else { format!(" to all {}", en.each.len()) }, if yes { &en.yes } else { &en.no }), "C-a C-a o sends it".into(), SOFT),
-                None => (format!("{} of {} answered", en.each.iter().filter(|q| q.said.is_some()).count(), en.each.len()), "C-a C-a o sends them".into(), SOFT),
+                Some(yes) => (format!("{}{}: {}", word(yes), if en.each.is_empty() { String::new() } else { format!(" to all {}", en.each.len()) }, if yes { &en.yes } else { &en.no }), "C-a C-a Enter sends it".into(), SOFT),
+                None => (format!("{} of {} answered", en.each.iter().filter(|q| q.said.is_some()).count(), en.each.len()), "C-a C-a Enter sends them".into(), SOFT),
             });
         }
         let new = en.drafts();
         if new > 0 {
-            return Some((format!("{new} not sent yet"), "C-a C-a o sends".into(), pink));
+            return Some((format!("{new} not sent yet"), "C-a C-a Enter sends".into(), pink));
         }
         en.answered().map(|(says, new)| (says, String::new(), if new { pink } else { GREEN }))
     }
@@ -1824,7 +1825,7 @@ impl App {
     /// The keys that answer here after C-a, none where nothing can be answered.
     fn letters(&self) -> String {
         let Some(e) = self.open.as_ref().filter(|_| self.lights()).map(|o| &self.entries[o.e]) else { return String::new() };
-        if e.options.is_empty() { "ynoO".into() } else { e.options.iter().map(|o| DIGITS[o.n - 1]).chain(["o"]).collect() }
+        if e.options.is_empty() { "yn\r".into() } else { e.options.iter().map(|o| DIGITS[o.n - 1]).chain(["\r"]).collect() }
     }
 
     fn name_letters(&mut self) {
@@ -1843,17 +1844,17 @@ impl App {
     /// What comes after C-a.
     fn answers(&mut self, k: &str) {
         match k {
-            "y" | "n" | "o" | "O" => self.answer(k),
+            "y" | "n" | "\r" | "O" => self.answer(k),
             _ if let Some(n) = DIGITS.iter().position(|d| *d == k) && let Some(e) = self.open.as_ref().map(|o| o.e) => self.choose(e, n + 1),
             _ => (),
         }
     }
 
-    /// The key behind C-a, the only one that answers: y and n for the card or for the one thing that is chosen, o for what is there.
+    /// The key behind C-a, the only one that answers: y and n for the card or for the one thing that is chosen, Enter for what is there.
     fn answer(&mut self, k: &str) {
         let Some(e) = self.open.as_ref().map(|o| o.e) else { return };
         match (k, self.at) {
-            ("o" | "O", _) => self.send(e, k == "O"),
+            ("\r" | "O", _) => self.send(e, k == "O"),
             _ if !self.entries[e].asks() => (),
             _ if !self.entries[e].options.is_empty() => self.says = GUARD_N.into(),
             (_, At::Each(i, _)) => self.decide_one(e, i, k == "y"),
@@ -2129,7 +2130,7 @@ impl App {
             "that was sent already: write a comment".into()
         } else if !en.each.is_empty() && en.each.iter().all(|q| q.said.is_some()) && en.each.iter().any(|q| q.said.is_some_and(|s| s.0 != yes)) {
             // An answer to all never goes over one that was given by itself.
-            "each has its answer: C-a C-a o sends them".into()
+            "each has its answer: C-a C-a Enter sends them".into()
         } else {
             if en.each.is_empty() {
                 (en.said, en.was) = (Some((yes, None)), None);
@@ -2537,7 +2538,7 @@ impl App {
         if y < high || b & 0x23 == 0x23 {
             return;
         }
-        self.lit = None;
+        let lit = self.lit.take().is_some();
         let y = y - high;
         // The row of keys, on every screen.
         if (y / ch) as usize >= self.size.rows {
@@ -2558,7 +2559,12 @@ impl App {
             let over = self.over_page(e);
             if row == self.size.rows as i64 - 1 && b == 0 && press && self.reads(e) {
                 let key = self.card_foot.as_ref().and_then(|f| f.2.iter().find(|h| x >= h.0 && x < h.1)).map(|h| h.2);
-                return key.map_or((), |k| self.act(k));
+                return match key {
+                    Some("\x01") => self.lit = self.lights().then(Instant::now),
+                    Some(k) if lit => self.answers(k),
+                    Some(k) => self.act(k),
+                    None => (),
+                };
             }
             // The page has the mouse whole: moves with the button down, letting go, the wheel both ways.
             if row >= over || b != 0 || !press {

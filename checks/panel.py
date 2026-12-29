@@ -31,7 +31,7 @@ try:
                 if 'other' in st().get('keys', ''): return True
     ok('a click on a link opens that page in its place', sweep(), st()); H.types('\x7f', 1); ok('Backspace comes back', st().get('home') == '1' and 'other' not in st().get('keys', ''), st())
     H.types('j', 0.5); H.types('\r', 0.5); until(lambda: st()['editing'] == '1'); H.types('for the phantom', 0.5); H.types('\r', 0.5); until(lambda: st()['editing'] == '0' and st()['drafts'] == '1'); H.types('yes or no', 1); ok('plain letters answer nothing through ph either', not notes.exists() and st()['screen'] == 'entry', st())
-    H.types('\x01\x01', .5); until(lambda: st().get('lit') == '1', 4); ok('C-a pressed twice reaches the board, and the buttons light', st().get('lit') == '1', st()); H.types('o', 2); until(notes.exists); t = notes.read_text() if notes.exists() else ''
+    H.types('\x01\x01', .5); until(lambda: st().get('lit') == '1', 4); ok('C-a pressed twice reaches the board, and the buttons light', st().get('lit') == '1', st()); H.types('\r', 2); until(notes.exists); t = notes.read_text() if notes.exists() else ''
     ok('a comment arrives in the file for the phantom, with its entry and line', 'The three spikes are finished' in t and 'line ' in t and 'for the phantom' in t and not t.startswith(' '), t)
     ok('and the board goes on with the next entry', st()['id'] == 'logo', st())
 finally: H.close()
