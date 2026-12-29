@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """No word that somebody wrote is lost, and none is said to have arrived that did not: when the disk takes nothing for a moment, when the phantom ends
 the card, and when the Floor is ended in the middle. Each case has a board, a ph and a session of its own, all made up. `kept.py CASE` plays one."""
-import json, shutil, subprocess, sys, time
+import fcntl, json, shutil, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
 import hand
 TEXT = 'hang it high'
@@ -53,7 +53,16 @@ def row_full():
     try: p.write(); p.h.does('\x7f', 1500)
     finally: p.d.chmod(0o755)
     f = p.d / '.typed' / 'wait-docs.json'; p.ok('words on the question of a session are written too once the disk takes them', p.until(lambda: f.exists() and TEXT in f.read_text())); p.again(); p.ok('and are there after a start', p.until(lambda: '1 not sent' in p.row(NAIL)), p.row(NAIL)); return p
-CASES = {'full': full, 'ended': ended, 'ended-back': ended_back, 'row-typed': row_typed, 'row-sent': row_sent, 'row-full': row_full}
+def refused():
+    p = Play('refused', floor='sleep 1; echo no; exit 1', PH_ANSWERS=str(hand.TMP / 'refused' / 'answers.json')); p.on('logo'); p.d.chmod(0o555)
+    try: p.write(); p.until(lambda: 'not written' in p.h.state().get('bar', '').replace('_', ' '), 5); first = time.time()
+    finally: p.d.chmod(0o755)
+    with open(p.d / '.lock', 'w') as lock:   # store.py waits here, so the words are due to be written again while the answer is on its way
+        fcntl.flock(lock, fcntl.LOCK_EX); p.h.does('\x01\r', 400); p.until(lambda: time.time() - first > 7, 9); fcntl.flock(lock, fcntl.LOCK_UN)
+    p.until(lambda: 'not sent, send it again' in p.row(LAMP), 25); p.h.settle(1500); p.ok('words that ph refuses are on the card again', '1 not sent' in p.row(LAMP), p.row(LAMP)); p.ok('and in its file', p.until(lambda: p.words('logo') == [(TEXT, False)]), p.words('logo'))
+    p.on('logo'); p.h.does('\x01\r', 100); p.until(lambda: 'sending' in p.row(LAMP), 3); p.on('logo'); p.write('and a red one'); p.h.does('\x7f', 900); both = [(TEXT, False), ('and a red one', False)]
+    p.until(lambda: 'not sent, send it again' in p.row(LAMP), 25); p.h.settle(1500); p.ok('so are those that were written while it was on its way', p.until(lambda: sorted(p.words('logo')) == sorted(both)) and '2 not sent' in p.row(LAMP), (p.row(LAMP), p.words('logo'))); p.again(); p.ok('both are there after a start', p.until(lambda: '2 not sent' in p.row(LAMP)), p.row(LAMP)); return p
+CASES = {'full': full, 'ended': ended, 'ended-back': ended_back, 'refused': refused, 'row-typed': row_typed, 'row-sent': row_sent, 'row-full': row_full}
 if __name__ == '__main__':
     if len(sys.argv) > 1: p = CASES[sys.argv[1]](); p.h.kill(); sys.exit(bool(p.bad))
     def one(n): r = subprocess.run([sys.executable, __file__, n], capture_output=True, text=True); print(f'-- {n}\n{(r.stdout + r.stderr[-700:]).strip()}', flush=True); return n if r.returncode else None

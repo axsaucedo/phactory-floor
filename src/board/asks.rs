@@ -871,18 +871,21 @@ impl App {
                     }
                     (Ok(how), None) => {
                         self.says = how;
-                        self.row_has(&id);
                         self.away.remove(&id);
+                        self.has(&id);
                         if let Some(e) = row {
                             let _ = write_down(&self.dir, &mark(&self.entries[e]), now(), &name);
                         }
                     }
-                    (Err(why), _) => self.not_sent(&id, why),
+                    (Err(why), _) => {
+                        self.not_sent(&id, why);
+                        self.has(&id);
+                    }
                 }
             }
             Reply::Job(id, Ok(name)) => {
-                self.row_has(&id);
                 let (at, what) = self.away.remove(&id).map_or_else(|| (now(), String::new()), |a| (a.at, a.what));
+                self.has(&id);
                 self.says = if what.is_empty() { format!("you answered {}, it has arrived", clock(at)) } else { format!("sent: {what}") };
                 // What it was sent as came back from store.py. One that went into a session has that already, and there it matters more.
                 let had = wrote(&self.dir);
@@ -890,7 +893,10 @@ impl App {
                     let _ = write_down(&self.dir, &mark(e), at, name.trim());
                 }
             }
-            Reply::Job(id, Err(why)) => self.not_sent(&id, why),
+            Reply::Job(id, Err(why)) => {
+                self.not_sent(&id, why);
+                self.has(&id);
+            }
             Reply::Asks { id, done, bad, yes, words, title, what } => {
                 self.asks.retain(|a| !done.iter().any(|d| d.0.same() == a.same()));
                 for (a, _) in &done {
@@ -903,8 +909,8 @@ impl App {
                     }
                 }
                 if bad.is_empty() {
-                    self.row_has(&id);
                     let at = self.away.remove(&id).map_or_else(now, |a| a.at);
+                    self.has(&id);
                     // A ph that says nothing of it in its file does not know IDs here.
                     self.states = Answers::read();
                     if done.iter().all(|d| self.states.all.contains_key(&d.1)) {
@@ -927,12 +933,16 @@ impl App {
         true
     }
 
-    /// The words on the question of a session that are still not sent are what the disk keeps of it.
-    fn row_has(&mut self, id: &str) {
+    /// Nothing of it is on its way any more: what is still not sent is what the disk keeps of it.
+    fn has(&mut self, id: &str) {
         match self.entries.iter().position(|e| e.id == id) {
-            Some(e) if self.entries[e].ask => self.save(e),
+            Some(e) if self.entries[e].ask || self.entries[e].drafts() > 0 => self.save(e),
+            Some(_) => {
+                self.unsaved.remove(id);
+                super::drop_typed(&self.dir, id);
+            }
             None if is_row(id) => super::drop_typed(&self.dir, id),
-            _ => {}
+            None => {}
         }
     }
 
@@ -1004,7 +1014,7 @@ impl App {
             }
             if e.ask {
                 let _ = strike(&self.dir, &mark(e));
-                self.row_has(id);
+                self.has(id);
             }
         }
         // In its place again at once, and the mark stays on the row where it is. While they read a card, it waits for the next reading.

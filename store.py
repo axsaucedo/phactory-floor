@@ -240,7 +240,8 @@ def save(id, new):
     """What was sent stays as it was sent; only what is still a draft is replaced."""
     old = load(id)['answer']; now = time.time()
     keep = lambda k: [c for c in old[k] if c.get('sent')]
-    fresh = lambda k: [{**c, 'at': c.get('at') or now, 'sent': None} for c in new.get(k, []) if not c.get('sent') and c['text'].strip()]
+    gone = {(c.get('at'), c['text']) for k in ('comments', 'whole') for c in keep(k)}   # a floor that ended while an answer was on its way does not know that it arrived
+    fresh = lambda k: [{**c, 'at': c.get('at') or now, 'sent': None} for c in new.get(k, []) if not c.get('sent') and c['text'].strip() and (c.get('at'), c['text']) not in gone]
     yes = old['yes'] if old['yes'] and old['yes'].get('sent') else ({'at': now, 'sent': None, 'is': 'no' if new['yes'] == 'no' else 'yes'} if new.get('yes') else None)
     was = old.get('each') or []; each = [w if w and w.get('sent') else {'at': now, 'sent': None, 'is': 'no' if n == 'no' else 'yes'} if n else None for n, w in zip(new.get('each', []), was + [None] * 6)]
     dump(file(id, '.answer'), {**old, 'each': each, 'comments': keep('comments') + fresh('comments'), 'whole': keep('whole') + fresh('whole'), 'yes': yes})

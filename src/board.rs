@@ -331,9 +331,9 @@ impl Entry {
         let word = |s: Option<(bool, Option<f64>)>| match s { Some((true, None)) => "\"yes\"", Some((false, None)) => "\"no\"", _ => "null" };
         format!("{{\"asked_as\":{},\"yes\":{},\"each\":[{}]}}", json::quote(&self.asked_as), word(self.said), self.each.iter().map(|q| word(q.said)).collect::<Vec<_>>().join(","))
     }
-    /// What is not sent yet, as store.py save takes it.
-    fn answer(&self) -> String {
-        let new = |n: &&Note| n.sent.is_none();
+    /// What is not sent yet, as store.py save takes it. What went out at that time is on its way, so it is not sent either.
+    fn answer(&self, away: Option<f64>) -> String {
+        let new = |n: &&Note| n.sent.is_none() || n.sent == away;
         let c: Vec<String> = self.notes.iter().filter(new).map(|n| format!("{{\"part\":{},\"line\":{},\"quote\":{},\"text\":{},\"at\":{}}}", json::quote(&n.part), n.line, json::quote(&n.quote), json::quote(&n.text), n.at)).collect();
         let w: Vec<String> = self.whole.iter().filter(new).map(|n| format!("{{\"text\":{},\"at\":{}}}", json::quote(&n.text), n.at)).collect();
         let word = |s: Option<(bool, Option<f64>)>| match s { None => "false", Some((true, _)) => "true", _ => "\"no\"" };
@@ -2102,9 +2102,11 @@ impl App {
 
     fn save(&mut self, e: usize) {
         let e = &self.entries[e];
-        let (id, answer, row) = (e.id.clone(), e.answer(), e.ask);
+        // While an answer is on its way store.py has what goes out, and nothing comes over it. What they write meanwhile is only in this file.
+        let away = self.away.get(&e.id).map(|a| a.at);
+        let (id, answer, alone) = (e.id.clone(), e.answer(away), e.ask || away.is_some());
         // The question of a session has no file but this one, and only while words on it are not sent.
-        if row && e.unsent() == 0 {
+        if e.ask && away.is_none() && e.unsent() == 0 {
             self.unsaved.remove(&id);
             return drop_typed(&self.dir, &id);
         }
@@ -2112,7 +2114,7 @@ impl App {
         if let Err(e) = &wrote {
             self.says = format!("your words are only in memory, the disk takes nothing: {e}");
         }
-        match (row, wrote) {
+        match (alone, wrote) {
             (false, _) => self.job(Job::Save(id, answer)),
             (true, Ok(())) => drop(self.unsaved.remove(&id)),
             (true, Err(_)) => drop(self.unsaved.insert(id, Instant::now())),
@@ -2195,7 +2197,7 @@ impl App {
                 for e in &mut new {
                     if let Some(old) = before.iter().find(|o| o.id == e.id && !o.ask) {
                         e.keep(old);
-                        if self.unsaved.contains_key(&e.id) {
+                        if self.unsaved.contains_key(&e.id) || self.away.contains_key(&e.id) {
                             (e.notes, e.whole) = (old.notes.clone(), old.whole.clone());
                             if !e.over && e.asked_as == old.asked_as && e.each.len() == old.each.len() {
                                 (e.said, e.was, e.each) = (old.said, old.was, old.each.clone());
