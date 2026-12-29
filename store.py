@@ -164,10 +164,10 @@ def add(v):
     if a.gives and not is_there(a.gives): refuse(f'there is no session {a.gives} to give it to')
     if a.checked and not (a.step == STEPS[2] and re.fullmatch(r'\d+ of \d+', a.checked)): refuse('--checked is as "2 of 4", and only for a Verification')
     brief = a.summary.strip(); lines = [l for l in brief.splitlines() if l.strip()]; seen = re.sub(r'\]\([^)]*\)', ']', brief)
-    if not a.new and len(brief) < 40: refuse('--summary is missing: what it is and why now, what a yes gains and costs, the real alternatives, and the advice with its reason')
+    if not a.new and (0 < len(brief) < 40 or not (brief or text)): refuse('--summary is missing or too short: whoever reads only that can answer. A short card may have a text in its place')
     if len(lines) > 14 or len(seen) > 1300: refuse(f'the summary has {len(lines)} lines and {len(seen)} letters. It has at most 14 and 1,300, so that whoever reads only that can answer')
     if a.holds and not stands_still(a.holds): refuse(f'{a.holds} does not wait: by ph it works or is done. Leave --holds out')
-    parts = [{'name': 'Summary', 'file': f'{a.id}.summary.md'}] + ([{'name': 'The question', 'file': f'{a.id}.md'}] if text else [])
+    parts = ([{'name': 'Summary', 'file': f'{a.id}.summary.md'}] if brief else []) + ([{'name': 'The question' if brief else 'Summary', 'file': f'{a.id}.md'}] if text else [])
     for one in a.file:
         name, _, path = one.partition('=')
         if not name or not os.path.isabs(path) or not os.path.isfile(path): refuse(f'--file takes NAME=/WHOLE/PATH of a file that is there, and not {one}')
@@ -183,7 +183,7 @@ def add(v):
             for k in ('comments', 'whole'): old['before'] = old.get('before', []) + [c for c in old[k] if c.get('sent')]; old[k] = [c for c in old[k] if not c.get('sent')]
         dump(w, old)
     at = where(a, was)
-    if not a.new: put(DIR / f'{a.id}.summary.md', brief + '\n'); text and put(DIR / f'{a.id}.md', text + '\n')
+    if not a.new: brief and put(DIR / f'{a.id}.summary.md', brief + '\n'); text and put(DIR / f'{a.id}.md', text + '\n')
     dump(f, {'id': a.id, 'short': was.get('short', ''), 'project': a.project, 'title': a.title, 'asked': time.time(), 'holds': bool(a.holds or a.blocks), 'go': go, 'stays': bool(go and not a.holds), 'enter': enter, 'enter_no': enter_no, 'pane': a.holds or go or a.of or was.get('pane', ''), 'state': 'open', 'top': was.get('top', 0) if was.get('state') == 'open' else 0, 'kind': a.kind, 'step': a.step, 'checked': a.checked, 'work': a.work, 'gives': a.gives, 'ways': a.ways.strip(), 'ends': a.ends.strip(), 'guess': a.guess, 'parts': parts, 'yes': a.yes, 'no': a.no, 'asks': a.ask})
     shorts(); n = stand(a.id, at); print(f'{json.loads(f.read_text())["short"]} {a.id} is on the Phactory Floor, at place {n}' + (', opened again' if was else ''))
 def set_top(es, tops):
