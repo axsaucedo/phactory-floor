@@ -40,7 +40,8 @@ def alone():
     f.ph.reply = {'ok': False, 'err': 'the question has changed'}; h.does('\x7f', 500); f.opens(); h.does(A + 'y', 900); ok('what ph refuses is said, and stays', until(h, lambda: 'not sent' in f.shows()), f.shows()[:300]); h.kill()
 def others():
     trust = [('Use this and all future servers', False, True), ('Use this server', False, True), ('Continue without', False, True)]; went = hand.TMP / 'options-went'; went.unlink(missing_ok=True); cli = hand.TMP / 'options-ph'; cli.write_text(f'#!/bin/sh\n[ "$1" = focus ] && echo "$2" >> {went}\nexit 0\n'); cli.chmod(0o755)
-    new = asks('e5', 'garden', '', '', trust, 'servers', '  New server found in this project: lamps'); f = Floor('others', [*FOUR[:2], new, {**new, 'code': 'f6', 'pane': 'till', 'name': 'till'}], PH_BIN=str(cli)); h = f.h; ok('what no yes or no answers is a card for each session', f.st().get('entries') == '3', f.shows()[:500])
+    new = {**asks('e5', 'garden', '', '', trust, 'servers', '  New server found in this project: lamps'), 'options': [], 'same': ''}; # so ph gives it, and a login too
+    f = Floor('others', [*FOUR[:2], new, {**new, 'code': 'f6', 'pane': 'till', 'name': 'till'}], PH_BIN=str(cli)); h = f.h; ok('what no yes or no answers is a card for each session', f.st().get('entries') == '3', f.shows()[:500])
     h.does('g', 200); [h.does('j', 200) for _ in range(4) if 'e5' not in f.st().get('id', '')]; f.look('servers'); ok('it has no yes and no no', 'e5' in f.st().get('id', ''), f.st())
     for k in ('y', 'n', A + 'y', A + 'n'): h.does(k, 300)
     ok('no key answers it', not f.got(), f.got()); h.does('\r', 700); ok('Enter goes to its tab', until(h, went.exists) and went.read_text().split() == ['garden'] and f.st().get('screen') == 'overview' and not f.got(), (went.exists() and went.read_text(), f.st(), f.got())); h.kill()

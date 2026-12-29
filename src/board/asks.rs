@@ -39,6 +39,8 @@ pub(super) struct Ask {
     lasting: bool,
     /// The answers that its screen offers by number, where they are no yes and no. What is the same question in several sessions has a word in common.
     options: Vec<Opt>,
+    /// It stands on the session's screen, and is not held by ph.
+    dialog: bool,
     alike: String,
     /// How old the session is, and how much it holds.
     size: String,
@@ -57,6 +59,7 @@ impl Ask {
     fn read(j: &J) -> Ask {
         let s = |k: &str| j.get(k).str().to_string();
         Ask { agent: s("agent"), failed: s("failed"), ends: j.get("ends").yes(), code: s("code"), pane: s("pane"), name: s("name"), about: s("about"), folder: s("folder"), asks: s("asks"), text: s("text"), since: j.get("since").num().unwrap_or(0.0), keys: if s("kind") == "dialog" { (s("yes"), s("no")) } else { Default::default() }, cut: j.get("cut").yes(), says: s("says"), command: None, why: String::new(), gone: j.get("gone").yes(), lasting: j.get("lasting").yes(),
+            dialog: s("kind") == "dialog",
             options: j.get("options").arr().iter().map(|o| Opt { n: o.get("n").num().unwrap_or(0.0) as usize, words: flat(o.get("words").str()), recommended: o.get("recommended").yes(), lasting: o.get("lasting").yes() }).filter(|o| (1..=9).contains(&o.n)).collect(),
             alike: s("same"), size: [("age", " old"), ("size", "")].iter().filter(|x| !s(x.0).is_empty()).map(|x| s(x.0) + x.1).collect::<Vec<_>>().join(", ") }.with_command(s("kind") == "dialog")
     }
@@ -112,7 +115,7 @@ impl Ask {
     /// A question that ph reads from the screen of the session, and not one that it holds.
     fn on_screen(&self) -> bool {
         // Each has a no. One that is cut has no yes here.
-        !self.keys.1.is_empty() || !self.options.is_empty()
+        self.dialog
     }
     /// Whose it is and what it does, in one line. What matters most in the command goes before the words of the session: those
     /// could leave it out.
@@ -231,7 +234,7 @@ fn card(asks: &[&Ask], words: Option<&Words>, whole: bool) -> Entry {
     (e.yes, e.no) = (line("- **Yes:**").unwrap_or(yes.into()), line("- **No:**").unwrap_or(no.into()));
     if first.picks().is_some() && asks.len() > 1 {
         e.title = line("# ").unwrap_or_else(|| format!("{} sessions: go on from a summary?", asks.len()));
-    } else if first.picks().is_none() && !first.options.is_empty() {
+    } else if first.dialog && first.picks().is_none() && first.keys == Default::default() && !first.gone {
         (e.yes, e.no, e.tab_only) = (String::new(), String::new(), true);
     }
     if asks.iter().any(|a| a.ends) {
