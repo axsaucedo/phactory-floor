@@ -643,6 +643,8 @@ struct App {
     entry: bool,
     /// Since when the buttons of a card show their keys, by C-a: the next key answers, or ends it.
     lit: Option<Instant>,
+    /// The letters that ph was told last, and the way there.
+    named: (String, Option<mpsc::Sender<String>>),
     /// An answer that changes a setting for good was pressed once: on which card, for whom, and which.
     twice: Option<(String, Vec<String>, usize)>,
     trans: Option<Trans>,
@@ -770,7 +772,7 @@ pub fn run(mut tty: Tty, store: PathBuf, dir: PathBuf, size: Size) -> Result<(),
     tty.write("\x1b[2J");
     let mut a = App {
         pace, tty, size, left: 0, theme, dir, entries, pics: HashMap::new(), picked: Default::default(), next: 1, stamp: 0, tmp, old: Vec::new(), out: String::new(), after: String::new(), last: Vec::new(), made: false, uid: Cell::new(1),
-        at_work: false, other: String::new(), lit: None, twice: None, card_foot: None, linked: false, over: None, over_hits: Vec::new(), sel: 0, cards, wide: std::array::from_fn(|g| kept.contains(&g.to_string())), otop: 0.0, otop_to: 0, list_top: 0, osel: 0.0, foot: None, typed: Typed::default(), line: (String::new(), None), head: None, yes: HashMap::new(), bare: None, open: None, at: At::Page, spare: (None, None), entry: false, trans: None, places: HashMap::new(), says: String::new(), moved: Instant::now(),
+        at_work: false, other: String::new(), lit: None, named: (String::new(), asks::letters()), twice: None, card_foot: None, linked: false, over: None, over_hits: Vec::new(), sel: 0, cards, wide: std::array::from_fn(|g| kept.contains(&g.to_string())), otop: 0.0, otop_to: 0, list_top: 0, osel: 0.0, foot: None, typed: Typed::default(), line: (String::new(), None), head: None, yes: HashMap::new(), bare: None, open: None, at: At::Page, spare: (None, None), entry: false, trans: None, places: HashMap::new(), says: String::new(), moved: Instant::now(),
         jobs: Some(jobs), pending, errs, lists, away: HashMap::new(), replies: (rep_tx, rep_rx), later: HashMap::new(), states: asks::Answers::default(), given: HashMap::new(), tries: HashMap::new(), written: 0, files: 0, news: None, read_at: 0, asks: Vec::new(), asks_due: false, answered: Vec::new(), words: Vec::new(), asked: String::new(), wholes: Default::default(), enters, refused: None,
         graph: std::env::var("PH_GRAPH").ok().filter(|g| !g.trim().is_empty()), metrics: None, can: can(), row_was: String::new(), helping: false, asked_from: String::new(), beside: std::env::var_os("PH_NOTES").is_some(), state_file: std::env::var_os("BOARD_STATE").map(PathBuf::from), shown: String::new(),
     };
@@ -1207,7 +1209,7 @@ impl App {
         let opens = foot.contains("Enter opens") || self.linked && !foot.contains("Enter comments");
         let mut items: Vec<Key> = Vec::new();
         if self.lights() && self.lit.is_none() {
-            items.push(("C-a C-a", "answer".into(), "\x01", 9));
+            items.push((if asks::one() { "C-a" } else { "C-a C-a" }, "answer".into(), "\x01", 9));
         }
         if self.lit.is_some() && en.asks() && !en.options.is_empty() {
             items.extend(en.options.iter().map(|o| (DIGITS[o.n - 1], brief(&o.words, 24), DIGITS[o.n - 1], 9)));
@@ -1555,6 +1557,10 @@ impl App {
 
     /// The line at the foot of an entry: what is picked and what sends it, or what the board has to say. None while there is nothing.
     fn bar(&self, e: usize) -> Option<(String, String, Rgb)> {
+        self.bar_says(e).map(|b| if asks::one() { (b.0.replace("C-a C-a", "C-a"), b.1.replace("C-a C-a", "C-a"), b.2) } else { b })
+    }
+
+    fn bar_says(&self, e: usize) -> Option<(String, String, Rgb)> {
         let (en, o) = (&self.entries[e], self.open.as_ref().filter(|o| self.entry && o.e == e)?);
         let pink = self.theme.lead[2];
         let word = |yes| if yes { "Yes" } else { "No" };
@@ -1807,9 +1813,32 @@ impl App {
         self.hear();
     }
 
+    /// The keys that answer here after C-a, none where nothing can be answered.
+    fn letters(&self) -> String {
+        let Some(e) = self.open.as_ref().filter(|_| self.lights()).map(|o| &self.entries[o.e]) else { return String::new() };
+        if e.options.is_empty() { "ynoO".into() } else { e.options.iter().map(|o| DIGITS[o.n - 1]).chain(["o"]).collect() }
+    }
+
+    fn name_letters(&mut self) {
+        let now = self.letters();
+        if now != self.named.0 && let Some(to) = &self.named.1 {
+            let _ = to.send(now.clone());
+            self.named.0 = now;
+        }
+    }
+
     /// Whether C-a does something here: on an open card that can be answered or has words to send, while nobody types.
     fn lights(&self) -> bool {
         self.entry && !self.helping && self.open.as_ref().is_some_and(|o| o.leads().is_none() && (self.entries[o.e].asks() || self.entries[o.e].drafts() > 0))
+    }
+
+    /// What comes after C-a.
+    fn answers(&mut self, k: &str) {
+        match k {
+            "y" | "n" | "o" | "O" => self.answer(k),
+            _ if let Some(n) = DIGITS.iter().position(|d| *d == k) && let Some(e) = self.open.as_ref().map(|o| o.e) => self.choose(e, n + 1),
+            _ => (),
+        }
     }
 
     /// The key behind C-a, the only one that answers: y and n for the card or for the one thing that is chosen, o for what is there.
@@ -2389,13 +2418,21 @@ impl App {
     fn key(&mut self, k: &str) {
         // On a busy Mac the next key can be read before the one that was held back long enough.
         self.held(k.chars().count() != 1 || k.chars().any(char::is_control));
-        if self.lit.take().is_some() {
+        // A ph that takes our letters says by signs of its own when C-a is on, and which letter came after it. Then nothing else answers.
+        if let Some(n) = k.strip_prefix("\x1b[9").and_then(|k| k.strip_suffix('~')).filter(|n| n.len() == 3).and_then(|n| n.parse::<u32>().ok()).filter(|_| asks::one()) {
+            self.lit = (n == 1 && self.lights()).then(Instant::now);
+            if let Some(c) = char::from_u32(n).filter(|c| self.lights() && self.letters().contains(*c)) {
+                self.says.clear();
+                self.answers(&c.to_string());
+            }
+            return;
+        }
+        if !asks::one() && self.lit.take().is_some() {
             self.says.clear();
-            return match k {
-                "y" | "n" | "o" | "O" => self.answer(k),
-                _ if let Some(n) = DIGITS.iter().position(|d| *d == k) && let Some(e) = self.open.as_ref().map(|o| o.e) => self.choose(e, n + 1),
-                _ => (),
-            };
+            return self.answers(k);
+        }
+        if k == "\x01" && self.lights() && asks::one() {
+            return;
         }
         if k == "\x01" && self.lights() {
             self.says.clear();
@@ -2644,6 +2681,7 @@ impl App {
     }
 
     fn draw(&mut self) {
+        self.name_letters();
         self.stamp += 1;
         // The first picture after the key shows that it moves already.
         let p = self.gone();
@@ -2936,7 +2974,7 @@ impl App {
             let strip = (self.pace.rows * self.size.cell.1) as f64;
             // Away from the strip a pointer that only moves is nothing to do.
             events.retain(|e| !matches!(e, In::Mouse(b, _, y, _) if b & 0x23 == 0x23 && *y >= strip && !self.pace_on()));
-            if self.lit.is_some_and(|t| t.elapsed() >= LIT) {
+            if !asks::one() && self.lit.is_some_and(|t| t.elapsed() >= LIT) {
                 self.lit = None;
                 self.draw();
             }

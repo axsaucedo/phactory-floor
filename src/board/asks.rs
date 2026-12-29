@@ -491,6 +491,26 @@ pub(super) fn ready() {
     }
 }
 
+/// ph takes the letters that the board names, and hands them over after one C-a. Known by its reply, and then for good.
+static ONE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+pub(super) fn one() -> bool {
+    ONE.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// Tells ph which letters answer here after a C-a, each time they change, one after the other.
+pub(super) fn letters() -> Option<mpsc::Sender<String>> {
+    std::env::var_os("PH_ASKS")?;
+    let (to, all) = mpsc::channel::<String>();
+    std::thread::spawn(move || {
+        for l in all {
+            if request(&format!("{{\"op\":\"answer\",\"text\":\"ready\",\"v\":5,\"data\":\"{}\"}}", b64(&l)), 3).is_ok_and(|t| !t.is_empty()) && !ONE.swap(true, std::sync::atomic::Ordering::Relaxed) {
+                super::FRESH.store(true, std::sync::atomic::Ordering::Relaxed);
+            }
+        }
+    });
+    Some(to)
+}
+
 /// A session that waits without a dialog: its question as a page, with what a yes and a no enter there.
 pub(super) fn wait_card(e: &mut Entry) {
     let about = if e.about.is_empty() { String::new() } else { format!("The session works on: {}\n\n", plain(&e.about)) };

@@ -73,7 +73,18 @@ def session():   # 3, in the question of a session
     h.does('\r', 700); until(h, lambda: h.state().get('screen') == 'entry')
     for k in 'yno': h.does(k, 400)
     ok('3: no plain key answers the question of a session', not sent() and h.state().get('screen') == 'entry', (sent(), h.state())); h.does(A + 'y', 900); ok('2: C-a y does', until(h, lambda: [g['text'] for g in sent()] == ['yes']), sent()); h.kill()
-CASES = {'look': look, 'answers': each_answers, 'plain': plain, 'on a card with nothing chosen': writes, 'in the list': writes, 'after a comment': writes, 'comment': comment, 'session': session}
+def one():   # the ph of the next version: it hands over the letters that we name, by signs of its own
+    d = hand.TMP / 'guard-one' / 'board'; shutil.rmtree(d.parent, ignore_errors=True); d.mkdir(parents=True); sock = d.parent / 's'; sock = sock if len(str(sock)) < 100 else hand.pathlib.Path(f'/tmp/floor-guard-{os.getpid()}.s'); f = d.parent / 'asks.json'; f.write_text('[]'); ph = hand.Ph(sock)
+    sign = lambda n: f'\x1b[9{n:03}~'; ph.then = lambda j: ph.reply.update(text=base64.b64decode(j.get('data', '')).decode())
+    named = lambda: [base64.b64decode(g[1]['data']).decode() for g in ph.got if g[1].get('text') == 'ready' and 'data' in g[1]]
+    r = hand.store(d, 'add', 'lamp', '--project', 'shop', '--title', 'Shall the lamp be bought?', '--kind', 'decision', '--yes', 'It is bought.', '--no', 'It is not.', '--summary', 'The shop has room for one more, for an hour of work.'); assert not r.returncode, r.stderr
+    h = hand.Hand(d, 65, 47, PH_ASKS=str(f), PH_SOCK=str(sock)); until(h, lambda: h.state().get('entries') == '1'); ok('one C-a: the list names no letters', not any(named()), named()); opens(h, 'lamp'); ok('one C-a: an open card names its letters', until(h, lambda: named()[-1:] == ['ynoO']), named())
+    ok('one C-a: the line says C-a once', until(h, lambda: 'C-a_answer' in h.state().get('keys', '') and 'C-a_C-a' not in h.state().get('keys', '')), h.state())
+    for k in (A + 'y', A + A + 'y', 'y', 'n', 'o'): h.does(k, 300)
+    ok('one C-a: no key alone answers, only what ph hands over', not given(d) and h.state().get('screen') == 'entry', (given(d), h.state())); h.does(sign(1), 300); ok('one C-a: the sign of ph lights the buttons', until(h, lambda: lit(h)), h.state()); time.sleep(5.5); h.settle(200); ok('one C-a: ph counts the time and not the board', lit(h), h.state())
+    h.does('y', 300); ok('one C-a: also then a plain y answers nothing', not given(d), given(d)); h.does(sign(0), 300); ok('one C-a: and the other sign turns them dark', until(h, lambda: not lit(h)) and not given(d), h.state()); h.does(sign(1), 200); h.does(sign(ord('y')), 900)
+    ok('one C-a: the y that ph hands over answers', until(h, lambda: ('lamp.answer.json', 'yes') in given(d)), given(d)); ok('one C-a: and the list has no letters again', until(h, lambda: named()[-1:] == ['']), named()); h.kill()
+CASES = {'look': look, 'one': one, 'answers': each_answers, 'plain': plain, 'on a card with nothing chosen': writes, 'in the list': writes, 'after a comment': writes, 'comment': comment, 'session': session}
 if __name__ == '__main__':
     if case := os.environ.get('CASE'): f = CASES[case]; f(case) if f is writes else f(); sys.exit(bool(bad))
     def one(c): r = subprocess.run([sys.executable, __file__, *sys.argv[1:]], env={**os.environ, 'CASE': c}, capture_output=True, text=True); print((r.stdout + r.stderr[-900:]).strip(), flush=True); return c if r.returncode else None
