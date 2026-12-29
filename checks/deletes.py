@@ -26,8 +26,9 @@ for goal in ('setup', 'clean', 'test'):
     for how, a, cwd in (('there', [goal], blank), ('from elsewhere', ['-f', blank / 'Makefile', goal], T), ('with -C', ['-C', blank, goal], T)):
         r, gone = make(*a, cwd=cwd); said = r.stderr.strip()
         ok(f'a blank in the path, {goal} {how}: it stops with one sentence and deletes nothing', r.returncode and not gone and 'blank' in said and '\n' not in said, (r, gone))
-other = floor(T / 'R&D;x/floor')
-for goal in ('setup', 'clean'): got = make(goal, cwd=other); ok(f'signs of the shell in the path, {goal}: nothing outside of it', all(x.startswith(f'{other}/') for x in got[1]), got)
+for name in ('R&D;x', "it's", "a'b'c", 'd"e', 'f(g)'):
+    other = floor(T / name / 'floor'); (T / re.sub('[\'"]', '', name) / 'floor').mkdir(parents=True, exist_ok=True)   # where the shell would land that takes the quotes away
+    for goal in ('setup', 'clean'): got = make(goal, cwd=other); ok(f'signs of the shell in the path, {name}, {goal}: it deletes there and nothing outside of it', got[1] and all(x.startswith(f'{other}/') for x in got[1]), got)
 
 def demo(d):
     """demo.py with a print for its delete."""
