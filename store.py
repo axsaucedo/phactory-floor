@@ -253,7 +253,7 @@ def send(id, keys):
     pressed = lambda k: {'at': now, 'sent': None, 'is': k} if same and k in ('yes', 'no') else None
     a = {**a, 'yes': a['yes'] if a['yes'] and a['yes']['sent'] else pressed(keys.get('yes')), 'each': [x if x and x['sent'] else pressed(k) for x, k in zip((a.get('each') or []) + [None] * 6, keys.get('each', []))]}
     left = not same and any(k in ('yes', 'no') for k in [keys.get('yes'), *keys.get('each', [])])
-    if a['yes'] and not a['yes']['sent']: out.append(f'No: {e.get("no") or e.get("enter_no") or "not this, " + e["yes"]}' if a['yes'].get('is') == 'no' else f'Yes: {e["yes"] or e.get("enter")}'); a['yes']['sent'] = now
+    if a['yes'] and not a['yes']['sent']: out.append(f'No: {e.get("no") or e.get("enter_no") or "not this, " + e["yes"]}' if a['yes'].get('is') == 'no' else f'Yes{", " + e["ways"] if e.get("ways") else ""}: {e["yes"] or e.get("enter")}' + (' (the comment beside it counts where it says something else)' if e.get('ways') and any(not c['sent'] for c in a['comments'] + a['whole']) else '')); a['yes']['sent'] = now
     each = a.get('each') or []; new = [x for x in each if x and not x['sent']]
     if new and len(new) == len(each) and len({x['is'] for x in new}) == 1: out.append(f'No to all: {e["no"]}' if new[0]['is'] == 'no' else f'Yes to all: {e["yes"]}')
     for name, x in zip(e.get('asks', []), each):

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Whoever goes on writing after a comment has ended, by Enter or by a click on the way back, sends nothing with it: an o in the next word is no key, and an n no answer.
 A click on the page does not end it, and the words go on in it.
-A single o still sends, and so does an answer with an o right behind it."""
+A single o still sends, and so does a single y or n, also with an o right behind it."""
 import shutil, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
 import hand
@@ -14,7 +14,7 @@ def play(name, end, then, pace, sends, pick=None):
     good = bool(sent) == sends and [c['text'] for c in a['comments']] == [WORDS + (then if end == PAGE else '')] and (a['yes'] or {}).get('is') == pick
     print('ok  ' if good else 'FAIL', name, '' if good else (s, sent, a), flush=True); return None if good else name
 ALL = [('a click and one', PAGE, 'one or the other', 90, False), ('a click and another', PAGE, ' another one', 90, False), ('back and one', BACK, 'one or the other', 90, False), ('back and another', BACK, ' another one', 90, False), ('Enter and no', '\r', 'no, not that one', 120, False), ('Enter and only', '\r', 'only if it is blue', 60, False),
-    ('Enter and to', '\r', 'to be sure of it', 200, False), ('Enter and add', '\r', 'add another one', 90, False), ('all at once', '\r', ['on second thought'], 60, False), ('a single o sends', '\r', 'o', 100, True), ('y and o at once', '\r', 'yo', 60, True, 'yes'), ('o and a key that is no letter', '\r', ['o\x1b[B'], 60, True), ('moving and then o', '\r', ['j', 'k', 'j', '', '', '', '', 'o'], 100, True)]
+    ('Enter and to', '\r', 'to be sure of it', 200, False), ('Enter and add', '\r', 'add another one', 90, False), ('all at once', '\r', ['on second thought'], 60, False), ('a single o sends', '\r', 'o', 100, True), ('y and o at once', '\r', 'yo', 60, True, 'yes'), ('a single y sends', '\r', 'y', 100, True, 'yes'), ('a single n sends', '\r', 'n', 100, True, 'no'), ('Enter and yes', '\r', 'yes, the blue one', 90, False), ('Enter and not', '\r', 'not that one', 120, False), ('o and a key that is no letter', '\r', ['o\x1b[B'], 60, True), ('moving and then o', '\r', ['j', 'k', 'j', '', '', '', '', 'o'], 100, True)]
 if __name__ == '__main__':
     # Each has a program of its own, and the state file of a program is named by the process that began it.
     if len(sys.argv) > 1: sys.exit(play(*next(x for x in ALL if x[0] == sys.argv[1])) is not None)

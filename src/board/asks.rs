@@ -648,9 +648,10 @@ impl App {
             if let Err(why) = write_down(&self.dir, &mark(&self.entries[was]), at, &name) {
                 return refuse(self, format!("not sent: {why}. Your words are kept, o tries again"));
             }
+            let what = self.entries[was].going();
             self.sent_words(was, at);
             self.job(Job::Tell(id.clone(), name, text));
-            return self.leave(was, at);
+            return self.leave(was, at, what);
         };
         // They have read the page, so it has to be the one that was made here: a file any program can change.
         let page = self.dir.join(".pages").join(format!("{id}.md"));
@@ -667,8 +668,9 @@ impl App {
             let name = self.name(was, &line);
             std::thread::spawn(move || drop(to.send(Reply::Entered(id, name.clone(), enter(&pane, &pane, yes, &title, &line, &name)))));
             let at = now();
+            let what = self.entries[was].going();
             self.sent_words(was, at);
-            return self.leave(was, at);
+            return self.leave(was, at, what);
         }
         let its: Vec<Ask> = self.asks.iter().filter(|a| self.entries[was].of.contains(&a.id())).cloned().collect();
         let to = self.replies.0.clone();
@@ -706,14 +708,15 @@ impl App {
         });
         // The words went along with it.
         let at = now();
+        let what = self.entries[was].going();
         self.sent_words(was, at);
-        self.leave(was, at);
+        self.leave(was, at, what);
     }
 
     /// An answer is on its way: its card leaves what waits for them, and the list is there. Nobody stands still for ph.
-    pub(super) fn leave(&mut self, was: usize, at: f64) {
+    pub(super) fn leave(&mut self, was: usize, at: f64, what: String) {
         let e = &mut self.entries[was];
-        self.away.insert(e.id.clone(), Away { at, was: (e.state.clone(), e.holds, e.top) });
+        self.away.insert(e.id.clone(), Away { at, was: (e.state.clone(), e.holds, e.top), what: what.clone() });
         (e.state, e.holds, e.top, e.wrote, e.away) = ("progress".into(), false, 0, at, true);
         let id = e.id.clone();
         (self.refused, self.over, self.open, self.spare, self.entry, self.at) = (None, None, None, (None, None), false, At::Page);
@@ -723,7 +726,7 @@ impl App {
         if self.hidden(self.sel) {
             self.sel = (0..self.entries.len()).find(|i| !self.hidden(*i)).unwrap_or(0);
         }
-        self.says = format!("sending, {}", clock(at));
+        self.says = format!("sending: {what}");
         self.settle();
     }
 
@@ -753,8 +756,8 @@ impl App {
                 }
             }
             Reply::Job(id, Ok(name)) => {
-                let at = self.away.remove(&id).map_or_else(now, |a| a.at);
-                self.says = format!("you answered {}, it has arrived", clock(at));
+                let (at, what) = self.away.remove(&id).map_or_else(|| (now(), String::new()), |a| (a.at, a.what));
+                self.says = if what.is_empty() { format!("you answered {}, it has arrived", clock(at)) } else { format!("sent: {what}") };
                 // What it was sent as came back from store.py. One that went into a session has that already, and there it matters more.
                 let had = wrote(&self.dir);
                 if let Some(e) = self.entries.iter().find(|e| e.id == id && !e.ask && had.get(&mark(e)).is_none_or(|w| w.0 < at)) {
@@ -819,7 +822,7 @@ impl App {
             let at = e.notes.iter().chain(&e.whole).filter_map(|n| n.sent).chain(said).fold(0.0, f64::max);
             let _ = strike(&self.dir, &m);
             let (id, ask) = (self.entries[i].id.clone(), self.entries[i].ask);
-            self.away.insert(id.clone(), Away { at, was: ("open".into(), false, 0) });
+            self.away.insert(id.clone(), Away { at, was: ("open".into(), false, 0), what: String::new() });
             self.not_sent(&id, why);
             if !ask {
                 self.job(Job::Again(id));
@@ -886,7 +889,11 @@ impl App {
     }
 
     /// The pages of questions that are over go, with what was written on them: they are nobody's to keep.
-    pub(super) fn forget(&self) {
+    pub(super) fn forget(&mut self) {
+        // One that is made ready behind the list, and that nobody looks at, is not kept for being open.
+        if !self.entry && self.open.as_ref().is_some_and(|o| !self.entries.iter().any(|e| e.id == o.id)) {
+            self.open = None;
+        }
         for f in std::fs::read_dir(self.dir.join(".pages")).into_iter().flatten().flatten() {
             let name = f.file_name().to_string_lossy().into_owned();
             let id = name.split('.').next().unwrap_or("");

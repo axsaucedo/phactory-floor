@@ -7,9 +7,9 @@ from concurrent.futures import ThreadPoolExecutor
 import hand
 LIMIT = 100
 # What was pressed before, and the key that is measured.
-KEYS = {'down in the list': ([], 'j'), 'open a card': ([], '\r'), 'yes in the list': ([], 'y'), 'no in the list': ([], 'n'), 'send in the list': (['y'], 'o'), 'all of a section': ([], '\t'), 'lines for cards': ([], 'v'), 'the work': ([], 'w'),
+KEYS = {'down in the list': ([], 'j'), 'open a card': ([], '\r'), 'yes in the list': ([], 'y'), 'no in the list': ([], 'n'), 'send in the list': (['\r', '\r', 'ab', '\r', '\x7f'], 'o'), 'all of a section': ([], '\t'), 'lines for cards': ([], 'v'), 'the work': ([], 'w'),
     'down on a card': (['\r'], 'j'), 'half a page down': (['\r'], '\x04'), 'Tab on a card': (['\r'], '\t'), 'yes on a card': (['\r'], 'y'), 'a comment begins': (['\r'], '\r'), 'a letter of a comment': (['\r', '\r', 'ab'], 'c'), 'a comment ends': (['\r', '\r', 'ab'], '\r'),
-    'send on a card': (['\r', 'y'], 'o'), 'send a comment': (['\r', '\r', 'ab', '\r'], 'o'), 'send and the next one': (['\r', 'y'], 'O'), 'back to the list': (['\r'], '\x7f'), 'a search begins': (['\r'], '/'), 'a click on a card': ([], '\x1b[<0;500;160M\x1b[<0;500;160m')}
+    'yes with a comment': (['\r', '\r', 'ab', '\r'], 'y'), 'send a comment': (['\r', '\r', 'ab', '\r'], 'o'), 'send and the next one': (['\r', '\r', 'ab', '\r'], 'O'), 'back to the list': (['\r'], '\x7f'), 'a search begins': (['\r'], '/'), 'a click on a card': ([], '\x1b[<0;500;160M\x1b[<0;500;160m')}
 def first(h, key):
     """ms from the key to the first thing that comes back."""
     while hand.select.select([h.fd], [], [], 0.25)[0]: os.read(h.fd, 1 << 16)
@@ -38,11 +38,10 @@ def way(name):
         return bool(f())
     until(lambda: title in shown()); h.does('g\r', 700); until(lambda: h.state().get('screen') == 'entry'); before = len(ph.got); sent = lambda: floor.read_text().count('hang it high') + sum(1 for l in ((base / 'notes').read_text() if (base / 'notes').exists() else '').split('\n') if 'hang it high' in l) if what == 'a comment' else sum(1 for g in ph.got[before:] if g[1].get('text') == 'yes' and ph.reply['ok'] and not g[1].get('data', '').startswith('VG8g'))
     if what == 'a comment': h.does('C', 400); h.does('hang it high'); h.does('\r', 700)
-    else: h.does('y', 400)
     if how == 'slow': ph.slow = 2; hang.write_text('') if what == 'a comment' else None
     if how == 'refused': ph.reply = {'ok': False, 'err': 'there is no session shop'}; d.chmod(0o555) if what == 'a comment' else None
     if how == 'gone': sock.rename(sock.with_suffix('.away'))
-    o = first(h, 'o'); time.sleep(.4); j = first(h, 'j'); out = [o, j]; said = ''
+    o = first(h, 'o' if what == 'a comment' else 'y'); time.sleep(.4); j = first(h, 'j'); out = [o, j]; said = ''
     if how in ('refused', 'gone'):
         ok = until(lambda: 'not sent' in row()); said = row(); ph.reply = {'ok': True, 'text': ''}; d.chmod(0o755); sock.with_suffix('.away').rename(sock) if how == 'gone' else None; before = len(ph.got)
         h.does('g', 300); h.does('\r', 700); until(lambda: h.state().get('screen') == 'entry'); kept = until(lambda: h.state().get('drafts') == '1', 5); h.does('o', 500)

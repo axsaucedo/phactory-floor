@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""A card that offers several ways takes the advised one with y. With a comment beside that yes it asks once more which of the two is meant,
-and nothing goes out before that. Each answer to it, any other key, and the cards that do not ask.
+"""A card that offers several ways takes the advised one with y, and says which beside its yes. A comment beside that yes goes out in the same message, which says that the
+comment counts where it says something else. o sends the comment alone. No key asks a second question.
 Where the answer is entered in a session, the comment goes along in the same message."""
 import base64, json, os, pathlib, shutil, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
@@ -31,25 +31,21 @@ def ways(name):
         ph = d.parent / 'ph'; ph.write_text('#!/bin/sh\necho "[]"\n'); ph.chmod(0o755); sock = pathlib.Path(f'/tmp/floor-ways-{os.getpid()}.s'); X = dict(PH_BIN=str(ph))
         r = hand.store(d, 'add', 'lamp', '--project', 'shop', '--title', 'Where does the lamp hang?', '--kind', 'decision', '--enter', 'shop', 'yes, hang it up', 'no, leave it', '--summary', S, inp='In the window, or where else?', **X); assert not r.returncode, r.stderr
         srv = hand.Ph(sock); srv.reply = {'ok': True, 'text': 'taken'}; h = hand.Hand(d, 65, 40, pictures=False, PH_NOTES=str(d / 'sent-to-the-phantom.txt'), PH_ASKS=str(asks), PH_SOCK=str(sock), **X)
-        h.does('\r', 700); until(h, lambda: h.state().get('screen') == 'entry'); h.does('y' if yes else 'n', 400); h.does('C', 400); until(h, lambda: h.state().get('editing') == '1'); h.does('over the till, by the clock', 300); h.does('\r', 700)
-        until(h, lambda: hand.entry(d, 'lamp')['answer']['whole']); time.sleep(.5); h.does('o', 900); ent = lambda: [g[1] for g in srv.got if g[1]['op'] == 'enter' and g[1]['text'] != 'ready']; until(h, ent)
+        h.does('\r', 700); until(h, lambda: h.state().get('screen') == 'entry'); h.does('C', 400); until(h, lambda: h.state().get('editing') == '1'); h.does('over the till, by the clock', 300); h.does('\r', 700)
+        until(h, lambda: hand.entry(d, 'lamp')['answer']['whole']); time.sleep(.5); h.does('y' if yes else 'n', 1200); ent = lambda: [g[1] for g in srv.got if g[1]['op'] == 'enter' and g[1]['text'] != 'ready']; until(h, ent)
         got = base64.b64decode(ent()[0]['data']).decode() if ent() else ''; ok(f'the comment goes into the session with the {"yes" if yes else "no"}, in one message', len(ent()) == 1 and got.split('\n')[0] == ('yes, hang it up' if yes else 'no, leave it') and got.endswith('over the till, by the clock'), (ent(), got))
         note = d / 'sent-to-the-phantom.txt'; ok('and the phantom has both too', until(h, lambda: note.exists() and 'by the clock' in note.read_text() and ('Yes: ' if yes else 'No: ') in note.read_text()), note.exists() and note.read_text())
         h.kill(); sock.unlink(missing_ok=True); return bad
     h, d, sent = start(name, 38 if name == 'comment' else 65); comment = lambda: [c for k in ('comments', 'whole') for c in hand.entry(d, 'lamp')['answer'][k]]
-    h.does('\r', 700); until(h, lambda: h.state().get('screen') == 'entry'); h.does('y', 400)
-    if name != 'alone': h.does('C', 400); until(h, lambda: h.state().get('editing') == '1'); h.does('the door is better', 300); h.does('\r', 700); until(h, lambda: h.state().get('editing') == '0'); until(h, comment)
+    if name != 'plain': ok('the way stands beside the yes, in the list', 'y send yes, way 3' in h.state().get('keys', '').replace('_', ' '), h.state())
+    h.does('\r', 700); until(h, lambda: h.state().get('screen') == 'entry'); keys = h.state().get('keys', '').replace('_', ' '); ok('and on the card', ('y send yes, way 3' in keys) == (name != 'plain') and 'y send yes' in keys, keys)
+    if name not in ('alone', 'plain'): h.does('C', 400); until(h, lambda: h.state().get('editing') == '1'); h.does('the door is better', 300); h.does('\r', 700); until(h, lambda: h.state().get('editing') == '0'); until(h, comment)
     if name == 'list': h.does('\x7f', 700); until(h, lambda: h.state().get('screen') == 'overview')
-    time.sleep(.5); h.does('o', 900)
-    if name in ('alone', 'plain'): ok('it goes out at once ' + ('with no comment beside the yes' if name == 'alone' else 'from a card without ways'), until(h, lambda: 'Yes: It hangs' in sent()), sent()); h.kill(); return bad
-    time.sleep(1); ok('nothing goes out before the question is answered', sent() == '' and h.state().get('screen') == 'entry', (sent(), h.state())); h.shot(hand.TMP / f'ways-{name}.png')
-    if name == 'other':
-        h.does('j', 500); time.sleep(1); ok('any other key sends nothing', sent() == ''); h.does('y', 500); time.sleep(1); ok('and a y after it only takes the yes back', sent() == '' and not (hand.entry(d, 'lamp')['answer'].get('yes') or {}).get('sent'), sent())
-        ok('the comment is still there', [c['text'] for c in comment()] == ['the door is better'], comment()); h.does('o', 900); ok('and goes out alone', until(h, lambda: 'the door is better' in sent()) and 'Yes:' not in sent(), sent())
-    else:
-        h.does('y' if name == 'yes' else 'c', 900); ok('then the comment goes out', until(h, lambda: 'the door is better' in sent()), sent())
-        ok('with the yes' if name == 'yes' else 'without the yes', ('Yes: It hangs' in sent()) == (name == 'yes'), sent()); ok('once', sent().count('the door is better') == 1, sent())
-        ok('and the card is in progress', until(h, lambda: hand.entry(d, 'lamp')['state'] == 'progress'))
+    time.sleep(.5); h.shot(hand.TMP / f'ways-{name}.png'); h.does('o' if name == 'comment' else 'n' if name == 'other' else 'y', 900); W = {'yes': 'Yes, way 3: It hangs', 'list': 'Yes, way 3: It hangs', 'alone': 'Yes, way 3: It hangs', 'plain': 'Yes: It hangs', 'other': 'No: It stays'}.get(name, 'the door is better')
+    ok('one key sends it, with no question in between', until(h, lambda: W in sent()), (sent(), h.state()))
+    if name not in ('alone', 'plain'): ok('with the comment, once', sent().count('the door is better') == 1, sent())
+    ok('the message says that the comment counts', ('counts where it says something else' in sent()) == (name in ('yes', 'list')), sent()); ok('and has a yes only where one was given', ('Yes' in sent()) == (name not in ('comment', 'other')), sent())
+    ok('the card is in progress', until(h, lambda: hand.entry(d, 'lamp')['state'] == 'progress')); ok('and the list is there', until(h, lambda: h.state().get('screen') == 'overview'), h.state())
     h.kill(); return bad
 CASES = ('store', 'yes', 'comment', 'list', 'other', 'alone', 'plain', 'session', 'no')
 if __name__ == '__main__':

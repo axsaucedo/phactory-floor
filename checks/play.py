@@ -44,18 +44,17 @@ h.does('C'); h.does('go on.'); h.does('\r'); ok('C is one on the whole entry', u
 h.does('y'); ok('y does nothing where nothing asks for a yes', E('look')['answer']['yes'] is None and sent() == '')
 h.does('O', 900); ok('O sends all of it in one message', until(lambda: 'why is it slow' in sent() and 'On the whole: go on.' in sent()), sent())
 ok('and the next open entry is there', on(h) == ('entry', 'logo'), h.state())
-h.does('y'); ok('y is a draft of the yes', until(lambda: E('logo')['answer']['yes']['sent'] is None)); h.does('n'); ok('n turns it into a no', until(lambda: E('logo')['answer']['yes']['is'] == 'no')); h.does('n'); ok('and takes that back', until(lambda: E('logo')['answer']['yes'] is None))
-h.does('y'); h.does('o', 900); ok('the yes goes out with what it does', until(lambda: 'Yes: Lantern 2 becomes the sign.' in sent()), sent()); ok('and the entry is in progress', until(lambda: E('logo')['state'] == 'progress'))
+h.does('y', 900); ok('y sends the yes at once, with what it does', until(lambda: 'Yes: Lantern 2 becomes the sign.' in sent()), sent()); ok('and the entry is in progress', until(lambda: E('logo')['state'] == 'progress'))
 h.does('\x7f', 700); ok('Backspace goes back to the list', S(h, 'screen') == 'overview'); h.kill()
 
 h = new(); (d / 'logo.md').write_text('# Which lantern?\n\nTake [the one](other.md) or [the other](third.md).\n\nmore\n'); (d / 'other.md').write_text('# The one\n\nIt is here.\n'); time.sleep(4); h.settle(); h.does('\r', 900); says = []
 for _ in range(5): h.does('\t'); says.append(S(h, 'at'))
 ok('in an entry Tab goes on through all that one can do there, and round', says == ['yes', 'no', 'whole', 'page', 'yes'], says)
-h.does('\r'); ok('Enter does it: yes', until(lambda: E('logo')['answer']['yes']['is'] == 'yes') and S(h, 'at') == 'yes', h.state()); h.does('\x1b[Z\x1b[Z'); ok('shift with Tab goes back, and with a draft there is send too', S(h, 'at') == 'send', h.state())
+h.does('\x1b[Z'); ok('shift with Tab goes back', S(h, 'at') == 'page', h.state())
 h.does('gg\x1b[B'); h.does('\r', 700); ok('Down goes to the first link and Enter opens it', S(h, 'home') == '0', h.state())
 h.does('\x7f', 700); ok('Backspace comes back from there to the entry', S(h, 'home') == '1' and on(h) == ('entry', 'logo'), h.state()); h.does('\x7f', 700); ok('and once more to the list', S(h, 'screen') == 'overview', h.state())
 h.does('\r', 900); h.does('gg'); h.does('\r'); h.does('abc'); h.does('\x7f'); h.does('\r'); ok('in a comment Backspace only takes a letter', until(lambda: [c['text'] for c in notes('logo')] == ['ab']) and on(h) == ('entry', 'logo'), notes('logo'))
-h.does('gg'); h.does('\x1b[Z'); ok('from a paragraph without a link shift with Tab leads to send', S(h, 'at') == 'send', h.state()); h.does('\r', 900); ok('and Enter sends', until(lambda: 'Yes: Lantern 2' in sent()), sent()); h.kill()
+h.does('gg'); h.does('\x1b[Z'); ok('from a paragraph without a link shift with Tab leads to send', S(h, 'at') == 'send', h.state()); h.does('\t'); h.does('\t'); ok('and Tab to Yes', S(h, 'at') == 'yes', h.state()); h.does('\r', 900); ok('where Enter sends it, with the comment', until(lambda: 'Yes: Lantern 2' in sent() and 'ab' in sent()), sent()); h.kill()
 
 h = new(); h.does('\r', 900); h.does('\r'); h.does('not lost'); kept = until(lambda: [c['text'] for c in notes('logo')] == ['not lost']); typing = S(h, 'editing') == '1'; h.kill()   # each draft is written by a program of its own, which a busy Mac starts late
 ok('a board that is killed in the middle of a comment has kept it', kept and typing and [c['text'] for c in notes('logo')] == ['not lost'], notes('logo'))
@@ -75,7 +74,7 @@ for s in ((40, 12), (200, 60), (30, 8), (100, 40)): size(h, *s)
 ok('very small and very large windows one after the other', on(h) == ('entry', 'logo'), h.state()); h.kill()
 
 h = new(73, 47); h.pictures = True; h.read(); full = lambda: sum(bool(h.rows.get(y)) for y in range(1, h.size[1] + 1)); h.does('j'); size(h, 147, 47)
-ok('after a change of size every row is there at once', full() == 46, full()); h.does('\r', 900); size(h, 73, 47); ok('in an entry too, whose last row is text', full() == 45, full())
+ok('after a change of size every row is there at once', full() == 46, full()); h.does('\r', 900); size(h, 73, 47); ok('in an entry too, whose last row has the keys', full() == 46, full())
 for i in range(4):   # a busy Mac draws too few pictures of the way: then once more, and whatever is seen has to go to the left
     if i: h.kill(); h = new(73, 47); h.pictures = True; h.read(); h.does('j'); h.does('\r', 900)
     h.does('C'); h.does('fine'); h.does('\r', 600); time.sleep(1.5); h.settle(); h.send('O'); seen, end = [], time.time() + 6

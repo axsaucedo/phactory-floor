@@ -36,17 +36,17 @@ for name, cols, rows in (('wide', 62, 47), ('narrow', 45, 47), ('low', 62, 22)):
     for _ in range(6): h.does('\x1b[B', 300); seen.append(S(h, 'at'))
     ok(f'{name}: Down goes from one to the next', seen == [f'yes{i}' for i in range(6)], seen); look(h, name + '-last')
     h.does('\x1b[C', 300); h.does('\r', 400); ok(f'{name}: Enter answers the one with the frame', soon(h, lambda: each(d), [None] * 5 + ['no']), each(d))
-    h.does('gg', 300); h.does('y', 400); ok(f'{name}: a yes for all does not go over that no', soon(h, lambda: each(d), ['yes'] * 5 + ['no']), each(d))
-    bar = (S(h, 'bar') or '').replace('_', ' '); ok(f'{name}: and the line at the foot says so', bar == 'Yes to the other 5. Your no to 6 stays.', bar); look(h, name + '-all')
-    h.does('y', 400); ok(f'{name}: y again takes back what it said, and the no stays', soon(h, lambda: each(d), [None] * 5 + ['no']), each(d))
+    h.does('y', 400); ok(f'{name}: y there turns only that one', soon(h, lambda: each(d), [None] * 5 + ['yes']), each(d)); h.does('n', 400); soon(h, lambda: each(d), [None] * 5 + ['no']); h.does('gg', 300); look(h, name + '-one'); ok(f'{name}: the keys say what y does', 'y_send_yes' in (S(h, 'keys') or ''), h.state())
+    h.does('y', 900); ok(f'{name}: a yes for all goes out at once, and not over that no', soon(h, lambda: each(d), ['yes'] * 5 + ['no']) and soon(h, lambda: S(h, 'screen'), 'overview'), (each(d), h.state()))
     h.kill()
 d, h = floor('head', 62, 47); high = []
 for id in ('one', 'six'):
     to(h, id); f = hand.TMP / 'questions' / f'{id}.png'; h.shot(f); from PIL import Image; i = Image.open(f).convert('RGB'); row = lambda y: {i.getpixel((x, y)) for x in range(4, 60, 8)}; high.append(next((y for y in range(60, 400) if len(row(y)) == 1 and max(next(iter(row(y)))) > 25), 0)); h.does('\x7f', 600)
 ok('the head is as high with one question and a long title as with six', high[0] and high[0] == high[1], high)
 to(h, 'one'); y = high[1] - 24; click = lambda x: (h.send(f'\x1b[<0;{x};{y}M\x1b[<0;{x};{y}m'), h.settle(500))
-click(885); ok('a click on the small no', soon(h, lambda: S(h, 'pick'), 'no'), h.state()); click(825); ok('and one on the small yes', soon(h, lambda: S(h, 'pick'), 'yes'), h.state())
-ok('it says what the yes does, before it is sent', (S(h, 'bar') or '').startswith('Yes:_It_is_bought'), h.state())
-h.does('G', 600); a = up(h); h.does('n', 400); ok('from the end of the page n answers too, and one stays there', a > 0 and up(h) == a and soon(h, lambda: S(h, 'pick'), 'no'), h.state())
+yes = lambda i: (json.loads((d / f'{i}.answer.json').read_text()).get('yes') or {}) if (d / f'{i}.answer.json').exists() else {}
+def anew(i): (d / f'{i}.answer.json').unlink(missing_ok=True); e = json.loads((d / f'{i}.json').read_text()); (d / f'{i}.json').write_text(json.dumps({**e, 'state': 'open'})); h.settle(1800); to(h, i)
+click(885); ok('a click on the small no sends it', soon(h, lambda: yes('one').get('is'), 'no') and yes('one').get('sent'), h.state()); anew('one'); click(825); ok('and one on the small yes', soon(h, lambda: yes('one').get('is'), 'yes') and yes('one').get('sent'), h.state()); anew('one')
+h.does('G', 600); a = up(h); h.does('n', 900); ok('from the end of the page n answers too', a > 0 and soon(h, lambda: yes('one').get('is'), 'no'), h.state()); anew('one')
 h.does('gg', 300); h.does('jj', 300); h.does('\r', 300); h.does('why this one?', 400); h.does('\r', 400); ok('a comment on the summary has its place', soon(h, lambda: [c['part'] for c in json.loads((d / 'one.answer.json').read_text())['comments']], ['one.summary.md']), (d / 'one.answer.json').read_text())
 h.kill(); print('failed:', ', '.join(bad) or 'none'); sys.exit(bool(bad))
