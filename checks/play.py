@@ -41,10 +41,10 @@ h.does('\r'); ok('Enter begins a comment there', S(h, 'editing') == '1'); h.does
 n = lambda: notes('look')[0]; f = str(hand.ROOT / 'checks/demo/findings.md')
 ok('a comment of two lines stands with its file, its line and its words, and its letters were no commands', until(lambda: n()['text'] == 'why is it slow? o y n q\nis it the engine?' and n()['part'] == f and n()['line'] == int(s['line']) and n()['quote']), notes('look'))
 h.does('C'); h.does('go on.'); h.does('\r'); ok('C is one on the whole entry', until(lambda: E('look')['answer']['whole'][0]['text'] == 'go on.'))
-h.does('y'); ok('y does nothing where nothing asks for a yes', E('look')['answer']['yes'] is None and sent() == '')
-h.does('O', 900); ok('O sends all of it in one message', until(lambda: 'why is it slow' in sent() and 'On the whole: go on.' in sent()), sent())
+h.does('\x01y'); ok('y does nothing where nothing asks for a yes', E('look')['answer']['yes'] is None and sent() == '')
+h.does('\x01O', 900); ok('O sends all of it in one message', until(lambda: 'why is it slow' in sent() and 'On the whole: go on.' in sent()), sent())
 ok('and the next open entry is there', on(h) == ('entry', 'logo'), h.state())
-h.does('y', 900); ok('y sends the yes at once, with what it does', until(lambda: 'Yes: Lantern 2 becomes the sign.' in sent()), sent()); ok('and the entry is in progress', until(lambda: E('logo')['state'] == 'progress'))
+h.does('\x01y', 900); ok('y sends the yes at once, with what it does', until(lambda: 'Yes: Lantern 2 becomes the sign.' in sent()), sent()); ok('and the entry is in progress', until(lambda: E('logo')['state'] == 'progress'))
 h.does('\x7f', 700); ok('Backspace goes back to the list', S(h, 'screen') == 'overview'); h.kill()
 
 h = new(); (d / 'logo.md').write_text('# Which lantern?\n\nTake [the one](other.md) or [the other](third.md).\n\nmore\n'); (d / 'other.md').write_text('# The one\n\nIt is here.\n'); time.sleep(4); h.settle(); h.does('\r', 900); says = []
@@ -77,7 +77,7 @@ h = new(73, 47); h.pictures = True; h.read(); full = lambda: sum(bool(h.rows.get
 ok('after a change of size every row is there at once', full() == 46, full()); h.does('\r', 900); size(h, 73, 47); ok('in an entry too, whose last row has the keys', full() == 46, full())
 for i in range(4):   # a busy Mac draws too few pictures of the way: then once more, and whatever is seen has to go to the left
     if i: h.kill(); h = new(73, 47); h.pictures = True; h.read(); h.does('j'); h.does('\r', 900)
-    h.does('C'); h.does('fine'); h.does('\r', 600); time.sleep(1.5); h.settle(); h.send('O'); seen, end = [], time.time() + 6
+    h.does('C'); h.does('fine'); h.does('\r', 600); time.sleep(1.5); h.settle(); h.send('\x01O'); seen, end = [], time.time() + 6
     while time.time() < end and not (seen and seen[-1] == {(1, 0, 73)} and any(len(s) == 2 for s in seen)):
         if h.take(300, until=hand.END): seen.append({(p[1], p[2], p[3]) for y, r in h.rows.items() if y < 46 for p in r})
     two = [s for s in seen if len(s) == 2]; edge = [next(p[2] for p in s if p[0] == 1) for s in two]

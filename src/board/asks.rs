@@ -640,13 +640,13 @@ impl App {
         };
         let Some((yes, None)) = e.said else {
             if words.is_empty() {
-                return refuse(self, "y or n first, or a comment".into());
+                return refuse(self, "yes or no first, or a comment".into());
             }
             let still = if self.entries[was].over { "which waits no more" } else { "it still waits" };
             let text = format!("On the Phactory Floor, on the question \"{title}\" (session {pane}, {still}), the owner says:\n    {words}\n    Answer it on the card: asks/{pane}.md beside the cards.\n");
             let (at, name) = (now(), self.name(was, &text));
             if let Err(why) = write_down(&self.dir, &mark(&self.entries[was]), at, &name) {
-                return refuse(self, format!("not sent: {why}. Your words are kept, o tries again"));
+                return refuse(self, format!("not sent: {why}. Your words are kept, send it again"));
             }
             let what = self.entries[was].going();
             self.sent_words(was, at);
@@ -840,7 +840,7 @@ impl App {
         if !why.starts_with(SILENT) && !why.starts_with("ph does not answer") {
             *self.tries.entry(id.into()).or_insert(0) += 1;
         }
-        self.says = format!("not sent: {why}. Your words are kept, o tries again");
+        self.says = format!("not sent: {why}. Your words are kept, send it again");
         self.refused = Some((id.into(), self.says.clone()));
         if let Some(e) = self.entries.iter_mut().find(|e| e.id == id) {
             let back = |t: &mut Option<f64>| if t.is_some() && *t == at { *t = None };

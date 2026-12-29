@@ -145,6 +145,14 @@ impl Sheet {
         self.draws.insert(0, (r.y, r.y + r.h, Draw::Fill(r, fill.0, round, fill.1)));
     }
 
+    /// A light around a box, under all that is on the page already.
+    pub fn glow(&mut self, r: Rect, c: Rgb, far: f64) {
+        for i in 1..=8 {
+            let d = far * i as f64 / 8.0;
+            self.draws.insert(0, (r.y - d, r.y + r.h + d, Draw::Fill(Rect { x: r.x - d, y: r.y - d, w: r.w + 2.0 * d, h: r.h + 2.0 * d }, c, r.h / 2.0 + d, 0.11)));
+        }
+    }
+
     /// Draw one thing into a strip that begins at `top` and is `h` high.
     fn paint(&self, ctx: &CGContext, d: &Draw, top: f64, h: f64) {
         let c = Some(ctx);

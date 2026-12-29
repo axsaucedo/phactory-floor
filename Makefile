@@ -2,7 +2,7 @@
 HERE := $(patsubst %/,%,$(dir $(abspath $(lastword $(MAKEFILE_LIST)))))
 # Our reader, at one commit. EDITOR_FROM=FOLDER takes it from a checkout, and VIM= and MERMAID= do so for its two engines.
 EDITOR_FROM ?= https://github.com/axsaucedo/md-editor.git
-EDITOR_AT := 3fe5d243161b99e8ce10dc86804b80eb05937ad1
+EDITOR_AT := 76e479ebed2b2e6df08ed3146ce72ea08a83c019
 EDITOR := $(HERE)/deps/md-editor
 export CARGO_NET_OFFLINE ?= true
 
@@ -21,7 +21,7 @@ run: build ## the floor with your own cards, those of ~/.ph/phantom/board
 try: build ## the floor with made-up cards, in this terminal. Nothing is sent anywhere
 	@python3 $(HERE)/checks/demo.py $(HERE)/tmp/try/board && env -u PH_NOTES PH_BIN=/usr/bin/false BOARD_DIR=$(HERE)/tmp/try/board $(HERE)/bin/board
 test: build ## all checks, in terminals and a ph of their own, about five minutes. ph has to be installed
-	@for c in store top questions again answers asks keys row typed answered at_once states pace ways gives play screen panel beside work days; do echo "== $$c"; python3 $(HERE)/checks/$$c.py || exit 1; done
+	@for c in store top guard questions again answers asks keys row typed answered at_once states pace ways gives play screen panel beside work days; do echo "== $$c"; python3 $(HERE)/checks/$$c.py || exit 1; done
 lint: ## clippy, no warning allowed
 	@cargo clippy --release --quiet --manifest-path $(HERE)/Cargo.toml -- -D warnings
 speed: build ## from a key to the finished picture, on a calm Mac

@@ -23,9 +23,10 @@ You need [Rust](https://rustup.rs), `git`, Python 3 and a Mac with [Ghostty](htt
 |---|---|
 | `j` `k`, Enter, Backspace | up and down, open, one step back |
 | Tab | the next thing on the card or the next part of the page. In the list it opens and closes a section |
-| `y` `n` | send yes or no, with all comments. On one of several questions they mark it |
+| `C-a` | on an open card: the buttons Send, Yes and No show their keys and glow, for the next key. In ph press it twice |
+| then `y` `n` | send yes or no, with all comments. On one of several questions they mark it |
 | Enter on a line, `C` | a comment on that line, or on the whole card |
-| `o` `O` | send the comments and what is marked, `O` also opens the next card |
+| then `o` `O` | send the comments and what is marked, `O` also opens the next card |
 | `f` `w` `m` `s` | the row at the foot, on every screen but an open card, where the letters are the reader's and Backspace leads back: the Floor, the accepted work, a map of the sessions, if ph has a command for one (`ph set map='COMMAND'`), and how fast they are now, if [phactory-metrics](https://github.com/axsaucedo/phactory-metrics) is there: after its `make install`, or in a folder beside this one. The floor works without both |
 | `?` | all keys of the screen that is open |
 | `v` | lines in place of cards |

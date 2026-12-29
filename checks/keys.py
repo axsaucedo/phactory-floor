@@ -18,7 +18,7 @@ BACK = {'Backspace goes back to the list': (['\x7f'], 'overview'), 'and from nor
     'while one types it takes a letter': (['\r', 'abc', '\x7f'], 'entry 1'), 'and in a search too': (['/', 'cra', '\x7f', '\x1b'], 'entry 1'),
     'Escape does nothing when nothing is typed or marked': (['\x1b', '\x1b'], 'entry 1'), 'on a page behind a link too': (['\x1b[B', '\r', '\x1b', '\x1b'], 'entry 0'), 'Escape ends a selection and stays': (['v', 'j', '\x1b', '\x1b', '\x1b'], 'entry 1'),
     'Escape ends a search and stays': (['/', 'la', '\x1b', '\x1b'], 'entry 1'), 'and after a search too': (['/', 'lantern', '\r', '\x1b', '\x1b'], 'entry 1'), 'Escape ends an empty comment and stays': (['\r', '\x1b', '\x1b'], 'entry 1'), 'q does not go back': (['q', 'e', 'q'], 'entry 1')}
-SEND = {'y sends and returns to the list': (['y'], 'overview', 'Yes: Lantern 2'), 'n does too': (['n'], 'overview', 'No: '), 'with a comment both go': (['\r', 'abc', '\r', 'y'], 'overview', 'Yes: Lantern 2'), 'an o behind the y does no more': (['y', 'o'], 'overview', 'Yes: Lantern 2'), 'and the same key twice does not answer the next one': (['y', 'y', 'y'], 'overview', 'Yes: Lantern 2'), 'o sends a comment and returns to the list': (['\r', 'abc', '\r', 'o'], 'overview', 'abc'), 'O sends and opens the next one': (['\r', 'abc', '\r', 'O'], 'entry', 'abc'), 'o from normal mode too': (['\r', 'abc', '\r', 'e', 'o'], 'overview', 'abc'), 'in the list y stays there': (['\x7f', 'y'], 'overview', 'Yes: Lantern 2'), 'and o too': (['\r', 'abc', '\r', '\x7f', 'o'], 'overview', 'abc'), 'and O opens the next one': (['\r', 'abc', '\r', '\x7f', 'O'], 'entry', 'abc'), 'Tab to send and Enter does as o': (['\r', 'abc', '\r', 'gg', '\x1b[Z', '\r'], 'overview', 'abc')}
+SEND = {'C-a y sends and returns to the list': (['\x01y'], 'overview', 'Yes: Lantern 2'), 'n does too': (['\x01n'], 'overview', 'No: '), 'with a comment both go': (['\r', 'abc', '\r', '\x01y'], 'overview', 'Yes: Lantern 2'), 'an o behind the y does no more': (['\x01y', 'o'], 'overview', 'Yes: Lantern 2'), 'and the same key twice does not answer the next one': (['\x01y', 'y', 'y'], 'overview', 'Yes: Lantern 2'), 'o sends a comment and returns to the list': (['\r', 'abc', '\r', '\x01o'], 'overview', 'abc'), 'O sends and opens the next one': (['\r', 'abc', '\r', '\x01O'], 'entry', 'abc'), 'o from normal mode too': (['\r', 'abc', '\r', 'e', '\x01o'], 'overview', 'abc'), 'Tab to send and Enter does as o': (['\r', 'abc', '\r', 'gg', '\x1b[Z', '\r'], 'overview', 'abc')}
 
 def board(name, cols=100):
     d = hand.TMP / 'keys' / str(zlib.crc32(name.encode())) / 'board'
@@ -42,7 +42,7 @@ def state(case):
     if free != 1:
         if leads != free: h.kill(); return f'{k} {name}', False, f'the card says {leads}, not {free}'
         h.does('\x1b' if free == 'Escape' else '\r', 250)
-    h.does(k, 900); good = said(d, want) and h.state()['screen'] == 'overview'; more = h.state(); h.kill(); return f'{k} {name}', good, more
+    h.does('\x01' + k, 900); good = said(d, want) and h.state()['screen'] == 'overview'; more = h.state(); h.kill(); return f'{k} {name}', good, more
 def back(name):
     keys, want = BACK[name]; d, h = board(name)
     for x in keys: h.does(x, 350)
@@ -68,8 +68,8 @@ def link(name):
         good = got == [('yes', '0'), ('no', '0'), ('page', '0')]
     else:
         there = lambda: h.state().get('keys', '').replace('_', ' ').split('|'); has = lambda *w: all(x in there() for x in w)
-        good = has('y send yes', 'n send no', 'enter comment', 'tab parts'); got.append(there()); h.does('\x1b[B', 300); good = good and has('y send yes', 'n send no', 'enter open the link'); got.append(there())
-        h.does('gg', 200); h.does('\r', 300); h.does('abc', 200); good = good and there() == ['']; got.append(there()); h.does('\r', 400); good = good and has('y send yes', 'n send no', 'o send only the comment'); got.append(there()); h.does('\x7f', 700); good = good and has('enter open', 'y send yes', 'n send no', 'o send the comments'); got.append(there())
+        good = has('C-a C-a answer', 'enter comment', 'tab parts'); got.append(there()); h.does('\x1b[B', 300); good = good and has('C-a C-a answer', 'enter open the link'); got.append(there()); h.does('\x01', 300); good = good and has('y send yes', 'n send no') and not has('enter open the link'); got.append(there()); h.does('\x1b', 200)
+        h.does('gg', 200); h.does('\r', 300); h.does('abc', 200); good = good and there() == ['']; got.append(there()); h.does('\r', 400); good = good and has('C-a C-a answer'); h.does('\x01', 300); good = good and has('y send yes', 'n send no', 'o send only the comment'); h.does('\x1b', 200); got.append(there()); h.does('\x7f', 700); good = good and has('enter open') and not any(x[:2] in ('y ', 'n ', 'o ') for x in there()); got.append(there())
     h.kill(); return name, good, got
 
 if __name__ == '__main__':

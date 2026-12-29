@@ -33,7 +33,7 @@ try:
     if len(sys.argv) > 1: h.shot(sys.argv[1] + '-65.png')
     h.does('j', 200); h.does('j', 200); ok('j goes down', st().get('id') == f'work-{C}', st()); h.does('\r', 800); ok('Enter opens the piece', st().get('screen') == 'entry' and st().get('id') == f'work-{C}', st())
     if len(sys.argv) > 1: h.shot(sys.argv[1] + '-piece.png')
-    h.does('C', 300); h.does('with or without shipping?', 200); h.does('\r', 300); h.does('o', 900); sent = lambda: (d / 'sent-to-the-phantom.txt').read_text() if (d / 'sent-to-the-phantom.txt').exists() else ''
+    h.does('C', 300); h.does('with or without shipping?', 200); h.does('\r', 300); h.does('\x01o', 900); sent = lambda: (d / 'sent-to-the-phantom.txt').read_text() if (d / 'sent-to-the-phantom.txt').exists() else ''
     ok('a comment reaches the phantom once, with the ID', until(lambda: 'shipping?' in sent()) and sent().count('shipping?') == 1 and C in sent(), sent()); h.does('\x7f', 600) if st().get('screen') == 'entry' else None; ok('Backspace goes back to the work', st().get('screen') == 'work', st()); h.does('\x7f', 600); ok('and once more to the floor', st().get('screen') == 'overview', st())
     ok('the work is not in the list of the floor', 'Every price' not in words(), words()); h.kill()
     if len(sys.argv) > 1: h = hand.Hand(d, 169, 51, **X); h.settle(6000); h.does('w', 900); until(lambda: C in words()); h.shot(sys.argv[1] + '-169.png'); h.kill()

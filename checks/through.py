@@ -23,6 +23,6 @@ def clear():
     """How much of the board covers the wallpaper wholly, of 100."""
     all = [i for r in h.rows.values() for i, *_ in r if i in h.images]; px = b''.join(h.images[i][2][3::4] for i in all); return 100 * px.count(255) / len(px)
 grab('list'); print(f'the list covers {clear():.1f} of 100 wholly'); h.does('j\r', 900); grab('entry'); print(f'an entry covers {clear():.1f} of 100 wholly')
-h.does('C'); h.does('fine'); h.does('\r', 600); h.send('O')
+h.does('C'); h.does('fine'); h.does('\r', 600); h.send('\x01O')
 for _ in range(5): h.take(300, until=hand.END)
 grab('slide'); h.kill()

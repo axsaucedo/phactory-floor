@@ -44,7 +44,7 @@ def default_sets(d):
         {'name': 'scrolling, half a page', 'before': '', 'keys': (['\x04'] * 5 + ['\x15'] * 5) * 10},
         {'name': 'typing a comment', 'before': 'jj\r', 'keys': list(words[:100]), 'after': '\r'},
         {'name': 'an entry opens, and goes back', 'before': '\x1b[27ug', 'keys': ['\r', '\x1b[27u', 'j'] * 7 + ['\r', '\x1b[27u', 'k'] * 7},
-        {'name': 'a comment on the whole, and sent: the next one comes', 'before': '\x1b[27ug\r', 'keys': ['C', 'o', 'k', '\r', 'O'] * 7},
+        {'name': 'a comment on the whole, and sent: the next one comes', 'before': '\x1b[27ug\r', 'keys': ['C', 'o', 'k', '\r', '\x01O'] * 7},
     ], f'{e["id"]}, part {p["file"]} ({size(e, p)} bytes)'
 
 if __name__ == '__main__':
