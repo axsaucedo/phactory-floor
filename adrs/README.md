@@ -21,6 +21,7 @@ The Phactory Floor stands in ph beside the phantom. It shows what needs the host
 - **Nothing real goes into this repository:** no card, comment or word of a person, also not in a commit message, a test or a picture. Checks use made-up work.
 - **Before a card is changed or ended,** look whether something unsent is on it. It stays, and nobody is told what it says.
 - **Checks** are in `checks/`, and each ends with "failed: none". Each has a folder of its own, so `make test` plays them side by side, 11 at once and the longest first: about 3 minutes. `make test ONLY="top keys"` plays those. They never reach the ph that is in use: a stand-in for `ph` comes first in PATH, and a ph of our own has its phantom off.
+- **What is deleted is ours.** The Makefile goes to its own folder first and names a fixed one in it, and `checks/demo.py` empties only a folder with its own mark. Nothing that somebody hands in is deleted. `checks/deletes.py` plays it with a print for each delete.
 - **What the floor shows is pictures,** so `ph read` gives nothing. The program writes it in words to `.shown.txt` beside the cards: the list or the card, its parts, the line, and where comments are, never what an unsent one says. Its first line has the process ID.
 
 ## Rules of the design
