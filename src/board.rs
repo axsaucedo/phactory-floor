@@ -2613,6 +2613,13 @@ impl App {
         (t.0, t.1 - self.otop_to as f64 * ch, t.2 / self.large())
     }
 
+    /// How the list looks, for the next start. Without a word it would look kept until then.
+    fn remember(&mut self, file: &str, what: &str) {
+        if let Err(e) = std::fs::write(self.dir.join(file), what) {
+            self.says = format!("not kept for the next start: {e}");
+        }
+    }
+
     /// To the tab of a session, by ph and beside the screen. Only what fails comes back.
     fn focus(&self, pane: &str) {
         let (pane, to) = (pane.to_string(), self.replies.0.clone());
@@ -2693,7 +2700,7 @@ impl App {
             "v" => {
                 self.cards = !self.cards;
                 self.over = None;
-                let _ = std::fs::write(self.dir.join(".view"), if self.cards { "cards" } else { "lines" });
+                self.remember(".view", if self.cards { "cards" } else { "lines" });
             }
             // The section one is in shows all of its rows, or few again.
             "\t" => {
@@ -2705,7 +2712,7 @@ impl App {
                     }
                     self.over = None;
                     let kept: String = (0..LIST).filter(|g| self.wide[*g]).map(|g| g.to_string()).collect();
-                    let _ = std::fs::write(self.dir.join(".wide"), kept);
+                    self.remember(".wide", &kept);
                 }
             }
             // Half a screen, and the entry that is there.

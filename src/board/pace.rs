@@ -127,7 +127,7 @@ impl App {
     /// The key p, which it remembers.
     pub(super) fn pace_key(&mut self) {
         self.pace.on = !self.pace.on;
-        let _ = std::fs::write(self.dir.join(".pace"), if self.pace.on { "on" } else { "off" });
+        self.remember(".pace", if self.pace.on { "on" } else { "off" });
         if self.pace.on && self.metrics.is_none() {
             self.says = "the strip needs phactory-metrics".into();
         }
