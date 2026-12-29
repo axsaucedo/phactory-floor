@@ -1,4 +1,6 @@
 # phactory-floor: make setup once, then make try. Only make setup downloads, and only make plugin writes outside of this folder.
+# make takes a path with a blank in it for two, and rm would then get the folder above this one.
+$(if $(filter 1,$(words $(abspath $(MAKEFILE_LIST)))),,$(error This folder has a blank in its path, which make cannot handle. Please move it to a path without one))
 HERE := $(patsubst %/,%,$(dir $(abspath $(lastword $(MAKEFILE_LIST)))))
 # Our reader, at one commit. EDITOR_FROM=FOLDER takes it from a checkout, and VIM= and MERMAID= do so for its two engines.
 EDITOR_FROM ?= https://github.com/axsaucedo/md-editor.git
