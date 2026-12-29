@@ -40,19 +40,24 @@ Of the phantom alone:
                                 or in the chat, what stands still, what has nothing new for an hour while its session works, and what is
                                 under next though a session says it is at it. Sentences that are only perhaps a yes are counted; check --all lists them
   ph work skip SOURCE "WHY"     that yes needs no piece, or it was none"""
-import argparse, gzip, json, os, pathlib, random, re, shlex, statistics, subprocess, sys, time, zlib
+import argparse, fcntl, gzip, json, os, pathlib, random, re, shlex, statistics, subprocess, sys, time, zlib
 
 PH = pathlib.Path(os.environ.get('PH_DIR') or pathlib.Path.home() / '.ph'); BOARDS = pathlib.Path(os.environ.get('WORK_BOARD') or PH / 'phantom/board')
 WORK, BOARD, LEDGER, LOG = BOARDS.parent / 'work', BOARDS, PH / 'mandate-ledger.md', PH / 'phantom/log.md'
 ME = os.environ.get('PH_PANE', ''); NOW = float(os.environ.get('WORK_NOW') or time.time())
 STEPS = {'R': 'Research', 'A': 'ADRs', 'V': 'Verification'}; SIGNS = 'abcdefghjkmnpqrstuvwxyz23456789'   # as on the cards
 HEAD = ('id', 'title', 'project', 'state', 'session', 'steps', 'step', 'page', 'checked', 'ends', 'yes', 'yes at', 'source', 'thought', 'guess', 'after', 'found in', 'order', 'started', 'ended', 'took', 'rest', 'imported', 'why', 'proof', 'seen by', 'replaced by')
-OPEN = ('next', 'going')
+OPEN = ('next', 'going'); LOCK = []
 
 def refuse(why): sys.exit(f'work: refused, {why}')
 def stamp(t=None): return time.strftime('%Y-%m-%d %H:%M', time.gmtime(NOW if t is None else t))
 def when(s): return time.mktime(time.strptime(s, '%Y-%m-%d %H:%M')) - time.timezone if s else None
+def alone():
+    """From here on nobody else writes: two reports at the same moment would each write the page without the other's. It is over with the end of this command, or
+    once ph is told something, which comes after all writing and may take long."""
+    WORK.mkdir(parents=True, exist_ok=True); LOCK.append(open(WORK / '.lock', 'w')); fcntl.flock(LOCK[0], fcntl.LOCK_EX)
 def ph(*a, quiet=False):
+    if LOCK and a[0] != 'ls': LOCK.pop().close()
     r = subprocess.run([os.environ.get('PH_BIN', 'ph'), *a], capture_output=True, text=True)
     if r.returncode and not quiet: print(f'work: ph {a[0]} said: {(r.stderr or r.stdout).strip()}', file=sys.stderr)
     return r
@@ -361,10 +366,10 @@ if __name__ == '__main__':
         if not a or a[0] == 'ls': show('--json' in a)
         elif a[0] in ('help', '--help', '-h'): print(__doc__)
         elif a[0] == 'check': check('--all' in a)
-        elif a[0] == 'card' and len(a) == 2: from_card(a[1])   # the floor calls it, and all it does is written on the card and in its answer
+        elif a[0] == 'card' and len(a) == 2: alone(); from_card(a[1])   # the floor calls it, and all it does is written on the card and in its answer
         elif a[0] in mine:
             if ME != 'phantom': refuse('only the phantom adds, orders, hands out and ends work. Report with: ph work ID going "COMMENT"')
-            mine[a[0]](*a[1:])
+            alone(); mine[a[0]](*a[1:])
         elif len(a) == 1: load(a[0]); print((WORK / f'{a[0]}.md').read_text(), end='')
-        else: hear(*a)
+        else: alone(); hear(*a)
     except TypeError: refuse(f'that is not how it goes. ph work help tells: {shlex.join(a)[:80]}')
