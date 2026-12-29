@@ -18,7 +18,7 @@ class Play:
     def until(self, f, secs=12): return hand.until(self.h, f, secs)
     def on(self, id): self.h.to(id); self.h.does('\r', 700); assert self.until(lambda: self.h.state().get('screen') == 'entry'), self.h.state()
     def write(self, text=TEXT): self.h.does('C', 400); self.h.does(text, 200); self.h.does('\r', 600)
-    def card(self, id, title): new = self.d / f'{id}.new'; new.write_text(json.dumps({**json.loads((self.d / 'logo.json').read_text()), 'id': id, 'title': title, 'asked': time.time()})); new.rename(self.d / f'{id}.json')
+    def card(self, id, title): new = self.d / f'{id}.new'; new.write_text(json.dumps({**json.loads((self.d / 'logo.json').read_text()), 'id': id, 'title': title, 'state': 'open', 'asked': time.time()})); new.rename(self.d / f'{id}.json')
     def ok(self, what, good, more=''): print('ok  ' if good else 'FAIL', what, '' if good else more, flush=True); self.bad += [] if good else [what]
     def state(self, id): return json.loads((self.d / f'{id}.json').read_text())['state']
     def words(self, id): f = self.d / f'{id}.answer.json'; a = json.loads(f.read_text()) if f.exists() else {}; return [(c['text'], bool(c['sent'])) for k in ('comments', 'whole') for c in a.get(k, [])]
@@ -73,7 +73,7 @@ def row_next():
     p.until(lambda: p.row(NAIL)); p.on('wait-docs'); p.write(); p.h.does('\x7f', 900); p.waits(NEXT); p.until(lambda: p.row(NEXT)); said = opens(NEXT); p.ok('words on a question say so when its session asks the next one', marked in said, said)
     p.again(); said = opens(NEXT); p.ok('also after a start', marked in said, said); p.waits(NAIL); p.until(lambda: p.row(NAIL)); said = opens(NAIL); p.ok('and are as they were written when it asks the same again', TEXT in said and 'earlier' not in said, said); p.waits(NEXT); opens(NEXT)
     p.on('wait-docs'); p.write('mind the cat'); p.h.does('\x01y', 900); p.until(entered); p.ok('a yes to the next one goes out with them, last and with their question', len(entered()) == 1 and entered()[0].endswith(f'mind the cat; {marked}') and entered()[0].startswith('yes'), entered())
-    p.ok('and nothing is left to send', p.until(lambda: '0 not sent' in p.row(NEXT)), p.row(NEXT)); sock.unlink(missing_ok=True); return p
+    p.until(lambda: 'you answered' in p.row(NEXT)); p.again(); p.ok('and no words are left to send after a start', p.until(lambda: 'you answered' in p.row(NEXT)) and '0 not sent' in p.row(NEXT), p.row(NEXT)); sock.unlink(missing_ok=True); return p
 def row_late():
     sock = pathlib.Path(f'/tmp/floor-kept-{os.getpid()}.s'); ph = hand.Ph(sock); asks = hand.TMP / 'row-late.asks.json'; hand.TMP.mkdir(parents=True, exist_ok=True); asks.write_text('[]'); p = Play('row-late', rows=[NAIL], PH_ASKS=str(asks), PH_SOCK=str(sock)); bar = lambda: p.h.state().get('bar', '').replace('_', ' ')
     p.until(lambda: p.row(NAIL)); p.on('wait-docs'); ph.slow = 6; p.h.does('\x01y', 300); p.waits(NEXT); p.ok('the next question is there before ph has said that the yes arrived', p.until(lambda: p.row(NEXT), 5) and 'has it' not in bar(), (p.row(NEXT), bar())); p.until(lambda: 'has it' in bar()); ph.slow = 0; p.h.settle(2500)
