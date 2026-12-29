@@ -2,7 +2,7 @@
 HERE := $(patsubst %/,%,$(dir $(abspath $(lastword $(MAKEFILE_LIST)))))
 # Our reader, at one commit. EDITOR_FROM=FOLDER takes it from a checkout, and VIM= and MERMAID= do so for its two engines.
 EDITOR_FROM ?= https://github.com/axsaucedo/md-editor.git
-EDITOR_AT := b275107a07b808533fcbf8991885012d8a291485
+EDITOR_AT := 3fe5d243161b99e8ce10dc86804b80eb05937ad1
 EDITOR := $(HERE)/deps/md-editor
 export CARGO_NET_OFFLINE ?= true
 
