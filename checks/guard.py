@@ -74,7 +74,7 @@ def session():   # 3, in the question of a session
     for k in 'yno': h.does(k, 400)
     ok('3: no plain key answers the question of a session', not sent() and h.state().get('screen') == 'entry', (sent(), h.state())); h.does(A + 'y', 900); ok('2: C-a y does', until(h, lambda: [g['text'] for g in sent()] == ['yes']), sent()); h.kill()
 def one():   # the ph of the next version: it hands over the letters that we name, by signs of its own
-    d = hand.TMP / 'guard-one' / 'board'; shutil.rmtree(d.parent, ignore_errors=True); d.mkdir(parents=True); sock = d.parent / 's'; sock = sock if len(str(sock)) < 100 else hand.pathlib.Path(f'/tmp/floor-guard-{os.getpid()}.s'); f = d.parent / 'asks.json'; f.write_text('[]'); ph = hand.Ph(sock)
+    d = hand.TMP / 'guard-one' / 'board'; shutil.rmtree(d.parent, ignore_errors=True); d.mkdir(parents=True); sock = d.parent / 's'; sock = sock if len(str(sock)) < 100 else hand.pathlib.Path(f'/tmp/floor-guard-{os.getpid()}.s'); f = d.parent / 'asks.json'; f.write_text('[]'); ph = hand.Ph(sock); ph.slow = 1.5   # its word comes after the card is drawn
     sign = lambda n: f'\x1b[9{n:03}~'; ph.then = lambda j: ph.reply.update(text=base64.b64decode(j.get('data', '')).decode())
     named = lambda: [base64.b64decode(g[1]['data']).decode() for g in ph.named]
     r = hand.store(d, 'add', 'lamp', '--project', 'shop', '--title', 'Shall the lamp be bought?', '--kind', 'decision', '--yes', 'It is bought.', '--no', 'It is not.', '--summary', 'The shop has room for one more, for an hour of work.'); assert not r.returncode, r.stderr
