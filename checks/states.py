@@ -94,13 +94,18 @@ def comes(name):
     a, b = q('w6', 'shop', 'Light the lamp'), q('w7', 'attic', 'Sweep the attic'); all.update(w6=a, **({'w7': b} if name == 'two' else {}))
     def then(j):   # as ph does it: the question has no card any more, and the file says that it was pressed
         if j.get('op') != 'answer' or j.get('text') == 'ready' or any(x['id'] == j.get('id') for x in have): return
-        all.pop(j['name'], None); put(*all.values()); have.append({'id': j.get('id', ''), 'pane': {'w6': 'shop', 'w7': 'attic'}[j['name']], 'sum': 'x', 'state': 'pressed', 'why': '', 'arrived': 1, 'since': 1, 'before': 0}); write()
+        all.pop(j['name'], None); put(*all.values())
+        if name == 'older': return   # a ph before that writes down what it types for the phantom and for a session, and not what it presses
+        have.append({'id': j.get('id', ''), 'pane': {'w6': 'shop', 'w7': 'attic'}[j['name']], 'sum': 'x', 'state': 'pressed', 'why': '', 'arrived': 1, 'since': 1, 'before': 0}); write()
     write(); put(a, b) if name == 'two' else put(a); ph.then = then; ph.reply = {'ok': True, 'text': 'has the yes'}
     h = hand.Hand(d, 73, 40, pictures=False, PH_ASKS=str(asks), PH_ANSWERS=str(P), PH_SOCK=str(sock)); shown = lambda: (d / '.shown.txt').read_text() if (d / '.shown.txt').exists() else ''; row = lambda t='Light the lamp': next((l for l in shown().split('\n') if t in l and not l.startswith('entry')), ''); until = lambda f, s=20: hand.until(h, f, s); sent = lambda: [g[1] for g in ph.got if g[1]['op'] == 'answer' and g[1]['text'] != 'ready']
     def yes():   # such a card is answered only where all of it stands, so it is opened first
         h.does('\r', 500); until(lambda: h.state().get('screen') == 'entry'); h.does('y', 350); h.does('o', 350)
     until(lambda: row() and (name != 'two' or row('Sweep the attic'))); h.does('g', 300); t0 = time.time(); yes()
-    if name == 'two':   # the second yes within a second, on another card
+    if name == 'older':   # the old way: it is answered, and nothing comes back because ph says no more
+        ok('it goes out, once', until(lambda: len(sent()) == 1), sent()); ok('a ph that does not say what comes of it leaves the list as ever', until(lambda: not row()), row())
+        came = []; hand.until(h, lambda: came.append(row()) if row() else time.time() - t0 > 66, 80); ok('and it is not back after a minute', not came and time.time() - t0 > 66 and len(sent()) == 1, (came[:1], sent()))
+    elif name == 'two':   # the second yes within a second, on another card
         t1 = time.time(); h.does('g', 60) if not h.state().get('id', '').startswith('ask-w') else None; yes(); ok('both went out, each with an ID of its own', until(lambda: len(sent()) == 2) and len({x['id'] for x in sent()}) == 2, sent()); print('   the second yes came', round(time.time() - t1, 1), 's after the first')
         ok('both rows say that it is looked at', until(lambda: 'checking that it worked' in row() and 'checking that it worked' in row('Sweep the attic')), shown()); at = {x['pane']: i for i, x in enumerate(have)}
         change(at['shop'], 'done', 'its session goes on'); why = 'the keys were pressed, and the question still stands on its screen'; change(at['attic'], 'not known', why); ok('while its question is not back, nobody says that it is closed', until(lambda: 'not sure your answer arrived: look in its tab' in row('Sweep the attic')), shown()); put({**b, 'failed': why}); ok('one is done', until(lambda: 'shop goes on' in row()), row()); ok('and the other had no effect', until(lambda: 'attic still asks the same after your answer: look in its tab first' in row('Sweep the attic')), shown())
@@ -113,9 +118,9 @@ def comes(name):
         all['w6'] = a; h.does('g', 200); yes(); ok('another key of theirs is another answer', until(lambda: len(sent()) == 2) and sent()[0]['id'] != sent()[1]['id'], sent())
     if name == 'dumb': ok('and if ph says nothing more, that is said within a minute', until(lambda: 'your answer may have had no effect: ph has not said what came of it' in row(), 75), row()); print('   after', round(time.time() - t0), 's')
     h.kill(); sock.unlink(missing_ok=True); return bad
-CASES = ('silent', 'far', 'row', 'proof', 'full', 'session', 'refused', 'late', 'unknown', 'swallowed', 'done', 'nothing', 'dumb', 'two')
+CASES = ('silent', 'far', 'row', 'proof', 'full', 'session', 'refused', 'late', 'unknown', 'swallowed', 'done', 'nothing', 'dumb', 'older', 'two')
 if __name__ == '__main__':
-    if len(sys.argv) > 1: sys.exit(bool(swallowed() if sys.argv[1] == 'swallowed' else comes(sys.argv[1]) if sys.argv[1] in ('done', 'nothing', 'dumb', 'two') else case(sys.argv[1])))
+    if len(sys.argv) > 1: sys.exit(bool(swallowed() if sys.argv[1] == 'swallowed' else comes(sys.argv[1]) if sys.argv[1] in ('done', 'nothing', 'dumb', 'older', 'two') else case(sys.argv[1])))
     def one(n): r = subprocess.run([sys.executable, __file__, n], capture_output=True, text=True); print(f'-- {n}\n{(r.stdout + r.stderr[-700:]).strip()}', flush=True); return n if r.returncode else None
     with ThreadPoolExecutor(4) as pool: bad = [b for b in pool.map(one, CASES) if b]
     print('failed:', ', '.join(bad) or 'none'); sys.exit(bool(bad))
