@@ -47,7 +47,7 @@ def card_ends():
     f = held('ends', list('abcd'), 'b', lambda f, _: hand.store(f.d, 'end', 'b'), A + 'y', page=True); said, s = end(f); ok('the answer to a card that is settled goes to no other', said <= {'b'}, (said, s))
     f = held('ends-ahead', list('abcd'), 'b', lambda f, _: hand.store(f.d, 'end', 'b'), '\r' + A + 'y'); said, s = end(f); ok('also with Enter before it', said <= {'b'}, (said, s))
 def lead():
-    f = open_b('lead'); asks_anew(f); shows(f, each=lambda: f.st().get('lit') == '1' or f.h.does(A, 60)); f.h.take(900, until=b'never'); f.h.send('y'); said, s = end(f); ok('C-a is for the question that it was pressed on', not said and s.get('lit') == '0', (said, s))
+    f = open_b('lead'); asks_anew(f); shows(f, each=lambda: f.st().get('lit') == '1' or (f.h.send(A), f.h.take(60, until=b'never'))); f.h.take(900, until=b'never'); f.h.send('y'); said, s = end(f); ok('C-a is for the question that it was pressed on', not said and s.get('lit') == '0', (said, s))
 def just_drawn():
     f = open_b('just'); f.h.does('C', 300); f.h.does('only by day', 200); f.h.does('\r', 700); asks_anew(f); shows(f); f.h.send(A + 'y'); f.h.settle(700); s = f.st(); ok('an answer counts once the card has stood for a moment: before that it says so, and the comment stays', not f.said() and 'look_again' in s.get('bar', '') and s.get('drafts') == '1', (f.said(), s))
     f.h.does(A + 'y', 900); ok('and pressed once more it goes', f.answered(1) and f.said() == {'b'}, f.st()); f.h.kill()

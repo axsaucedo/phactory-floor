@@ -127,6 +127,7 @@ class Hand:
         self.take(8000, quiet=ms)
 
     def does(self, keys, ms=450):
+        if '\x01' in keys: self.settle()   # an answer counts once its card has stood for a moment, and on a full Mac that is drawn late
         self.send(keys); self.settle(ms)
 
     def to(self, id, whole=False):

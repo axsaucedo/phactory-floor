@@ -12,7 +12,7 @@ KEYS = {'down in the list': ([], 'j'), 'open a card': ([], '\r'), 'yes in the li
     'yes with a comment': (['\r', '\r', 'ab', '\r'], '\x01y'), 'send a comment': (['\r', '\r', 'ab', '\r'], '\x01\r'), 'send and the next one': (['\r', '\r', 'ab', '\r'], '\x01O'), 'back to the list': (['\r'], '\x7f'), 'a search begins': (['\r'], '/'), 'a click on a card': ([], '\x1b[<0;500;160M\x1b[<0;500;160m')}
 def first(h, key):
     """ms from the key to the first thing that comes back."""
-    while hand.select.select([h.fd], [], [], 0.25)[0]: os.read(h.fd, 1 << 16)
+    while hand.select.select([h.fd], [], [], 0.45)[0]: os.read(h.fd, 1 << 16)
     t = time.time(); h.send(key); r = hand.select.select([h.fd], [], [], 5)[0]; return round((time.time() - t) * 1000) if r else 5000
 def board(name): d = hand.TMP / 'at-once' / name / 'board'; shutil.rmtree(d.parent, ignore_errors=True); subprocess.run([sys.executable, str(hand.HERE / 'demo.py'), str(d)], check=True); return d
 def plain(name):
