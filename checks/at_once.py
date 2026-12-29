@@ -9,7 +9,7 @@ LIMIT = 100
 # What was pressed before, and the key that is measured.
 KEYS = {'down in the list': ([], 'j'), 'open a card': ([], '\r'), 'yes in the list': ([], 'y'), 'no in the list': ([], 'n'), 'send in the list': (['\r', '\r', 'ab', '\r', '\x7f'], 'o'), 'all of a section': ([], '\t'), 'lines for cards': ([], 'v'), 'the work': ([], 'w'),
     'down on a card': (['\r'], 'j'), 'half a page down': (['\r'], '\x04'), 'Tab on a card': (['\r'], '\t'), 'the buttons light': (['\r'], '\x01'), 'yes on a card': (['\r'], '\x01y'), 'a comment begins': (['\r'], '\r'), 'a letter of a comment': (['\r', '\r', 'ab'], 'c'), 'a comment ends': (['\r', '\r', 'ab'], '\r'),
-    'yes with a comment': (['\r', '\r', 'ab', '\r'], '\x01y'), 'send a comment': (['\r', '\r', 'ab', '\r'], '\x01o'), 'send and the next one': (['\r', '\r', 'ab', '\r'], '\x01O'), 'back to the list': (['\r'], '\x7f'), 'a search begins': (['\r'], '/'), 'a click on a card': ([], '\x1b[<0;500;160M\x1b[<0;500;160m')}
+    'yes with a comment': (['\r', '\r', 'ab', '\r'], '\x01y'), 'send a comment': (['\r', '\r', 'ab', '\r'], '\x01\r'), 'send and the next one': (['\r', '\r', 'ab', '\r'], '\x01O'), 'back to the list': (['\r'], '\x7f'), 'a search begins': (['\r'], '/'), 'a click on a card': ([], '\x1b[<0;500;160M\x1b[<0;500;160m')}
 def first(h, key):
     """ms from the key to the first thing that comes back."""
     while hand.select.select([h.fd], [], [], 0.25)[0]: os.read(h.fd, 1 << 16)
@@ -41,10 +41,10 @@ def way(name):
     if how == 'slow': ph.slow = 2; hang.write_text('') if what == 'a comment' else None
     if how == 'refused': ph.reply = {'ok': False, 'err': 'there is no session shop'}; d.chmod(0o555) if what == 'a comment' else None
     if how == 'gone': sock.rename(sock.with_suffix('.away'))
-    o = first(h, '\x01' + ('o' if what == 'a comment' else 'y')); time.sleep(.4); j = first(h, 'j'); out = [o, j]; said = ''
+    o = first(h, '\x01' + ('\r' if what == 'a comment' else 'y')); time.sleep(.4); j = first(h, 'j'); out = [o, j]; said = ''
     if how in ('refused', 'gone'):
         ok = until(lambda: 'not sent' in row()); said = row(); ph.reply = {'ok': True, 'text': ''}; d.chmod(0o755); sock.with_suffix('.away').rename(sock) if how == 'gone' else None; before = len(ph.got)
-        h.does('g', 300); h.does('\r', 700); until(lambda: h.state().get('screen') == 'entry'); kept = until(lambda: h.state().get('drafts') == '1', 5); h.does('\x01o', 500)
+        h.does('g', 300); h.does('\r', 700); until(lambda: h.state().get('screen') == 'entry'); kept = until(lambda: h.state().get('drafts') == '1', 5); h.does('\x01\r', 500)
     else: ok = kept = True
     came = until(lambda: sent() == 1); until(lambda: 'sending' not in row()); h.take(2500, quiet=2500); once = sent() == 1; left = 'to send' not in row() and 'not sent, send' not in row() and ('progress' in row() or what == 'a question' and not row()); h.kill(); ph.s.close(); sock.unlink(missing_ok=True)
     return out, [n for n, g in (('it says that it is not sent', ok), ('the words are kept', kept), ('it arrives', came), ('once', once), ('and leaves what waits', left)) if not g], said, row()

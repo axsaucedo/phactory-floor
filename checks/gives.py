@@ -28,7 +28,7 @@ class Shop:
         h.does('\r'); until(lambda: h.state().get('screen') == 'entry')
         if comment: h.does('\r'); until(lambda: h.state().get('editing') == '1'); h.does(comment); h.does('\r'); until(lambda: h.state().get('drafts') == '1' and h.state().get('editing') == '0'); time.sleep(.7)
         for k in keys: h.does('\x01' + k, 500)
-        h.does('\x01o'); good = until(done); h.take(1000, quiet=1000); h.kill(); return good
+        h.does('\x01\r'); good = until(done); h.take(1000, quiet=1000); h.kill(); return good
     def mine(self, word): return any(word in l for l in self.heard('phantom'))
 
 def refusals(s):

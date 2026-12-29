@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Nothing answers without C-a. Then the buttons Send, Yes and No show o, y and n and glow, and the next key answers. Above all: whoever begins to
+"""Nothing answers without C-a. Then the buttons Send, Yes and No show Enter, y and n and glow, and the next key answers. Above all: whoever begins to
 write with nothing chosen answers nothing. guard.py FILE writes the pictures of the buttons beside FILE."""
 import base64, json, os, shutil, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
@@ -36,11 +36,11 @@ lit = lambda h: h.state().get('lit') == '1'
 def look():   # 1 and 2
     h, d = floor('look'); opens(h, 'lamp'); h.does('\r', 300); until(h, lambda: h.state().get('editing') == '1'); h.does('why red?', 200); h.does('\r', 500); before, blue = buttons(h)
     h.does(A, 300); was = until(h, lambda: lit(h), 4); keys = h.state().get('keys', ''); on, more = buttons(h); ok('1: C-a changes the buttons, and they glow', was and more > blue + 900 and on.tobytes() != before.tobytes(), (blue, more, h.state()))
-    ok('1: the line of keys says what each does', all(k in keys for k in ('y_send_yes', 'n_send_no', 'o_send')), keys)
+    ok('1: the line of keys says what each does', all(k in keys for k in ('y_send_yes', 'n_send_no', 'enter_send')), keys)
     if len(sys.argv) > 1: both = __import__('PIL.Image').Image.new('RGB', (420, 118)); both.paste(before, (0, 0)); both.paste(on, (0, 61)); both.resize((1260, 354)).save(sys.argv[1] + '-buttons.png')
     until(h, lambda: not lit(h), 9); after, _ = buttons(h); ok('2: after a while without a key they read as before', not lit(h) and after.tobytes() == before.tobytes() and not given(d), (h.state(), given(d))); h.does('y', 500); ok('2: and a y then answers nothing', not given(d), given(d))
-    for k in ('x', '\x1b', A, 'j'): h.does(A, 250); h.does(k, 250); h.does('y', 400); ok(f'2: {k!r} ends it, and a y behind it answers nothing', not lit(h) and not given(d) and h.state().get('screen') == 'entry', (h.state(), given(d)))
-    h.does(A + 'o', 900); ok('2: C-a o sends the comment alone', until(h, lambda: given(d) == [('lamp.answer.json', 'sent'), 'sent-to-the-phantom.txt']), given(d)); h.kill()
+    for k in ('x', '\x1b', A, 'j', 'o'): h.does(A, 250); h.does(k, 250); h.does('y', 400); ok(f'2: {k!r} ends it, and a y behind it answers nothing', not lit(h) and not given(d) and h.state().get('screen') == 'entry', (h.state(), given(d)))
+    h.does(A + '\r', 900); ok('2: C-a Enter sends the comment alone', until(h, lambda: given(d) == [('lamp.answer.json', 'sent'), 'sent-to-the-phantom.txt']), given(d)); h.kill()
 def each_answers():   # 2
     h, d = floor('answers'); opens(h, 'lamp'); h.does(A + 'y', 900); ok('2: C-a y answers yes', until(h, lambda: ('lamp.answer.json', 'yes') in given(d)), given(d)); opens(h, 'bell'); h.does(A, 300); h.does('n', 900); ok('2: C-a n answers no', until(h, lambda: ('bell.answer.json', 'no') in given(d)), given(d))
     n = len(given(d)); h.does('yynnoo', 900); ok('3: the same keys again are for no other card', len(given(d)) == n, given(d)); h.kill()
@@ -76,9 +76,9 @@ def session():   # 3, in the question of a session
 def one():   # the ph of the next version: it hands over the letters that we name, by signs of its own
     d = hand.TMP / 'guard-one' / 'board'; shutil.rmtree(d.parent, ignore_errors=True); d.mkdir(parents=True); sock = d.parent / 's'; sock = sock if len(str(sock)) < 100 else hand.pathlib.Path(f'/tmp/floor-guard-{os.getpid()}.s'); f = d.parent / 'asks.json'; f.write_text('[]'); ph = hand.Ph(sock)
     sign = lambda n: f'\x1b[9{n:03}~'; ph.then = lambda j: ph.reply.update(text=base64.b64decode(j.get('data', '')).decode())
-    named = lambda: [base64.b64decode(g[1]['data']).decode() for g in ph.got if g[1].get('text') == 'ready' and 'data' in g[1]]
+    named = lambda: [base64.b64decode(g[1]['data']).decode() for g in ph.named]
     r = hand.store(d, 'add', 'lamp', '--project', 'shop', '--title', 'Shall the lamp be bought?', '--kind', 'decision', '--yes', 'It is bought.', '--no', 'It is not.', '--summary', 'The shop has room for one more, for an hour of work.'); assert not r.returncode, r.stderr
-    h = hand.Hand(d, 65, 47, PH_ASKS=str(f), PH_SOCK=str(sock)); until(h, lambda: h.state().get('entries') == '1'); ok('one C-a: the list names no letters', not any(named()), named()); opens(h, 'lamp'); ok('one C-a: an open card names its letters', until(h, lambda: named()[-1:] == ['ynoO']), named())
+    h = hand.Hand(d, 65, 47, PH_ASKS=str(f), PH_SOCK=str(sock)); until(h, lambda: h.state().get('entries') == '1'); ok('one C-a: the list names no letters', not any(named()), named()); opens(h, 'lamp'); ok('one C-a: an open card names its letters', until(h, lambda: named()[-1:] == ['yn\r']), named())
     ok('one C-a: the line says C-a once', until(h, lambda: 'C-a_answer' in h.state().get('keys', '') and 'C-a_C-a' not in h.state().get('keys', '')), h.state())
     for k in (A + 'y', A + A + 'y', 'y', 'n', 'o'): h.does(k, 300)
     ok('one C-a: no key alone answers, only what ph hands over', not given(d) and h.state().get('screen') == 'entry', (given(d), h.state())); h.does(sign(1), 300); ok('one C-a: the sign of ph lights the buttons', until(h, lambda: lit(h)), h.state()); time.sleep(5.5); h.settle(200); ok('one C-a: ph counts the time and not the board', lit(h), h.state())

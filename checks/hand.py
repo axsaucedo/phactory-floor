@@ -62,10 +62,10 @@ def letters(text, cols):
 class Ph:
     """Stands in for ph's socket: keeps what it is told and by which process, and answers with `reply`."""
     def __init__(self, path):
-        self.slow = 0; self.then = None; self.got, self.by, self.reply = [], [], {'ok': True, 'text': ''}; path.unlink(missing_ok=True); self.s = socket.socket(socket.AF_UNIX); self.s.bind(str(path)); self.s.listen(); threading.Thread(target=self.run, daemon=True).start()
+        self.slow = 0; self.then = None; self.got, self.named, self.by, self.reply = [], [], [], {'ok': True, 'text': ''}; path.unlink(missing_ok=True); self.s = socket.socket(socket.AF_UNIX); self.s.bind(str(path)); self.s.listen(); threading.Thread(target=self.run, daemon=True).start()
     def run(self):
         while True:
-            c, _ = self.s.accept(); h = c.recv(5, socket.MSG_WAITALL); b = c.recv(struct.unpack('>I', h[1:])[0], socket.MSG_WAITALL); self.by.append(struct.unpack('i', c.getsockopt(0, 2, 4))[0]); self.got.append((h[:1], json.loads(b)))
+            c, _ = self.s.accept(); h = c.recv(5, socket.MSG_WAITALL); b = c.recv(struct.unpack('>I', h[1:])[0], socket.MSG_WAITALL); j = json.loads(b); names = j.get('text') == 'ready' and 'data' in j; names or self.by.append(struct.unpack('i', c.getsockopt(0, 2, 4))[0]); (self.named if names else self.got).append((h[:1], j))   # the letters that it names are no answer
             self.then and self.then(json.loads(b)); time.sleep(self.slow); r = json.dumps(self.reply).encode(); c.sendall(b'J' + struct.pack('>I', len(r)) + r); c.close()
 
 class Hand:
