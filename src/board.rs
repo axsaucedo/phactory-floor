@@ -2123,7 +2123,9 @@ impl App {
                 Some(e) if self.entry => {
                     self.places.insert(o.id.clone(), line);
                     self.prepare(e);
-                    self.says = "this entry has changed".into();
+                    if !self.entries[e].over {
+                        self.says = "this entry has changed".into();
+                    }
                 }
                 None if self.entry => {
                     self.entry = false;
