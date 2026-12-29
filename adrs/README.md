@@ -91,7 +91,7 @@ The Phactory Floor stands in ph beside the phantom. It shows what needs the host
 
 **The work**
 
-- `ph work` keeps a page for each accepted piece. The phantom adds, orders and ends, the session that has a piece reports. `checks/work.py` plays it with a stand-in for ph and at the end in a real one.
+- `ph work` keeps a page for each accepted piece. The phantom adds, orders and ends, the session that has a piece reports. `checks/work.py` plays it with a stand-in for ph and at the end in a real one. Two commands that write wait for each other, and none waits for what ph does with a report.
 - The screen is the list of the floor in a second mode, so moving, opening, comments and the way back are the same. `checks/screen.py`.
 
 **The names on the screen:** the Phactory Floor is what needs a person, the Phactory Work what they accepted, and the Phactory Backlog what is not decided. In code and file names the word board stays.

@@ -40,19 +40,24 @@ Of the phantom alone:
                                 or in the chat, what stands still, what has nothing new for an hour while its session works, and what is
                                 under next though a session says it is at it. Sentences that are only perhaps a yes are counted; check --all lists them
   ph work skip SOURCE "WHY"     that yes needs no piece, or it was none"""
-import argparse, gzip, json, os, pathlib, random, re, shlex, statistics, subprocess, sys, time, zlib
+import argparse, fcntl, gzip, json, os, pathlib, random, re, shlex, statistics, subprocess, sys, time, zlib
 
 PH = pathlib.Path(os.environ.get('PH_DIR') or pathlib.Path.home() / '.ph'); BOARDS = pathlib.Path(os.environ.get('WORK_BOARD') or PH / 'phantom/board')
 WORK, BOARD, LEDGER, LOG = BOARDS.parent / 'work', BOARDS, PH / 'mandate-ledger.md', PH / 'phantom/log.md'
 ME = os.environ.get('PH_PANE', ''); NOW = float(os.environ.get('WORK_NOW') or time.time())
 STEPS = {'R': 'Research', 'A': 'ADRs', 'V': 'Verification'}; SIGNS = 'abcdefghjkmnpqrstuvwxyz23456789'   # as on the cards
 HEAD = ('id', 'title', 'project', 'state', 'session', 'steps', 'step', 'page', 'checked', 'ends', 'yes', 'yes at', 'source', 'thought', 'guess', 'after', 'found in', 'order', 'started', 'ended', 'took', 'rest', 'imported', 'why', 'proof', 'seen by', 'replaced by')
-OPEN = ('next', 'going')
+OPEN = ('next', 'going'); LOCK = []
 
 def refuse(why): sys.exit(f'work: refused, {why}')
 def stamp(t=None): return time.strftime('%Y-%m-%d %H:%M', time.gmtime(NOW if t is None else t))
 def when(s): return time.mktime(time.strptime(s, '%Y-%m-%d %H:%M')) - time.timezone if s else None
+def alone():
+    """From here on nobody else writes: two reports at the same moment would each write the page without the other's. It is over with the end of this command, or
+    once ph is told something, which comes after all writing and may take long."""
+    WORK.mkdir(parents=True, exist_ok=True); LOCK.append(open(WORK / '.lock', 'w')); fcntl.flock(LOCK[0], fcntl.LOCK_EX)
 def ph(*a, quiet=False):
+    if LOCK and a[0] != 'ls': LOCK.pop().close()
     r = subprocess.run([os.environ.get('PH_BIN', 'ph'), *a], capture_output=True, text=True)
     if r.returncode and not quiet: print(f'work: ph {a[0]} said: {(r.stderr or r.stdout).strip()}', file=sys.stderr)
     return r
@@ -63,11 +68,13 @@ def load(id):
     f = WORK / f'{id}.md'
     if not re.fullmatch(f'[{SIGNS}]{{3}}', id) or not f.exists(): refuse(f'there is no work {id}. ph work lists it')
     head, _, rest = f.read_text().partition('\n\n'); w = {k: '' for k in HEAD} | dict(l.split(': ', 1) if ': ' in l else (l.rstrip(':'), '') for l in head.split('\n')); w['id'] = id
-    pieces, _, reports = rest.partition('## Reports\n'); w['pieces'] = [(m[1] == 'x', m[2], m[3] or '') for m in re.finditer(r'^- \[(.)\] (.*?)(?:\. Proof: (.*))?$', pieces, re.M)]; w['reports'] = [l[2:] for l in reports.strip().split('\n') if l.startswith('- ')]; return w
+    pieces, _, reports = rest.partition('## Reports\n'); w['pieces'] = [(m[1] == 'x', m[2], m[3] or '') for m in re.finditer(r'^- \[(.)\] (.*?)(?:\. Proof: (.*))?$', pieces, re.M)]; lines = reports.strip('\n').split('\n'); n = next((i for i, l in enumerate(lines) if not l.startswith('- ')), len(lines)); w['reports'] = [l[2:] for l in lines[:n]]
+    # What somebody wrote on the page by hand is theirs, and stands behind the reports from then on.
+    w['own'] = '\n'.join([l for l in head.split('\n') if re.split(r': |:$', l)[0] not in HEAD] + [l for l in pieces.split('\n') if l.strip() and not l.startswith('## Pieces, each') and not re.match(r'- \[.\] ', l)] + lines[n:]).strip('\n'); return w
 def save(w):
     n = sum(p[0] for p in w['pieces']); w['checked'] = f"{n} of {len(w['pieces'])}" if w['pieces'] and w['step'] == STEPS['V'] else ''
     text = '\n'.join(f'{k}: {one_line(w[k])}'.rstrip() for k in HEAD if w.get(k) not in ('', None)) + '\n\n## Pieces, each with its check\n\n'
-    text += '\n'.join(f"- [{'x' if d else ' '}] {what}" + (f'. Proof: {p}' if p else '') for d, what, p in w['pieces']) + '\n\n## Reports\n\n' + '\n'.join(f'- {r}' for r in w['reports']) + '\n'
+    text += '\n'.join(f"- [{'x' if d else ' '}] {what}" + (f'. Proof: {p}' if p else '') for d, what, p in w['pieces']) + '\n\n## Reports\n\n' + '\n'.join(f'- {r}' for r in w['reports']) + '\n' + (f"\n{w['own']}\n" if w.get('own') else '')
     WORK.mkdir(parents=True, exist_ok=True); f = WORK / f"{w['id']}.md"; new = f.with_suffix('.new'); new.write_text(text); new.replace(f)
 def all_work(): return [load(f.stem) for f in sorted(WORK.glob('???.md'))]
 def report(w, word, text): w['reports'].append(f'{stamp()} {word}: {one_line(text)}')
@@ -361,10 +368,10 @@ if __name__ == '__main__':
         if not a or a[0] == 'ls': show('--json' in a)
         elif a[0] in ('help', '--help', '-h'): print(__doc__)
         elif a[0] == 'check': check('--all' in a)
-        elif a[0] == 'card' and len(a) == 2: from_card(a[1])   # the floor calls it, and all it does is written on the card and in its answer
+        elif a[0] == 'card' and len(a) == 2: alone(); from_card(a[1])   # the floor calls it, and all it does is written on the card and in its answer
         elif a[0] in mine:
             if ME != 'phantom': refuse('only the phantom adds, orders, hands out and ends work. Report with: ph work ID going "COMMENT"')
-            mine[a[0]](*a[1:])
+            alone(); mine[a[0]](*a[1:])
         elif len(a) == 1: load(a[0]); print((WORK / f'{a[0]}.md').read_text(), end='')
-        else: hear(*a)
+        else: alone(); hear(*a)
     except TypeError: refuse(f'that is not how it goes. ph work help tells: {shlex.join(a)[:80]}')
