@@ -260,6 +260,9 @@ fn card(asks: &[&Ask], words: Option<&Words>, whole: bool) -> Entry {
         for a in asks.iter().filter(|a| a.picks().is_some() && !a.size.is_empty()) {
             page += &format!("- {}: {}\n", plain(&a.name), a.size);
         }
+        if first.picks().is_some() {
+            page += "\n";
+        }
         if first.options.is_empty() {
             page += &format!("**Question: {}**\n\n- **Yes:** {}\n- **No:** {}\n\n", if first.command.is_some() { "may it run?" } else { "shall it go on?" }, e.yes, e.no);
         }
