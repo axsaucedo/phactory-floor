@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """What make and demo.py delete, and what they leave alone. Nothing is deleted here: each rm is a print, in made-up folders below tmp/checks/deletes."""
-import os, pathlib, re, subprocess, sys
-ROOT = pathlib.Path(__file__).resolve().parent.parent; T = ROOT / 'tmp/checks/deletes' / str(os.getpid()); bad = []
+import os, pathlib, re, subprocess, sys, tempfile
+ROOT = pathlib.Path(__file__).resolve().parent.parent; D = ROOT / 'tmp/checks/deletes'; D.mkdir(parents=True, exist_ok=True); T = pathlib.Path(tempfile.mkdtemp(dir=D)); bad = []
 def ok(what, good, got=''): print('ok  ' if good else 'FAIL', what, '' if good else got); good or bad.append(what)
 
 (T / 'bin').mkdir(parents=True); says = T / 'bin/says'; says.write_text(f'#!{sys.executable}\nimport os, sys\nfor a in sys.argv[1:]:\n    if a[:1] != "-": print("DELETES", os.path.abspath(a))\n')
@@ -18,6 +18,7 @@ def make(*a, cwd):
 good = floor(T / 'good')
 ok('setup deletes its own reader, and nothing else', make('setup', cwd=good)[1] == [f'{good}/deps/md-editor'], make('setup', cwd=good))
 ok('clean deletes what was built and tried', make('clean', cwd=good)[1] == [f'{good}/{x}' for x in ('target', 'tmp/checks', 'tmp/try', 'tmp/film')], make('clean', cwd=good))
+ok('try deletes the made-up cards of the last time', make('try', cwd=good)[1] == [f'{good}/tmp/try/board'], make('try', cwd=good))
 ok('and so from another folder', make('-f', good / 'Makefile', 'clean', cwd=T)[1] == make('clean', cwd=good)[1], make('-f', good / 'Makefile', 'clean', cwd=T))
 theirs = T / 'theirs'; theirs.mkdir()
 for goal, name in (('setup', 'EDITOR'), ('clean', 'EDITOR'), ('setup', 'HERE'), ('clean', 'HERE')): got = make(goal, f'{name}={theirs}', cwd=good); ok(f'{goal}: a folder in {name} stays', got[1] and all(x.startswith(f'{good}/') for x in got[1]), got)
@@ -28,7 +29,7 @@ for goal in ('setup', 'clean', 'test'):
         ok(f'a blank in the path, {goal} {how}: it stops with one sentence and deletes nothing', r.returncode and not gone and 'blank' in said and '\n' not in said, (r, gone))
 for name in ('R&D;x', "it's", "a'b'c", 'd"e', 'f(g)'):
     other = floor(T / name / 'floor'); (T / re.sub('[\'"]', '', name) / 'floor').mkdir(parents=True, exist_ok=True)   # where the shell would land that takes the quotes away
-    for goal in ('setup', 'clean'): got = make(goal, cwd=other); ok(f'signs of the shell in the path, {name}, {goal}: it deletes there and nothing outside of it', got[1] and all(x.startswith(f'{other}/') for x in got[1]), got)
+    for goal in ('setup', 'clean', 'try'): got = make(goal, cwd=other); ok(f'signs of the shell in the path, {name}, {goal}: it deletes there and nothing outside of it', got[1] and all(x.startswith(f'{other}/') for x in got[1]), got)
 
 def demo(d):
     """demo.py with a print for its delete."""

@@ -15,14 +15,14 @@ help: ## what there is
 setup: ## once: fetch our reader, its engines and the crates
 	@cd "$$HERE" && { [ "$$(git -C deps/md-editor rev-parse HEAD 2>/dev/null)" = $(EDITOR_AT) ] && [ -e deps/md-editor/.git ] || { echo "fetching $(EDITOR_FROM)"; rm -rf deps/md-editor && git init -q deps/md-editor && git -C deps/md-editor fetch -q --depth 1 $(EDITOR_FROM) $(EDITOR_AT) && git -C deps/md-editor checkout -q FETCH_HEAD; }; }
 	@CARGO_NET_OFFLINE=$(SETUP_OFFLINE) $(MAKE) --no-print-directory -C "$$HERE/deps/md-editor" setup
-	@CARGO_NET_OFFLINE=$(SETUP_OFFLINE) cargo fetch --locked --manifest-path $(HERE)/Cargo.toml
+	@CARGO_NET_OFFLINE=$(SETUP_OFFLINE) cargo fetch --locked --manifest-path "$$HERE/Cargo.toml"
 SETUP_OFFLINE ?= false
 build: ## the program, into target/release/board
-	@cargo build --release --quiet --manifest-path $(HERE)/Cargo.toml
+	@cargo build --release --quiet --manifest-path "$$HERE/Cargo.toml"
 run: build ## the floor with your own cards, those of ~/.ph/phantom/board
 	@$(HERE)/bin/board
 try: build ## the floor with made-up cards, in this terminal. Nothing is sent anywhere
-	@python3 $(HERE)/checks/demo.py $(HERE)/tmp/try/board && env -u PH_NOTES PH_BIN=/usr/bin/false BOARD_DIR=$(HERE)/tmp/try/board $(HERE)/bin/board
+	@cd "$$HERE" && rm -rf tmp/try/board && python3 checks/demo.py tmp/try/board && env -u PH_NOTES PH_BIN=/usr/bin/false BOARD_DIR="$$HERE/tmp/try/board" bin/board
 # The longest first. Each suite has a folder, sockets and programs of its own in tmp/checks/NAME, so they run side by side: most of their time is waiting.
 SUITES := questions top states typed answers keys asks answered play guard pace work at_once row panel ways beside again gives screen store days options scores mark links deletes
 JOBS ?= 11
