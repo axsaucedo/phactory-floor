@@ -68,10 +68,6 @@ pub(super) struct Pace {
     /// The whole pane, with the rows of the strip and of the keys.
     pane: Option<Size>,
     now: Shape,
-    /// The other height: low while a card is read, high over the list.
-    other: Shape,
-    /// It has just changed its height, so what stood there has to go even if the new picture is not here yet.
-    changed: bool,
     /// Where the pointer is on it, and since when.
     at: Option<(f64, Instant)>,
     /// The pictures of its rows, and those on the screen.
@@ -84,48 +80,37 @@ impl Pace {
         let on = std::fs::read_to_string(dir.join(".pace")).map_or(true, |v| v.trim() != "off");
         Pace { on, gone: std::env::var_os("BOARD_METRICS").is_none_or(|m| m.is_empty()), ..Default::default() }
     }
-    /// Its rows in this pane: fewer while a card is read, since that needs the room.
-    fn high(&self, reads: bool) -> usize {
-        if !self.on || self.gone { 0 } else { match self.pane.map_or(0, |s| s.rows) { 30.. if !reads => 7, 16.. => 2, _ => 0 } }
+    /// Its rows over a list in this pane. Over a card it has none, since that needs the room.
+    pub fn high(&self) -> usize {
+        if !self.on || self.gone { 0 } else { match self.pane.map_or(0, |s| s.rows) { 30.. => 7, 16.. => 2, _ => 0 } }
     }
 }
 
 impl App {
     /// The size that is left for all else, once the row of keys and the strip have their rows.
     pub(super) fn fit_in(&mut self, size: Size) {
-        let (reads, p) = (self.entry, &mut self.pace);
+        let (reads, p) = (self.entry || self.lands(), &mut self.pace);
         p.pane = Some(size);
-        p.rows = p.high(reads);
+        p.rows = if reads { 0 } else { p.high() };
         self.left = size.cols.saturating_sub(WIDEST) / 2;
         self.size = Size { cols: size.cols.min(WIDEST), rows: size.rows.saturating_sub(1 + p.rows).max(2), ..size };
-        let px = |rows: usize| (self.size.cols * self.size.cell.0, rows * self.size.cell.1);
-        let (now, other) = (px(p.rows), px(p.high(!reads)));
-        if p.now.size != now {
-            p.at = None;
-            std::mem::swap(&mut p.now, &mut p.other);
+        let px = (self.size.cols * self.size.cell.0, p.high() * self.size.cell.1);
+        if p.now.size != px {
+            p.now = Shape { size: px, runs: p.now.runs.take(), ..Default::default() };
         }
-        for (shape, size) in [(&mut p.now, now), (&mut p.other, other)] {
-            if shape.size != size {
-                *shape = Shape { size, runs: shape.runs.take(), ..Default::default() };
-            }
-        }
+        p.at = None;
         p.ids.clear();
         p.shown.clear();
     }
 
-    /// The strip is low while a card is read, and high over the list. How many rows that gives or takes now.
+    /// The strip goes while a card is read, and comes back with the list. How many rows that gives or takes now.
     pub(super) fn pace_fit(&mut self) -> i64 {
         let was = self.pace.rows as i64;
-        if let Some(pane) = self.pace.pane.filter(|_| self.pace.high(self.entry) as i64 != was) {
+        if let Some(pane) = self.pace.pane.filter(|_| (if self.entry || self.lands() { 0 } else { self.pace.high() }) as i64 != was) {
             self.fit_in(pane);
-            self.pace.changed = true;
             self.last.clear();
         }
         was - self.pace.rows as i64
-    }
-    /// How many rows an entry has more than the list, seen from the list.
-    pub(super) fn pace_gain(&self) -> usize {
-        if self.entry { 0 } else { self.pace.rows - self.pace.high(true) }
     }
 
     /// The key p, which it remembers.
@@ -135,27 +120,26 @@ impl App {
         if self.pace.on && self.metrics.is_none() {
             self.says = "the strip needs phactory-metrics".into();
         }
-        (self.pace.gone, self.pace.now.began, self.pace.other.began) = (self.metrics.is_none(), None, None);
+        (self.pace.gone, self.pace.now.began) = (self.metrics.is_none(), None);
         RESIZED.store(true, Relaxed);
     }
 
     /// Asks for it when it is time, and takes it when it is there. True if there is something new to show.
     pub(super) fn pace_due(&mut self) -> bool {
         let p = &mut self.pace;
-        if p.rows == 0 {
+        // Also while a card is read, so that it is right when one goes back.
+        if p.high() == 0 {
             return false;
         }
         let (new, gone) = p.now.due(&self.tmp);
-        // The other height is asked for once the first is here, so that the first card does not wait for it.
-        let other = !gone && p.now.read.is_some() && p.other.read.is_none() && p.other.size.1 > 0;
-        if gone || other && p.other.due(&self.tmp).1 {
+        if gone {
             p.gone = true;
             RESIZED.store(true, Relaxed);
             return false;
         }
         if new {
             p.ids.clear();
-            return true;
+            return p.rows > 0;
         }
         if p.at.is_some_and(|a| a.1.elapsed() >= RESTS) {
             p.at = None;
@@ -234,14 +218,10 @@ impl App {
         px
     }
 
-    /// What has to be written so that it stands there.
-    pub(super) fn pace_rows(&mut self) -> String {
-        let (rows, row) = (self.pace.rows, self.size.cols * self.size.cell.0 * self.size.cell.1 * 4);
-        let changed = std::mem::take(&mut self.pace.changed);
-        if rows == 0 || self.pace.now.px.len() != rows * row {
-            return if changed { (1..=rows).map(|y| format!("\x1b[{y};1H\x1b[0m\x1b[K")).collect() } else { String::new() };
-        }
-        if self.pace.ids.is_empty() {
+    /// The pictures of its rows, or none as long as it is not here.
+    pub(super) fn pace_pics(&mut self) -> Vec<u32> {
+        let row = self.size.cols * self.size.cell.0 * self.size.cell.1 * 4;
+        if self.pace.ids.is_empty() && self.pace.now.px.len() == self.pace.high() * row {
             let px = self.pace_picture();
             for part in px.chunks_exact(row) {
                 let mut h = std::collections::hash_map::DefaultHasher::new();
@@ -254,11 +234,24 @@ impl App {
                 self.pace.ids.push(id);
             }
         }
+        self.pace.ids.clone()
+    }
+
+    /// What has to be written so that it stands there.
+    pub(super) fn pace_rows(&mut self) -> String {
         let mut f = String::new();
-        for (y, id) in self.pace.ids.iter().enumerate().filter(|(y, id)| self.pace.shown.get(*y) != Some(id)) {
+        if self.pace.rows == 0 {
+            return f;
+        }
+        let ids = self.pace_pics();
+        // The list has just come down to its place, and the picture is not here yet.
+        if ids.is_empty() && self.last.is_empty() {
+            f = (1..=self.pace.rows).map(|y| format!("\x1b[{y};1H\x1b[0m\x1b[K")).collect();
+        }
+        for (y, id) in ids.iter().enumerate().filter(|(y, id)| self.pace.shown.get(*y) != Some(id)) {
             f += &format!("\x1b[{};{}H{}", y + 1, self.left + 1, place(*id, 0, self.size.cols));
         }
-        self.pace.shown = self.pace.ids.clone();
+        self.pace.shown = ids;
         f
     }
 

@@ -346,6 +346,8 @@ struct Trans {
     /// Where the title is in the list: from the left, its middle from the top of the screen, and how large.
     title: (f64, f64, f64),
     old: Vec<u32>,
+    /// The rows of the pace, which leave above the list and come back with it.
+    strip: Vec<u32>,
 }
 
 /// The title of an entry as it stands in its head, to be drawn at any size and place: how light each point of it is.
@@ -1430,7 +1432,7 @@ impl App {
 
     /// The reader has all the rows that are left, and its own foot.
     fn room(&self, e: usize) -> Size {
-        Size { rows: ((self.size.rows + self.pace_gain()) as i64 - HEAD - self.bar(e).is_some() as i64).max(2) as usize, ..self.size }
+        Size { rows: ((self.size.rows + self.pace.rows) as i64 - HEAD - self.bar(e).is_some() as i64).max(2) as usize, ..self.size }
     }
 
     /// The line at the foot takes a row while it is there.
@@ -2088,7 +2090,7 @@ impl App {
     /// The overview with the chosen entry in view, and all of it where it belongs.
     fn settle(&mut self) {
         let ch = self.size.cell.1 as f64;
-        let rows = self.size.rows as i64 - 1;
+        let rows = (self.size.rows + self.pace.rows - self.pace.high()) as i64 - 1;
         let to = self.osel_to();
         let high = self.over.as_ref().map_or(0.0, |o| o.2);
         let row = (to / ch) as i64;
@@ -2123,9 +2125,10 @@ impl App {
         }
         let was = std::mem::replace(&mut self.entry, true);
         self.at = At::Page;
+        // The page has the whole pane from the first picture on, so nothing jumps at the end. The strip leaves with the list.
+        let strip = if was { Vec::new() } else { self.pace_pics() };
         let more = self.pace_fit();
         if !was {
-            // The strip gives rows away above the list, which stays where it is on the screen until it has gone.
             self.list_top = self.otop_to;
             (self.otop_to, self.otop) = (self.otop_to - more, self.otop - more as f64);
         }
@@ -2133,7 +2136,7 @@ impl App {
         let (row, title) = if kind == 2 { (0, (0.0, 0.0, 1.0)) } else { (self.sel_row(), self.listed()) };
         let old = self.last.iter().map(|r| if r.2 > 0 { r.1 } else { r.0 }).collect();
         let high = (self.osel_high() / self.size.cell.1 as f64) as i64;
-        self.trans = Some(Trans { kind, since: Instant::now(), row, high, title, old });
+        self.trans = Some(Trans { kind, since: Instant::now(), row, high, title, old, strip });
     }
 
     /// The first entry of a section.
@@ -2239,6 +2242,10 @@ impl App {
     }
 
     fn act(&mut self, k: &str) {
+        // A key counts at once, also while the list still comes back.
+        if self.lands() {
+            self.land();
+        }
         // Any key leads back from there, and one of the row to its screen.
         if self.helping {
             if k == "?" || !self.row_key(k) {
@@ -2269,16 +2276,49 @@ impl App {
         }
         self.entry = false;
         self.spare = (None, None);
-        self.pace_fit();
         self.otop_to = self.list_top;
         self.settle();
+        // The strip comes back with the list, which has its own height once it has landed.
+        self.list_top = self.otop_to;
+        self.otop_to -= self.pace.high() as i64 - self.pace.rows as i64;
         (self.otop, self.osel) = (self.otop_to as f64, self.osel_to());
+        let strip = self.pace_pics();
         let row = self.sel_row();
         let high = (self.osel_high() / self.size.cell.1 as f64) as i64;
-        self.trans = Some(Trans { kind: 1, since: Instant::now(), row, high, title: self.listed(), old: Vec::new() });
+        self.trans = Some(Trans { kind: 1, since: Instant::now(), row, high, title: self.listed(), old: Vec::new(), strip });
+    }
+
+    /// Whether the list is on its way back.
+    fn lands(&self) -> bool {
+        self.trans.as_ref().is_some_and(|t| t.kind == 1)
+    }
+    /// The list is where it belongs, at once. Also where a card went away by itself.
+    fn land(&mut self) {
+        if self.lands() {
+            self.trans = None;
+        }
+        if self.pace_fit() != 0 && !self.entry {
+            self.otop_to = self.list_top;
+            self.settle();
+            (self.otop, self.osel) = (self.otop_to as f64, self.osel_to());
+        }
+    }
+    /// How far the movement is, from 0 to 1.
+    fn gone(&self) -> f64 {
+        self.trans.as_ref().map_or(1.0, |t| (t.since.elapsed().as_secs_f64() * 1000.0 + 14.0) / if t.kind == 2 { SWIPE } else { OPENS })
+    }
+    /// A row of the list while it moves, with the strip above it.
+    fn list_row(&mut self, y: i64, strip: &[u32]) -> u32 {
+        match usize::try_from(y).ok().and_then(|y| strip.get(y)) {
+            Some(id) => *id,
+            None => self.over_row(y),
+        }
     }
 
     fn mouse(&mut self, b: u32, x: f64, y: f64, press: bool) {
+        if press && self.lands() {
+            self.land();
+        }
         let (u, _, ch) = self.dims();
         let high = self.pace.rows as f64 * ch;
         self.pace_at((y < high).then(|| x - (self.left * self.size.cell.0) as f64));
@@ -2390,16 +2430,14 @@ impl App {
     }
 
     /// The pictures of all rows of the screen.
-    fn frame(&mut self) -> Vec<Row> {
+    fn frame(&mut self, p: f64) -> Vec<Row> {
         let (rows, cols) = (self.size.rows as i64, self.size.cols);
         let (u, _, ch) = self.dims();
-        // The first picture after the key shows that it moves already.
-        let p = self.trans.as_ref().map_or(1.0, |t| (t.since.elapsed().as_secs_f64() * 1000.0 + 14.0) / if t.kind == 2 { SWIPE } else { OPENS });
-        if p >= 1.0 || self.trans.as_ref().is_some_and(|t| t.kind == 2 && t.old.len() != rows as usize) {
+        if self.trans.as_ref().is_some_and(|t| t.kind == 2 && t.old.len() != rows as usize) {
             self.trans = None;
         }
         let Some(t) = &self.trans else { return (0..rows).map(|y| (if self.entry { self.entry_row(y) } else { self.over_row(y) }, 0, 0)).collect() };
-        let (kind, row, high, title, old) = (t.kind, t.row, t.high, t.title, t.old.clone());
+        let (kind, row, high, title, old, strip) = (t.kind, t.row, t.high, t.title, t.old.clone(), t.strip.clone());
         let e = 1.0 - (1.0 - p).powi(3);
         if kind == 2 {
             let d = (cols as f64 * e).round() as usize;
@@ -2418,9 +2456,9 @@ impl App {
             let id = if y == rows - 1 {
                 if self.entry { 0 } else { self.foot_row() }
             } else if y < a {
-                self.over_row(y + row - a)
+                self.list_row(y + row - a, &strip)
             } else if y >= b {
-                self.over_row(y - (b - row - high))
+                self.list_row(y - (b - row - high), &strip)
             } else if y - a < HEAD + (at.1 > 0.0) as i64 {
                 self.head_row(y - a, Some(at))
             } else {
@@ -2433,11 +2471,13 @@ impl App {
 
     fn draw(&mut self) {
         self.stamp += 1;
-        // Also where a card went away by itself.
-        if self.pace_fit() != 0 && !self.entry {
-            self.otop_to = self.list_top;
-            self.settle();
-            (self.otop, self.osel) = (self.otop_to as f64, self.osel_to());
+        // The first picture after the key shows that it moves already.
+        let p = self.gone();
+        if p >= 1.0 || !self.lands() {
+            self.land();
+        }
+        if p >= 1.0 {
+            self.trans = None;
         }
         if self.entry {
             self.fit();
@@ -2458,7 +2498,7 @@ impl App {
             }
             return;
         }
-        let rows = self.frame();
+        let rows = self.frame(p);
         let mut f = self.pace_rows();
         let (cols, down) = (self.size.cols, self.pace.rows);
         // The foot of the reader is text, and has the cursor while one searches.
@@ -2490,7 +2530,7 @@ impl App {
         if self.pics.len() > 520 {
             let mut by_age: Vec<(u64, u64, u32)> = self.pics.iter().map(|(k, v)| (v.1, *k, v.0)).collect();
             by_age.sort();
-            let held = self.trans.as_ref().map_or(Vec::new(), |t| t.old.clone());
+            let held = self.trans.as_ref().map_or(Vec::new(), |t| [&t.old[..], &t.strip].concat());
             let shown: Vec<u32> = self.last.iter().flat_map(|r| [r.0, r.1]).chain(held).chain(self.pace_ids()).collect();
             for (_, key, id) in by_age.into_iter().take(160).filter(|p| !shown.contains(&p.2)) {
                 if let Some((id, _)) = self.pics.remove(&key) {

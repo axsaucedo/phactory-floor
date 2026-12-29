@@ -12,7 +12,7 @@ w, h, out = int(sys.argv[2]), int(sys.argv[3]), sys.argv[4]; open(LOG, 'a').writ
 def write(n):
     say = {'at': 0, 'old': False, 'left': 128, 'right': w - 14, 'top': 10, 'bottom': h - 10, 'number': {'left': 0, 'right': 120, 'words': ['the number', 'commits: %d' % n]},
            'points': [{'x': 128 + i * (w - 142) / 96, 'y': h / 2, 'words': ['point %d' % i, 'commits: %d' % n]} for i in range(97)]}
-    for end, b in (('rgba', bytes((40 + n, 20, 60, 255)) * (w * h)), ('json', json.dumps(say).encode())):
+    for end, b in (('rgba', b''.join(bytes((40 + n, 20 + y // 33, 60, 255)) * w for y in range(h))), ('json', json.dumps(say).encode())):
         open(out + '.new', 'wb').write(b); os.replace(out + '.new', out + '.' + end)
 write(1); time.sleep(SECOND); write(2)
 """
@@ -33,6 +33,26 @@ def first(h):
     for y in range(1, h.size[1]):
         i = h.images.get(h.rows.get(y, [(0,)])[0][0]) if h.rows.get(y) else None
         if not i or i[2][:4] != i[2][-4:] or i[2][3] != 255: return y
+def frames(h, keys, gap=0.03):
+    """Each picture of a movement, as the rows that it put on the screen: row, then its pieces."""
+    for n, k in enumerate(keys): time.sleep(gap if n else 0); h.send(k)
+    raw, end = b'', time.time() + 1.2
+    while time.time() < end:
+        if hand.select.select([h.fd], [], [], 0.05)[0]: raw += os.read(h.fd, 1 << 16)
+    all = []
+    for part in raw.split(b'\x1b[?2026l')[:-1]: h.buf += part; h.read(); all.append({y: list(p) for y, p in h.rows.items()})
+    h.buf += raw.split(b'\x1b[?2026l')[-1]; return all
+def flies(h, ok, high, what):
+    """The strip leaves with the list and comes back with it."""
+    ids = lambda f, rows: [next((p[0] for p in f.get(y, [])), 0) for y in rows]; top = range(1, high + 1); h.does('g', 500); strip = ids(h.rows, top); list_ = {y: ids(h.rows, [y]) for y in range(high + 1, h.size[1] - 1)}
+    def way(all):   # how many rows of it are gone in each picture, and whether what is left stands in one piece at the top
+        out = []
+        for f in all: left = [i for i in ids(f, top) if i in strip]; out.append(high - len(left) if left == strip[high - len(left):] and ids(f, top)[:len(left)] == left else -1)
+        return out
+    up = frames(h, '\r'); gone = way(up); end = up[-1]; ok(f'{what}: the strip leaves to the top with the list, in one piece', len(up) > 3 and -1 not in gone and gone == sorted(gone) and gone[-1] == high and (high < 3 or any(0 < g < high for g in gone)), gone)
+    page = {y: ids(end, [y]) for y in range(5, h.size[1] - 1)}; ok(f'{what}: and the page stands still from the first picture on', all(ids(f, [y]) == page[y] or ids(f, [y])[0] in strip or ids(f, [y]) in list_.values() for f in up[-3:] for y in page), len(up)); ok(f'{what}: over a card it has no row', h.state().get('pace') == '0', h.state())
+    back = frames(h, '\x7f'); left = way(back); ok(f'{what}: it comes back the same way', len(back) > 3 and -1 not in left and left == sorted(left, reverse=True) and left[-1] == 0 and (high < 3 or any(0 < g < high for g in left)), left); ok(f'{what}: and all stands where it stood', ids(h.rows, top) == strip and {y: ids(h.rows, [y]) for y in list_} == list_ and h.state().get('pace') == str(high), h.state())
+    a = h.state().get('id'); frames(h, '\r\x7fj'); h.settle(); ok(f'{what}: keys that come meanwhile count at once', h.state().get('screen') == 'overview' and h.state().get('id') != a and ids(h.rows, top) == strip and h.state().get('pace') == str(high), h.state()); h.does('g')
 def ways(name):
     bad = []
     def ok(what, good, more=''):
@@ -42,20 +62,22 @@ def ways(name):
     words = lambda: h.state().get('words', '')
     if name in ('38', '65'):
         cols = int(name); h, d, log = start(name, cols); ok(f'seven rows at the top, in {cols} columns', pace(7), h.state()); h.settle(); ok('and all else begins under them', first(h) == 8, first(h))
-        ok('it is asked for in the pixels of the pane', until(h, lambda: len(log()) == 2) and log() == [f'{cols * 16} 231', f'{cols * 16} 66'], log())
+        ok('it is asked for in the pixels of the pane', log() == [f'{cols * 16} 231'], log())
         x = 128 + 42 * (cols * 16 - 142) / 96; move(h, x + 2, 100); ok('the pointer finds its point of the day', until(h, lambda: words().startswith('point_42|')), h.state()); h.shot(hand.TMP / f'pace-{name}-pointer.png')
         move(h, 30, 100); ok('and the number', until(h, lambda: words().startswith('the_number|')), words()); move(h, 30, 400); ok('away from it nothing stands there', until(h, lambda: words() == ''), words())
         ok('what is counted later comes by itself', until(h, lambda: (move(h, 30, 100), words().endswith('commits:_2'))[1]), words()); move(h, 30, 400)
         click = lambda row: h.does(f'\x1b[<0;200;{row * 33 - 9}M\x1b[<0;200;{row * 33 - 9}m', 900) or until(h, lambda: h.state().get('screen') == 'entry') and h.state().get('id')
         h.does('p', 600); pace(0); bare = [click(row) for row in (5, 9) if h.does('f', 700) is None]; h.does('f', 700); h.does('p', 600); pace(7); h.settle()
         under = [click(row + 7) for row in (5, 9) if h.does('f', 700) is None]; ok('a click under it opens the card that is there', bare == under and all(bare), (bare, under))
-        ok('over a card the strip has two rows, and the card begins below it', h.state().get('pace') == '2' and h.state().get('drawn') == '1' and first(h) == 3, (h.state(), first(h)))
+        ok('over a card there is no strip, and the card begins at the top', h.state().get('pace') == '0' and first(h) == 1, (h.state(), first(h)))
         y = 47 * 33 - 10; w = 14 * 16 if cols == 65 else 11 * 16; h.does(f'\x1b[<0;{w};{y}M\x1b[<0;{w};{y}m', 700); ok('the row of keys is still hit in the last row', until(h, lambda: h.state().get('screen') == 'work'), h.state())
         ok('and the strip over the Work', h.state().get('pace') == '7' and first(h) == 8, first(h))
+    if name.startswith('moves'):
+        cols, rows, high = {'wide': (65, 47, 7), 'narrow': (38, 47, 7), 'low': (65, 28, 2)}[name.split()[1]]; h, d, log = start(name.replace(' ', '-'), cols, rows, second=0); ok('it is there', pace(high) and h.does('G') is None, h.state()); time.sleep(.5); h.settle(); flies(h, ok, high, name.split()[1])
     if name == 'low':
         h, d, log = start(name, 65, 28); ok('two rows in a low window', pace(2), h.state()); move(h, 30, 20); ok('with the words in one line', until(h, lambda: words().startswith('the_number')), words()); h.shot(hand.TMP / 'pace-low.png')
         size(h, 65, 15); ok('none in a very low one', pace(0), h.state()); size(h, 65, 47); ok('and seven again', pace(7), h.state()); h.settle(); ok('under which the list begins', first(h) == 8, first(h))
-        size(h, 65, 30); ok('seven at thirty rows', pace(7), h.state()); size(h, 65, 29); ok('two at twenty nine', pace(2), h.state()); size(h, 38, 47); ok('and in a narrow one', pace(7) and until(h, lambda: '608 231' in log()), log())
+        size(h, 65, 30); ok('seven at thirty rows', pace(7), h.state()); size(h, 65, 29); ok('two at twenty nine', pace(2), h.state()); size(h, 38, 47); ok('and in a narrow one', pace(7) and log()[-1] == '608 231', log())
     if name == 'key':
         h, d, log = start(name); pace(7); h.does('p', 600); ok('p takes it away', pace(0) and h.rows.get(1) is not None, h.state()); h.kill(); n = len(log())
         h, d, log = start(name, keep=True); h.settle(); ok('and it stays away at the next start', pace(0) and len(log()) == n, (h.state(), log())); h.does('p', 600); ok('p brings it back', pace(7), h.state())
@@ -68,7 +90,7 @@ def ways(name):
         got = lambda: [c['text'] for e in hand.entries(d) for c in (e.get('answer') or {}).get('comments', [])]
         ok('pointer, new numbers and a new size take no letter of it', until(h, lambda: 'the lamp in the p window' in got()), got())
     h.kill(); return bad
-CASES = ('38', '65', 'low', 'key', 'old', 'typed')
+CASES = ('38', '65', 'low', 'key', 'old', 'typed', 'moves wide', 'moves narrow', 'moves low')
 if __name__ == '__main__':
     if len(sys.argv) > 1: sys.exit(bool(ways(sys.argv[1])))
     def one(n): r = subprocess.run([sys.executable, __file__, n], capture_output=True, text=True); print((r.stdout + r.stderr[-900:]).strip(), flush=True); return n if r.returncode else None
