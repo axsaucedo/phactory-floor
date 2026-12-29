@@ -62,6 +62,7 @@ const LIST: usize = 4;
 const WORK: usize = LIST;
 /// So many rows a section shows while it is closed.
 const FEW: usize = 5;
+const ORDER: &str = ".order";
 
 /// What a click on the yes or the no of one of several things says. store.py takes six at most.
 const DIGITS: [&str; 9] = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
@@ -113,7 +114,7 @@ pub struct Entry {
     /// How much work a yes starts (bot.rs). An older card has none.
     score: Option<bot::Score>,
     holds: bool,
-    /// Its place among all that is open, which the phantom gives. 1 to 5 are the Top 5. 0 is none, as for the row of a session.
+    /// Its place among all that waits for them now, from 1. It is counted anew at each change (sorted), and 0 is none.
     top: usize,
     state: String,
     /// Name and file.
@@ -170,7 +171,7 @@ impl Entry {
         // The card shows the words that are sent, and not what a file says about them.
         let enters = |k: &str| (!j.get("parts").arr().is_empty() && !s(k).is_empty()).then(|| format!("enters in {}: {}", s("go"), asks::plain(&s(k))));
         Entry {
-            id: s("id"), short: s("short"), kind: s("kind"), step: s("step"), checked: s("checked"), ways: s("ways"), project: s("project"), title: s("title"), go: s("go"), ask: false, enter: (s("enter"), s("enter_no")), about: s("about"), message: s("message"), does: (s("does"), s("does_no")), asked: j.get("asked").num().unwrap_or(0.0), score: match j.get("score").arr() { [now, later] => now.num().zip(later.num()), _ => None }, holds: j.get("holds").yes(), top: j.get("top").num().unwrap_or(0.0) as usize, state: s("state"), yes: enters("enter").unwrap_or(s("yes")), no: enters("enter_no").unwrap_or(s("no")),
+            id: s("id"), short: s("short"), kind: s("kind"), step: s("step"), checked: s("checked"), ways: s("ways"), project: s("project"), title: s("title"), go: s("go"), ask: false, enter: (s("enter"), s("enter_no")), about: s("about"), message: s("message"), does: (s("does"), s("does_no")), asked: j.get("asked").num().unwrap_or(0.0), score: match j.get("score").arr() { [now, later] => now.num().zip(later.num()), _ => None }, holds: j.get("holds").yes(), top: 0, state: s("state"), yes: enters("enter").unwrap_or(s("yes")), no: enters("enter_no").unwrap_or(s("no")),
             each: j.get("asks").arr().iter().enumerate().map(|(i, name)| { let s = a.get("each").arr().get(i).and_then(said); Ask { name: name.str().into(), said: sent(s), was: was(s) } }).collect(),
             parts: j.get("parts").arr().iter().map(|p| (p.get("name").str().into(), p.get("file").str().into())).collect(),
             notes: a.get("comments").arr().iter().map(note).collect(),
@@ -208,7 +209,7 @@ impl Entry {
             "work" => WORK,
             _ if self.stuck => 2,
             "progress" => 3,
-            _ if (1..=FEW).contains(&self.top) || !self.of.is_empty() && !self.past => 0,
+            _ if (1..=FEW).contains(&self.top) => 0,
             _ if self.holds => 1,
             _ => 2,
         }
@@ -413,7 +414,8 @@ enum Job {
     /// What was sent last on a card is a draft again.
     Again(String),
     /// All entries as they are now. The number is how much had been written when it was asked for.
-    List(u64),
+    /// And which questions of sessions wait, once that is known.
+    List(u64, Option<Vec<String>>),
 }
 
 fn store_run(store: &Path, dir: &Path, args: &[&str], input: &str) -> Result<String, String> {
@@ -494,7 +496,7 @@ fn worker(rx: mpsc::Receiver<Job>, store: PathBuf, dir: PathBuf, pending: Arc<At
             Job::Send(id, keys) => store_run(&store, &dir, &["send", id], keys),
             Job::Tell(_, name, text) => store_run(&store, &dir, &["tell", name], text).map(|_| name.clone()),
             Job::Again(id) => store_run(&store, &dir, &["again", id], ""),
-            Job::List(n) => store_run(&store, &dir, &["cards"], "").inspect(|all| {
+            Job::List(n, rows) => store_run(&store, &dir, &[&["cards"][..], &rows.iter().flat_map(|r| std::iter::once("rows").chain(r.iter().map(String::as_str))).collect::<Vec<_>>()].concat(), "").inspect(|all| {
                 drop(lists.send((*n, all.clone())));
                 FRESH.store(true, Relaxed);
             }),
@@ -555,7 +557,7 @@ fn brief(words: &str, most: usize) -> String {
 /// An answer that is on its way: since when, and where its card stood, for the case that it does not go out.
 struct Away {
     at: f64,
-    was: (String, bool, usize),
+    was: (String, bool),
     what: String,
 }
 
@@ -672,6 +674,8 @@ struct App {
     /// The words of the phantom for them, what of both was seen last, and the cards that show all of their question.
     words: Vec<asks::Words>,
     asked: String,
+    /// The questions of sessions that wait, as store.py had them last.
+    rows: Option<Vec<String>>,
     wholes: std::collections::HashSet<String>,
     /// ph can enter an answer in a session, and why it did not take the last one of an entry.
     enters: bool,
@@ -720,17 +724,24 @@ extern "C" fn on_signal(s: libc::c_int) {
 const BEGIN: &str = "\x1b[?1049h\x1b[?25l\x1b[?1002h\x1b[?1003h\x1b[?1006h\x1b[?1016h\x1b[?2004h\x1b[>1u";
 const END: &str = "\x1b[<u\x1b[?2004l\x1b[?1016l\x1b[?1006l\x1b[?1003l\x1b[?1002l\x1b[?25h\x1b[?1049l";
 
-fn in_order(all: &J) -> Vec<Entry> {
+fn in_order(all: &J, dir: &Path) -> Vec<Entry> {
     let mut entries: Vec<Entry> = all.arr().iter().map(Entry::read).collect();
-    sorted(&mut entries);
+    sorted(&mut entries, dir);
     entries
 }
 
-/// The one order that the phantom gave: its first five on top, then what is left of the blocking ones, then the rest. A row that
-/// is no card, and a question on the screen of a session, have no place and stand first in its section, as does an answer that did not arrive. All else as it came.
-fn sorted(entries: &mut [Entry]) {
-    let place = |e: &Entry| (e.group(), e.top == 0 && !e.stuck && e.of.is_empty() && !e.parts.is_empty(), e.top, e.asked);
-    entries.sort_by(|a, b| place(a).partial_cmp(&place(b)).unwrap_or(std::cmp::Ordering::Equal));
+/// The one order of all that waits for them is in .order (store.py), and the sections are made out of it here: the first five that wait are the
+/// Top 5, then comes what is blocking among the rest, then the rest. So when one has its answer the next one is up in the same moment. What has no
+/// place yet begins right behind the first five.
+fn sorted(entries: &mut [Entry], dir: &Path) {
+    let order = std::fs::read_to_string(dir.join(ORDER)).unwrap_or_default();
+    let (mut here, new): (Vec<&Entry>, Vec<&Entry>) = entries.iter().filter(|e| e.state == "open").partition(|e| order.lines().any(|l| l == e.id));
+    here.sort_by_key(|e| order.lines().position(|l| l == e.id));
+    let at = FEW.min(here.len());
+    here.splice(at..at, new);
+    let here: Vec<String> = here.iter().map(|e| e.id.clone()).collect();
+    entries.iter_mut().for_each(|e| e.top = here.iter().position(|i| *i == e.id).map_or(0, |n| n + 1));
+    entries.sort_by(|a, b| (a.group(), a.top).cmp(&(b.group(), b.top)).then(a.asked.total_cmp(&b.asked)));
 }
 
 pub fn run(mut tty: Tty, store: PathBuf, dir: PathBuf, size: Size) -> Result<(), String> {
@@ -741,7 +752,7 @@ pub fn run(mut tty: Tty, store: PathBuf, dir: PathBuf, size: Size) -> Result<(),
     // What an earlier start wrote down there is old by now, and a card may end by it.
     let _ = std::fs::remove_file(dir.join(".waiting"));
     let all = json::parse(&store_run(&store, &dir, &["cards"], "")?).ok_or("store.py gave no JSON")?;
-    let entries = in_order(&all);
+    let entries = in_order(&all, &dir);
     // The pictures of a board that was killed are still there.
     for d in std::fs::read_dir(std::env::temp_dir()).into_iter().flatten().flatten() {
         let pid = d.file_name().to_str().and_then(|n| n.strip_prefix("board-")?.parse::<i32>().ok());
@@ -776,7 +787,7 @@ pub fn run(mut tty: Tty, store: PathBuf, dir: PathBuf, size: Size) -> Result<(),
     let mut a = App {
         pace, tty, size, left: 0, theme, dir, entries, pics: HashMap::new(), picked: Default::default(), next: 1, stamp: 0, tmp, old: Vec::new(), out: String::new(), after: String::new(), last: Vec::new(), made: false, uid: Cell::new(1),
         at_work: false, other: String::new(), lit: None, named: (String::new(), asks::letters()), twice: None, card_foot: None, linked: false, over: None, over_hits: Vec::new(), sel: 0, cards, wide: std::array::from_fn(|g| kept.contains(&g.to_string())), otop: 0.0, otop_to: 0, list_top: 0, osel: 0.0, foot: None, typed: Typed::default(), line: (String::new(), None), head: None, yes: HashMap::new(), bare: None, open: None, at: At::Page, spare: (None, None), entry: false, trans: None, places: HashMap::new(), says: String::new(), moved: Instant::now(),
-        jobs: Some(jobs), pending, errs, lists, away: HashMap::new(), replies: (rep_tx, rep_rx), later: HashMap::new(), states: asks::Answers::default(), given: HashMap::new(), tries: HashMap::new(), written: 0, files: 0, news: None, read_at: 0, asks: Vec::new(), asks_due: false, answered: Vec::new(), words: Vec::new(), asked: String::new(), wholes: Default::default(), enters, refused: None,
+        jobs: Some(jobs), pending, errs, lists, away: HashMap::new(), replies: (rep_tx, rep_rx), later: HashMap::new(), states: asks::Answers::default(), given: HashMap::new(), tries: HashMap::new(), written: 0, files: 0, news: None, read_at: 0, asks: Vec::new(), asks_due: false, answered: Vec::new(), words: Vec::new(), asked: String::new(), rows: None, wholes: Default::default(), enters, refused: None,
         graph: std::env::var("PH_GRAPH").ok().filter(|g| !g.trim().is_empty()), metrics: None, can: can(), row_was: String::new(), helping: false, asked_from: String::new(), beside: std::env::var_os("PH_NOTES").is_some(), state_file: std::env::var_os("BOARD_STATE").map(PathBuf::from), shown: String::new(),
     };
     a.fit_in(size);
@@ -1970,6 +1981,7 @@ impl App {
         self.entries.iter().filter(|e| e.group() < LIST).flat_map(|e| &e.parts).for_each(|p| one(&self.dir.join(&p.1)));
         one(&self.dir.with_file_name("tasks.md"));
         one(&self.dir.join(".waiting"));
+        one(&self.dir.join(ORDER));
         one(&self.dir.join(asks::WROTE));
         if let Some(p) = std::env::var_os("PH_ANSWERS") {
             one(Path::new(&p));
@@ -1983,21 +1995,21 @@ impl App {
         let files = self.look();
         if files != self.files {
             self.files = files;
-            self.job(Job::List(self.written));
+            self.list();
         }
         while let Ok((written, all)) = self.lists.try_recv() {
             // One wrote meanwhile: this list does not have it.
-            if written == self.written { (self.news, self.read_at) = (json::parse(&all), written) } else { self.job(Job::List(self.written)) }
+            if written == self.written { (self.news, self.read_at) = (json::parse(&all), written) } else { self.list() }
         }
         if self.hear_asks() {
             self.asks_due = true;
             // What waits in its tab is not there twice, and is back when it is over here.
-            self.job(Job::List(self.written));
+            self.list();
         }
         // What was read before they went on writing does not have their words: it must not come over them.
         if self.news.is_some() && self.read_at != self.written {
             self.news = None;
-            self.job(Job::List(self.written));
+            self.list();
         }
         // While a comment is typed, the page stays as it is.
         if self.news.is_none() && !self.asks_due || self.trans.is_some() || self.entry && self.open.as_ref().is_some_and(|o| !o.r.reading("j")) {
@@ -2009,7 +2021,7 @@ impl App {
         // What is only in memory keeps from the old list what they picked and wrote.
         let (mut new, mut old): (Vec<Entry>, Vec<Entry>) = match self.news.take() {
             Some(all) => {
-                let mut new = in_order(&all);
+                let mut new = in_order(&all, &self.dir);
                 for e in &mut new {
                     if let Some(old) = before.iter().find(|o| o.id == e.id && !o.ask) {
                         e.keep(old);
@@ -2039,7 +2051,7 @@ impl App {
             if let Some(f) = failed.as_ref().filter(|f| f.0 == o.id) {
                 o.failed_as = f.1.trim_start_matches("not sent: ").split(". Your words are kept").next().unwrap_or("").into();
             }
-            (o.holds, o.top, o.state, o.said, o.was) = (false, 0, "open".into(), None, None);
+            (o.holds, o.state, o.said, o.was) = (false, "open".into(), None, None);
             (o.yes, o.no, o.enter) = (String::new(), String::new(), Default::default());
             o.of.clear();
             (o.over, o.away) = (true, false);
@@ -2049,12 +2061,12 @@ impl App {
         for e in &mut cards {
             e.failed = !e.over && self.refused.as_ref().is_some_and(|r| r.0 == e.id && r.1.starts_with("not sent"));
             if let Some(at) = self.away.get(&e.id) {
-                (e.state, e.holds, e.top, e.wrote, e.away) = ("progress".into(), false, 0, at.at, true);
+                (e.state, e.holds, e.wrote, e.away) = ("progress".into(), false, at.at, true);
             }
         }
         for e in cards.iter_mut().filter(|e| e.ask && !e.away) {
             if let Some((at, _)) = wrote.get(&asks::mark(e)) {
-                (e.state, e.holds, e.top, e.wrote) = ("progress".into(), false, 0, *at);
+                (e.state, e.holds, e.wrote) = ("progress".into(), false, *at);
             }
         }
         self.states = asks::Answers::read();
@@ -2064,8 +2076,14 @@ impl App {
             }
         }
         self.show_given(&mut cards);
-        cards.sort_by_key(Entry::group);
+        sorted(&mut cards, &self.dir);
         self.entries = cards;
+        // The questions of sessions are in no file, so store.py hears here which of them wait.
+        let rows: Vec<String> = self.entries.iter().filter(|e| e.top > 0 && (e.ask || e.parts.is_empty())).map(|e| e.id.clone()).collect();
+        if self.rows.as_ref() != Some(&rows) {
+            self.rows = Some(rows);
+            self.list();
+        }
         self.forget();
         self.come_back();
         let fresh = self.entries.iter().filter(|e| e.group() < 3 && !was.iter().any(|w| w.0 == e.id && w.1 < 3)).map(|e| format!("new: {}", e.title)).next();
@@ -2110,8 +2128,12 @@ impl App {
         true
     }
 
+    fn list(&mut self) {
+        self.job(Job::List(self.written, self.rows.clone()));
+    }
+
     fn job(&mut self, j: Job) {
-        self.written += !matches!(j, Job::List(_)) as u64;
+        self.written += !matches!(j, Job::List(..)) as u64;
         if let Some(jobs) = &self.jobs {
             self.pending.fetch_add(1, Relaxed);
             let _ = jobs.send(j);
@@ -2219,7 +2241,7 @@ impl App {
         let next = if self.at_work { Some(self.entries[was].id.clone()) } else { self.after(was).map(|n| self.entries[n].id.clone()) };
         let on = on && !self.at_work;
         let (e, t) = (&mut self.entries[was], now());
-        let stood = (e.state.clone(), e.holds, e.top);
+        let stood = (e.state.clone(), e.holds);
         let (id, keys, what) = (e.id.clone(), e.keys(), e.going());
         for list in [&mut e.notes, &mut e.whole] {
             list.retain(|n| n.sent.is_some() || !n.text.trim().is_empty());
@@ -2233,7 +2255,7 @@ impl App {
         // What asks for several things stays until each has its answer.
         // One that is answered in a session leaves the open ones too, and its yes counts there as before.
         if e.state == "open" && (e.each.is_empty() || e.each.iter().all(|q| q.said.is_none()) || !e.asks()) {
-            (e.state, e.holds, e.top, e.wrote) = ("progress".into(), false, 0, t);
+            (e.state, e.holds, e.wrote) = ("progress".into(), false, t);
         }
         self.away.insert(id.clone(), Away { at: t, was: stood, what: what.clone() });
         self.entries[was].away = true;
@@ -2247,10 +2269,8 @@ impl App {
             None => self.job(Job::Send(id.clone(), keys)),
         }
         self.places.remove(&id);
-        // It has left the open ones, so the one that came after it has its place now.
-        let moved = self.entries.remove(was);
-        let to = self.entries.iter().position(|e| e.group() > moved.group() || (e.group() == moved.group() && e.asked > moved.asked)).unwrap_or(self.entries.len());
-        self.entries.insert(to, moved);
+        // It waits no more, so all behind it have moved up.
+        sorted(&mut self.entries, &self.dir);
         (self.over, self.open, self.head) = (None, None, None);
         let next = next.and_then(|id| self.entries.iter().position(|e| e.id == id));
         let (spare, head) = std::mem::take(&mut self.spare);
@@ -2271,7 +2291,7 @@ impl App {
                 self.says = format!("sending: {what}. This is the next open card");
             }
             None => {
-                self.sel = to;
+                self.sel = self.entries.iter().position(|e| e.id == id).unwrap_or(0);
                 self.entry = false;
                 self.says = format!("sending: {what}. Nothing else is open");
                 self.settle();

@@ -112,16 +112,18 @@ def go_on(es):
     over = [e for e in es if e.get('go') and not e.get('stays') and e['state'] != 'done' and e['go'] not in still and time.time() - e['asked'] > 15 and not unsent(e['id'])]
     for e in over: end(e['id'], 'the session goes on')
     return all_of_them() if over else es
-def place(e):
-    """The one order of all cards, by the place that the phantom gave each. One without a place comes last."""
-    return e['state'] != 'open', e.get('top') or 999, e.get('asked', 0)
-def section(e):
-    """On the screen the first five stand on top, then what is left of the blocking ones, then the rest, each in that order. The row of a session has no place, and stands first in its section."""
-    n = e.get('top') or 0; return e['state'] != 'open', 0 if 1 <= n <= TOP else 1 if e['holds'] else 2, bool(e['parts']), place(e)
-def listed():
-    es = sorted((e for e in go_on(all_of_them()) if e['state'] != 'done'), key=section)
-    cards = [{**load(e['id']), 'asked_as': asked_as(e['id'])} for e in es]
-    return sorted(cards + waits(es), key=section) + [{**f, 'answer': load(f['id'])['answer']} for f in works()]
+def order(rows=None):
+    """The one order of all that waits for the host user, an ID in each line of .order: the open cards, and the questions of sessions, which the floor names.
+    Whatever has no place yet begins right behind the first five. What waits no more is not in it, so what comes after it has moved up. The floor makes its
+    sections out of it (sorted in src/board.rs)."""
+    f = DIR / '.order'; cards = {e['id']: e for e in sorted(all_of_them(), key=lambda e: e['asked']) if e['state'] == 'open'}
+    # The first time, by the places that the cards had, in the order in which they stood on the screen.
+    had = f.read_text().split() if f.exists() else sorted((i for i in cards if cards[i].get('top')), key=lambda i: (0 if cards[i]['top'] <= TOP else 1 if cards[i]['holds'] else 2, cards[i]['top']))
+    here = [i for i in had if i in cards or (not (DIR / f'{i}.json').exists() if rows is None else i in rows)]
+    here[TOP:TOP] = [i for i in [*cards, *(rows or [])] if i not in here]; put(f, ''.join(i + '\n' for i in here)); return here
+def listed(rows=None):
+    here = order(rows); es = sorted((e for e in go_on(all_of_them()) if e['state'] != 'done'), key=lambda e: (e['state'] != 'open', here.index(e['id']) if e['id'] in here else 0, e['asked']))
+    return [{**load(e['id']), 'asked_as': asked_as(e['id'])} for e in es] + waits(es) + [{**f, 'answer': load(f['id'])['answer']} for f in works()]
 
 def stands_still(pane):
     """Whether a session waits, by what ph says and not by what anybody thinks."""
@@ -186,42 +188,36 @@ def add(v):
     score = scored(a.score) if a.score else was.get('score')
     at = where(a, was)
     if not a.new: brief and put(DIR / f'{a.id}.summary.md', brief + '\n'); text and put(DIR / f'{a.id}.md', text + '\n')
-    dump(f, {'id': a.id, 'short': was.get('short', ''), 'project': a.project, 'title': a.title, 'asked': time.time(), 'holds': bool(a.holds or a.blocks), 'go': go, 'stays': bool(go and not a.holds), 'enter': enter, 'enter_no': enter_no, 'pane': a.holds or go or a.of or was.get('pane', ''), 'state': 'open', 'top': was.get('top', 0) if was.get('state') == 'open' else 0, 'kind': a.kind, 'step': a.step, 'checked': a.checked, 'score': score, 'work': a.work, 'gives': a.gives, 'ways': a.ways.strip(), 'ends': a.ends.strip(), 'guess': a.guess, 'parts': parts, 'yes': a.yes, 'no': a.no, 'asks': a.ask})
-    shorts(); n = stand(a.id, at); print(f'{json.loads(f.read_text())["short"]} {a.id} is on the Phactory Floor, at place {n}' + (', opened again' if was else ''))
+    dump(f, {'id': a.id, 'short': was.get('short', ''), 'project': a.project, 'title': a.title, 'asked': time.time(), 'holds': bool(a.holds or a.blocks), 'go': go, 'stays': bool(go and not a.holds), 'enter': enter, 'enter_no': enter_no, 'pane': a.holds or go or a.of or was.get('pane', ''), 'state': 'open', 'kind': a.kind, 'step': a.step, 'checked': a.checked, 'score': score, 'work': a.work, 'gives': a.gives, 'ways': a.ways.strip(), 'ends': a.ends.strip(), 'guess': a.guess, 'parts': parts, 'yes': a.yes, 'no': a.no, 'asks': a.ask})
+    shorts(); n = stand(a.id, at) if at else order().index(a.id) + 1; print(f'{json.loads(f.read_text())["short"]} {a.id} is on the Phactory Floor, at place {n}' + (', opened again' if was else ''))
 def scored(two):
     if not all(0 <= n < 1000 for n in two): refuse('a score is two numbers from 0 up')
     return list(two)
-def set_top(es, tops):
-    for e in es:
-        n = tops.index(e['id']) + 1 if e['id'] in tops else 0
-        if e.get('top', 0) != n: dump(file(e['id']), {**e, 'top': n})
-def tops(es): return [e['id'] for e in sorted(es, key=place) if e['state'] == 'open']
 def where(a, was):
-    """The place that a card is to have. A new one has to say it: nothing stands somewhere by its age."""
-    es = [e for e in all_of_them() if e['id'] != a.id]; stand = tops(es); given = [x for x in (a.before, a.after, a.place) if x]
-    if not given and was.get('state') == 'open' and was.get('top'): return was['top']
-    if not given and not stand: return 1
+    """The place that a card is to have, or none if it keeps its own. A new one has to say it: nothing stands somewhere by its age."""
+    here = [i for i in order() if i != a.id]; given = [x for x in (a.before, a.after, a.place) if x]
+    if not given and was.get('state') == 'open': return
+    if not given and not here: return 1
     if len(given) != 1: refuse('one of the arguments --before --after --place is required')
     if a.place: return a.place if a.place > 0 else refuse('a place is 1 or more')
-    by = whole(a.before or a.after); by in stand or refuse(f'{by} is not open')
-    return stand.index(by) + (1 if a.before else 2)
+    by = whole(a.before or a.after); by in here or refuse(f'{by} is not open')
+    return here.index(by) + (1 if a.before else 2)
 def stand(id, n):
-    """At this place among all that is open, and the others close up. Behind the last one if there are not so many."""
-    es = all_of_them(); others = [t for t in tops(es) if t != id]; others.insert(n - 1, id); set_top(es, others); return others.index(id) + 1
-def top(id, n=''):
-    e = next((e for e in all_of_them() if e['id'] == id), None) or refuse(f'there is no {id}')
-    if e['state'] != 'open': refuse(f'{id} is not open')
-    if not re.fullmatch(r'\d*', n): refuse('a place is a number')
-    stand(id, int(n or TOP) or TOP + 1); show(open_only=True)
+    """At this place in the one order, and the others close up. Behind the last one if there are not so many."""
+    here = [i for i in order() if i != id]; here.insert(n - 1, id); put(DIR / '.order', ''.join(i + '\n' for i in here)); return here.index(id) + 1
+def number(n): return int(n) if re.fullmatch(r'[1-9]\d*', n) else refuse('a place is a number, 1 or more')
+def top(id, n):
+    if id not in order(): refuse(f'{id} is not open')
+    stand(id, number(n)); show(open_only=True)
 def back(id, n=''):
     """What has their answer waits for them again: a card, or the row of a session by its pane."""
-    if file(id).exists(): e = json.loads(file(id).read_text()); re.fullmatch(r'\d*', n) or refuse('a place is a number'); dump(file(id), {**e, 'state': 'open', 'asked': time.time()}); stand(id, int(n or 0) or TOP + 1); return
+    if file(id).exists(): n = n and number(n); dump(file(id), {**json.loads(file(id).read_text()), 'state': 'open', 'asked': time.time()}); n and stand(id, n); return
     f = DIR / '.wrote'; all = f.read_text().splitlines() if f.exists() else []; left = [l for l in all if l.split(' ')[0] not in (f'wait-{id}', id) and not l.startswith(f'ask-{id}-')]
     if len(left) == len(all): refuse(f'nothing of {id} has an answer here')
     put(f, ''.join(l + '\n' for l in left))
 def end(id, why=''):
     e = json.loads(file(id).read_text()) if file(id).exists() else refuse(f'there is no {id}')
-    dump(file(id), {**e, 'state': 'done', 'top': 0, 'why': why, 'ended': time.time()}); es = all_of_them(); set_top(es, tops(es))
+    dump(file(id), {**e, 'state': 'done', 'why': why, 'ended': time.time()})
 
 def save(id, new):
     """What was sent stays as it was sent; only what is still a draft is replaced."""
@@ -277,7 +273,7 @@ def send(id, keys):
     # What was not pressed stays as it was found: the floor shows it, and wants the key.
     dump(file(id, '.answer'), {**a, 'yes': a['yes'] or found['yes'], 'each': [x or y for x, y in zip(each, (found.get('each') or []) + [None] * 6)]})
     got = [bool(x) for x in each]   # what asks for several things stays until each has its answer
-    if file(id).exists() and not left and not (any(got) and not all(got)): d = json.loads(file(id).read_text()); dump(file(id), {**d, 'state': 'progress', 'holds': False, 'top': 0}); es = all_of_them(); set_top(es, tops(es))
+    if file(id).exists() and not left and not (any(got) and not all(got)): d = json.loads(file(id).read_text()); dump(file(id), {**d, 'state': 'progress', 'holds': False})
 
 def again(id):
     """What was sent last on a card did not arrive as theirs: it is a draft again, and the card waits. What they picked wants its key."""
@@ -299,8 +295,11 @@ def words(score):
     n = lambda x: f'{x:.0f}' if x >= 9.95 else f'{max(x, .1):.1f}'.removesuffix('.0') if x > 0 else '0'
     return f' (score {n(score[0])}' + (f', later {n(score[1])}' if score[1] >= 1 else '') + ')' if score else ''
 def show(open_only=False):
-    for e in sorted(all_of_them(), key=place):
-        if e['state'] == 'open' or e['state'] != 'done' and not open_only: print(f'{e.get("top") or " "} {e["short"]} {e["id"]:20} {"holds up work" if e["holds"] else e["state"]:14} {e["project"]}: {e["title"]}{words(e.get("score"))}')
+    here = order(); es = {e['id']: e for e in all_of_them()}
+    for n, i in enumerate(here, 1):
+        e = es.get(i); print(f'{n} {e["short"]} {i:20} {"holds up work" if e["holds"] else "open":14} {e["project"]}: {e["title"]}{words(e.get("score"))}' if e else f'{n}     {i:20} a question of a session')
+    for e in es.values():
+        if not open_only and e['state'] not in ('open', 'done'): print(f'  {e["short"]} {e["id"]:20} {e["state"]:14} {e["project"]}: {e["title"]}{words(e.get("score"))}')
 
 def main():
     cmd, *a = sys.argv[1:] or ['help']; DIR.mkdir(parents=True, exist_ok=True)
@@ -308,14 +307,14 @@ def main():
         fcntl.flock(lock, fcntl.LOCK_EX)
         shorts()
         if a and cmd in ('save', 'send', 'add', 'end', 'top', 'back'): a[0] = whole(a[0])
-        if cmd == 'cards': print(json.dumps(listed(), ensure_ascii=False))
+        if cmd == 'cards': print(json.dumps(listed(a[1:] if a[:1] == ['rows'] else None), ensure_ascii=False))
         elif cmd == 'save': save(a[0], json.load(sys.stdin))
         elif cmd == 'tell': hand_over(sys.stdin.read(), *a[:1])
         elif cmd == 'again' and a: again(a[0])
         elif cmd == 'send': before = load(a[0])['answer']; given = '' if sys.stdin.isatty() else sys.stdin.read().strip(); send(a[0], json.loads(given or '{}')); print(NAMES.get(a[0], ''))
         elif cmd == 'add': add(a)
         elif cmd == 'end' and a: end(*a[:2]); print(f'{a[0]} is settled')
-        elif cmd == 'top' and a: top(*a[:2])
+        elif cmd == 'top' and len(a) > 1: top(*a[:2])
         elif cmd == 'back' and a: back(*a[:2]); print(f'{a[0]} waits for them again')
         elif cmd == 'score' and len(a) == 3:
             try: two = scored([float(x) for x in a[1:]])

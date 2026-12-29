@@ -665,7 +665,7 @@ impl App {
     pub(super) fn show_given(&self, cards: &mut [Entry]) {
         for e in cards {
             if let Some(g) = self.given.get(&e.id) {
-                (e.state, e.holds, e.top, e.wrote, e.past, e.given) = ("progress".into(), false, 0, g.at, false, true);
+                (e.state, e.holds, e.wrote, e.past, e.given) = ("progress".into(), false, g.at, false, true);
                 // The one that is least far.
                 let least = g.ids.iter().find(|i| !self.states.done(i)).or(g.ids.first());
                 e.how = least.and_then(|i| self.states.words(i)).unwrap_or_default();
@@ -825,12 +825,12 @@ impl App {
     /// An answer is on its way: its card leaves what waits for them, and the list is there. Nobody stands still for ph.
     pub(super) fn leave(&mut self, was: usize, at: f64, what: String) {
         let e = &mut self.entries[was];
-        self.away.insert(e.id.clone(), Away { at, was: (e.state.clone(), e.holds, e.top), what: what.clone() });
-        (e.state, e.holds, e.top, e.wrote, e.away) = ("progress".into(), false, 0, at, true);
+        self.away.insert(e.id.clone(), Away { at, was: (e.state.clone(), e.holds), what: what.clone() });
+        (e.state, e.holds, e.wrote, e.away) = ("progress".into(), false, at, true);
         let id = e.id.clone();
         (self.refused, self.over, self.open, self.spare, self.entry, self.at) = (None, None, None, (None, None), false, At::Page);
         self.places.remove(&id);
-        self.entries.sort_by_key(Entry::group);
+        super::sorted(&mut self.entries, &self.dir);
         self.sel = was.min(self.entries.len().saturating_sub(1));
         if self.hidden(self.sel) {
             self.sel = (0..self.entries.len()).find(|i| !self.hidden(*i)).unwrap_or(0);
@@ -905,7 +905,7 @@ impl App {
         }
         // All rows as they are now, from what is in the files and what is in memory.
         self.asks_due = true;
-        self.job(Job::List(self.written));
+        self.list();
         true
     }
 
@@ -933,7 +933,7 @@ impl App {
             let at = e.notes.iter().chain(&e.whole).filter_map(|n| n.sent).chain(said).fold(0.0, f64::max);
             let _ = strike(&self.dir, &m);
             let (id, ask) = (self.entries[i].id.clone(), self.entries[i].ask);
-            self.away.insert(id.clone(), Away { at, was: ("open".into(), false, 0), what: String::new() });
+            self.away.insert(id.clone(), Away { at, was: ("open".into(), false), what: String::new() });
             self.not_sent(&id, why);
             if !ask {
                 self.job(Job::Again(id));
@@ -959,7 +959,7 @@ impl App {
             e.said.iter_mut().chain(e.each.iter_mut().filter_map(|q| q.said.as_mut())).for_each(|s| back(&mut s.1));
             (e.wrote, e.away, e.failed) = (0.0, false, true);
             if let Some(w) = was {
-                (e.state, e.holds, e.top) = w.was;
+                (e.state, e.holds) = w.was;
             }
             if e.ask {
                 let _ = strike(&self.dir, &mark(e));
@@ -968,7 +968,7 @@ impl App {
         // In its place again at once, and the mark stays on the row where it is. While they read a card, it waits for the next reading.
         if !self.entry {
             let on = self.entries.get(self.sel).map(|e| e.id.clone());
-            super::sorted(&mut self.entries);
+            super::sorted(&mut self.entries, &self.dir);
             self.sel = self.entries.iter().position(|e| Some(&e.id) == on.as_ref()).unwrap_or(0);
             (self.open, self.head, self.spare) = (None, None, (None, None));
         }

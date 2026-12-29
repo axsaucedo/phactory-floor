@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""The Top 5, and under it what holds up work and what is open: five of each, and all of them with Tab. Each stands in one place only."""
-import json, re, shutil, sys, time
+"""One order over all that waits. Its first five are the Top 5, under them stands what holds up work, then what is open: five of each, and all of them
+with Tab. Each stands in one place only, and when one is answered the next one is up in the same drawing."""
+import json, os, re, shutil, sys, time
 import hand
 d = hand.TMP / 'top' / 'board'; shutil.rmtree(d.parent, ignore_errors=True); d.mkdir(parents=True); bad = []
 def ok(what, good, more=''):
@@ -10,16 +11,15 @@ now = time.time()
 def card(id, n, **k): (d / f'{id}.md').write_text('It is made up.\n'); (d / f'{id}.json').write_text(json.dumps({'id': id, 'project': 'shop', 'title': f'What becomes of {id}?', 'asked': now - 9000 + n, 'holds': False, 'state': 'open', 'kind': 'decision', 'step': '', 'yes': 'It is done.', 'parts': [{'name': 'The question', 'file': f'{id}.md'}], **k}))
 for n in range(7): card(f'h{n}', n, holds=True)
 for n in range(9): card(f'o{n}', 20 + n)
-top = lambda *a: hand.store(d, 'top', *a); all_order = lambda: [e['id'] for e in sorted(hand.entries(d), key=lambda e: e.get('top') or 99) if e.get('top')]; order = lambda: all_order()[:5]
+top = lambda *a: hand.store(d, 'top', *a); all_order = lambda: [e['id'] for e in hand.entries(d) if e['state'] == 'open']; order = lambda: all_order()[:5]
 for n, id in enumerate(('o3', 'h2', 'o4', 'o5', 'h1'), 1): top(id, str(n))
 ok('they stand in the order in which they were put there', order() == ['o3', 'h2', 'o4', 'o5', 'h1'], order())
 top('o8', '1'); ok('one at the first place pushes the fifth down', all_order()[:6] == ['o8', 'o3', 'h2', 'o4', 'o5', 'h1'], all_order())
 top('o4', '2'); ok('one of them changes its place', order() == ['o8', 'o4', 'o3', 'h2', 'o5'], order())
 top('o3', '7'); ok('one goes further down, and the sixth moves up', all_order()[:7] == ['o8', 'o4', 'h2', 'o5', 'h1', 'h0', 'o3'], all_order()); top('o3', '3')
-ok('a place is a number', 'a place is a number' in top('o3', 'x').stderr)
-top('o3', '0'); ok('0 takes one out of the Top 5, to right below them', all_order()[5] == 'o3', all_order()); top('o3'); ok('and without a place it goes into them, behind the others', all_order()[4] == 'o3', all_order()); top('o3', '3')
+ok('a place is a number from 1 on', all('a place is a number, 1 or more' in top('o3', n).stderr for n in ('x', '0', '')) and order()[2] == 'o3', order())
+was = all_order(); card('o9', 30); ok('one that has no place yet begins right behind the first five', all_order() == was[:5] + ['o9'] + was[5:], all_order()); top('o9', '99')
 T = ['o8', 'o4', 'o3', 'h2', 'o5']; H = ['h1', 'h0', 'h3', 'h4', 'h5', 'h6']; O = ['o0', 'o1', 'o2', 'o6', 'o7', 'o9']   # one order: its first five, then what is left of the blocking ones, then the rest
-card('o9', 30)
 h = hand.Hand(d, 65, 47); S = lambda k: h.state().get(k)
 def walk():
     h.does('g'); got = [S('id')]
@@ -36,7 +36,7 @@ h.does('G' + '\t'); got = walk(); ok('and in the next one', got == T + H + O, go
 h.kill(); h = hand.Hand(d, 65, 47); got = walk(); ok('a new start remembers it', got == T + H + O, got)
 h.does('g' + 'j' * 16); a = S('id'); h.does('\t'); ok('closed again, one stands on the last that is shown', (a, S('id')) == ('o9', 'o7'), (a, S('id')))
 h.does('g\r', 700); hand.until(h, lambda: S('screen') == 'entry'); h.does('\x01y', 900); time.sleep(1.5); h.settle(); ok('one of the Top 5 that is answered leaves it, and the others move up', order() == T[1:] + ['h1'] and hand.entry(d, 'o8')['state'] == 'progress' and S('id') == 'o4', (order(), h.state()))
-hand.store(d, 'end', 'o4'); ok('one that is ended too', order() == T[2:] + ['h1', 'h0'] and sorted(e['top'] for e in hand.entries(d) if e.get('top')) == list(range(1, 16)), order())
+hand.store(d, 'end', 'o4'); ok('one that is ended too', order() == T[2:] + ['h1', 'h0'] and len(all_order()) == len(set(all_order())) == 14, all_order())
 # The order is that of the phantom, and no card stands somewhere by its age.
 def opened(): state = {e['id']: e['state'] for e in hand.entries(d)}; return [i for i in walk() if state.get(i) == 'open']
 def rest(): return [i for i in opened() if i not in order() and i[0] != 'h']   # what stands under Open
@@ -51,10 +51,32 @@ r = add('new', '--after', 'o2'); h.settle(1500); ok('with one it stands there', 
 was = all_order(); r = add('new', place=''); ok('one that is changed stays where it is', not r.returncode and all_order() == was, (r.stderr, all_order()))
 r = add('also', '--before', 'nobody'); ok('and before one that is not there is refused', r.returncode and 'also' not in all_order(), r.stderr)
 r = add('also', '--blocks', '--place', '99'); h.settle(1500); got = opened(); ok('a blocking one at the end is the last of its section, and above Open', got.index('h6') + 1 == got.index('also') == got.index('o2') - 1, got)
-store = [e['id'] for e in json.loads(hand.store(d, 'cards').stdout) if e['state'] == 'open']; hand.until(h, lambda: False, 1); seen = opened(); ok('and the files say the same order as the screen', store[:len(seen)] == seen and len(seen) > 14, (store, seen))
+holds = {e['id'] for e in hand.entries(d) if e['holds']}; store = [l.split()[2] for l in hand.store(d, 'ls').stdout.split('\n') if l[:1].isdigit()]; store = store[:5] + [i for i in store[5:] if i in holds] + [i for i in store[5:] if i not in holds]; hand.until(h, lambda: False, 1); seen = opened(); ok('and board ls says the same order as the screen, which puts what is blocking first below the five', store[:len(seen)] == seen and len(seen) > 14, (store, seen))
 h.kill(); h = hand.Hand(d, 65, 24); h.does('g', 600); n = lambda: int((re.search(r'^(\d+) more below', words(), re.M) or [0, 0])[1]); all = len([e for e in hand.entries(d) if e['state'] == 'open']); first = n(); h.shot(d / 'below.png')
 ok('on a small screen the foot says how many more wait below', 0 < first < all, (first, all)); seen = [first]
 for _ in range(30):
     if n(): h.does('\x1b[6~', 500); seen.append(n())
 ok('a click on it, which sends PageDown, shows the next ones each time, until none is left', len(seen) > 2 and seen[-1] == 0 and seen == sorted(set(seen), reverse=True), seen); h.does('G', 900); ok('and none at the end', n() == 0, words())
-h.kill(); print('failed:', ', '.join(bad) or 'none'); sys.exit(bool(bad))
+h.kill()
+# Seven cards, and the first one is answered: at no moment do fewer than five stand on top. Then a question on the screen of a session: it begins right
+# behind them, and moves up like a card. Two floors one after the other say the same.
+d = hand.TMP / 'top' / 'seven' / 'board'; d.mkdir(parents=True); shown = d / '.shown.txt'; asks = d.parent / 'asks.json'; asks.write_text('[]')
+for n in range(7): card(f'c{n}', n, **({'top': 7 - n} if n else {'top': 7, 'holds': True}))
+ok('the cards from before keep the order that they had on the screen', all_order() == ['c6', 'c5', 'c4', 'c3', 'c2', 'c0', 'c1'], all_order())
+for n in range(7): top(f'c{n}', str(n + 1))
+def five(text): return [m for m in re.findall(r'^[> ] \S+ +Top 5, .*?: (?:.*?: )?What becomes of (\w+)\?', text, re.M)] + ['ASK' for l in text.split('\n') if ' Top 5' in l and 'What becomes' not in l]
+sock = d.parent / 's'; sock = sock if len(str(sock)) < 100 else __import__('pathlib').Path(f'/tmp/floor-top-{os.getpid()}.s'); ph = hand.Ph(sock); more = {'PH_ASKS': str(asks), 'PH_SOCK': str(sock)}
+h = hand.Hand(d, 65, 60, **more); S = lambda k: h.state().get(k); hand.until(h, lambda: shown.exists() and five(shown.read_text()) == [f'c{n}' for n in range(5)]); ok('the first five are on top', five(shown.read_text()) == [f'c{n}' for n in range(5)], shown.read_text())
+h.does('g\r', 700); hand.until(h, lambda: S('screen') == 'entry'); h.send('\x01y'); seen, end = [], time.time() + 6
+while time.time() < end:
+    h.take(20, quiet=20); t = shown.read_text()
+    if 'the list' in t and (not seen or seen[-1] != five(t)): seen.append(five(t))
+ok('the first is answered, and the sixth is up at once: no list was drawn without it', seen == [['c1', 'c2', 'c3', 'c4', 'c5']], seen)
+now_asked = {'code': 'k3', 'pane': 'shop', 'name': 'the shop', 'about': '', 'folder': '/shop', 'asks': 'gh repo edit shop/lamps --visibility public', 'text': 'tool: Bash\nfolder: /shop\ncommand: gh repo edit shop/lamps --visibility public', 'since': int(now)}
+asks.write_text(json.dumps([now_asked])); six = lambda: [l.split()[2] for l in hand.store(d, 'ls').stdout.split('\n') if l[:1].isdigit() and 'question of a session' not in l]
+line = lambda: next((l.split()[0] for l in hand.store(d, 'ls').stdout.split('\n') if 'question of a session' in l), None)
+ok('a question of a session begins right behind the five', hand.until(h, lambda: line() == '6') and 'ASK' not in five(shown.read_text()) and 'blocking, Claude Code asks' in shown.read_text(), (line(), shown.read_text()))
+hand.store(d, 'end', 'c3'); want = ['c1', 'c2', 'c4', 'c5', 'ASK']; ok('and moves up as a card does', hand.until(h, lambda: five(shown.read_text()) == want) and hand.until(h, lambda: line() == '5'), (five(shown.read_text()), line()))
+h.kill(); shown.unlink(); h = hand.Hand(d, 65, 60, **more); ok('a new start says the same', hand.until(h, lambda: shown.exists() and five(shown.read_text()) == want) and line() == '5' and six() == ['c1', 'c2', 'c4', 'c5', 'c6'], (shown.read_text(), line(), six()))
+asks.write_text('[]'); ok('when the question is over it is in no order, and the next card is up', hand.until(h, lambda: five(shown.read_text()) == ['c1', 'c2', 'c4', 'c5', 'c6']) and hand.until(h, lambda: line() is None), (five(shown.read_text()), line()))
+h.kill(); sock.unlink(missing_ok=True); print('failed:', ', '.join(bad) or 'none'); sys.exit(bool(bad))
