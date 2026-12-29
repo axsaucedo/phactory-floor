@@ -3,7 +3,7 @@
 It stands beside your talk and shows what needs the host user. **Only you put entries there.** `BOARD` is `bin/board` of this repository, with its whole path.
 
 ```sh
-BOARD add which-lantern --title "Take the red lantern into the shop?" --project shop \
+BOARD add which-lantern --title "Take the red lantern into the shop?" --project shop --place 1 \
   --kind decision --summary "$(cat summary.md)" \
   --yes "The red one goes into the shop today." --no "The place stays empty until May." --file "The plan=/whole/path/plan.md" <<'END'
 The shop sells lanterns, and has room for one more. Two are to be had: a red one and a green one.
@@ -15,17 +15,17 @@ The shop sells lanterns, and has room for one more. Two are to be had: a red one
 [The plan](/whole/path/plan.md)
 END
 BOARD end which-lantern "the red one, by their yes"
-BOARD top which-lantern 1      # into the Top 5, at the first place
+BOARD top which-lantern 1      # to the first place of all
 BOARD ls
 ```
 
 **What belongs there:** an answer, something only they can do, or a result that changes something for them. Not what you or the mandate can settle, not what is meant for you, and never a bare "finished".
 
-**You choose the Top 5:** `BOARD top ID [PLACE]`, at place 1 to 5 or behind the others. The sixth goes down to its section, and 0 takes one out. What is answered or ended leaves it by itself, so put the next one there. Below stand Blocking and Open, with five rows each and how many more there are. Tab shows all of a section. A new card begins there. Several that wait for the same word are one card.
+**You keep all cards in one order, by priority:** a new card says its place with `--before ID`, `--after ID` or `--place N`, or it is refused, and `BOARD top ID PLACE` moves one. The first five are the Top 5. What is answered or ended leaves by itself, and the others move up. Below stand Blocking and Open, with five rows each and how many more there are. Tab shows all of a section. Several that wait for the same word are one card.
 
 **Each card says what it wants:** `--kind review`, `decision` or `permission`. A review needs `--step Research`, `ADRs` or `Verification`. The steps are RAV: Research, ADRs, Verification, where V means that the work closes its own loop: build a piece, check it against the real thing, mend, check again until it passes. The host user is one check, at the end. The card shows the three letters with that one lit and its word, and with `--checked "2 of 4"` how much is proven. A plan is the working paper of the session, and no card.
 
-**Each card is a question with two answers to pick.** `--yes` and `--no` are a must, and each says in one line what happens then. If one card asks for several things, each is an `--ask "The page is pushed"`, 2 to 6 of them: they can be answered with one yes for all, or each by itself.
+**Each card is a question with two answers to pick.** `--yes` and `--no` are a must, and each says in one line what happens then. If one card asks for several things, each is an `--ask "The page is pushed"`, 2 to 6 of them. What stands after the first sentence is shown below it as its details. They can be answered with one yes for all, or each by itself.
 
 **No card sends them to a tab to type or press something there.** Where a session wants their word, the card carries it: `--enter PANE "TEXT OF A YES" "TEXT OF A NO"` in place of `--yes` and `--no`, for example `--enter lamp-words "yes, paint the sign" "no, paint nothing"`. The card shows both to the letter, and ph enters the one they picked in that session, with a sentence behind it that says where it was given. Only their own key on the card does it.
 
