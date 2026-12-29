@@ -1,6 +1,6 @@
 # phactory-floor
 
-One place in the terminal where you read, comment on, answer and allow what your coding agents bring you. It belongs to [phactory](https://github.com/axsaucedo/phactory) (the command `ph`), which runs many agent sessions in one terminal. There it stands beside the phantom, the one agent session that is always open and from which you run all others, and is called the Phactory Floor.
+One place in the terminal where you read, comment on, answer and allow what your coding agents bring you. It belongs to [phactory](https://github.com/axsaucedo/phactory) (the command `ph`), which runs many agent sessions in one terminal, and stands there as the Phactory Floor beside the phantom, the session that leads the others.
 
 ![Cards in a list. One opens with a summary and a picture, gets a comment and a yes, both are sent, and then the accepted work is shown](docs/film.webp)
 
