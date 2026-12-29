@@ -79,13 +79,29 @@ def before_drafts():
     h.does('\r', 150); h.does('\x7f', 300); h.to('late'); h.does('\r', 500); h.does('C', 200); h.does('the long one', 100); h.does('\r', 200); h.does('\x01y', 200); did = lambda: (slow / 'did').read_text().split('\n')
     there = hand.until(h, lambda: 'send late' in did() and [c['text'] for c in hand.entry(d, 'logo')['answer']['comments']] == ['too small'], 60); said = hand.entry(d, 'late')['answer']; h.kill(); all = did()
     return 0 if there and all[:all.index('send late')].count('save logo') == 1 and all[all.index('send late') - 1] == 'save late' and [bool(c['sent']) for c in said['whole']] == [True] else ' '.join(all)
+# The Floor ends in the middle, right after the last letter or right after a send. What was written and marked is there at the next start, once, as not sent.
+def ends(sent):
+    d = board('ends-sent' if sent else 'ends'); slow = d.parent / 'slow'; slow.mkdir(); f = slow / 'python3'; f.write_text(f'#!/bin/sh\n[ "$2" = save ] && sleep 5\nexec {sys.executable} "$@"\n'); f.chmod(0o755); text = 'half a thought'
+    h = hand.Hand(d, 100, 40, pictures=False, PATH=f'{slow}:{hand.env(d)["PATH"]}'); h.to('logo'); h.does('\r', 700); h.does('\r', 300)
+    for c in text: h.does(c, 30)
+    h.take(3000, quiet=400)
+    if sent: h.does('\r', 100); h.does('\x01y', 400); h.take(3000, quiet=400)
+    seen = next((l for l in (d / '.shown.txt').read_text().split('\n') if 'Which lantern' in l), ''); os.kill(h.pid, hand.signal.SIGKILL); time.sleep(6); h.kill(); wrong = []
+    if sent and not ('progress' in seen and 'sending' in seen): wrong.append(f'the row does not say that it is on its way: {seen}')
+    h = hand.Hand(d, 100, 40, pictures=False); a = hand.entry(d, 'logo')['answer']; row = lambda: next((l for l in (d / '.shown.txt').read_text().split('\n') if 'Which lantern' in l), '')
+    if [(c['text'], bool(c['sent'])) for c in a['comments']] != [(text, False)]: wrong.append(f'the words: {a["comments"]}')
+    if sent and not (a['yes'] and a['yes']['is'] == 'yes' and not a['yes']['sent']): wrong.append(f'the yes: {a["yes"]}')
+    if not hand.until(h, lambda: 'progress' not in row() and 'not sent' in row(), 5): wrong.append(f'the row: {row()}')
+    if (d / 'sent-to-the-phantom.txt').exists(): wrong.append('something went out')
+    h.kill(); return 0 if not wrong else '; '.join(wrong)
+ENDS = {'ended right after a letter, no word is lost': False, 'ended right after a send, the words and the yes are there as not sent': True}
 FIRST = 'an answer goes before the drafts of another card, and with the words on its own'
 ROW, LETTERS = 'a session that waits comes into the list', 'a new card comes soon after a comment, though each saving is slow'
 WAYS = [f'{a}, {b}' for a, b in (('a question', 'slow'), ('a card', 'slow'), ('a comment', 'slow'), ('a question', 'refused'), ('a card', 'refused'), ('a comment', 'refused'), ('a question', 'gone'), ('a card', 'gone'))]
 if __name__ == '__main__':
-    if len(sys.argv) > 1: print(json.dumps(row_comes() if sys.argv[1] == ROW else letters() if sys.argv[1] == LETTERS else before_drafts() if sys.argv[1] == FIRST else plain(sys.argv[1]) if sys.argv[1] in KEYS else way(sys.argv[1]))); sys.exit()
+    if len(sys.argv) > 1: print(json.dumps(row_comes() if sys.argv[1] == ROW else letters() if sys.argv[1] == LETTERS else before_drafts() if sys.argv[1] == FIRST else ends(ENDS[sys.argv[1]]) if sys.argv[1] in ENDS else plain(sys.argv[1]) if sys.argv[1] in KEYS else way(sys.argv[1]))); sys.exit()
     def one(n): r = subprocess.run([sys.executable, __file__, n], capture_output=True, text=True); return n, json.loads(r.stdout.strip().split('\n')[-1]) if r.returncode == 0 else r.stderr[-500:]
-    with ThreadPoolExecutor(4) as pool: all = list(pool.map(one, [ROW, LETTERS, FIRST, *WAYS, *KEYS]))
+    with ThreadPoolExecutor(4) as pool: all = list(pool.map(one, [ROW, LETTERS, FIRST, *ENDS, *WAYS, *KEYS]))
     bad = []
     for n, t in all:
         good = isinstance(t, int) and t <= {ROW: 900, LETTERS: 5000}.get(n, LIMIT) or isinstance(t, list) and max(t[0]) <= LIMIT and not t[1]; bad += [] if good else [n]

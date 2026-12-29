@@ -475,6 +475,35 @@ fn waiting(dir: PathBuf, store: PathBuf) {
     }
 }
 
+/// What they wrote and picked on a card is on the disk before anything else happens, whatever comes: store.py may be long in coming to it. It
+/// goes once store.py has the same, and what is there at a start was cut off.
+static TYPED: std::sync::Mutex<()> = std::sync::Mutex::new(());
+fn typed(dir: &Path, id: &str) -> PathBuf {
+    dir.join(".typed").join(format!("{id}.json"))
+}
+fn write_typed(dir: &Path, id: &str, answer: &str) -> std::io::Result<()> {
+    let _one = TYPED.lock();
+    std::fs::create_dir_all(dir.join(".typed"))?;
+    // Over the old one and then cut, so that it is never empty in between.
+    let mut f = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(typed(dir, id))?;
+    f.write_all(answer.as_bytes())?;
+    f.set_len(answer.len() as u64)
+}
+fn has_typed(dir: &Path, id: &str, answer: &str) {
+    let _one = TYPED.lock();
+    if std::fs::read_to_string(typed(dir, id)).is_ok_and(|t| t == answer) {
+        let _ = std::fs::remove_file(typed(dir, id));
+    }
+}
+/// What the last Floor could not hand over any more.
+fn cut_off(store: &Path, dir: &Path) {
+    for f in std::fs::read_dir(dir.join(".typed")).into_iter().flatten().flatten().map(|f| f.path()) {
+        if let (Some(id), Ok(answer)) = (f.file_stem().and_then(|s| s.to_str()), std::fs::read_to_string(&f)) && store_run(store, dir, &["save", id], &answer).is_ok() {
+            has_typed(dir, id, &answer);
+        }
+    }
+}
+
 /// Which one is next. What they send goes before all drafts, since ph looks for their key and only for some seconds. But first comes what they
 /// wrote on that same card, which goes out with it. The drafts go before a new reading of the list.
 fn next(queue: &VecDeque<Job>) -> usize {
@@ -504,7 +533,7 @@ fn worker(rx: mpsc::Receiver<Job>, store: PathBuf, dir: PathBuf, pending: Arc<At
         };
         let done = match &job {
             _ if stale => Ok(String::new()),
-            Job::Save(id, answer) => store_run(&store, &dir, &["save", id], answer),
+            Job::Save(id, answer) => store_run(&store, &dir, &["save", id], answer).inspect(|_| has_typed(&dir, id, answer)),
             Job::Send(id, keys) => store_run(&store, &dir, &["send", id], keys),
             Job::Tell(_, name, text) => store_run(&store, &dir, &["tell", name], text).map(|_| name.clone()),
             Job::Again(id) => store_run(&store, &dir, &["again", id], ""),
@@ -751,7 +780,9 @@ fn sorted(entries: &mut [Entry], dir: &Path) {
     here.splice(at..at, new);
     let here: Vec<String> = here.iter().map(|e| e.id.clone()).collect();
     entries.iter_mut().for_each(|e| e.top = here.iter().position(|i| *i == e.id).map_or(0, |n| n + 1));
-    entries.sort_by(|a, b| (a.group(), a.top).cmp(&(b.group(), b.top)).then(a.asked.total_cmp(&b.asked)));
+    // In progress what they answered last stands first, and what is on its way before that: so an answer is in sight when it has left what waits.
+    let late = |e: &Entry| if e.group() == 3 { e.wrote } else { 0.0 };
+    entries.sort_by(|a, b| (a.group(), a.top, !a.away).cmp(&(b.group(), b.top, !b.away)).then(late(b).total_cmp(&late(a))).then(a.asked.total_cmp(&b.asked)));
 }
 
 pub fn run(mut tty: Tty, store: PathBuf, dir: PathBuf, size: Size) -> Result<(), String> {
@@ -761,6 +792,7 @@ pub fn run(mut tty: Tty, store: PathBuf, dir: PathBuf, size: Size) -> Result<(),
     }
     // What an earlier start wrote down there is old by now, and a card may end by it.
     let _ = std::fs::remove_file(dir.join(".waiting"));
+    cut_off(&store, &dir);
     let all = json::parse(&store_run(&store, &dir, &["cards"], "")?).ok_or("store.py gave no JSON")?;
     let entries = in_order(&all, &dir);
     // The pictures of a board that was killed are still there.
@@ -1917,7 +1949,11 @@ impl App {
         if e.ask {
             return;
         }
-        self.job(Job::Save(e.id.clone(), e.answer()));
+        let (id, answer) = (e.id.clone(), e.answer());
+        if let Err(e) = write_typed(&self.dir, &id, &answer) {
+            self.says = format!("your words are only in memory, the disk takes nothing: {e}");
+        }
+        self.job(Job::Save(id, answer));
     }
 
     /// A number for how the files are now: the entries, their parts and the list of tasks.
