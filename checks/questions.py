@@ -45,8 +45,8 @@ for id in ('one', 'six'):
 ok('the head is as high with one question and a long title as with six', high[0] and high[0] == high[1], high)
 to(h, 'one'); y = high[1] - 24; click = lambda x: (h.send(f'\x1b[<0;{x};{y}M\x1b[<0;{x};{y}m'), h.settle(500))
 yes = lambda i: (json.loads((d / f'{i}.answer.json').read_text()).get('yes') or {}) if (d / f'{i}.answer.json').exists() else {}
-def anew(i): (d / f'{i}.answer.json').unlink(missing_ok=True); e = json.loads((d / f'{i}.json').read_text()); (d / f'{i}.json').write_text(json.dumps({**e, 'state': 'open'})); h.settle(1800); to(h, i)
-click(885); ok('a click on the small no sends it', soon(h, lambda: yes('one').get('is'), 'no') and yes('one').get('sent'), h.state()); anew('one'); click(825); ok('and one on the small yes', soon(h, lambda: yes('one').get('is'), 'yes') and yes('one').get('sent'), h.state()); anew('one')
+def anew(i): (d / f'{i}.answer.json').unlink(missing_ok=True); e = json.loads((d / f'{i}.json').read_text()); (d / f'{i}.json').write_text(json.dumps({**e, 'state': 'open'})); h.settle(1800); to(h, i); hand.until(h, lambda: 'y_send' in h.state().get('keys', ''))   # it asks again
+click(885); ok('a click on the small no sends it', soon(h, lambda: (yes('one').get('is'), bool(yes('one').get('sent'))), ('no', True)), h.state()); anew('one'); click(825); ok('and one on the small yes', soon(h, lambda: (yes('one').get('is'), bool(yes('one').get('sent'))), ('yes', True)), h.state()); anew('one')
 h.does('G', 600); a = up(h); h.does('n', 900); ok('from the end of the page n answers too', a > 0 and soon(h, lambda: yes('one').get('is'), 'no'), h.state()); anew('one')
 h.does('gg', 300); h.does('jj', 300); h.does('\r', 300); h.does('why this one?', 400); h.does('\r', 400); ok('a comment on the summary has its place', soon(h, lambda: [c['part'] for c in json.loads((d / 'one.answer.json').read_text())['comments']], ['one.summary.md']), (d / 'one.answer.json').read_text())
 h.kill(); print('failed:', ', '.join(bad) or 'none'); sys.exit(bool(bad))
