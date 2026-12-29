@@ -255,7 +255,7 @@ impl Entry {
     }
     /// It asks for a yes or no, and has not got it.
     pub fn asks(&self) -> bool {
-        !self.yes.is_empty() && if self.each.is_empty() { !matches!(self.said, Some((_, Some(_)))) } else { self.each.iter().any(|q| !matches!(q.said, Some((_, Some(_))))) }
+        !self.over && !self.yes.is_empty() && if self.each.is_empty() { !matches!(self.said, Some((_, Some(_)))) } else { self.each.iter().any(|q| !matches!(q.said, Some((_, Some(_))))) }
     }
     /// What a yes does, and before it the number that it takes where a card offers several. The button says only Yes.
     fn yes_does(&self) -> String {
@@ -567,6 +567,8 @@ struct Away {
 const WORD: Duration = Duration::from_millis(300);
 /// How long C-a lights the buttons without another key.
 const LIT: Duration = Duration::from_secs(5);
+/// On a card that is read while its question goes.
+const OVER: &str = "This question is over. The card stays until you close it";
 /// What a plain y, n or o says on a card. ph keeps the first C-a, and passes on the second.
 const GUARD_N: &str = "Nothing was answered: C-a C-a, and then a number";
 const GUARD: &str = "Nothing was answered: C-a C-a, and then y, n or Enter";
@@ -1592,6 +1594,9 @@ impl App {
         if !self.says.is_empty() {
             return Some((self.says.clone(), String::new(), pink));
         }
+        if en.over && o.leads().is_none() {
+            return Some((OVER.into(), String::new(), ORANGE));
+        }
         match o.leads() {
             Some("Enter") if en.asks() => return Some(("Enter ends the comment, then C-a C-a answers".into(), String::new(), DIM)),
             Some(_) if en.asks() => return Some(("Escape first, then C-a C-a answers".into(), String::new(), DIM)),
@@ -2020,8 +2025,11 @@ impl App {
             return false;
         }
         self.asks_due = false;
+        let seen = self.entry || self.mark_seen();
         let was: Vec<(String, usize)> = self.entries.iter().map(|e| (e.id.clone(), e.group())).collect();
         let before = std::mem::take(&mut self.entries);
+        // The card that is open stays until they close it, also when its question is over.
+        let reads = self.open.as_ref().filter(|_| self.entry).map(|o| o.id.clone());
         // What is only in memory keeps from the old list what they picked and wrote.
         let (mut new, mut old): (Vec<Entry>, Vec<Entry>) = match self.news.take() {
             Some(all) => {
@@ -2031,10 +2039,11 @@ impl App {
                         e.keep(old);
                     }
                 }
-                (new, before.into_iter().filter(|e| e.ask).collect())
+                let old = before.into_iter().filter(|e| e.ask || reads.as_ref() == Some(&e.id) && !new.iter().any(|n| n.id == e.id)).collect();
+                (new, old)
             }
             // By what it is, and not by whether it is still asked: one that is over may have an answer on its way.
-            None => before.into_iter().partition(|e| !e.ask),
+            None => before.into_iter().partition(|e| !e.ask && !e.over),
         };
         // The row of a session goes while its dialog has a card. A card of the phantom that is answered there is another question.
         new.retain(|e| e.of.is_empty() && !((e.ask || e.parts.is_empty()) && (self.asks.iter().any(|a| a.pane == e.go) || self.given.iter().any(|(id, g)| *id != e.id && g.panes.contains(&e.go) && !self.all_done(g)))));
@@ -2050,14 +2059,18 @@ impl App {
         // A question that is over goes from the list, but not what they wrote on it: that stays until it is sent or taken away.
         let there: Vec<String> = cards.iter().map(|e| e.id.clone()).collect();
         let failed = self.refused.as_ref().filter(|r| r.1.starts_with("not sent")).cloned();
-        for mut o in old.into_iter().filter(|o| !there.contains(&o.id) && (o.unsent() > 0 || !o.failed_as.is_empty() || self.away.contains_key(&o.id) || self.given.contains_key(&o.id) || failed.as_ref().is_some_and(|f| f.0 == o.id))) {
+        for mut o in old.into_iter().filter(|o| !there.contains(&o.id) && (reads.as_ref() == Some(&o.id) || o.unsent() > 0 || !o.failed_as.is_empty() || self.away.contains_key(&o.id) || self.given.contains_key(&o.id) || failed.as_ref().is_some_and(|f| f.0 == o.id))) {
             // An answer that did not get in is said on its card, also when ph has let go of the question.
             if let Some(f) = failed.as_ref().filter(|f| f.0 == o.id) {
                 o.failed_as = f.1.trim_start_matches("not sent: ").split(". Your words are kept").next().unwrap_or("").into();
             }
-            (o.holds, o.state, o.said, o.was) = (false, "open".into(), None, None);
-            (o.yes, o.no, o.enter) = (String::new(), String::new(), Default::default());
-            o.of.clear();
+            (o.holds, o.state) = (false, "open".into());
+            // The page of a card keeps its form while it is read, and what is in no file has all of its page in it.
+            if o.ask {
+                (o.said, o.was) = (None, None);
+                (o.yes, o.no, o.enter) = (String::new(), String::new(), Default::default());
+                o.of.clear();
+            }
             (o.over, o.away) = (true, false);
             cards.push(o);
         }
@@ -2122,12 +2135,9 @@ impl App {
         }
         if let Some(says) = fresh {
             self.says = says;
-            // Nobody is at it: then it stands at the top, where what holds up work is, and not on what was there before.
-            if !self.entry && self.moved.elapsed() > Duration::from_secs(10) {
-                self.sel = 0;
-            }
         }
-        self.settle();
+        // Who has scrolled away from the mark stays where they are.
+        if seen { self.settle() } else { self.keep_in() }
         (self.otop, self.osel) = (self.otop_to as f64, self.osel_to());
         true
     }
@@ -2146,6 +2156,9 @@ impl App {
 
     /// Yes or no to the whole entry. It goes out at once, with all comments.
     fn decide(&mut self, e: usize, yes: bool) {
+        if self.entries[e].over {
+            return self.says = OVER.into();
+        }
         let en = &mut self.entries[e];
         self.says = if yes && en.in_tab {
             "the yes is in its own tab, where all of it stands: t goes there".into()
@@ -2171,6 +2184,9 @@ impl App {
 
     /// Yes or no to one of several things.
     fn decide_one(&mut self, e: usize, i: usize, yes: bool) {
+        if self.entries[e].over {
+            return self.says = OVER.into();
+        }
         let Ask { said, was, .. } = &mut self.entries[e].each[i];
         *was = None;
         match said {
@@ -2205,6 +2221,12 @@ impl App {
     fn after(&self, was: usize) -> Option<usize> {
         let n = self.entries.len();
         (was + 1..n).chain(0..was).find(|i| self.entries[*i].state == "open" && self.entries[*i].go.is_empty() && !self.entries[*i].ask)
+    }
+
+    /// Where the mark goes in the list once a card has its answer and the others have moved up: to what stands in its place now, or above that if
+    /// nothing there waits. None if nothing waits any more.
+    fn stays(&self, was: usize) -> Option<usize> {
+        (0..self.entries.len().min(was + 1)).rev().find(|i| self.entries[*i].group() < 3 && !self.hidden(*i))
     }
 
     /// All that is new on an entry goes to the phantom. Then the list is there, at the next open one, or that one as a page.
@@ -2276,7 +2298,7 @@ impl App {
         // It waits no more, so all behind it have moved up.
         sorted(&mut self.entries, &self.dir);
         (self.over, self.open, self.head) = (None, None, None);
-        let next = next.and_then(|id| self.entries.iter().position(|e| e.id == id));
+        let next = if on || self.at_work { next.and_then(|id| self.entries.iter().position(|e| e.id == id)) } else { self.stays(was) };
         let (spare, head) = std::mem::take(&mut self.spare);
         match next {
             Some(n) if !on => {
@@ -2301,6 +2323,22 @@ impl App {
                 self.settle();
             }
         }
+    }
+
+    /// Whether the mark is on the screen: with the wheel the list goes on without it.
+    fn mark_seen(&mut self) -> bool {
+        let ch = self.size.cell.1 as f64;
+        let (from, high) = ((self.osel_to() / ch) as i64, (self.osel_high() / ch) as i64);
+        self.over.is_none() || from + high > self.otop_to && from < self.otop_to + (self.size.rows + self.pace.rows - self.pace.high()) as i64 - 1
+    }
+
+    /// The list never ends above the foot of the screen.
+    fn keep_in(&mut self) {
+        // This lays the list out.
+        self.osel_to();
+        let (ch, rows) = (self.size.cell.1 as f64, (self.size.rows + self.pace.rows - self.pace.high()) as i64 - 1);
+        let all = self.over.as_ref().map_or(0.0, |o| o.2);
+        self.otop_to = self.otop_to.clamp(0, ((all / ch) as i64 - rows).max(0));
     }
 
     /// The overview with the chosen entry in view, and all of it where it belongs.
@@ -2803,7 +2841,7 @@ impl App {
                     let at = match self.at { At::Page => "page".into(), At::Yes => "yes".into(), At::No => "no".into(), At::Each(i, yes) => format!("{}{i}", if yes { "yes" } else { "no" }), At::Part(p) => format!("part{p}"), At::Whole => "whole".into(), At::Send => "send".to_string() };
                     format!("screen=entry id={} at={at} home={} part={} line={line} editing={} drafts={} comments={} pick={} lit={} refused={} leads={} pics={} up={} bar={} keys={}\n", e.id, o.at_home() as u8, p + 1, o.foot().contains(" COMMENT") as u8, e.drafts(), e.notes.len() + e.whole.len(), e.all_said().map_or("nothing", |s| if s.0 { "yes" } else { "no" }), self.lit.is_some() as u8, self.refused.as_ref().is_some_and(|r| r.0 == e.id) as u8, o.leads().unwrap_or("none"), self.pics.len(), up, self.bar(o.e).map_or(String::new(), |b| b.0.replace(' ', "_")), self.card_foot.as_ref().filter(|_| self.reads(o.e)).map_or("", |f| &f.3))
                 }
-                None => format!("screen={} id={} entries={} keys={}\n", if self.at_work { "work" } else { "overview" }, self.entries.get(self.sel).map_or("", |e| &e.id), self.entries.len(), self.foot.as_ref().map_or("", |f| &f.3)),
+                None => format!("screen={} id={} entries={} list={} keys={}\n", if self.at_work { "work" } else { "overview" }, self.entries.get(self.sel).map_or("", |e| &e.id), self.entries.len(), self.otop_to, self.foot.as_ref().map_or("", |f| &f.3)),
             };
             let _ = std::fs::write(f, format!("{} {}\n", s.trim_end(), self.pace_state()));
         }

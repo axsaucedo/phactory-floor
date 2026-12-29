@@ -831,10 +831,7 @@ impl App {
         (self.refused, self.over, self.open, self.spare, self.entry, self.at) = (None, None, None, (None, None), false, At::Page);
         self.places.remove(&id);
         super::sorted(&mut self.entries, &self.dir);
-        self.sel = was.min(self.entries.len().saturating_sub(1));
-        if self.hidden(self.sel) {
-            self.sel = (0..self.entries.len()).find(|i| !self.hidden(*i)).unwrap_or(0);
-        }
+        self.sel = self.stays(was).or((0..self.entries.len()).find(|i| !self.hidden(*i))).unwrap_or(0);
         self.says = format!("sending: {what}");
         self.settle();
     }
