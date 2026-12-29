@@ -47,6 +47,7 @@ The Phactory Floor stands in ph beside the phantom. It shows what needs the host
 - **What has an answer says so, and leaves what waits.** A comment alone is an answer too. The card, the row of a session or the question of an agent goes to in progress at once, with "you answered 14:05, the phantom is on it". It comes back with another question, with new words of the phantom, or by `board back`. A dot alone is no answer and is not sent. `checks/answered.py`.
 - **Every action answers at once, and says so when it fails.** `checks/at_once.py` measures it.
   - A key or a click changes the screen within 100 ms. Nothing that waits for another program runs on the thread of the screen: answers go out beside it, and `Reply` brings back what became of them.
+  - What a helper found is drawn as soon as it is there (`FRESH`), and not at the next full second. ph is asked every 4 seconds which sessions wait, so a row can be that much later than the question.
   - An answer has a state with its time: sending, then that it has arrived. Its card leaves what waits at once.
   - One that does not go out says so in a sentence, on its card and at the foot. The card stands again where it stood, with the words and the yes or no, and `o` tries again. What cannot be written down as sent is not sent, so nothing goes out twice.
   - What was read before somebody went on writing is never laid over their words.

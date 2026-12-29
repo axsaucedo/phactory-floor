@@ -64,7 +64,8 @@ def by_hand(name):
         all = [W(1, 'docs', 'blocked', 'dialog open', ''), W(2, 'docs', 'blocked', 'Is the old "sign" to go?\nIt hangs askew.'), W(3, 'busy', 'working', 'later'), W(4, '', 'gone', 'trust this folder', 'permission'), W(5, 'shop', 'idle', 'the lamp?'), W(6, 'cart', 'blocked', 'may it run?', 'permission'), W(7, 'look', 'idle', 'a page', '', 'read'), W(8, 'new', 'none', 'trust this folder', 'permission'), W(9, 'page', 'idle', 'read tasks/new.md', 'page')]
         rows.write_text(json.dumps(all)); waits = lambda: {e['go']: e['title'] for e in hand.entries(d) if e.get('go')}
         h = hand.Hand(d, 65, 47, PH_NOTES=str(d / 'sent-to-the-phantom.txt'), PH_BIN=str(ph)); want = {'docs': 'Is the old "sign" to go? It hangs askew.', 'cart': 'may it run?', 'new': 'trust this folder'}
-        ok('what stands still is there by itself: once each, none that works or is closed, and none whose question has a card', soon(waits, want, h), waits()); h.settle(2500)
+        ok('what stands still is there by itself: once each, none that works or is closed, and none whose question has a card', soon(waits, want, h), waits())
+        shown = lambda: (d / '.shown.txt').read_text(); there = lambda: all[1]['message'].split('\n')[0] in shown() and shown().count('blocking, Waits for you') == 2; hand.until(h, there, 15); h.settle()
         words = (d / '.shown.txt').read_text(); ok('a dialog is Blocking, and a question that a session asks is Open', all[1]['message'].split('\n')[0] in words and words.count('blocking, Waits for you') == 2 and words.count('open, Waits for you') == 1, words)
         h.does('g')
         for _ in range(9):

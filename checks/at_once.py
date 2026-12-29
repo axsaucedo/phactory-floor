@@ -49,13 +49,24 @@ def way(name):
     else: ok = kept = True
     came = until(lambda: sent() == 1); until(lambda: 'sending' not in row()); h.take(2500, quiet=2500); once = sent() == 1; left = 'to send' not in row() and 'not sent, o' not in row() and ('progress' in row() or what == 'a question' and not row()); h.kill(); ph.s.close(); sock.unlink(missing_ok=True)
     return out, [n for n, g in (('it says that it is not sent', ok), ('the words are kept', kept), ('it arrives', came), ('once', once), ('and leaves what waits', left)) if not g], said, row()
+# A session that begins to wait, from the moment that ph's answer is written down to its row on the screen. The best of five, and under a second:
+# a program that looks only at each full second needs longer than that each time. The number is only our own rule.
+def row_comes():
+    d = board('row'); rows, cli, took = d.parent / 'rows.json', d.parent / 'ph', []; rows.write_text('[]'); cli.write_text(f'#!/bin/sh\n[ "$1" = waiting ] && cat {rows}; [ "$1" = ls ] && echo "[]"; exit 0\n'); cli.chmod(0o755)
+    h = hand.Hand(d, 100, 40, pictures=False, PH_BIN=str(cli), PH_NOTES=str(d.parent / 'notes')); shown, asked = d / '.shown.txt', d / '.waiting'; hand.until(h, lambda: asked.exists() and shown.exists()); h.settle(1200)
+    for n in range(5):
+        new = d.parent / 'rows.new'; new.write_text(json.dumps([{'n': 1, 'pane': f'stall{n}', 'who': 'stall', 'state': 'blocked', 'message': f'lantern number {n}', 'kind': '', 'group': 'holds', 'waiting_since': time.time()}])); new.rename(rows)
+        came = hand.until(h, lambda: f'lantern number {n}' in shown.read_text(), 25); took.append(round((time.time() - asked.stat().st_mtime) * 1000) if came is not False and f'lantern number {n}' in shown.read_text() else 25000)
+        if took[-1] < 900: break
+    h.kill(); return min(took)
+ROW = 'a session that waits comes into the list'
 WAYS = [f'{a}, {b}' for a, b in (('a question', 'slow'), ('a card', 'slow'), ('a comment', 'slow'), ('a question', 'refused'), ('a card', 'refused'), ('a comment', 'refused'), ('a question', 'gone'), ('a card', 'gone'))]
 if __name__ == '__main__':
-    if len(sys.argv) > 1: print(json.dumps(plain(sys.argv[1]) if sys.argv[1] in KEYS else way(sys.argv[1]))); sys.exit()
+    if len(sys.argv) > 1: print(json.dumps(row_comes() if sys.argv[1] == ROW else plain(sys.argv[1]) if sys.argv[1] in KEYS else way(sys.argv[1]))); sys.exit()
     def one(n): r = subprocess.run([sys.executable, __file__, n], capture_output=True, text=True); return n, json.loads(r.stdout.strip().split('\n')[-1]) if r.returncode == 0 else r.stderr[-500:]
-    with ThreadPoolExecutor(4) as pool: all = list(pool.map(one, [*WAYS, *KEYS]))
+    with ThreadPoolExecutor(4) as pool: all = list(pool.map(one, [ROW, *WAYS, *KEYS]))
     bad = []
     for n, t in all:
-        good = isinstance(t, int) and t <= LIMIT or isinstance(t, list) and max(t[0]) <= LIMIT and not t[1]; bad += [] if good else [n]
+        good = isinstance(t, int) and t <= (900 if n == ROW else LIMIT) or isinstance(t, list) and max(t[0]) <= LIMIT and not t[1]; bad += [] if good else [n]
         print('ok  ' if good else 'FAIL', n, f'{t} ms' if isinstance(t, int) else t if isinstance(t, str) else f'{t[0][0]} ms, the next key {t[0][1]} ms' + ('' if good else f', wrong: {t[1:]}'))
     print('failed:', ', '.join(bad) or 'none'); sys.exit(bool(bad))
