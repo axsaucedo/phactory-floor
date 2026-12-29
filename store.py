@@ -22,6 +22,7 @@
        board add ID ... --gives PANE --ends "WHERE IT ENDS" --guess MINUTES: a yes makes the piece of work by itself, with the words and
                  the card as its source, and gives it to that session. With --work ID in place of it the yes goes to that piece. You hear it in one line
   board top ID [PLACE]   into the Top 5, at place 1 to 5 or behind the others. The sixth goes down to its section. 0 takes it out
+  board order ID ID ...   these stand first under Open, in this order. A newer card stands above them
   board end ID "WHY"      it is settled: it goes from the list, and stands under Done
   board back ID or PANE   they answered with words, and it needs them again: a card, or the row of a session that waits
   board ls                what is open, and what the owner has written and not sent is not shown
@@ -111,10 +112,13 @@ def go_on(es):
     over = [e for e in es if e.get('go') and not e.get('stays') and e['state'] != 'done' and e['go'] not in still and time.time() - e['asked'] > 15 and not unsent(e['id'])]
     for e in over: end(e['id'], 'the session goes on')
     return all_of_them() if over else es
+def place(e):
+    """The Top 5 by their places, then what holds up work, the oldest first, then the others, the newest first unless the phantom has put one higher."""
+    return e['state'] != 'open', e.get('top') or TOP + 1, not e['holds'], e['asked'] if e['holds'] or e['state'] != 'open' else -max(e['asked'], e.get('order') or 0)
 def listed():
-    es = sorted((e for e in go_on(all_of_them()) if e['state'] != 'done'), key=lambda e: (e['state'] != 'open', e.get('top') or TOP + 1, not e['holds'], e['asked']))
+    es = sorted((e for e in go_on(all_of_them()) if e['state'] != 'done'), key=place)
     cards = [{**load(e['id']), 'asked_as': asked_as(e['id'])} for e in es]
-    return sorted(cards + waits(es), key=lambda e: (e['state'] != 'open', e.get('top') or TOP + 1, not e['holds'], e['asked'])) + [{**f, 'answer': load(f['id'])['answer']} for f in works()]
+    return sorted(cards + waits(es), key=place) + [{**f, 'answer': load(f['id'])['answer']} for f in works()]
 
 def stands_still(pane):
     """Whether a session waits, by what ph says and not by what anybody thinks."""
@@ -193,6 +197,12 @@ def top(id, place=None):
     if n: others.insert(n - 1, id)
     set_top(es, others[:TOP]); by = {e['id']: e for e in es}
     print('\n'.join(f'{i}  {by[t]["short"]} {t}' for i, t in enumerate(others[:TOP], 1)))
+def order(ids):
+    """These stand first among what is open, in this order. What comes later stands above them, until it is ordered again."""
+    es = {e['id']: e for e in all_of_them() if e['state'] == 'open'}; now = time.time()
+    for id in ids: id in es or refuse(f'{id} is not open')
+    for n, id in enumerate(ids): dump(file(id), {**es[id], 'order': now - n / 1000})
+    print('\n'.join(f'{es[id]["short"]} {id}' for id in ids))
 def back(id):
     """What has their answer waits for them again: a card, or the row of a session by its pane."""
     if file(id).exists(): e = json.loads(file(id).read_text()); dump(file(id), {**e, 'state': 'open', 'asked': time.time()}); return
@@ -292,6 +302,7 @@ def main():
         elif cmd == 'add': add(a)
         elif cmd == 'end' and a: end(*a[:2]); print(f'{a[0]} is settled')
         elif cmd == 'top' and a: top(*a[:2])
+        elif cmd == 'order' and a: order([whole(x) for x in a])
         elif cmd == 'back' and a: back(a[0]); print(f'{a[0]} waits for them again')
         elif cmd == 'ls': show()
         else: sys.exit(__doc__)

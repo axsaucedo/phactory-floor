@@ -123,6 +123,8 @@ pub struct Entry {
     /// The piece of work that it is, or the ID of the one that a card belongs to.
     work: Option<work::Work>,
     work_id: String,
+    /// When the phantom gave it its place among what is open, or 0.
+    order: f64,
     /// When they last sent something on it since it was asked, or 0. And whether that is still on its way.
     wrote: f64,
     /// How far that is, by what ph says.
@@ -167,6 +169,7 @@ impl Entry {
             of: Vec::new(),
             work: (s("state") == "work").then(|| work::Work::read(j.get("work"))),
             work_id: s("work"),
+            order: j.get("order").num().unwrap_or(0.0),
             wrote: 0.0,
             how: String::new(),
             stuck: false,
@@ -657,8 +660,14 @@ const END: &str = "\x1b[<u\x1b[?2004l\x1b[?1016l\x1b[?1006l\x1b[?1003l\x1b[?1002
 
 fn in_order(all: &J) -> Vec<Entry> {
     let mut entries: Vec<Entry> = all.arr().iter().map(Entry::read).collect();
-    entries.sort_by(|a, b| (a.group(), a.top, a.asked).partial_cmp(&(b.group(), b.top, b.asked)).unwrap_or(std::cmp::Ordering::Equal));
+    sorted(&mut entries);
     entries
+}
+
+/// The Top 5 by their places, and what is open with the newest first, unless the phantom has put it higher. All else as it came.
+fn sorted(entries: &mut [Entry]) {
+    let place = |e: &Entry| (e.group(), e.top, if e.group() == 2 { -e.asked.max(e.order) } else { e.asked });
+    entries.sort_by(|a, b| place(a).partial_cmp(&place(b)).unwrap_or(std::cmp::Ordering::Equal));
 }
 
 pub fn run(mut tty: Tty, store: PathBuf, dir: PathBuf, size: Size) -> Result<(), String> {
@@ -1064,6 +1073,13 @@ impl App {
         self.pict(&[(c, top, 0.0, ch)], &tints)
     }
 
+    /// How many that wait stand under the last row of the screen, also those behind "and N more".
+    fn below(&self) -> usize {
+        let end = (self.otop_to + self.size.rows as i64 - 1) as f64 * self.size.cell.1 as f64;
+        let Some(last) = self.over.as_ref().filter(|_| !self.at_work).and_then(|o| o.1.iter().take_while(|r| r.y + r.high <= end + 1.0).last()) else { return 0 };
+        self.entries.iter().skip(last.e + 1).filter(|e| e.group() < 3).count()
+    }
+
     // ---- the keys at the foot, and the head of an entry ----
 
     /// The keys at the foot of the list. An entry has the foot of the reader.
@@ -1092,7 +1108,8 @@ impl App {
         if !self.at_work {
             items.push(("q", if self.beside { "to the phantom" } else { "close" }, "q", if self.beside { 2 } else { 7 }));
         }
-        let key = format!("{items:?}|{}", self.says);
+        let below = self.below();
+        let key = format!("{items:?}|{}|{below}", self.says);
         if let Some((k, c, _)) = &self.foot && *k == key {
             let c = c.clone();
             return self.plain(&c, 0.0);
@@ -1100,7 +1117,12 @@ impl App {
         let mut m = self.blank();
         m.fill(Rect { x: 0.0, y: 0.0, w, h: u }, LINE, 0.0);
         let (mut x, mut hits) = (30.0 * u, Vec::new());
-        let right = m.one(&self.says, 11.5, self.theme.lead[2], false, (w - 30.0 * u, 0.0), w * 0.5, ch, true);
+        // How many more wait below, where nothing else has to be said. A click goes on to them.
+        let (says, ink) = if self.says.is_empty() && below > 0 { (format!("{below} more below"), self.theme.lead[1]) } else { (self.says.clone(), self.theme.lead[2]) };
+        let right = m.one(&says, 11.5, ink, self.says.is_empty(), (w - 30.0 * u, 0.0), w * 0.5, ch, true);
+        if self.says.is_empty() && below > 0 {
+            hits.push((w - 36.0 * u - right, w, "\x04"));
+        }
         let mut scratch = self.blank();
         let mut wide = |t: &(&str, &str, &str, u8)| scratch.one(t.0, 11.5, DIM, true, (0.0, 0.0), w, ch, false) + scratch.one(t.1, 11.5, DIM, false, (0.0, 0.0), w, ch, false) + 24.0 * u;
         let mut all: Vec<f64> = items.iter().map(&mut wide).collect();
@@ -2319,6 +2341,9 @@ impl App {
                 if more > 0 {
                     out += &format!("section {g}: and {more} more\n");
                 }
+            }
+            if self.below() > 0 {
+                out += &format!("{} more below the screen\n", self.below());
             }
             return out;
         };

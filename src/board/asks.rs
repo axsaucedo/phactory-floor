@@ -854,7 +854,7 @@ impl App {
         // In its place again at once, and the mark stays on the row where it is. While they read a card, it waits for the next reading.
         if !self.entry {
             let on = self.entries.get(self.sel).map(|e| e.id.clone());
-            self.entries.sort_by(|a, b| (a.group(), a.top, a.asked).partial_cmp(&(b.group(), b.top, b.asked)).unwrap_or(std::cmp::Ordering::Equal));
+            super::sorted(&mut self.entries);
             self.sel = self.entries.iter().position(|e| Some(&e.id) == on.as_ref()).unwrap_or(0);
             (self.open, self.head, self.spare) = (None, None, (None, None));
         }
