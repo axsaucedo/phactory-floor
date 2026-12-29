@@ -441,6 +441,29 @@ fn write_whole(file: &Path, words: &str) -> std::io::Result<()> {
     std::fs::rename(new, file)
 }
 
+/// Each key and click that answers has a line in .pressed, beside the cards and on this Mac alone. About 2000 are kept.
+fn write_pressed(rx: mpsc::Receiver<String>, file: PathBuf) {
+    for line in rx {
+        let _ = std::fs::OpenOptions::new().create(true).append(true).open(&file).and_then(|mut f| f.write_all(line.as_bytes()));
+        let all = std::fs::read_to_string(&file).unwrap_or_default();
+        let n = all.lines().count();
+        if n > 2100 {
+            let _ = write_whole(&file, &all.split_inclusive('\n').skip(n - 2000).collect::<String>());
+        }
+    }
+}
+/// A time in UTC, with its thousandths.
+fn utc(t: f64) -> String {
+    let secs = t as libc::time_t;
+    // SAFETY: a tm is plain data that the call fills.
+    let tm = unsafe {
+        let mut tm: libc::tm = std::mem::zeroed();
+        libc::gmtime_r(&secs, &mut tm);
+        tm
+    };
+    format!("{}-{:02}-{:02}T{:02}:{:02}:{:02}.{:03}Z", tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday, tm.tm_hour, tm.tm_min, tm.tm_sec, (t.fract() * 1000.0) as u32)
+}
+
 fn focus(pane: &str) {
     if let Ok(mut c) = ph().args(["focus", pane]).spawn() {
         std::thread::spawn(move || c.wait());
@@ -609,6 +632,11 @@ struct Away {
 const WORD: Duration = Duration::from_millis(300);
 /// How long C-a lights the buttons without another key.
 const LIT: Duration = Duration::from_secs(5);
+/// An answer counts for what has stood on the screen for so long.
+const STOOD: Duration = Duration::from_millis(300);
+/// A click counts for what the pointer has moved to, or for what has stood under it for so long.
+const RESTED: Duration = Duration::from_secs(1);
+const LOOK: &str = "look again, then press once more";
 /// On a card that is read while its question goes.
 const OVER: &str = "This question is over. The card stays until you close it";
 /// What a plain y, n or o says on a card. ph keeps the first C-a, and passes on the second.
@@ -754,6 +782,23 @@ struct App {
     state_file: Option<PathBuf>,
     /// What stood in .shown.txt last.
     shown: String,
+    on: OnScreen,
+    pointer: Option<(f64, f64)>,
+    /// A line for each key and click that answers, on its way to .pressed.
+    pressed: Option<mpsc::Sender<String>>,
+}
+
+/// What was drawn last, and since when it stands there: where the list is, and of each card its ID, what it asks and its title.
+struct OnScreen {
+    place: String,
+    cards: Vec<(String, String, String)>,
+    since: Instant,
+    /// It has stood for STOOD, and no key was waiting then: so each key from now on is for it.
+    calm: bool,
+    /// The row with the mark has gone, and the mark is on another one.
+    moved: bool,
+    /// Where the pointer was when it was drawn.
+    pointer: Option<(f64, f64)>,
 }
 
 static RESIZED: AtomicBool = AtomicBool::new(false);
@@ -822,6 +867,11 @@ pub fn run(mut tty: Tty, store: PathBuf, dir: PathBuf, size: Size) -> Result<(),
         let (pending, dir, store, replies) = (pending.clone(), dir.clone(), store.clone(), rep_tx.clone());
         std::thread::spawn(move || worker(rx, store, dir, pending, err_tx, list_tx, replies))
     };
+    let (press_tx, presses) = mpsc::channel();
+    let p = {
+        let file = dir.join(".pressed");
+        std::thread::spawn(move || write_pressed(presses, file))
+    };
     asks::ready();
     let enters = asks::enters();
     if std::env::var_os("PH_NOTES").is_some() {
@@ -839,13 +889,15 @@ pub fn run(mut tty: Tty, store: PathBuf, dir: PathBuf, size: Size) -> Result<(),
         at_work: false, other: String::new(), lit: None, named: (String::new(), asks::letters()), one: false, ids: String::new(), card_foot: None, linked: false, over: None, over_hits: Vec::new(), sel: 0, cards, wide: std::array::from_fn(|g| kept.contains(&g.to_string())), otop: 0.0, otop_to: 0, list_top: 0, osel: 0.0, foot: None, typed: Typed::default(), line: (String::new(), None), head: None, yes: HashMap::new(), bare: None, open: None, at: At::Page, spare: (None, None), entry: false, trans: None, places: HashMap::new(), says: String::new(), moved: Instant::now(),
         jobs: Some(jobs), pending, errs, lists, away: HashMap::new(), replies: (rep_tx, rep_rx), later: HashMap::new(), states: asks::Answers::default(), given: HashMap::new(), tries: HashMap::new(), written: 0, files: 0, news: None, read_at: 0, asks: Vec::new(), asks_due: false, answered: Vec::new(), words: Vec::new(), asked: String::new(), rows: None, wholes: Default::default(), enters, refused: None,
         graph: std::env::var("PH_GRAPH").ok().filter(|g| !g.trim().is_empty()), metrics: None, can: can(), row_was: String::new(), helping: false, asked_from: String::new(), beside: std::env::var_os("PH_NOTES").is_some(), state_file: std::env::var_os("BOARD_STATE").map(PathBuf::from), shown: String::new(),
+        on: OnScreen { place: String::new(), cards: Vec::new(), since: Instant::now(), calm: false, moved: false, pointer: None }, pointer: None, pressed: Some(press_tx),
     };
     a.fit_in(size);
     a.osel = a.osel_to();
     let end = a.run();
     // What he wrote last is on its way to the file: wait for it.
-    a.jobs = None;
+    (a.jobs, a.pressed) = (None, None);
     let _ = w.join();
+    let _ = p.join();
     let gone: String = a.pics.values().map(|p| term::delete(p.0)).collect();
     a.tty.write(&(gone + END));
     let _ = std::fs::remove_dir_all(&a.tmp);
@@ -1810,15 +1862,17 @@ impl App {
             // Enter does what Tab has chosen, and one stays there. On the last line it is the reader's.
             "t" => focus(&self.entries[e].go),
             "a" => self.ask_whole(e),
-            "\r" if chosen => {
-                if let At::Each(i, yes) = at {
-                    self.decide_one(e, i, yes);
-                    self.at = at;
-                } else {
-                    return self.decide(e, at == At::Yes);
+            "\r" if chosen || at == At::Send => {
+                let counts = match at {
+                    At::Each(i, yes) => self.press(e, if yes { "Enter on a yes" } else { "Enter on a no" }, |a| a.decide_one(e, i, yes)),
+                    At::Send => self.press(e, "Enter on Send", |a| a.send(e, false)),
+                    _ => self.press(e, if at == At::Yes { "Enter on Yes" } else { "Enter on No" }, |a| a.decide(e, at == At::Yes)),
+                };
+                if counts && !matches!(at, At::Each(..)) {
+                    return;
                 }
+                self.at = at;
             }
-            "\r" if at == At::Send => return self.send(e, false),
             "y" | "n" | "o" | "O" => (self.at, self.says) = (at, if self.lights() { GUARD } else { "nothing to answer here" }.into()),
             _ if arrow => self.at = self.arrow(e, at, k),
             // Escape ends what is typed or marked, which the reader does. Here only the marks of a search are left.
@@ -1864,13 +1918,54 @@ impl App {
 
     /// The key behind C-a, the only one that answers: y and n for the card or for the one thing that is chosen, Enter for what is there.
     fn answer(&mut self, k: &str) {
-        let Some(e) = self.open.as_ref().map(|o| o.e) else { return };
+        let Some(e) = self.open.as_ref().and_then(|o| self.entries.iter().position(|e| e.id == o.id)) else { return };
+        let what = format!("C-a {}", if k == "\r" { "Enter" } else { k });
         match (k, self.at) {
-            ("\r" | "O", _) => self.send(e, k == "O"),
-            _ if !self.entries[e].asks() => (),
-            (_, At::Each(i, _)) => self.decide_one(e, i, k == "y"),
-            _ => self.decide(e, k == "y"),
+            ("\r" | "O", _) => self.press(e, &what, |a| a.send(e, k == "O")),
+            _ if !self.entries[e].asks() => false,
+            (_, At::Each(i, _)) => self.press(e, &what, |a| a.decide_one(e, i, k == "y")),
+            _ => self.press(e, &what, |a| a.decide(e, k == "y")),
+        };
+    }
+
+    /// Where the list is and what stands in it, or the card that is open.
+    fn on_screen(&self) -> (String, Vec<(String, String, String)>) {
+        let row = |e: &Entry| (e.id.clone(), e.asked_as.clone(), e.title.clone());
+        match self.open.as_ref().filter(|_| self.entry) {
+            _ if self.helping => ("the keys".into(), Vec::new()),
+            Some(o) => ("a card".into(), vec![row(&self.entries[o.e])]),
+            None => (format!("the list {} {} {} {} {:?} {}", self.at_work, self.otop_to, self.pace.rows, self.cards, self.wide, self.size.rows), self.entries.iter().map(row).collect()),
         }
+    }
+    /// Whether what stands in the program is what was drawn, and has stood there for a moment.
+    fn stands(&self) -> bool {
+        let (place, cards) = self.on_screen();
+        self.on.calm && self.on.place == place && self.on.cards == cards
+    }
+    /// Whether the pointer has come to where it is since that was drawn. A second click on the same place is for what was there before.
+    fn points(&self) -> bool {
+        let far = |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).hypot(a.1 - b.1) > self.size.cell.1 as f64;
+        self.on.since.elapsed() >= RESTED || self.pointer.zip(self.on.pointer).is_none_or(|(a, b)| far(a, b))
+    }
+    /// Every key and click that answers comes through here. It counts for the card that is shown, and else it changes nothing. True if it counts.
+    fn press(&mut self, e: usize, key: &str, act: impl FnOnce(&mut App)) -> bool {
+        let (at, counts, stood) = (now(), self.stands() && (!key.starts_with("a click") || self.points()), self.on.since.elapsed().as_millis());
+        let e = &self.entries[e];
+        let id = e.id.clone();
+        let drawn = self.on.cards.iter().find(|c| c.0 == id).map_or("", |c| &c.2);
+        let line = format!("{{\"at\":\"{}\",\"key\":{},\"id\":{},\"short\":{},\"asked_as\":{},\"title\":{},\"stood_ms\":{stood}", utc(at), json::quote(key), json::quote(&id), json::quote(&e.short), json::quote(&e.asked_as), json::quote(drawn));
+        let (was_away, picks) = (self.away.contains_key(&id), e.picks());
+        if counts { act(self) } else { self.says = LOOK.into() }
+        let is = match self.entries.iter().find(|e| e.id == id) {
+            _ if !counts => "held back",
+            _ if !was_away && self.away.contains_key(&id) => "went out",
+            Some(e) if e.picks() != picks => "marked",
+            _ => "nothing went out",
+        };
+        if let Some(to) = &self.pressed {
+            let _ = to.send(format!("{line},\"is\":\"{is}\"}}\n"));
+        }
+        counts
     }
 
     /// Tab: on to the next thing that one can do in this entry, and round at the end.
@@ -2091,7 +2186,9 @@ impl App {
         self.come_back();
         let fresh = self.entries.iter().filter(|e| e.group() < 3 && !was.iter().any(|w| w.0 == e.id && w.1 < 3)).map(|e| format!("new: {}", e.title)).next();
         let place = |id: &str| self.entries.iter().position(|e| e.id == id);
-        self.sel = was.get(self.sel).and_then(|w| place(&w.0)).unwrap_or(self.sel.min(self.entries.len().saturating_sub(1)));
+        let still = was.get(self.sel).and_then(|w| place(&w.0));
+        self.on.moved |= still.is_none();
+        self.sel = still.unwrap_or(self.sel.min(self.entries.len().saturating_sub(1)));
         if !self.entry && self.hidden(self.sel) {
             let near = (0..self.entries.len()).find(|i| !self.hidden(*i)).unwrap_or(self.sel);
             self.sel = if self.at_work || self.entries[self.sel].group() == WORK { near } else { self.first(self.entries[self.sel].group()) + FEW - 1 };
@@ -2198,9 +2295,9 @@ impl App {
     /// A click on an answer: y or n, or one of those in EACH.
     fn pick(&mut self, e: usize, k: &str) {
         match EACH.iter().position(|q| q.0 == k || q.1 == k) {
-            Some(i) => self.decide_one(e, i, EACH[i].0 == k),
-            None => self.decide(e, k == "y"),
-        }
+            Some(i) => self.press(e, if EACH[i].0 == k { "a click on a yes" } else { "a click on a no" }, |a| a.decide_one(e, i, EACH[i].0 == k)),
+            None => self.press(e, if k == "y" { "a click on Yes" } else { "a click on No" }, |a| a.decide(e, k == "y")),
+        };
     }
 
     /// The entry that comes once this one is sent.
@@ -2509,6 +2606,7 @@ impl App {
             "k" | "\x1b[A" => self.sel = (0..self.sel).rfind(|i| !self.hidden(*i)).unwrap_or(self.sel),
             "g" | "\x1b[H" => self.sel = (0..n).find(|i| !self.hidden(*i)).unwrap_or(0),
             "G" | "\x1b[F" => self.sel = (0..n).rfind(|i| !self.hidden(*i)).unwrap_or(0),
+            "t" | "\r" | "l" | "\x1b[C" if self.on.moved => self.says = LOOK.into(),
             "t" if self.entries.get(self.sel).is_some_and(|e| !e.go.is_empty()) => {
                 focus(&self.entries[self.sel].go);
                 self.says = "to its tab".into();
@@ -2527,8 +2625,9 @@ impl App {
         self.held(k.chars().count() != 1 || k.chars().any(char::is_control));
         // A ph that takes our letters says by signs of its own when C-a is on, and which letter came after it. Then nothing else answers.
         if let Some(n) = k.strip_prefix("\x1b[9").and_then(|k| k.strip_suffix('~')).filter(|n| n.len() == 3).and_then(|n| n.parse::<u32>().ok()).filter(|_| asks::one()) {
+            let led = self.lit.take().is_some();
             self.lit = (n == 1 && self.lights()).then(Instant::now);
-            if let Some(c) = char::from_u32(n).filter(|c| self.lights() && self.letters().contains(*c)) {
+            if let Some(c) = char::from_u32(n).filter(|c| led && self.lights() && self.letters().contains(*c)) {
                 self.says.clear();
                 self.answers(&c.to_string());
             }
@@ -2626,6 +2725,7 @@ impl App {
     }
 
     fn mouse(&mut self, b: u32, x: f64, y: f64, press: bool) {
+        self.pointer = Some((x, y));
         if press && self.lands() {
             self.land();
         }
@@ -2688,8 +2788,8 @@ impl App {
             let tab = self.head.as_ref().and_then(|h| h.2.iter().find(|t| x >= t.0 && x < t.1)).map(|t| t.2);
             if row >= 1 && let Some(to) = tab {
                 match to {
-                    At::Yes | At::No => self.decide(e, to == At::Yes),
-                    At::Send => self.send(e, false),
+                    At::Yes | At::No => self.pick(e, if to == At::Yes { "y" } else { "n" }),
+                    At::Send => drop(self.press(e, "a click on Send", |a| a.send(e, false))),
                     At::Part(p) => self.part(p),
                     _ => self.part_top(),
                 }
@@ -2715,16 +2815,23 @@ impl App {
         }
         let at = y + self.otop.round() * ch;
         if let Some((i, k)) = self.over_hits.iter().find(|h| h.0.has(x, at)).map(|h| (h.1, h.2)) {
+            let answers = matches!(k, "y" | "n") && !self.entries[i].ask && self.entries[i].go.is_empty();
+            if !answers && !self.stands() {
+                return self.says = LOOK.into();
+            }
             self.sel = i;
             return match k {
                 // It is answered only where all of it stands.
-                "y" | "n" if self.entries[i].ask || !self.entries[i].go.is_empty() => self.show(i, 0),
-                "y" | "n" => self.decide(i, k == "y"),
+                "y" | "n" if answers => self.pick(i, k),
+                "y" | "n" => self.show(i, 0),
                 _ => self.over_key(k),
             };
         }
         let hit = self.over.as_ref().and_then(|o| o.1.iter().find(|r| at >= r.y && at < r.y + r.high)).map(|r| r.e);
         if let Some(i) = hit {
+            if !self.stands() {
+                return self.says = LOOK.into();
+            }
             self.sel = i;
             self.osel = self.osel_to();
             self.show(i, 0);
@@ -2793,6 +2900,18 @@ impl App {
     }
 
     fn draw(&mut self) {
+        // C-a is for the card that it was pressed on.
+        if self.entry && self.on_screen().1 != self.on.cards {
+            self.lit = None;
+        }
+        self.paint();
+        let (place, cards) = self.on_screen();
+        if (&place, &cards) != (&self.on.place, &self.on.cards) {
+            self.on = OnScreen { place, cards, since: Instant::now(), calm: false, moved: self.on.moved, pointer: self.pointer };
+        }
+    }
+
+    fn paint(&mut self) {
         self.name_letters();
         self.stamp += 1;
         // The first picture after the key shows that it moves already.
@@ -3024,6 +3143,22 @@ impl App {
         (self.otop, self.osel) = (self.otop_to as f64, self.osel_to());
     }
 
+    /// The files once more, after so many seconds or, with no key waiting, when a helper has something new. True if there was something to draw.
+    fn look_again(&mut self, seen: &mut Instant, secs: u64) -> bool {
+        if seen.elapsed() < Duration::from_secs(secs) && (secs > 1 || !FRESH.load(Relaxed) && self.news.is_none()) {
+            return false;
+        }
+        FRESH.store(false, Relaxed);
+        *seen = Instant::now();
+        // ph's word that one C-a is enough can come after the card is drawn.
+        let one = std::mem::replace(&mut self.one, asks::one()) != asks::one();
+        let new = self.watch() | self.asked_for() | one;
+        if new {
+            self.draw();
+        }
+        new
+    }
+
     fn run(&mut self) -> Result<(), String> {
         self.settle();
         self.draw();
@@ -3038,6 +3173,7 @@ impl App {
             let wait = if self.entry { wait.min(500) } else { wait };
             let wait = if self.typed.held.is_some() || self.can.is_some() || !self.away.is_empty() { wait.min(20) } else { wait };
             let wait = if self.pace_waits() { wait.min(100) } else { wait };
+            let wait = if self.on.calm { wait } else { wait.min(STOOD.saturating_sub(self.on.since.elapsed()).as_millis() as i32 + 1) };
             if !self.tty.wait(wait) {
                 break;
             }
@@ -3078,19 +3214,20 @@ impl App {
             if self.pace_due() {
                 self.draw();
             }
-            if FRESH.swap(false, Relaxed) || seen.elapsed() >= Duration::from_secs(1) || self.news.is_some() {
-                seen = Instant::now();
-                // ph's word that one C-a is enough can come after the card is drawn.
-                let one = std::mem::replace(&mut self.one, asks::one()) != asks::one();
-                if self.watch() | self.asked_for() | one {
-                    more = true;
-                    self.draw();
-                }
-            }
             let mut events = self.tty.events();
             let strip = (self.pace.rows * self.size.cell.1) as f64;
             // Away from the strip a pointer that only moves is nothing to do.
+            if let Some(In::Mouse(_, x, y, _)) = events.iter().rfind(|e| matches!(e, In::Mouse(..))) {
+                self.pointer = Some((*x, *y));
+            }
             events.retain(|e| !matches!(e, In::Mouse(b, _, y, _) if b & 0x23 == 0x23 && *y >= strip && !self.pace_on()));
+            if events.is_empty() && self.on.since.elapsed() >= STOOD {
+                (self.on.calm, self.on.moved) = (true, false);
+            }
+            // A key comes before a new reading of the list.
+            if events.is_empty() && self.look_again(&mut seen, 1) {
+                more = true;
+            }
             if !asks::one() && self.lit.is_some_and(|t| t.elapsed() >= LIT) {
                 self.lit = None;
                 self.draw();
@@ -3136,6 +3273,8 @@ impl App {
             (self.moved, at, more) = (Instant::now(), Instant::now(), true);
             self.step(14.0);
             self.draw();
+            // Also while keys keep coming the list is read.
+            self.look_again(&mut seen, 2);
         }
         if STOP.load(Relaxed) { Ok(()) } else { Err("the terminal is gone".into()) }
     }
