@@ -1846,6 +1846,7 @@ impl App {
     /// What comes after C-a.
     fn answers(&mut self, k: &str) {
         match k {
+            "y" | "n" | "\r" | "O" if !self.lights() => self.says = "nothing to answer here".into(),
             "y" | "n" | "\r" | "O" => self.answer(k),
             _ if let Some(n) = DIGITS.iter().position(|d| *d == k) && let Some(e) = self.open.as_ref().map(|o| o.e) => self.choose(e, n + 1),
             _ => (),
@@ -2442,12 +2443,12 @@ impl App {
             self.says.clear();
             return self.answers(k);
         }
-        if k == "\x01" && self.lights() && asks::one() {
-            return;
-        }
-        if k == "\x01" && self.lights() {
-            self.says.clear();
-            self.lit = Some(Instant::now());
+        // Also where nothing can be answered: what comes after a C-a never does what it does alone.
+        if k == "\x01" && self.entry && !self.helping && self.open.as_ref().is_some_and(|o| o.leads().is_none()) {
+            if !asks::one() {
+                self.says.clear();
+                self.lit = Some(Instant::now());
+            }
             return;
         }
         if !self.words(k) {

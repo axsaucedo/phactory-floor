@@ -11,6 +11,7 @@ keys = json.loads(os.environ['FLOOR_KEYS'])
 was = termios.tcgetattr(0); tty.setcbreak(0); open(LOG, 'a').write(json.dumps([NAME, os.environ['FLOOR_ROW'], keys, os.getpid()]) + '\\n'); rows = os.get_terminal_size(1).lines; sys.stdout.write('\\x1b[2J\\x1b[%d;1H%s' % (rows, os.environ['FLOOR_ROW'])); sys.stdout.flush(); code = None
 while code is None:
     k = sys.stdin.read(1)
+    if not k: sys.exit(0)   # the terminal is gone, and nothing comes any more
     code = 0 if k == '\\x7f' else 7 if k == '!' else next((10 + i for i, x in enumerate(keys) if x[0] == k and not x[3]), None)
 termios.tcsetattr(0, termios.TCSANOW, was); sys.exit(code)
 """
