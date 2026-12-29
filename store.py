@@ -303,6 +303,7 @@ def show(open_only=False):
 
 def main():
     cmd, *a = sys.argv[1:] or ['help']; DIR.mkdir(parents=True, exist_ok=True)
+    if cmd == 'goes-on' and a: return goes_on(a[0])
     with open(DIR / '.lock', 'w') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         shorts()
@@ -322,8 +323,8 @@ def main():
             f = file(whole(a[0])); f.exists() or refuse(f'there is no {a[0]}'); dump(f, {**json.loads(f.read_text()), 'score': two})
         elif cmd == 'ls': show()
         else: sys.exit(__doc__)
-    # Not under the lock: the next comment must not wait for ph.
-    if cmd == 'send' and [load(a[0])['answer'].get(k) for k in ('yes', 'each')] != [before.get(k) for k in ('yes', 'each')]: goes_on(a[0])
+    # By itself: it writes to sessions, and that takes as long as they are busy. The next answer must not wait for it, since ph looks for its key.
+    if cmd == 'send' and [load(a[0])['answer'].get(k) for k in ('yes', 'each')] != [before.get(k) for k in ('yes', 'each')]: subprocess.Popen([sys.executable, os.path.abspath(__file__), 'goes-on', a[0]], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 
 if __name__ == '__main__':
     try: main()

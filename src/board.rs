@@ -487,9 +487,11 @@ fn worker(rx: mpsc::Receiver<Job>, store: PathBuf, dir: PathBuf, pending: Arc<At
             }
         }
         queue.extend(rx.try_iter());
-        let Some(job) = queue.pop_front() else { continue };
+        // What they answered and wrote goes before a new reading of the list, in its own order. ph looks for their key, and only for some seconds.
+        let next = queue.iter().position(|j| !matches!(j, Job::List(..))).unwrap_or(0);
+        let Some(job) = queue.remove(next) else { continue };
         // A newer draft of the same entry comes right after: this one is old.
-        let stale = matches!((&job, queue.front()), (Job::Save(a, _), Some(Job::Save(b, _))) if a == b);
+        let stale = matches!((&job, queue.front()), (Job::Save(a, _), Some(Job::Save(b, _))) if a == b) || matches!((&job, queue.front()), (Job::List(..), Some(_)));
         let done = match &job {
             _ if stale => Ok(String::new()),
             Job::Save(id, answer) => store_run(&store, &dir, &["save", id], answer),
@@ -1855,6 +1857,7 @@ impl App {
     /// What comes after C-a.
     fn answers(&mut self, k: &str) {
         match k {
+            "y" | "n" | "\r" | "O" if !self.lights() => self.says = "nothing to answer here".into(),
             "y" | "n" | "\r" | "O" => self.answer(k),
             _ if let Some(n) = DIGITS.iter().position(|d| *d == k) && let Some(e) = self.open.as_ref().map(|o| o.e) => self.choose(e, n + 1),
             _ => (),
@@ -2460,12 +2463,12 @@ impl App {
             self.says.clear();
             return self.answers(k);
         }
-        if k == "\x01" && self.lights() && asks::one() {
-            return;
-        }
-        if k == "\x01" && self.lights() {
-            self.says.clear();
-            self.lit = Some(Instant::now());
+        // Also where nothing can be answered: what comes after a C-a never does what it does alone.
+        if k == "\x01" && self.entry && !self.helping && self.open.as_ref().is_some_and(|o| o.leads().is_none()) {
+            if !asks::one() {
+                self.says.clear();
+                self.lit = Some(Instant::now());
+            }
             return;
         }
         if !self.words(k) {
