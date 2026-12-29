@@ -1,0 +1,35 @@
+#!/usr/bin/env python3
+"""No word that somebody wrote is lost, and none is said to have arrived that did not: when the disk takes nothing for a moment. Each case has a board, a ph and a session of its own, all made up. `kept.py CASE` plays one."""
+import json, shutil, subprocess, sys, time
+from concurrent.futures import ThreadPoolExecutor
+import hand
+TEXT = 'hang it high'
+class Play:
+    def __init__(self, name, floor='echo typed', rows=(), **more):
+        self.d = d = hand.TMP / name / 'board'; d.exists() and d.chmod(0o755); shutil.rmtree(d.parent, ignore_errors=True); subprocess.run([sys.executable, str(hand.HERE / 'demo.py'), str(d)], check=True)
+        base = d.parent; self.got = base / 'got'; self.got.write_text(''); self.rows = base / 'rows.json'; self.ls = base / 'ls.json'; self.waits(*rows)
+        cli = base / 'ph'; cli.write_text(f'#!/bin/sh\ncase "$1" in floor) {floor.replace("GOT", str(self.got))};; waiting) cat {self.rows};; ls) cat {self.ls};; esac\nexit 0\n'); cli.chmod(0o755)
+        self.more = {'PH_BIN': str(cli), 'PH_NOTES': str(base / 'notes'), 'PH_DIR': str(base), **more}; self.bad = []; self.start()
+    def waits(self, *q): self.rows.write_text(json.dumps([{'n': 1, 'pane': 'docs', 'who': 'docs', 'state': 'blocked', 'message': m, 'kind': 'needs', 'group': 'holds', 'waiting_since': 100.0, 'about': 'the sign'} for m in q])); self.ls.write_text(json.dumps([{'pane': 'docs', 'state': 'blocked', 'needs': m, 'message': m} for m in q]))
+    def start(self): self.h = hand.Hand(self.d, 100, 40, pictures=False, **self.more)
+    def again(self): self.h.kill(); self.start()
+    def row(self, title): return next((l for l in (self.d / '.shown.txt').read_text().split('\n') if title in l and not l.startswith('entry')), '') if (self.d / '.shown.txt').exists() else ''
+    def until(self, f, secs=12): return hand.until(self.h, f, secs)
+    def on(self, id): self.h.to(id); self.h.does('\r', 700); assert self.until(lambda: self.h.state().get('screen') == 'entry'), self.h.state()
+    def write(self, text=TEXT): self.h.does('C', 400); self.h.does(text, 200); self.h.does('\r', 600)
+    def card(self, id, title): new = self.d / f'{id}.new'; new.write_text(json.dumps({**json.loads((self.d / 'logo.json').read_text()), 'id': id, 'title': title, 'asked': time.time()})); new.rename(self.d / f'{id}.json')
+    def ok(self, what, good, more=''): print('ok  ' if good else 'FAIL', what, '' if good else more, flush=True); self.bad += [] if good else [what]
+    def words(self, id): f = self.d / f'{id}.answer.json'; a = json.loads(f.read_text()) if f.exists() else {}; return [(c['text'], bool(c['sent'])) for k in ('comments', 'whole') for c in a.get(k, [])]
+LAMP, NAIL = 'Which lantern', 'Red or green?'
+def full():
+    p = Play('full'); p.on('logo'); p.d.chmod(0o555)
+    try: p.write(); p.h.does('\x7f', 1500)
+    finally: p.d.chmod(0o755)
+    p.card('late', 'Who brings the ladder?'); p.until(lambda: p.row('ladder')); p.h.settle(1200)
+    p.ok('words that the disk did not take are still there after the next list', '1 not sent' in p.row(LAMP), p.row(LAMP)); p.ok('and are written once the disk takes them', p.until(lambda: p.words('logo') == [(TEXT, False)]), p.words('logo')); return p
+CASES = {'full': full}
+if __name__ == '__main__':
+    if len(sys.argv) > 1: p = CASES[sys.argv[1]](); p.h.kill(); sys.exit(bool(p.bad))
+    def one(n): r = subprocess.run([sys.executable, __file__, n], capture_output=True, text=True); print(f'-- {n}\n{(r.stdout + r.stderr[-700:]).strip()}', flush=True); return n if r.returncode else None
+    with ThreadPoolExecutor(4) as pool: bad = [b for b in pool.map(one, CASES) if b]
+    print('failed:', ', '.join(bad) or 'none'); sys.exit(bool(bad))

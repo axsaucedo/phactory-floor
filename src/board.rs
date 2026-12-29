@@ -46,6 +46,7 @@ type Hits = Vec<(Rect, &'static str)>;
 /// The head of an entry: what it was made for, and where its sections and its yes and no can be clicked. Page is what is asked.
 type Head = (String, Rc<Canvas>, Vec<(f64, f64, At)>);
 
+#[derive(Clone)]
 pub struct Note {
     /// The file of the part, or the whole path of a page that a link led to.
     pub part: String,
@@ -71,6 +72,7 @@ const EACH: [(&str, &str); 6] = [("y0", "n0"), ("y1", "n1"), ("y2", "n2"), ("y3"
 const STEPS: [&str; 3] = ["Research", "ADRs", "Verification"];
 
 /// One of several things that a card asks for.
+#[derive(Clone)]
 pub struct Ask {
     name: String,
     said: Option<(bool, Option<f64>)>,
@@ -544,8 +546,10 @@ fn next(queue: &VecDeque<Job>) -> usize {
 }
 
 /// What is written goes through store.py, beside the board: no key waits for Python.
-fn worker(rx: mpsc::Receiver<Job>, store: PathBuf, dir: PathBuf, pending: Arc<AtomicUsize>, errs: mpsc::Sender<String>, lists: mpsc::Sender<(u64, String)>, replies: mpsc::Sender<asks::Reply>) {
+fn worker(rx: mpsc::Receiver<Job>, store: PathBuf, dir: PathBuf, pending: Arc<AtomicUsize>, errs: mpsc::Sender<(String, Result<(), String>)>, lists: mpsc::Sender<(u64, String)>, replies: mpsc::Sender<asks::Reply>) {
     let mut queue: VecDeque<Job> = VecDeque::new();
+    // The cards of which the disk did not take the last words: an answer never goes out without them.
+    let mut lacks = std::collections::HashSet::new();
     loop {
         if queue.is_empty() {
             match rx.recv() {
@@ -564,6 +568,7 @@ fn worker(rx: mpsc::Receiver<Job>, store: PathBuf, dir: PathBuf, pending: Arc<At
         let done = match &job {
             _ if stale => Ok(String::new()),
             Job::Save(id, answer) => store_run(&store, &dir, &["save", id], answer).inspect(|_| has_typed(&dir, id, answer)),
+            Job::Send(id, _) if lacks.contains(id) => Err("the disk did not take your words".into()),
             Job::Send(id, keys) => store_run(&store, &dir, &["send", id], keys),
             Job::Tell(_, name, text) => store_run(&store, &dir, &["tell", name], text).map(|_| name.clone()),
             Job::Again(id) => store_run(&store, &dir, &["again", id], ""),
@@ -572,9 +577,13 @@ fn worker(rx: mpsc::Receiver<Job>, store: PathBuf, dir: PathBuf, pending: Arc<At
                 FRESH.store(true, Relaxed);
             }),
         };
+        if let (Job::Save(id, _), false) = (&job, stale) {
+            if done.is_err() { lacks.insert(id.clone()) } else { lacks.remove(id) };
+        }
         match (&job, done) {
+            (Job::Save(id, _), done) if !stale => drop(errs.send((id.clone(), done.map(drop)))),
             (Job::Send(id, _) | Job::Tell(id, _, _), done) if !id.is_empty() => drop(replies.send(asks::Reply::Job(id.clone(), done))),
-            (_, Err(e)) => drop(errs.send(e)),
+            (_, Err(e)) => drop(errs.send((String::new(), Err(e)))),
             _ => {}
         }
         pending.fetch_sub(1, Relaxed);
@@ -733,7 +742,9 @@ struct App {
     moved: Instant,
     jobs: Option<mpsc::Sender<Job>>,
     pending: Arc<AtomicUsize>,
-    errs: mpsc::Receiver<String>,
+    errs: mpsc::Receiver<(String, Result<(), String>)>,
+    /// The cards of which the disk did not take the last words, and since when. They are only here, and are written again.
+    unsaved: HashMap<String, Instant>,
     lists: mpsc::Receiver<(u64, String)>,
     /// How much was written so far, what the files were like when they were read last, and a list that waits.
     written: u64,
@@ -894,7 +905,7 @@ pub fn run(mut tty: Tty, store: PathBuf, dir: PathBuf, size: Size) -> Result<(),
     let mut a = App {
         pace, tty, size, left: 0, theme, dir, entries, pics: HashMap::new(), picked: Default::default(), next: 1, stamp: 0, tmp, old: Vec::new(), out: String::new(), after: String::new(), last: Vec::new(), made: false, uid: Cell::new(1),
         at_work: false, other: String::new(), lit: None, named: (String::new(), asks::letters()), one: false, ids: String::new(), card_foot: None, linked: false, over: None, over_hits: Vec::new(), sel: 0, cards, wide: std::array::from_fn(|g| kept.contains(&g.to_string())), otop: 0.0, otop_to: 0, list_top: 0, osel: 0.0, foot: None, typed: Typed::default(), line: (String::new(), None), head: None, yes: HashMap::new(), bare: None, open: None, at: At::Page, spare: (None, None), entry: false, trans: None, places: HashMap::new(), says: String::new(), moved: Instant::now(),
-        jobs: Some(jobs), pending, errs, lists, away: HashMap::new(), replies: (rep_tx, rep_rx), later: HashMap::new(), states: asks::Answers::default(), given: HashMap::new(), tries: HashMap::new(), written: 0, files: 0, news: None, read_at: 0, asks: Vec::new(), asks_due: false, answered: Vec::new(), words: Vec::new(), asked: String::new(), rows: None, wholes: Default::default(), enters, refused: None,
+        jobs: Some(jobs), pending, errs, unsaved: HashMap::new(), lists, away: HashMap::new(), replies: (rep_tx, rep_rx), later: HashMap::new(), states: asks::Answers::default(), given: HashMap::new(), tries: HashMap::new(), written: 0, files: 0, news: None, read_at: 0, asks: Vec::new(), asks_due: false, answered: Vec::new(), words: Vec::new(), asked: String::new(), rows: None, wholes: Default::default(), enters, refused: None,
         graph: std::env::var("PH_GRAPH").ok().filter(|g| !g.trim().is_empty()), metrics: None, can: can(), row_was: String::new(), helping: false, asked_from: String::new(), beside: std::env::var_os("PH_NOTES").is_some(), state_file: std::env::var_os("BOARD_STATE").map(PathBuf::from), shown: String::new(),
         on: OnScreen { place: String::new(), cards: Vec::new(), since: Instant::now(), up: 0, pointer: None, quiet: Instant::now(), moved: false }, pointer: None, pressed: Some(press_tx),
     };
@@ -2108,6 +2119,21 @@ impl App {
         h.finish()
     }
 
+    /// What the disk took and what it did not. A card stays among the unsaved until a saving of it succeeded.
+    fn hear_disk(&mut self) {
+        while let Ok((id, done)) = self.errs.try_recv() {
+            let Err(e) = done else {
+                self.unsaved.remove(&id);
+                continue;
+            };
+            if !id.is_empty() {
+                self.unsaved.insert(id, Instant::now());
+            }
+            self.says = format!("not written: {}. Your words are still here", e.lines().last().unwrap_or(""));
+            self.draw();
+        }
+    }
+
     /// Once a second: whether the phantom has put up or changed something. True when there is something new to draw.
     fn watch(&mut self) -> bool {
         let files = self.look();
@@ -2119,6 +2145,8 @@ impl App {
             // One wrote meanwhile: this list does not have it.
             if written == self.written { (self.news, self.read_at) = (json::parse(&all), written) } else { self.list() }
         }
+        // A list is read after the savings before it, so what the disk said of them is here by now. It must be known before the list is laid over the cards.
+        self.hear_disk();
         if self.hear_asks() {
             self.asks_due = true;
             // What waits in its tab is not there twice, and is back when it is over here.
@@ -2147,6 +2175,12 @@ impl App {
                 for e in &mut new {
                     if let Some(old) = before.iter().find(|o| o.id == e.id && !o.ask) {
                         e.keep(old);
+                        if self.unsaved.contains_key(&e.id) {
+                            (e.notes, e.whole) = (old.notes.clone(), old.whole.clone());
+                            if e.asked_as == old.asked_as && e.each.len() == old.each.len() {
+                                (e.said, e.was, e.each) = (old.said, old.was, old.each.clone());
+                            }
+                        }
                     }
                 }
                 let old = before.into_iter().filter(|e| e.ask || reads.as_ref() == Some(&e.id) && !new.iter().any(|n| n.id == e.id)).collect();
@@ -3218,9 +3252,15 @@ impl App {
                 self.resize(size);
                 self.draw();
             }
-            if let Ok(e) = self.errs.try_recv() {
-                self.says = format!("not written: {}. Your words are still here", e.lines().last().unwrap_or(""));
-                self.draw();
+            self.hear_disk();
+            if let Some(id) = self.unsaved.iter().find(|u| u.1.elapsed() >= Duration::from_secs(5)).map(|u| u.0.clone()) {
+                match self.entries.iter().position(|e| e.id == id) {
+                    Some(e) => {
+                        self.unsaved.insert(id, Instant::now());
+                        self.save(e);
+                    }
+                    None => drop(self.unsaved.remove(&id)),
+                }
             }
             // After three seconds without a word the card says so.
             let quiet = self.away.values().any(|a| (3.0..3.5).contains(&(now() - a.at)));
