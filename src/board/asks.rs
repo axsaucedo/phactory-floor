@@ -233,7 +233,9 @@ fn card(asks: &[&Ask], words: Option<&Words>, whole: bool) -> Entry {
         page += &format!("{}\n\n", b.trim_end_matches(['-', '\n', ' ']));
         page += "*The words above are the phantom's. What follows comes from the session's own screen or command, and that is what a yes is for.*\n\n";
     } else {
-        page += &format!("# {}\n\n`Permission` `{}` \u{b7} {names}\n\n", e.title, if first.gone { "Refused, and the session went on" } else { "Blocking" });
+        // The question stands above the page already, where it has numbered answers.
+        let head = if first.options.is_empty() { format!("# {}\n\n`Permission` ", e.title) } else { String::new() };
+        page += &format!("{head}`{}` \u{b7} {names}\n\n", if first.gone { "Refused, and the session went on" } else { "Blocking" });
         if !first.about.is_empty() {
             page += &format!("The session works on: {}\n\n", flat(&first.about));
         }

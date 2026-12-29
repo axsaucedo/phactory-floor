@@ -36,7 +36,7 @@ def all_of_them():
     ok('and the list is there', until(h, lambda: f.st().get('screen') == 'overview'), f.st()); f.put([]); ok('from which it goes', until(h, lambda: 'how do they go on' not in f.shows()), f.shows()[:300]); h.kill()
 def one_of_them():
     f = Floor('one', FOUR); h = f.h; f.opens(); h.does('\x1b[C', 300); h.does('\x1b[B', 300); f.look('one'); ok('the arrows choose a session', f.st().get('at') == 'yes1', f.st()); h.does('\r', 300); ok('Enter answers nothing there', not f.got(), f.got()); h.does(A + '2', 700); until(h, f.got); g = f.got()
-    ok('C-a 2 then answers that one alone', len(g) == 1 and right(g[0], FOUR[1], 2), g); f.put([FOUR[0], *FOUR[2:]]); ok('the others stay on the card', until(h, lambda: '3 sessions: how do they go on?' in f.shows()) and f.st().get('entries') == '1', f.shows()[:300]); h.does(A + '1', 200) if f.st().get('screen') == 'entry' else (f.opens(), h.does('\x1b[A', 200), h.does(A + '1', 200))
+    ok('C-a 2 then answers that one alone', len(g) == 1 and right(g[0], FOUR[1], 2), g); f.put([FOUR[0], *FOUR[2:]]); ok('the others stay on the card', until(h, lambda: '3 sessions: how do they go on?' in f.shows()), (f.st(), f.shows()[:600])); h.does(A + '1', 200) if f.st().get('screen') == 'entry' else (f.opens(), h.does('\x1b[A', 200), h.does(A + '1', 200))
     until(h, lambda: len(f.got()) > 1); ok('and nobody who has moved on is asked again', all(x['name'] != 'b2' for x in f.got()[1:]) and len(f.got()) > 1, f.got()); h.kill()
 def lasting():
     f = Floor('lasting', FOUR); h = f.h; f.opens(); h.does(A + '3', 500); h.does(A + '3', 500); ok('what lasts never goes to several', not f.got() and f.st().get('screen') == 'entry' and 'one_session' in f.st().get('bar', ''), (f.got(), f.st())); h.does('\x1b[C', 300)

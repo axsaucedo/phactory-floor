@@ -1081,7 +1081,7 @@ impl App {
         let (n, own) = (e.notes.len() + e.whole.len(), e.drafts() - e.picks());
         let many = |n: usize| if n == 1 { "1 comment".to_string() } else { format!("{n} comments") };
         let picked = e.picks() > 0;
-        for (says, ink) in [(if own > 0 { format!("{} to send", many(own)) } else if let Some(mine) = e.mine() { self.brief(mine) } else if n > 0 { many(n) } else { String::new() }, if own > 0 { pink } else { DIM }), (if picked { "C-a C-a o sends it".into() } else if e.each.is_empty() { String::new() } else { format!("{} things", e.each.len()) }, if picked { pink } else { DIM })] {
+        for (says, ink) in [(if own > 0 { format!("{} to send", many(own)) } else if let Some(mine) = e.mine() { self.brief(mine) } else if n > 0 { many(n) } else { String::new() }, if own > 0 { pink } else { DIM }), (if picked { "C-a C-a o sends it".into() } else if e.each.is_empty() { String::new() } else { format!("{} {}", e.each.len(), if e.options.is_empty() { "things" } else { "sessions" }) }, if picked { pink } else { DIM })] {
             if !says.is_empty() && at < end {
                 at += m.one(&says, 11.5, ink, ink == pink, (at, title), end - at, one, false) + 12.0 * u;
             }
@@ -1466,9 +1466,9 @@ impl App {
                 self.pill(&mut m, r, DIGITS[o.n - 1], true, false, false);
             }
             y = m.words(&o.words, 14.0, WHITE, true, (x0 + 31.0 * u, y), x1 - x0 - 31.0 * u, 18.0 * u, false).max(y + 18.0 * u);
-            let more = if o.lasting { if e.each.is_empty() { "Changes a setting for good, so it takes a second press" } else { "Changes a setting for good. Only for one session at a time, by a second press" } } else if o.recommended { "It recommends this itself" } else { "" };
+            let more = if o.lasting { if e.each.is_empty() { "Changes a setting for good, so it takes a second press".into() } else { "Changes a setting for good. Only for one session at a time, by a second press".into() } } else if o.recommended { format!("{} recommends this", e.step) } else { String::new() };
             if !more.is_empty() {
-                y = m.words(more, 12.5, DIM, false, (x0 + 31.0 * u, y), x1 - x0 - 31.0 * u, 16.5 * u, false);
+                y = m.words(&more, 12.5, DIM, false, (x0 + 31.0 * u, y), x1 - x0 - 31.0 * u, 16.5 * u, false);
             }
             hits.push((Rect { x: x0, y: top, w: x1 - x0, h: y - top }, DIGITS[o.n - 1]));
             y += 9.0 * u;
