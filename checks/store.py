@@ -18,11 +18,11 @@ E = hand.env(d, {'BOARD_METRICS': '/some/real/program'}); out = {k: E.get(k) for
 ok('nothing that a check starts, also a real program, writes into what is not of the checks', not out and not [k for k in E if k.startswith('PH_')], out)
 ok('and for one that is not there', 'no session' in add('nope', '--title', 'Does this hold up work?', '--kind', 'permission', '--holds', 'gone').stderr)
 ok('a review is never Blocking', all('only a permission' in add('nope', '--title', 'Does this hold up work?', *x).stderr for x in (('--holds', 'docs'), ('--blocks',)))); ok('a permission is, also where no session stands still', add('push', '--title', 'May the push go out?', '--kind', 'permission', '--blocks').returncode == 0 and hand.entry(d, 'push')['holds']); [f.unlink() for f in d.glob('push.*')]
-ok('refused with nothing to read, and with a summary that is too short or too long', 'summary' in add('nope', '--title', 'Is this an entry?', brief='', inp='').stderr and all('summary' in add('nope', '--title', 'Is this an entry?', brief=b).stderr for b in ('Too short.', 'One more line.\n' * 15, 'word ' * 300)) and add('long', '--title', 'Is this an entry?', brief='[a page](/' + 'far/' * 400 + ') is all there is.\n' * 1 + 'It says what is asked.').returncode == 0)
+ok('refused with nothing to read, and with a summary that is too short or too long', 'summary' in add('nope', '--title', 'Is this an entry?', brief='', inp='').stderr and all('summary' in add('nope', '--title', 'Is this an entry?', brief=b).stderr for b in ('Too short.', 'One more line.\n' * 21, 'word ' * 400)) and add('long', '--title', 'Is this an entry?', brief='[a page](/' + 'far/' * 400 + ') is all there is.\n' * 1 + 'It says what is asked.').returncode == 0)
 for f in d.glob('long.*'): f.unlink()
 ok('a short card has only its text', add('short', '--title', 'Is this an entry?', brief='').returncode == 0 and [p['name'] for p in hand.entry(d, 'short')['parts']] == ['Summary'])
 for f in d.glob('short.*'): f.unlink()
-ok('14 lines are not too long', add('long', '--title', 'Is this an entry?', brief='One more line.\n' * 14).returncode == 0)
+ok('20 lines are not too long', add('long', '--title', 'Is this an entry?', brief='One more line.\n' * 20).returncode == 0)
 for f in d.glob('long.*'): f.unlink()
 ok('the title is the question: a text is not needed, and one of a word is refused', add('bare', '--title', 'Is this an entry?', inp='').returncode == 0 and [p['name'] for p in hand.entry(d, 'bare')['parts']] == ['Summary'] and 'leave it out' in add('nope', '--title', 'Is this an entry?', inp='Yes?').stderr)
 for f in d.glob('bare.*'): f.unlink()

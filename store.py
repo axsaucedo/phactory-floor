@@ -5,7 +5,7 @@
             --place N | --before ID | --after ID [--ask "NAME. DETAILS"]... [--file "NAME=/WHOLE/PATH.md"]... [< TEXT.md]
                  The title is the question, and the card shows it once. TEXT.md is optional: 1 sentence for what the title leaves out, at least 20 letters.
                  The same command with the same ID changes a card and opens it again.
-       --summary the overview, in at most 14 lines and 1,300 letters. docs/cards.md has a template for each kind of card.
+       --summary the overview, in at most 20 lines and 1,900 letters. docs/cards.md has a template for each kind of card.
        --kind    review, decision or permission. A review has a --step: Research, ADRs or Verification, and --checked "2 of 4" says how much of a
                  Verification is proven.
        --place   a new card needs its place: --place N, --before ID or --after ID. An open card that you change keeps its place.
@@ -166,7 +166,7 @@ def add(v):
     if a.checked and not (a.step == STEPS[2] and re.fullmatch(r'\d+ of \d+', a.checked)): refuse('--checked is as "2 of 4", and only for a Verification')
     brief = a.summary.strip(); lines = [l for l in brief.splitlines() if l.strip()]; seen = re.sub(r'\]\([^)]*\)', ']', brief)
     if not a.new and (0 < len(brief) < 40 or not (brief or text)): refuse('--summary is missing or too short: whoever reads only that can answer. A short card may have a text in its place')
-    if len(lines) > 14 or len(seen) > 1300: refuse(f'the summary has {len(lines)} lines and {len(seen)} letters. It has at most 14 and 1,300, so that whoever reads only that can answer')
+    if len(lines) > 20 or len(seen) > 1900: refuse(f'the summary has {len(lines)} lines and {len(seen)} letters. It has at most 20 and 1,900, so that whoever reads only that can answer')
     if a.holds and not stands_still(a.holds): refuse(f'{a.holds} does not wait: by ph it works or is done. Leave --holds out')
     parts = ([{'name': 'Summary', 'file': f'{a.id}.summary.md'}] if brief else []) + ([{'name': 'The question' if brief else 'Summary', 'file': f'{a.id}.md'}] if text else [])
     for one in a.file:
