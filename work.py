@@ -70,7 +70,7 @@ def load(id):
     head, _, rest = f.read_text().partition('\n\n'); w = {k: '' for k in HEAD} | dict(l.split(': ', 1) if ': ' in l else (l.rstrip(':'), '') for l in head.split('\n')); w['id'] = id
     pieces, _, reports = rest.partition('## Reports\n'); w['pieces'] = [(m[1] == 'x', m[2], m[3] or '') for m in re.finditer(r'^- \[(.)\] (.*?)(?:\. Proof: (.*))?$', pieces, re.M)]; lines = reports.strip('\n').split('\n'); n = next((i for i, l in enumerate(lines) if not l.startswith('- ')), len(lines)); w['reports'] = [l[2:] for l in lines[:n]]
     # What somebody wrote on the page by hand is theirs, and stands behind the reports from then on.
-    w['own'] = '\n'.join([l for l in pieces.split('\n') if l.strip() and not l.startswith('## Pieces, each') and not re.match(r'- \[.\] ', l)] + lines[n:]).strip('\n'); return w
+    w['own'] = '\n'.join([l for l in head.split('\n') if re.split(r': |:$', l)[0] not in HEAD] + [l for l in pieces.split('\n') if l.strip() and not l.startswith('## Pieces, each') and not re.match(r'- \[.\] ', l)] + lines[n:]).strip('\n'); return w
 def save(w):
     n = sum(p[0] for p in w['pieces']); w['checked'] = f"{n} of {len(w['pieces'])}" if w['pieces'] and w['step'] == STEPS['V'] else ''
     text = '\n'.join(f'{k}: {one_line(w[k])}'.rstrip() for k in HEAD if w.get(k) not in ('', None)) + '\n\n## Pieces, each with its check\n\n'
