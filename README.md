@@ -1,6 +1,6 @@
 # phactory-floor
 
-One place in the terminal where you read, comment on, answer and allow what your coding agents bring you. It stands beside the phantom in [phactory](https://github.com/axsaucedo/phactory) (the command `ph`), and is called the Phactory Floor there.
+One place in the terminal where you read, comment on, answer and allow what your coding agents bring you. It belongs to [phactory](https://github.com/axsaucedo/phactory) (the command `ph`), which runs many agent sessions in one terminal. There it stands beside the phantom, the one agent session that is always open and from which you run all others, and is called the Phactory Floor.
 
 ![Cards in a list. One opens with a summary and a picture, gets a comment and a yes, both are sent, and then the accepted work is shown](docs/film.webp)
 
@@ -10,7 +10,7 @@ make setup    # once: fetches our Markdown reader, its two engines and the crate
 make try      # the floor with made-up cards. Nothing is sent anywhere
 ```
 
-You need [Rust](https://rustup.rs), `git`, Python 3 and a Mac with [Ghostty](https://ghostty.org), because all text is drawn as pictures. Another terminal that shows pictures may work, and nobody has tried one. Linux does not work, since the text is drawn with the fonts of macOS.
+You need [Rust](https://rustup.rs), `git`, Python 3 and a Mac with [Ghostty](https://ghostty.org), because all text is drawn as pictures. `make try` says so and ends in a terminal without them, tmux too. Another terminal that shows pictures may work, and nobody has tried one. Linux does not work, since the text is drawn with the fonts of macOS.
 
 ## What it does
 
@@ -26,19 +26,22 @@ You need [Rust](https://rustup.rs), `git`, Python 3 and a Mac with [Ghostty](htt
 | `y` `n` | pick the yes or the no |
 | Enter on a line, `C` | a comment on that line, or on the whole card |
 | `o` `O` | send and go back to the list, or send and open the next card |
-| `f` `w` `m` `s` | the row at the foot, on every screen: the Floor, the accepted work, a map of the sessions, and how fast they are now, if [phactory-metrics](https://github.com/axsaucedo/phactory-metrics) is in a folder beside this one. The map and the metrics show the row with a [phantom-engine](https://github.com/axsaucedo/phantom-engine) of 28 December 2026 or later |
+| `f` `w` `m` `s` | the row at the foot, on every screen: the Floor, the accepted work, a map of the sessions, if ph has a command for one (`ph set map='COMMAND'`), and how fast they are now, if [phactory-metrics](https://github.com/axsaucedo/phactory-metrics) is in a folder beside this one. The floor works without both |
 | `?` | all keys of the screen that is open |
 | `v` | lines in place of cards |
 
 ## With ph
 
+Type this in this folder, in a pane of ph:
+
 ```sh
 make build
 ph set panel=$PWD/bin/board    # the floor stands beside the phantom
-make plugin                        # the command ph work
+make plugin                    # the command ph work, for the accepted work
+ph phantom                     # go there
 ```
 
-The phantom, or a session that it names, puts up the cards with `bin/board add`. [How to write one](docs/for-the-phantom.md). The cards are files in `~/.ph/phantom/board`, and the accepted work is a page for each piece in `~/.ph/phantom/work`.
+Then tell the phantom of it, since ph does not: "Read docs/for-the-phantom.md in " and the whole path of this folder, "and put up a card when something needs me." It puts up the cards with `bin/board add`, and that page tells it how. The cards are files in `~/.ph/phantom/board`, and the accepted work is a page for each piece in `~/.ph/phantom/work`.
 
 ## What is missing
 
