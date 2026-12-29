@@ -23,6 +23,12 @@ lock.close()
 if os.path.exists(D + '/hangs') and n: time.sleep(30)
 print(had['state'] if had else 'typed')
 '''
+def floor(D):
+    """The same over the socket, by the same command: what the Floor itself hands in with an ID."""
+    def then(j):
+        if j.get('op') != 'floor': return
+        r = subprocess.run([str(D / 'ph'), 'floor', '--id', j['id']], input=j['text'], capture_output=True, text=True); return {'ok': True, 'text': r.stdout.strip()} if not r.returncode else {'ok': False, 'err': r.stderr.strip()}
+    return then
 def case(name):
     D = hand.TMP / f'states-{name}'; shutil.rmtree(D, ignore_errors=True); d = D / 'phantom/board'; d.mkdir(parents=True); bad = []
     (D / 'ph').write_text(PH.replace('\\\\n', '\\n')); (D / 'ph').chmod(0o755); P, got, calls = D / 'answers.json', D / 'got', D / 'calls'; got.write_text(''); calls.write_text('')
@@ -32,7 +38,7 @@ def case(name):
         print('ok  ' if good else 'FAIL', what, '' if good else more, flush=True)
         if not good: bad.append(what)
     says(); (D / 'rows.json').write_text(json.dumps([{'n': 1, 'pane': 'docs', 'who': 'docs', 'state': 'blocked', 'message': 'Red or green?', 'kind': 'needs', 'group': 'holds', 'waiting_since': 100.0, 'about': ''}] if name == 'row' else []))
-    sock = pathlib.Path(f'/tmp/floor-states-{os.getpid()}.s'); ph = hand.Ph(sock); (D / 'asks.json').write_text('[]'); more = {'PH_BIN': str(D / 'ph'), 'PH_NOTES': str(D / 'notes'), 'PH_DIR': str(D), 'PH_ANSWERS': str(P), 'PH_ASKS': str(D / 'asks.json'), 'PH_SOCK': str(sock)}
+    sock = pathlib.Path(f'/tmp/floor-states-{os.getpid()}.s'); ph = hand.Ph(sock); ph.then = floor(D); (D / 'asks.json').write_text('[]'); more = {'PH_BIN': str(D / 'ph'), 'PH_NOTES': str(D / 'notes'), 'PH_DIR': str(D), 'PH_ANSWERS': str(P), 'PH_ASKS': str(D / 'asks.json'), 'PH_SOCK': str(sock)}
     enter = ('--enter', 'shop', 'yes, hang it', 'no, wait') if name in ('session', 'refused', 'unknown') else ('--yes', 'It is bought.', '--no', 'The place stays empty.')
     if name != 'row': r = hand.store(d, 'add', 'lamp', '--title', 'Which lamp comes next?', '--project', 'shop', '--kind', 'decision', '--summary', 'The shop has room for one more lamp. A yes costs an hour, a no costs nothing.', *enter, inp='The shop needs a second lamp.', **more); assert not r.returncode, r.stderr
     title = 'Red or green?' if name == 'row' else 'Which lamp'; h = hand.Hand(d, 73, 40, pictures=False, **more); row = lambda: next((l for l in ((d / '.shown.txt').read_text() if (d / '.shown.txt').exists() else '').split('\n') if title in l and not l.startswith('entry')), ''); until = lambda f, s=20: hand.until(h, f, s)
