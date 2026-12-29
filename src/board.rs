@@ -949,7 +949,8 @@ impl App {
                 end -= 38.0 * u;
                 // In half a window it stands beside the title, over the buttons.
                 let long = self.aged(&mut m, e, 12.5, if e.holds { ORANGE } else { DIM }, (end, y), if narrow { 19.0 * u } else { ch * 2.0 });
-                end -= (64.0 * u).max(long + 12.0 * u);
+                // In a wide window the score has a column too, or the project and the buttons would stand elsewhere in each row.
+                end -= (if narrow { 64.0 } else { 134.0 } * u).max(long + 12.0 * u);
                 if !narrow {
                     m.one(&e.project, 12.5, soft, false, (end, y), 130.0 * u, ch * 2.0, true);
                     end -= 140.0 * u;
