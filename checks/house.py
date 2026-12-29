@@ -9,7 +9,9 @@ class House:
     def __init__(self, cols=130, rows=50):
         shutil.rmtree(P, ignore_errors=True); P.mkdir(parents=True)
         self.sock = pathlib.Path('/tmp') / f'floor-{os.getpid()}.s' if len(str(P / 's')) > 100 else P / 's'
-        self.env = {k: v for k, v in os.environ.items() if not k.startswith('PH_')} | {'PH_DIR': str(P), 'PH_SOCK': str(self.sock), 'PH_NOTIFY_DRY': str(P / 'banners'), 'PH_CAFFEINATE': '/usr/bin/true', 'PH_DEFAULT_CMD': '/bin/sh', 'PH_VIEW_OPEN': str(P / 'open'), 'BOARD_METRICS': '/usr/bin/false'}
+        self.env = {k: v for k, v in os.environ.items() if not k.startswith('PH_')} | {'PH_DIR': str(P), 'PH_SOCK': str(self.sock), 'PH_NOTIFY_DRY': str(P / 'banners'), 'PH_CAFFEINATE': '/usr/bin/true', 'PH_DEFAULT_CMD': '/bin/sh', 'PH_VIEW_OPEN': str(P / 'open'), 'BOARD_METRICS': '/usr/bin/false', 'PH_STORES': str(P / 'stores')}
+        # Without this a ph of a check reads no history at all, and nobody would see if it read a real one.
+        (P / 'stores').mkdir(); (P / 'stores/claude').symlink_to(hand.HOME / '.claude')
         (P / 'open').write_text(f'#!/bin/sh\necho "$1" >> "{P}/opened"\n'); (P / 'open').chmod(0o755)
         # A new ph starts its phantom, which is a real session. Here there is none, and if one came it would be a program that only waits.
         (P / 'settings.json').write_text('{"phantom": "off"}'); (P / 'bin').mkdir()
@@ -46,10 +48,10 @@ class House:
 
     def read(self):
         """The transcripts that this ph has read, by its own index."""
-        self.ph('index'); return [s['path'] for l in (P / 'index/sessions.jsonl').read_text().splitlines() if 'path' in (s := json.loads(l))]
+        self.ph('index'); return [str(pathlib.Path(s['path']).resolve()) for l in (P / 'index/sessions.jsonl').read_text().splitlines() if 'path' in (s := json.loads(l))]
 
     def close(self):
-        read = self.read(); self.stop(); assert read == [str(hand.made)], f'it read {len(read)} transcripts, and not only the made-up one'
+        read = self.read(); self.stop(); assert read == [str(hand.made.resolve())], f'it read {len(read)} transcripts, and not only the made-up one'
 
     def stop(self):
         self.daemon.send_signal(signal.SIGTERM)
