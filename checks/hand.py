@@ -5,7 +5,7 @@ import base64, fcntl, json, os, pathlib, pty, re, select, signal, socket, struct
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent
-TMP = ROOT / 'tmp' / 'checks'
+TMP = ROOT / 'tmp' / 'checks' / pathlib.Path(sys.argv[0]).stem   # one for each suite, since they run side by side
 BOARD = ROOT / 'bin' / 'board'
 # All that a check starts has this home, with one made-up session in it: a real ph reads the whole history of the agents that it finds there.
 HOME, SESSION = TMP / 'home', '00000000-0000-4000-8000-00000000000a'
