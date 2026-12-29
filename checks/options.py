@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""The question of a session with numbered answers, as Claude Code asks it after a restart. The same question in several sessions is one card. A number answers
-only behind C-a, for all of them or for the one that is chosen. What changes a setting for good goes to one session, and by a second press.
+"""What a session asks at its start is a card with Yes and No, as every card. After a restart Claude Code asks how it goes on: Yes is the summary, which it recommends,
+and No the whole session. The same question in several sessions is one card. Where every answer changes a setting for good there is no Yes and no No: Enter goes to its tab.
 options.py FILE writes pictures beside FILE."""
 import base64, json, os, shutil, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
@@ -27,31 +27,24 @@ class Floor:
 right = lambda g, a, n: (g['name'], g['text'], base64.b64decode(g['data']).decode()) == (a['code'], str(n), a['text'])
 
 def all_of_them():
-    f = Floor('all', FOUR); h = f.h; ok('the same question in four sessions is one card', f.st().get('entries') == '1' and '4 sessions: how do they go on?' in f.shows(), (f.st(), f.shows()[:400])); f.look('list')
-    h.does('1', 400); h.does(A + '1', 400); ok('in the list no number answers', not f.got() and f.st().get('screen') == 'overview', (f.got(), f.st())); f.opens(); f.look('four')
-    for k in '123yno': h.does(k, 250)
-    ok('a plain number answers nothing', not f.got() and f.st().get('screen') == 'entry' and 'C-a' in f.st().get('bar', ''), (f.got(), f.st())); h.does(A, 400); f.look('lit'); keys = f.st().get('keys', '')
-    ok('with C-a the keys say what each number does', '1_Resume_from_summary' in keys and '2_Resume_full' in keys and 'y_send' not in keys, keys); h.does('y', 400); ok('there is no yes to it', not f.got(), f.got())
-    h.does(A + '1', 900); until(h, lambda: len(f.got()) == 4); g = f.got(); ok('C-a 1 answers each with its own code and its own words', len(g) == 4 and all(right(x, a, 1) for x, a in zip(g, FOUR)) and not any('yes' in x for x in g), g)
-    ok('and the list is there', until(h, lambda: f.st().get('screen') == 'overview'), f.st()); f.put([]); ok('from which it goes', until(h, lambda: 'how do they go on' not in f.shows()), f.shows()[:300]); h.kill()
-def one_of_them():
-    f = Floor('one', FOUR); h = f.h; f.opens(); h.does('\x1b[C', 300); h.does('\x1b[B', 300); f.look('one'); ok('the arrows choose a session', f.st().get('at') == 'yes1', f.st()); ok('and the line of keys does not promise a yes by Enter', 'enter_' not in f.st().get('keys', '') and 'C-a' in f.st().get('keys', ''), f.st()); h.does('\r', 300); ok('Enter answers nothing there', not f.got(), f.got()); h.does(A + '2', 700); until(h, f.got); g = f.got()
-    ok('C-a 2 then answers that one alone', len(g) == 1 and right(g[0], FOUR[1], 2), g); f.put([FOUR[0], *FOUR[2:]]); ok('the others stay on the card', until(h, lambda: '3 sessions: how do they go on?' in f.shows()), (f.st(), f.shows()[:600])); h.does(A + '1', 200) if f.st().get('screen') == 'entry' else (f.opens(), h.does('\x1b[A', 200), h.does(A + '1', 200))
-    until(h, lambda: len(f.got()) > 1); ok('and nobody who has moved on is asked again', all(x['name'] != 'b2' for x in f.got()[1:]) and len(f.got()) > 1, f.got()); h.kill()
-def lasting():
-    f = Floor('lasting', FOUR); h = f.h; f.opens(); h.does(A + '3', 500); h.does(A + '3', 500); ok('what lasts never goes to several', not f.got() and f.st().get('screen') == 'entry' and 'one_session' in f.st().get('bar', ''), (f.got(), f.st())); h.does('\x1b[C', 300)
-    h.does(A + '3', 500); ok('one press on one session says what it changes, and sends nothing', not f.got() and 'for_good' in f.st().get('bar', ''), (f.got(), f.st())); f.look('lasting'); h.does('\x1b[B', 300); h.does(A + '3', 500); ok('the second press on another session is a first one there', not f.got(), f.got())
-    h.does(A + '3', 700); until(h, f.got); g = f.got(); ok('the same once more does it, for that one, and says twice', len(g) == 1 and right(g[0], FOUR[1], 3) and g[0].get('yes') == 'twice', g); h.kill()
+    f = Floor('all', FOUR); h = f.h; ok('the same question in four sessions is one card', f.st().get('entries') == '1' and '4 sessions: go on from a summary?' in f.shows(), (f.st(), f.shows()[:400])); f.opens(); f.look('four')
+    for k in ('1', '2', 'y', 'n', A + '1', A + '3'): h.does(k, 300)
+    ok('no number answers, and no plain key', not f.got() and f.st().get('screen') == 'entry', (f.got(), f.st())); h.does(A, 400); f.look('lit'); keys = f.st().get('keys', ''); ok('with C-a there are only yes and no', 'y_send_yes' in keys and 'n_send_no' in keys and '1_' not in keys, keys); h.does('x', 200)
+    h.does(A + 'y', 900); until(h, lambda: len(f.got()) == 4); g = f.got(); ok('yes is the summary, for each with its own code and its own words', len(g) == 4 and all(right(x, a, 1) for x, a in zip(g, FOUR)) and not any('yes' in x for x in g), g)
+    ok('and the list is there', until(h, lambda: f.st().get('screen') == 'overview'), f.st()); f.put([]); ok('from which it goes', until(h, lambda: 'go on from a summary' not in f.shows()), f.shows()[:300]); h.kill()
+def a_no():
+    f = Floor('no', FOUR[:1]); h = f.h; ok('one session has its name in the title', 'docs: go on from a summary?' in f.shows(), f.shows()[:300]); f.opens(); f.look('alone'); h.does(A + 'n', 900); until(h, f.got); g = f.got(); ok('no is the whole session', len(g) == 1 and right(g[0], FOUR[0], 2), g)
+    f.put([]); until(h, lambda: 'go on from' not in f.shows()); late = asks('z9', 'harbour', '5h', '90k tokens'); f.put([late]); until(h, lambda: 'harbour: go on from' in f.shows()); f.opens(); h.does(A + 'y', 900); ok('another session that asks later gets its own answer', until(h, lambda: len(f.got()) == 2) and right(f.got()[1], late, 1), f.got()); h.kill()
 def alone():
-    f = Floor('alone', FOUR[:1]); h = f.h; ok('one session has its name in the title', 'docs: how does it go on?' in f.shows(), f.shows()[:300]); f.opens(); f.look('alone'); f.put(FOUR[:2]); ok('while one reads a second session may come to the same card', until(h, lambda: '2 sessions' in f.shows()) and f.st().get('screen') == 'entry', (f.st(), f.shows()[:300]))
-    f.ph.reply = {'ok': False, 'err': 'the question has changed'}; h.does('\x7f', 500); f.opens(); h.does(A + '1', 900); ok('what ph refuses is said, and stays', until(h, lambda: 'not sent' in f.shows()), f.shows()[:300]); h.kill()
+    f = Floor('alone', FOUR[:1]); h = f.h; f.opens(); f.put(FOUR[:2]); ok('while one reads a second session may come to the same card', until(h, lambda: '2 sessions' in f.shows()) and f.st().get('screen') == 'entry', (f.st(), f.shows()[:300]))
+    f.ph.reply = {'ok': False, 'err': 'the question has changed'}; h.does('\x7f', 500); f.opens(); h.does(A + 'y', 900); ok('what ph refuses is said, and stays', until(h, lambda: 'not sent' in f.shows()), f.shows()[:300]); h.kill()
 def others():
-    trust = [('Use this and all future servers', False, True), ('Use this server', False, True), ('Continue without', False, True)]
-    f = Floor('others', [*FOUR[:2], asks('e5', 'garden', '', '', trust, 'servers', '  New server found in this project: lamps'), asks('f6', 'till', '', '', WORDS[:2])]); h = f.h; ok('another question, or other answers to it, is a card of its own', f.st().get('entries') == '3', f.shows()[:500])
-    h.kill(); f = Floor('servers', [asks('e5', 'garden', '', '', trust, 'servers', '  New server found in this project: lamps')]); h = f.h; f.opens(); f.look('servers'); h.does(A + '2', 500); n = len(f.got()); h.does(A + '2', 700); ok('where all of them last, each takes the second press', n == 0 and until(h, lambda: [g.get('yes') for g in f.got()] == ['twice']), f.got()); h.kill()
-def two():   # what the card looks like, plain and with C-a
-    f = Floor('two', FOUR[:2]); f.opens(); f.look('two'); f.h.does(A, 400); ok('two sessions, and the numbers glow with C-a', f.st().get('lit') == '1' and '2 sessions' in f.shows(), f.st()); f.look('two-lit'); f.h.kill()
-CASES = {'two': two, 'all': all_of_them, 'one': one_of_them, 'lasting': lasting, 'alone': alone, 'others': others}
+    trust = [('Use this and all future servers', False, True), ('Use this server', False, True), ('Continue without', False, True)]; went = hand.TMP / 'options-went'; went.unlink(missing_ok=True); cli = hand.TMP / 'options-ph'; cli.write_text(f'#!/bin/sh\n[ "$1" = focus ] && echo "$2" >> {went}\nexit 0\n'); cli.chmod(0o755)
+    new = asks('e5', 'garden', '', '', trust, 'servers', '  New server found in this project: lamps'); f = Floor('others', [*FOUR[:2], new, {**new, 'code': 'f6', 'pane': 'till', 'name': 'till'}], PH_BIN=str(cli)); h = f.h; ok('what no yes or no answers is a card for each session', f.st().get('entries') == '3', f.shows()[:500])
+    h.does('g', 200); [h.does('j', 200) for _ in range(4) if 'e5' not in f.st().get('id', '')]; f.look('servers'); ok('it has no yes and no no', 'e5' in f.st().get('id', ''), f.st())
+    for k in ('y', 'n', A + 'y', A + 'n'): h.does(k, 300)
+    ok('no key answers it', not f.got(), f.got()); h.does('\r', 700); ok('Enter goes to its tab', until(h, went.exists) and went.read_text().split() == ['garden'] and f.st().get('screen') == 'overview' and not f.got(), (went.exists() and went.read_text(), f.st(), f.got())); h.kill()
+CASES = {'all': all_of_them, 'no': a_no, 'alone': alone, 'others': others}
 if __name__ == '__main__':
     if case := os.environ.get('CASE'): CASES[case](); sys.exit(bool(bad))
     def one(c): r = subprocess.run([sys.executable, __file__, *sys.argv[1:]], env={**os.environ, 'CASE': c}, capture_output=True, text=True); print((r.stdout + r.stderr[-900:]).strip(), flush=True); return c if r.returncode else None
