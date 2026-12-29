@@ -114,7 +114,6 @@ impl Ask {
     }
     /// A question that ph reads from the screen of the session, and not one that it holds.
     fn on_screen(&self) -> bool {
-        // Each has a no. One that is cut has no yes here.
         self.dialog
     }
     /// Whose it is and what it does, in one line. What matters most in the command goes before the words of the session: those
