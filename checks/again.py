@@ -23,7 +23,7 @@ def case(name):
     add(); h = hand.Hand(d, 100, 40, pictures=False); h.does('\r', 700); h.does('/lamp is green\r'); h.does('\x0c\r'); h.does('why green?'); h.does('\r')
     time.sleep(.5); first = hand.entry(d, 'lamp')['answer']['comments']
     gone = lambda words: hand.until(h, lambda: out.exists() and words in out.read_text())   # at low priority that takes some seconds, and nobody ends the board before
-    if 'send' in does: h.does('y'); h.does('o', 700); gone('why green?')
+    if 'send' in does: h.does('y', 1100); gone('why green?')
     else: h.does('\x7f', 500)
     for x in does:
         if x == 'add': add()

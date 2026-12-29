@@ -24,8 +24,8 @@ try:
         for y in range(7, 16):
             for x in range(95, 125, 6):
                 X, Y = x * 16 - 8, y * 33 - 16; H.types(f'\x1b[<0;{X};{Y}M\x1b[<0;{X};{Y}m', 0.25)
-                if 'other' in H.ph('read', 'board').stdout: return True
-    ok('a click on a link opens that page in its place', sweep(), H.ph('read', 'board').stdout[-300:]); H.types('\x7f', 1); ok('Backspace comes back', 'done.md' in H.ph('read', 'board').stdout, H.ph('read', 'board').stdout[-300:])
+                if 'other' in st().get('keys', ''): return True
+    ok('a click on a link opens that page in its place', sweep(), st()); H.types('\x7f', 1); ok('Backspace comes back', st().get('home') == '1' and 'other' not in st().get('keys', ''), st())
     H.types('j', 0.5); H.types('\r', 0.5); H.types('for the phantom', 0.5); H.types('\r', 0.5); H.types('o', 2); t = notes.read_text() if notes.exists() else ''
     ok('a comment arrives in the file for the phantom, with its entry and line', 'The three spikes are finished' in t and 'line ' in t and 'for the phantom' in t and not t.startswith(' '), t)
     ok('and the board goes on with the next entry', st()['id'] == 'logo', st())

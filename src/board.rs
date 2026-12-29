@@ -1229,11 +1229,13 @@ impl App {
 
     fn keys_row(&mut self, e: usize) -> u32 {
         let items = self.card_keys(e);
-        let key = format!("{items:?}");
+        // Behind a link the name of that file stands at its right end.
+        let file = self.open.as_ref().filter(|o| !o.at_home()).and_then(|o| o.foot().split_whitespace().nth(1).map(String::from)).unwrap_or_default();
+        let key = format!("{items:?}{file}");
         if self.card_foot.as_ref().is_none_or(|f| f.0 != key) {
-            let (m, hits, _, words) = self.keys_line(items, "", DIM, false);
+            let (m, hits, _, words) = self.keys_line(items, &file, DIM, false);
             let c = self.keep(m);
-            self.card_foot = Some((key, c, hits, words));
+            self.card_foot = Some((key, c, hits, if file.is_empty() { words } else { format!("{words}|{file}") }));
         }
         let c = self.card_foot.as_ref().unwrap().1.clone();
         self.plain(&c, 0.0)
