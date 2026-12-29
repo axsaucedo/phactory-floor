@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """What they answer is with ph at their key: ph looks for that key only for some seconds, and store.py takes longer on a full Mac. The Floor writes the message and
-its ID down, hands it over itself, and store.py books it then. Whatever ends or fails in between, it goes out once, by a key of theirs, or it stays as not sent.
+its ID down, hands it over itself, and store.py books it then. Whatever ends or fails in between, it goes out once, by a key of theirs, or it stays as not sent. A file alone never makes a yes.
 ph is the stand-in of states.py, which keeps IDs as ph does."""
-import json, os, pathlib, shutil, signal, subprocess, sys, time
+import json, os, pathlib, re, shutil, signal, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
 import hand, states
 SUMMARY = 'The shop has room for one more lamp. A yes costs an hour, a no costs nothing.'
@@ -52,27 +52,60 @@ def text(name):
     f.until(f.got); f.ok('one message', f.got().count('On the Phactory Floor') == 1, f.got()); f.ok('to the letter that of store.py', f.got().rstrip() == want, f'\n{f.got()!r}\n{want!r}')
     same = lambda: (lambda x, y: x == y)(*[(e['state'], [x and (x['is'], bool(x['sent'])) for x in [e['answer']['yes'], *e['answer'].get('each', [])]], [(c['text'], bool(c['sent'])) for k in ('comments', 'whole') for c in e['answer'][k]]) for e in (f.card(), hand.entry(other, 'lamp'))])
     f.ok('and the card is written down in the same way', f.until(same), (f.card(), hand.entry(other, 'lamp'))); return f.end()
-# The Floor is killed on the way. Meanwhile they have written one more comment, which saves the card anew.
+# The Floor is killed on the way. Meanwhile they have written one more comment, which saves the card anew. A file is no key: at the next start nothing is
+# written down as sent, the card says that it may have gone out, and their next key sends only what ph does not have.
+DOUBT = 'it may have gone out already'
+def cut(f, how='[ "$2" = send ] && { sleep 1; exit 1; }'): f.slow(how); f.h.does('\x01y', 300); f.until(f.got); f.h.settle(800); f.kill(); time.sleep(1.5); f.slow(); f.start(); f.h.settle(1500)
+def in_doubt(f, words=('the green one',)):
+    a = f.card(); f.ok('nothing is written down as sent by a start', f.drafts() == sorted(words) and not f.sent() and a['state'] == 'open' and not (a['answer']['yes'] or {}).get('sent'), a); f.ok('and the row says that it may have gone out', f.until(lambda: DOUBT in f.row(), 5), f.row())
+def all_sent(f, words): f.ok('all is written down as sent then', f.until(lambda: f.sent() == sorted(words) and not f.drafts() and f.card()['answer']['yes']['sent'] and f.card()['state'] == 'progress'), f.card()); f.ok('and nothing is left beside the cards', f.until(lambda: not list((f.d / '.typed').glob('*'))), list((f.d / '.typed').glob('*')))
 def killed(name):
-    has = name == 'killed after'; f = Floor(name.replace(' ', '-')); f.add(); f.start(); f.open(); f.comment('the green one'); f.until(lambda: f.drafts() == ['the green one'])
+    has = name == 'killed after'; f = ready(name)
     if has: f.slow('[ "$2" = send ] && { sleep 1; exit 1; }')
     else: f.ph.then = lambda j: time.sleep(60) if j.get('op') == 'floor' else None; (f.D / 'hangs').write_text('') ; (f.D / 'refuses').write_text('')
     f.h.does('\x01y', 300); f.until(lambda: f.got() if has else 'progress' in f.row()); f.h.does('g', 200); f.h.to('lamp'); f.h.does('\r', 700); f.until(lambda: f.h.state().get('screen') == 'entry'); f.comment('one more'); f.until(lambda: 'one more' in f.drafts()) if not has else f.h.settle(800); f.kill(); time.sleep(1.5)
-    f.slow(); f.ph.then = f.take; (f.D / 'refuses').unlink(missing_ok=True); (f.D / 'hangs').unlink(missing_ok=True); f.start(); f.h.settle(2500)
-    if has:
-        f.ok('what ph has is written down as sent at the next start', f.until(lambda: f.sent() == ['the green one'] and f.card()['answer']['yes']['sent'] and f.card()['state'] == 'progress'), f.card()); f.ok('what they wrote then is not', f.drafts() == ['one more'], f.card()['answer']); f.ok('its row says who has it', f.until(lambda: 'it has arrived' in f.row()), f.row()); f.ok('and it went out once', f.got().count('the green one') == 1 and 'one more' not in f.got(), f.got())
-    else:
-        f.ok('what ph does not have is not sent, and all words are there', f.until(lambda: f.drafts() == ['one more', 'the green one'] and not f.card()['answer']['yes']['sent'] and f.card()['state'] == 'open'), f.card()); f.ok('nothing goes out by itself', not f.got(), f.got())
-        f.open(); f.h.does('\x01y', 700); f.ok('their key sends it, once', f.until(lambda: f.sent() == ['one more', 'the green one']) and f.got().count('the green one') == 1 and f.got().count('Yes: It is bought.') == 1, f.got())
+    f.slow(); f.ph.then = f.take; (f.D / 'refuses').unlink(missing_ok=True); (f.D / 'hangs').unlink(missing_ok=True); had = f.got(); f.start(); f.h.settle(2500)
+    in_doubt(f, ('the green one', 'one more')); f.ok('nothing goes out by itself', f.got() == had, f.got()); f.open(); f.h.does('\x01y', 700); f.until(lambda: 'one more' in f.got())
+    f.ok('their key sends what ph does not have, once', [f.got().count(w) for w in ('the green one', 'one more', 'Yes: It is bought.', 'the owner says')] == [1, 1, 1, 1 + has], f.got()); all_sent(f, ('one more', 'the green one')); return f.end()
+def ready(name, *a):
+    f = Floor(name.replace(' ', '-').replace(',', '')); f.add(*a); f.start(); f.open(); f.comment('the green one'); f.until(lambda: f.drafts() == ['the green one']); f.h.settle(1200); return f
+# What their key does on a card in doubt, by what ph has and by what they do now.
+def doubt(name):
+    f = ready(name); cut(f); in_doubt(f); had = f.got(); a = f.D / 'answers.json'; new = lambda: f.got()[len(had):]
+    if name == 'doubt, once more': f.open(); f.h.does('\x01y', 700); all_sent(f, ('the green one',)); f.ok('ph has it once', f.got() == had, f.got())
+    if name == 'doubt, now no': f.open(); f.h.does('\x01n', 700); f.until(new); f.ok('the no goes alone, and says what it takes back', re.fullmatch(r'On the Phactory Floor[^\n]*\n    No, in place of the yes of \d\d:\d\d: The place stays empty\.\s*', new()), new()); all_sent(f, ('the green one',)); f.ok('it is a no', f.card()['answer']['yes']['is'] == 'no', f.card()['answer'])
+    if name == 'doubt, only words': f.open(); f.comment('and a shade'); f.until(lambda: len(f.drafts()) == 2); f.h.does('\x01\r', 700); f.h.settle(1500); f.ok('it wants the yes or no first', not new() and 'y or n' in f.h.state().get('bar', '').replace('_', ' '), (new(), f.h.state()))
+    if name == 'doubt, no list':
+        kept = a.read_text(); a.unlink(); f.open(); f.h.does('\x01y', 700); f.h.settle(1500); f.ok('nothing goes out while the list of ph cannot be read', not new() and not f.sent(), (new(), f.card())); f.ok('and the card says so', 'cannot be read' in f.h.state().get('bar', '').replace('_', ' '), f.h.state())
+        a.write_text(kept); f.h.settle(1500); f.h.does('\x01y', 700); all_sent(f, ('the green one',)); f.ok('ph has it once', f.got() == had, f.got())
+    if name == 'doubt, another start': f.kill(); f.start(); f.h.settle(1500); in_doubt(f); f.open(); f.h.does('\x01y', 700); all_sent(f, ('the green one',)); f.ok('ph has it once', f.got() == had, f.got())
+    if name == 'doubt, two times':
+        f.open(); f.comment('and a shade'); f.until(lambda: len(f.drafts()) == 2); f.h.settle(1200); f.slow('[ "$2" = send ] && { sleep 1; exit 1; }'); f.h.does('\x01y', 300); f.until(new); f.h.settle(800); f.kill(); time.sleep(1.5); f.slow(); f.start(); f.h.settle(1500); in_doubt(f, ('and a shade', 'the green one')); f.open(); f.h.does('\x01y', 700); all_sent(f, ('and a shade', 'the green one')); f.ok('ph has each once', [f.got().count(w) for w in ('Yes: It is bought.', 'the green one', 'and a shade')] == [1, 1, 1], f.got())
+    if name == 'doubt, false words':
+        # A program has written into the file what the text that ph has does not say. So it is not left out.
+        f.kill(); t = next((f.d / '.typed').glob('lamp.*')); j = json.loads(t.read_text()); j['whole'].append({'text': 'and a shade', 'at': 5.0}); t.write_text(json.dumps(j)); f.start(); f.open(); f.comment('and a shade'); f.until(lambda: 'and a shade' in f.drafts()); f.h.does('\x01y', 700); f.ok('what the text does not say goes out', f.until(lambda: 'and a shade' in new()), new())
     return f.end()
 # The same for a card that is answered in a session: the session has it once, and the phantom too.
-def session():
-    f = Floor('session'); entered = lambda: [g[1] for g in f.ph.got if g[1]['op'] == 'enter' and g[1]['text'] != 'ready']
+def session(name):
+    f = Floor(name.replace(' ', '-').replace(',', '')); entered = lambda: [g[1] for g in f.ph.got if g[1]['op'] == 'enter' and g[1]['text'] != 'ready']; misses = name.endswith('misses'); lost = [misses]
     def then(j):
-        if j.get('op') == 'enter' and j.get('id'): a = json.loads((f.D / 'answers.json').read_text()); a['answers'].append({'id': j['id'], 'pane': 'shop', 'state': 'entered', 'why': '', 'before': 0}); (f.D / 'answers.json').write_text(json.dumps(a)); return {'ok': True, 'text': 'entered'}
+        if j.get('op') == 'enter' and j.get('id'):
+            a = json.loads((f.D / 'answers.json').read_text()); any(x['id'] == j['id'] for x in a['answers']) or a['answers'].append({'id': j['id'], 'pane': 'shop', 'state': 'entered', 'why': '', 'before': 0}); (f.D / 'answers.json').write_text(json.dumps(a)); return {'ok': True, 'text': 'entered'}
+        if j.get('op') == 'floor' and lost[0]: time.sleep(30); return
         return f.take(j)
-    f.ph.then = then; f.add('--enter', 'shop', 'yes, hang it', 'no, wait'); f.start(); f.open(); f.comment('the green one'); f.until(lambda: f.drafts() == ['the green one']); time.sleep(1); f.slow('[ "$2" = send ] && { sleep 1; exit 1; }'); f.h.does('\x01y', 300); f.until(f.got); f.h.settle(800); f.kill(); time.sleep(1.5); f.slow(); f.start(); f.h.settle(2500)
-    f.ok('what the session has is written down as sent at the next start', f.until(lambda: f.sent() == ['the green one'] and f.card()['answer']['yes']['sent'] and f.card()['state'] == 'progress'), f.card()); f.ok('its row says who has it', f.until(lambda: 'shop has it' in f.row()), f.row()); f.ok('the session got it once', len(entered()) == 1, entered()); f.ok('and the phantom too', f.got().count('the green one') == 1, f.got()); return f.end()
+    f.ph.then = then; f.add('--enter', 'shop', 'yes, hang it', 'no, wait'); f.start(); f.open(); f.comment('the green one'); f.until(lambda: f.drafts() == ['the green one']); time.sleep(1); f.slow('[ "$2" = send ] && { sleep 1; exit 1; }'); f.h.does('\x01y', 300); f.until(entered if misses else f.got); f.h.settle(800); f.kill(); lost[0] = False; time.sleep(1.5); f.slow(); f.start(); f.h.settle(2500)
+    in_doubt(f); f.open(); f.comment('and a shade'); f.until(lambda: len(f.drafts()) == 2); f.h.does('\x01y', 700); f.until(lambda: 'and a shade' in f.got()); all_sent(f, ('and a shade', 'the green one')); f.ok('its row says who has it', f.until(lambda: 'shop has it' in f.row()), f.row()); f.ok('the session got the yes once', len(entered()) == 1, entered()); f.ok('and the phantom all of it, once', [f.got().count(w) for w in ('Yes: ', 'the green one', 'and a shade')] == [1, 1, 1], f.got()); return f.end()
+# ph takes it after the Floor has given up. It was a key of theirs in this Floor, so it is written down when ph has it.
+def late():
+    f = ready('late'); end = time.time() + 16
+    def then(j):
+        if j.get('op') == 'floor': time.sleep(max(0, end - time.time()))
+        return f.take(j)
+    f.ph.then = then; f.h.does('\x01y', 500); f.ok('while ph is silent the row says that it may have gone out', f.until(lambda: DOUBT in f.row(), 15), f.row()); f.until(f.got, 20); all_sent(f, ('the green one',)); f.ok('ph has it once', f.got().count('Yes: It is bought.') == 1, f.got()); return f.end()
+# The card is asked anew while their answer to the one before is on its way to the files. That is no answer to the new question.
+def anew():
+    f = ready('anew'); f.slow('[ "$2" = send ] && { sleep 1; exit 1; }'); f.h.does('\x01y', 300); f.until(f.got); time.sleep(1.1); f.slow(f'[ "$2" = send ] && [ ! -e {f.D}/go ] && exit 1'); f.add('--yes', 'It is sold.', '--no', 'It is kept.', title='Which shop is sold?'); (f.D / 'go').write_text(''); f.ok('the old words are written down as sent', f.until(lambda: f.sent() == ['the green one']), f.card()); f.h.settle(1500); c = f.card()
+    f.ok('the new question has no yes and waits', not (c['answer']['yes'] or {}).get('sent') and c['state'] == 'open', c); f.ok('ph has one', f.got().count('Yes: It is bought.') == 1, f.got()); return f.end()
 # ph or the disk does not take it.
 def fails(name):
     f = Floor(name); f.add(); f.start(); f.open(); f.comment('the green one'); f.until(lambda: f.drafts() == ['the green one']); f.h.settle(1200); away = f.sock.with_suffix('.away'); mute = lambda j: time.sleep(20) if j.get('op') == 'floor' else None
@@ -84,7 +117,8 @@ def fails(name):
     f.h.does('\x01y', 700)
     if name == 'dumb': f.ok('what ph has and does not say is found in its list', f.until(lambda: 'it has arrived' in f.row(), 40), f.row()); f.ok('once', f.got().count('the green one') == 1 and f.until(lambda: f.sent() == ['the green one']), f.got()); return f.end()
     if name == 'disk': f.until(lambda: f.h.state().get('refused') == '1'); f.h.does('\x7f', 700)   # nothing went out, so the card is still open
-    f.ok('the row says that it is not sent', f.until(lambda: 'not sent' in f.row(), 30), f.row()); f.h.state().get('screen') == 'entry' or f.open(); why = {'refuses': 'cannot be written', 'silent': 'ph did not answer', 'gone': 'ph did not answer', 'disk': 'the disk takes nothing'}[name]; f.ok('and the card why', f.until(lambda: f.h.state().get('refused') == '1'), f.h.state()); f.ok('in words', why in f.h.state().get('bar', '').replace('_', ' ') or why in (f.d / '.shown.txt').read_text(), (f.h.state(), (f.d / '.shown.txt').read_text()[:600])); f.ok('nothing went out', not f.got(), f.got())
+    unsure = name in ('silent', 'gone'); f.ok('the row says how it is', f.until(lambda: (DOUBT if unsure else 'not sent') in f.row(), 30), f.row()); f.h.state().get('screen') == 'entry' or f.open(); why = {'refuses': 'cannot be written', 'silent': 'ph did not answer', 'gone': 'ph did not answer', 'disk': 'the disk takes nothing'}[name]; f.ok('and the card why', f.until(lambda: f.h.state().get('refused') == '1'), f.h.state()); f.ok('in words', why in f.h.state().get('bar', '').replace('_', ' ') or why in (f.d / '.shown.txt').read_text(), (f.h.state(), (f.d / '.shown.txt').read_text()[:600])); f.ok('nothing went out', not f.got(), f.got())
+    if name == 'refuses': f.ok('what ph refused is not in doubt, also on the disk', f.until(lambda: not list((f.d / '.typed').glob('*')), 5), list((f.d / '.typed').glob('*')))
     (f.D / 'refuses').unlink(missing_ok=True); (f.D / 'hangs').unlink(missing_ok=True); f.ph.then = f.take; (f.D / 'ph').chmod(0o755); away.exists() and away.rename(f.sock); f.d.chmod(0o755); (f.d / '.typed').exists() and (f.d / '.typed').chmod(0o755)
     f.ok('the words are there', f.until(lambda: f.drafts() == ['the green one']), f.card()['answer']); f.h.does('\x01y', 700); f.ok('a new key sends it, once', f.until(lambda: f.got()) and f.until(lambda: f.sent() == ['the green one'] and f.card()['answer']['yes']['sent']) and f.got().count('the green one') == 1 and f.got().count('Yes: It is bought.') == 1, (f.got(), f.card()['answer'])); return f.end()
 # The card is another one than they have read, and the Floor has not seen that yet.
@@ -92,7 +126,7 @@ def changed(name):
     a = ('--enter', 'shop', 'yes, hang it', 'no, wait') if name == 'changed, for a session' else (); f = Floor(name.replace(' ', '-').replace(',', '')); f.add(*a); f.start(); f.open(); out = lambda: f.got() or [g for g in f.ph.got if g[1]['op'] == 'enter' and g[1]['text'] != 'ready']
     time.sleep(1); f.slow('sleep 4'); one = f.d / 'lamp.md'; one.write_text('The shop is sold.\n') if name != 'changed title' else (f.d / 'lamp.json').write_text((f.d / 'lamp.json').read_text().replace('Which lamp comes next?', 'Which shop is sold?')); f.h.does('\x01y', 500); f.h.settle(2500)
     f.ok('nothing goes out', not out(), out()); f.ok('and the card says why', 'has changed since' in f.h.state().get('bar', '').replace('_', ' ') or 'has changed since' in (f.d / '.shown.txt').read_text(), (f.h.state(), f.row())); f.slow(); f.h.settle(3000); f.ok('also not later', not out(), out()); f.ok('and it waits', f.card()['state'] == 'open' and not (f.card()['answer']['yes'] or {}).get('sent'), f.card()); return f.end()
-CASES = {'slow': slow, 'session, killed after': session, **{f'text, {n}': lambda n=n: text(n) for n in TEXTS}, **{n: lambda n=n: killed(n) for n in ('killed after', 'killed before')}, **{n: lambda n=n: fails(n) for n in ('refuses', 'silent', 'gone', 'disk', 'dumb')}, **{n: lambda n=n: changed(n) for n in ('changed', 'changed title', 'changed, for a session')}}
+CASES = {'slow': slow, 'late': late, 'asked anew': anew, **{n: lambda n=n: session(n) for n in ('session, killed after', 'session, the phantom misses')}, **{f'doubt, {n}': lambda n=n: doubt(f'doubt, {n}') for n in ('once more', 'now no', 'only words', 'no list', 'another start', 'two times', 'false words')}, **{f'text, {n}': lambda n=n: text(n) for n in TEXTS}, **{n: lambda n=n: killed(n) for n in ('killed after', 'killed before')}, **{n: lambda n=n: fails(n) for n in ('refuses', 'silent', 'gone', 'disk', 'dumb')}, **{n: lambda n=n: changed(n) for n in ('changed', 'changed title', 'changed, for a session')}}
 if __name__ == '__main__':
     if len(sys.argv) > 1: sys.exit(bool(CASES[sys.argv[1]]()))
     def one(n): r = subprocess.run([sys.executable, __file__, n], capture_output=True, text=True); print(f'-- {n}\n{(r.stdout + r.stderr[-900:]).strip()}', flush=True); return n if r.returncode else None
