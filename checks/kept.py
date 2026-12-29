@@ -20,6 +20,7 @@ class Play:
     def write(self, text=TEXT): self.h.does('C', 400); self.h.does(text, 200); self.h.does('\r', 600)
     def card(self, id, title): new = self.d / f'{id}.new'; new.write_text(json.dumps({**json.loads((self.d / 'logo.json').read_text()), 'id': id, 'title': title, 'asked': time.time()})); new.rename(self.d / f'{id}.json')
     def ok(self, what, good, more=''): print('ok  ' if good else 'FAIL', what, '' if good else more, flush=True); self.bad += [] if good else [what]
+    def state(self, id): return json.loads((self.d / f'{id}.json').read_text())['state']
     def words(self, id): f = self.d / f'{id}.answer.json'; a = json.loads(f.read_text()) if f.exists() else {}; return [(c['text'], bool(c['sent'])) for k in ('comments', 'whole') for c in a.get(k, [])]
 LAMP, NAIL = 'Which lantern', 'Red or green?'
 def full():
@@ -32,7 +33,13 @@ def ended():
     p = Play('ended'); p.on('logo'); p.write(); p.h.does('\x7f', 900); p.until(lambda: p.words('logo')); hand.store(p.d, 'end', 'logo', 'bought'); hand.store(p.d, 'end', 'done', 'read'); p.until(lambda: not p.row('three spikes')); p.h.settle(1200)
     p.ok('a card that is ended stays while words on it are not sent', '1 not sent' in p.row(LAMP) and 'It is settled' in p.row(LAMP), p.row(LAMP)); p.ok('and one without words goes', not p.row('three spikes')); p.again(); p.ok('it is there after a start too', p.until(lambda: '1 not sent' in p.row(LAMP)), p.row(LAMP))
     if not p.row(LAMP): return p
-    p.on('logo'); p.h.does('\x01y', 700); p.ok('it takes no yes', not hand.store(p.d, 'cards').stdout.count('"is": "yes"') and p.words('logo') == [(TEXT, False)], p.words('logo')); p.h.does('\x01\r', 900); p.ok('and its words are sent', p.until(lambda: p.words('logo') == [(TEXT, True)]), p.words('logo')); return p
+    p.on('logo'); p.h.does('\x01y', 700); p.ok('it takes no yes', not hand.store(p.d, 'cards').stdout.count('"is": "yes"') and p.words('logo') == [(TEXT, False)], p.words('logo')); p.h.does('\x01\r', 900); p.ok('and its words are sent', p.until(lambda: p.words('logo') == [(TEXT, True)]), p.words('logo'))
+    p.ok('then it goes', p.until(lambda: not p.row(LAMP)), p.row(LAMP)); p.h.settle(1500); p.again(); p.until(lambda: p.row('How is the board')); p.ok('and stays away, as the phantom ended it', not p.row(LAMP) and p.state('logo') == 'done', (p.row(LAMP), p.state('logo'))); return p
+def ended_back():
+    f = hand.TMP / 'ended-back' / 'answers.json'; says = lambda *a: (f.with_suffix('.new').write_text(json.dumps({'phantom': {'does': 'rest', 'since': 1}, 'answers': list(a)})), f.with_suffix('.new').rename(f))
+    p = Play('ended-back', floor='cat > /dev/null; echo "$3" >> GOT; echo typed', PH_ANSWERS=str(f)); says(); p.on('logo'); p.write(); p.h.does('\x7f', 900); p.until(lambda: p.words('logo')); hand.store(p.d, 'end', 'logo', 'bought'); p.until(lambda: 'It is settled' in p.row(LAMP))
+    p.on('logo'); p.h.does('\x01\r', 900); p.until(lambda: p.got.read_text().strip()); p.ok('a settled card goes with its answer', p.until(lambda: not p.row(LAMP)), p.row(LAMP)); says({'id': p.got.read_text().split()[-1], 'pane': '', 'state': 'not entered', 'why': 'the phantom was gone', 'before': 0})
+    p.ok('and is back with its words when ph says later that they did not get in', p.until(lambda: 'It is settled' in p.row(LAMP) and '1 not sent' in p.row(LAMP)) and p.words('logo') == [(TEXT, False)], (p.row(LAMP), p.words('logo'))); p.ok('as settled as before', p.state('logo') == 'done', p.state('logo')); return p
 def row_typed():
     p = Play('row-typed', floor='cat >> GOT; echo typed', rows=[NAIL]); p.until(lambda: p.row(NAIL)); p.on('wait-docs'); p.write(); p.again()
     p.ok('words on the question of a session are there after a start', p.until(lambda: 'Waits for you' in p.row(NAIL) and '1 not sent' in p.row(NAIL)), p.row(NAIL)); p.ok('and nothing went out', not p.got.read_text())
@@ -46,7 +53,7 @@ def row_full():
     try: p.write(); p.h.does('\x7f', 1500)
     finally: p.d.chmod(0o755)
     f = p.d / '.typed' / 'wait-docs.json'; p.ok('words on the question of a session are written too once the disk takes them', p.until(lambda: f.exists() and TEXT in f.read_text())); p.again(); p.ok('and are there after a start', p.until(lambda: '1 not sent' in p.row(NAIL)), p.row(NAIL)); return p
-CASES = {'full': full, 'ended': ended, 'row-typed': row_typed, 'row-sent': row_sent, 'row-full': row_full}
+CASES = {'full': full, 'ended': ended, 'ended-back': ended_back, 'row-typed': row_typed, 'row-sent': row_sent, 'row-full': row_full}
 if __name__ == '__main__':
     if len(sys.argv) > 1: p = CASES[sys.argv[1]](); p.h.kill(); sys.exit(bool(p.bad))
     def one(n): r = subprocess.run([sys.executable, __file__, n], capture_output=True, text=True); print(f'-- {n}\n{(r.stdout + r.stderr[-700:]).strip()}', flush=True); return n if r.returncode else None

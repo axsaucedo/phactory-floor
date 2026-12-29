@@ -316,7 +316,7 @@ impl Entry {
     }
     /// The same card as before keeps what was pressed here, if its file still says so and it asks the same.
     fn keep(&mut self, old: &Entry) {
-        if self.asked_as != old.asked_as || self.each.len() != old.each.len() {
+        if self.over || self.asked_as != old.asked_as || self.each.len() != old.each.len() {
             return;
         }
         let of = old.each.iter().map(|q| q.said);
@@ -2197,13 +2197,15 @@ impl App {
                         e.keep(old);
                         if self.unsaved.contains_key(&e.id) {
                             (e.notes, e.whole) = (old.notes.clone(), old.whole.clone());
-                            if e.asked_as == old.asked_as && e.each.len() == old.each.len() {
+                            if !e.over && e.asked_as == old.asked_as && e.each.len() == old.each.len() {
                                 (e.said, e.was, e.each) = (old.said, old.was, old.each.clone());
                             }
                         }
                     }
                 }
-                let old = before.into_iter().filter(|e| e.ask || reads.as_ref() == Some(&e.id) && !new.iter().any(|n| n.id == e.id)).collect();
+                // One that is settled is in no list any more once its words are sent, and stays until it is known that they arrived.
+                let stays = |e: &Entry| reads.as_ref() == Some(&e.id) || e.over && self.away.contains_key(&e.id);
+                let old = before.into_iter().filter(|e| e.ask || stays(e) && !new.iter().any(|n| n.id == e.id)).collect();
                 (new, old)
             }
             // By what it is, and not by whether it is still asked: one that is over may have an answer on its way.

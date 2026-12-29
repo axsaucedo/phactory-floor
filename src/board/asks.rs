@@ -966,6 +966,20 @@ impl App {
                 self.job(Job::Again(id));
             }
         }
+        // One that was settled has left the list with its words, and is there again with them.
+        for (m, w) in &wrote {
+            let id = m.split(' ').next().unwrap_or("");
+            let Some(why) = self.states.wrong(&w.1).filter(|_| !is_row(id) && !self.entries.iter().any(|e| e.id == id)) else { continue };
+            let Some(j) = std::fs::read_to_string(self.dir.join(format!("{id}.answer.json"))).ok().and_then(|t| json::parse(&format!("{{\"answer\":{t}}}"))) else { continue };
+            let e = Entry::read(&j);
+            let last = e.notes.iter().chain(&e.whole).filter_map(|n| n.sent).fold(0.0, f64::max);
+            let _ = strike(&self.dir, m);
+            if last > 0.0 && last >= e.said.and_then(|s| s.1).unwrap_or(0.0) {
+                self.says = format!("not sent: {why}. Your words are kept, send it again");
+                self.refused = Some((id.into(), self.says.clone()));
+                self.job(Job::Again(id.into()));
+            }
+        }
     }
 
     /// It did not go out: the card waits again, with their words and what they picked, and says why.

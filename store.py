@@ -290,14 +290,14 @@ def send(id, keys):
     # What was not pressed stays as it was found: the floor shows it, and wants the key.
     dump(file(id, '.answer'), {**a, 'yes': a['yes'] or found['yes'], 'each': [x or y for x, y in zip(each, (found.get('each') or []) + [None] * 6)]})
     got = [bool(x) for x in each]   # what asks for several things stays until each has its answer
-    if file(id).exists() and not left and not (any(got) and not all(got)): d = json.loads(file(id).read_text()); dump(file(id), {**d, 'state': 'progress', 'holds': False})
+    if file(id).exists() and not left and not (any(got) and not all(got)): d = json.loads(file(id).read_text()); d['state'] == 'done' or dump(file(id), {**d, 'state': 'progress', 'holds': False})   # one that the phantom has ended stays ended
 
 def again(id):
     """What was sent last on a card did not arrive as theirs: it is a draft again, and the card waits. What they picked wants its key."""
     e = load(id); a = e['answer']; all = [a.get('yes'), *(a.get('each') or []), *a['comments'], *a['whole']]; last = max((c['sent'] for c in all if c and c.get('sent')), default=None)
     for c in all:
         if c and c.get('sent') and c['sent'] == last: c['sent'] = None
-    dump(file(id, '.answer'), {k: v for k, v in {**a, 'tries': a.get('tries', 0) + 1}.items()}); d = json.loads(file(id).read_text()); dump(file(id), {**d, 'state': 'open'})
+    dump(file(id, '.answer'), {k: v for k, v in {**a, 'tries': a.get('tries', 0) + 1}.items()}); d = json.loads(file(id).read_text()); d['state'] == 'done' or dump(file(id), {**d, 'state': 'open'})
 
 def goes_on(id):
     """A yes that was just sent goes into the accepted work by itself: a new piece for the session that the card names, or the next step of the one it is about."""
