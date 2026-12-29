@@ -129,6 +129,14 @@ class Hand:
     def does(self, keys, ms=450):
         self.send(keys); self.settle(ms)
 
+    def to(self, id):
+        """The mark in the list goes to the row whose ID begins like this, wherever its place is."""
+        self.does('g', 200)
+        for _ in range(30):
+            if self.state().get('id', '').startswith(id): return True
+            self.does('j', 120)
+        return False
+
     def state(self):
         try: return dict(p.split('=', 1) for p in self.state_file.read_text().split())
         except OSError: return {}
