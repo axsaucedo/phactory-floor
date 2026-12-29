@@ -89,7 +89,9 @@ The Phactory Floor stands in ph beside the phantom. It shows what needs the host
 
 **The work**
 
-- `ph work` keeps a page for each accepted piece. The phantom adds, orders and ends, the session that has a piece reports. `checks/work.py` plays it with a stand-in for ph and at the end in a real one.
+- **It is the memory of the sessions, and the floor asks.** `ph work` keeps a file for each accepted piece: the yes with its source, who has it, its branch, its pieces with their checks, what was reported, and the end with its proof. The phantom adds, orders and ends, the session that has a piece reports. `checks/work.py` plays it with a stand-in for ph and at the end in a real one.
+- **Where a piece stands is typed by nobody.** It is looked up each time: from its cards, the sessions of ph and git, in one order, and "unknown" stands where a source cannot be read. The step comes from its newest card. The order and why: [ADR-001 of 002](../.github/adrs/002-the-work-looks-its-state-up/adrs/ADR-001-the-work-looks-its-state-up.md). `checks/where.py` plays each source alone, two that differ, and each that is gone.
+- **A card names its pieces,** one or several, and `ph work ID` prints the file with all its cards and their answers.
 - The screen is the list of the floor in a second mode, so moving, opening, comments and the way back are the same. `checks/screen.py`.
 
 **The names on the screen:** the Phactory Floor is what needs a person, the Phactory Work what they accepted, and the Phactory Backlog what is not decided. In code and file names the word board stays.
