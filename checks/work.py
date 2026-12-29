@@ -70,7 +70,7 @@ work('give', two2, 'cart'); later(9); r = work('end', two2, f'file {ph}', 'phant
 BELL = piece('The two who report at once'); work('give', BELL, 'shop'); slow = D / 'ph-slow'; slow.write_text(f'#!/bin/sh\n[ "$1" = ls ] && cat {ls} && exit\ntouch {D}/told-now; sleep 4\n'); slow.chmod(0o755)
 def begin(text, by='shop', ph=ph): return subprocess.Popen([sys.executable, str(hand.ROOT / 'work.py'), BELL, 'going', text], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env={**{k: v for k, v in os.environ.items() if not k.startswith('PH_')}, 'PH_DIR': str(P), 'PH_BIN': str(ph), 'PH_PANE': by, 'WORK_NOW': str(clock[0])})
 said = [f'pull {n} by {by}.' for n in range(20) for by in ('hand', 'rope')]; errs = []
-for one, two in zip(said[::2], said[1::2]): both = begin(one), begin(two); errs += [x.communicate()[1] for x in both]
+for left, right in zip(said[::2], said[1::2]): both = begin(left), begin(right); errs += [x.communicate()[1] for x in both]
 ok('two reports at the same moment: none fails', not any(errs), [e[-200:] for e in errs if e][:2]); ok('and none is lost', all(x in page(BELL) for x in said), [x for x in said if x not in page(BELL)])
 r = begin('it is slow', ph=slow); t = time.time()
 while not (D / 'told-now').exists() and time.time() - t < 10: time.sleep(.02)

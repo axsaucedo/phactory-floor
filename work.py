@@ -106,7 +106,8 @@ def step_of(w, floor):
     for c in cards_of(w, floor):
         if names(c, w) and c.get('step') in STEPS.values(): t = yes_on(c); seen.append((stamp(t or c.get('asked') or 0), c['step'], bool(t)))
     seen += [(m[1], m[3], m[4] != ',') for r in w['reports'] if (m := re.match(r'(.{16}) (step: )?(Research|ADRs|Verification)( approved:|,)', r))]
-    seen = sorted((s for s in seen if s[1][0] in mine), key=lambda s: s[0]); return STEPS[mine[min(mine.index(seen[-1][1][0]) + seen[-1][2], len(mine) - 1)] if seen else mine[0]]
+    seen = sorted((s for s in seen if s[1][0] in mine), key=lambda s: (s[0], mine.index(s[1][0]), s[2]))   # in the same minute the later step is the newer word
+    return STEPS[mine[min(mine.index(seen[-1][1][0]) + seen[-1][2], len(mine) - 1)] if seen else mine[0]]
 def new_id(more=()):
     taken = {c.get('short') for c in cards()} | {*more} | {f.stem for f in WORK.glob('???.md')}
     while True:
