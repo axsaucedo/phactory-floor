@@ -20,8 +20,13 @@ run: build ## the floor with your own cards, those of ~/.ph/phantom/board
 	@$(HERE)/bin/board
 try: build ## the floor with made-up cards, in this terminal. Nothing is sent anywhere
 	@python3 $(HERE)/checks/demo.py $(HERE)/tmp/try/board && env -u PH_NOTES PH_BIN=/usr/bin/false BOARD_DIR=$(HERE)/tmp/try/board $(HERE)/bin/board
-test: build ## all checks, in terminals and a ph of their own, about five minutes. ph has to be installed
-	@for c in store top guard questions again answers asks keys row typed answered at_once states pace ways gives play screen panel beside work days; do echo "== $$c"; python3 $(HERE)/checks/$$c.py || exit 1; done
+# The longest first. Each suite has a folder, sockets and programs of its own in tmp/checks/NAME, so they run side by side: most of their time is waiting.
+SUITES := questions top states typed answers keys asks answered play guard pace work at_once row panel ways beside again gives screen store days
+JOBS ?= 11
+test: build ## all checks, side by side, in terminals and a ph of their own. ph has to be installed. ONLY="top keys" plays those
+	@mkdir -p $(HERE)/tmp/checks; s=$$(date +%s); $(MAKE) --no-print-directory -k -j$(JOBS) $(addprefix suite-,$(or $(ONLY),$(SUITES))); bad=$$?; echo "$$(( $$(date +%s) - s )) seconds"; exit $$bad
+suite-%:
+	@s=$$(date +%s); python3 $(HERE)/checks/$*.py > $(HERE)/tmp/checks/$*.log 2>&1; bad=$$?; echo "== $* $$(( $$(date +%s) - s )) s$$([ $$bad = 0 ] || echo ', RED')"; [ $$bad = 0 ] || grep -v '^ok' $(HERE)/tmp/checks/$*.log; exit $$bad
 lint: ## clippy, no warning allowed
 	@cargo clippy --release --quiet --manifest-path $(HERE)/Cargo.toml -- -D warnings
 speed: build ## from a key to the finished picture, on a calm Mac

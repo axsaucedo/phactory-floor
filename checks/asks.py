@@ -17,7 +17,7 @@ TEXT = 'Bash\nfolder: /shop\n\tgh repo edit shop/lamps --visibility public\n```\
 q = lambda code, text, since=1000: {'code': code, 'pane': 'shop', 'name': 'the shop', 'about': 'The lamps go public', 'folder': '/shop', 'asks': 'gh repo edit shop/lamps --visibility public', 'text': text, 'since': since}
 def put(*all): t = f.with_suffix('.new'); t.write_text(json.dumps(all)); t.replace(f)
 put(); ph.reply = {'ok': False, 'err': 'unknown op answer'}; h = hand.Hand(d, 65, 40, PH_ASKS=str(f), PH_SOCK=str(sock)); st = h.state
-def until(what, secs=5):
+def until(what, secs=20):   # only what never comes is a fault
     end = time.time() + secs
     while not what() and time.time() < end: h.settle(100)
     return what()

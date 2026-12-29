@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """The row of keys at the foot is the same on every screen, and each key leads to its screen from every other one. The map and the metrics are
 stand-ins that do what the 2D engine does for them: they show the row that they are given, and end with 10 and the place of the key."""
-import json, re, shutil, subprocess, sys, time
+import json, os, re, shutil, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
 import hand
 OTHER = """#!/usr/bin/env python3
 import json, os, sys, termios, tty
 if sys.argv[1:] == ['can']: sys.exit(0)
-keys = json.loads(os.environ['FLOOR_KEYS']); open(LOG, 'a').write(json.dumps([NAME, os.environ['FLOOR_ROW'], keys]) + '\\n')
-was = termios.tcgetattr(0); tty.setcbreak(0); rows = os.get_terminal_size(1).lines; sys.stdout.write('\\x1b[2J\\x1b[%d;1H%s' % (rows, os.environ['FLOOR_ROW'])); sys.stdout.flush(); code = None
+keys = json.loads(os.environ['FLOOR_KEYS'])
+was = termios.tcgetattr(0); tty.setcbreak(0); open(LOG, 'a').write(json.dumps([NAME, os.environ['FLOOR_ROW'], keys, os.getpid()]) + '\\n'); rows = os.get_terminal_size(1).lines; sys.stdout.write('\\x1b[2J\\x1b[%d;1H%s' % (rows, os.environ['FLOOR_ROW'])); sys.stdout.flush(); code = None
 while code is None:
     k = sys.stdin.read(1)
     code = 0 if k == '\\x7f' else 7 if k == '!' else next((10 + i for i, x in enumerate(keys) if x[0] == k and not x[3]), None)
@@ -24,8 +24,9 @@ def until(h, f, s=12):
     return bool(f())
 SCREENS = {'f': 'overview', 'w': 'work', 'm': 'map', 's': 'metrics'}
 def at(h, log, n):
-    """Which screen is open: the last program that began and did not end yet, or what the board says."""
-    kids = subprocess.run(['pgrep', '-P', str(h.pid)], capture_output=True, text=True).stdout.split(); return (log()[-1][0] if kids and log() else h.state().get('screen'))
+    """Which screen is open: the last program that said it is there, if it runs still, or what the board says."""
+    try: os.kill(log()[-1][3], 0); return log()[-1][0]
+    except (IndexError, OSError): return h.state().get('screen')
 def ways(name):
     h, log, d = start(name); bad = []
     def ok(what, good, more=''):
@@ -43,7 +44,7 @@ def ways(name):
         for b in 'wmsf': h.does(b, 500); ok(f'on a card {b} is the key of the reader', h.state().get('screen') == 'entry' and len(log()) == n, (h.state(), log()[n:])); h.does('\x1b', 300)
         h.does('\x7f', 300); ok('Backspace leads to the list', there('f'), h.state()); h.does('w', 200); ok('and from there w to the work', there('w'), h.state())
     if name == 'row':
-        h.kill(); h, log, d = start(name, 65); raw = lambda: h.buf; h.pictures = True; h.does('w', 500); h.does('m', 400); there('m'); h.does('s', 400); there('s'); h.does('\x7f', 500); there('f'); a = {n: (r, k) for n, r, k in log()}; plain = lambda r: re.sub(r'\x1b\[[0-9;]*m', '', r)
+        h.kill(); h, log, d = start(name, 65); raw = lambda: h.buf; h.pictures = True; h.does('w', 500); h.does('m', 400); there('m'); h.does('s', 400); there('s'); h.does('\x7f', 500); there('f'); a = {n: (r, k) for n, r, k, _ in log()}; plain = lambda r: re.sub(r'\x1b\[[0-9;]*m', '', r)
         ok('both have the same words in the same place', len(a) == 2 and plain(a['map'][0]) == plain(a['metrics'][0]) and [k[:3] for k in a['map'][1]] == [k[:3] for k in a['metrics'][1]], a); row = plain(a['map'][0]) if a else ''
         ok('it names every screen, the keys and the way back, in 65 columns', all(w in row for w in ('f Floor', 'w Work', 'm Map', 's Metrics', '? Keys', '\u232b back')) and len(row) <= 65, (len(row), row)); ok('the columns of each key are those of its words', all(row[k[1]:k[2] + 1].strip().startswith(k[0]) for k in a['map'][1]), (row, a['map'][1])); ok('only its own is lit', [k[0] for k in a['map'][1] if k[3]] == ['m'] and [k[0] for k in a['metrics'][1] if k[3]] == ['s'], a)
         # A click on the row, in the board itself: w stands in its columns, in the last row.
