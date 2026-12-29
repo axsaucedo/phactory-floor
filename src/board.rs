@@ -1957,6 +1957,7 @@ impl App {
         self.asks_due = false;
         let seen = self.entry || self.mark_seen();
         let was: Vec<(String, usize)> = self.entries.iter().map(|e| (e.id.clone(), e.group())).collect();
+        let over = self.open.as_ref().and_then(|o| self.entries.get(o.e)).is_some_and(|e| e.over);
         let before = std::mem::take(&mut self.entries);
         // The card that is open stays until they close it, also when its question is over.
         let reads = self.open.as_ref().filter(|_| self.entry).map(|o| o.id.clone());
@@ -2053,9 +2054,7 @@ impl App {
                 Some(e) if self.entry => {
                     self.places.insert(o.id.clone(), line);
                     self.prepare(e);
-                    if !self.entries[e].over {
-                        self.says = "this entry has changed".into();
-                    }
+                    self.says = "this entry has changed".into();
                 }
                 None if self.entry => {
                     self.entry = false;
@@ -2064,6 +2063,10 @@ impl App {
                 _ => {}
             }
             self.entry &= self.open.is_some();
+        }
+        // Its question went just now, while they read it: that is said, in place of what was said before.
+        if self.entry && !over && self.open.as_ref().is_some_and(|o| self.entries[o.e].over) {
+            self.says.clear();
         }
         if let Some(says) = fresh {
             self.says = says;
