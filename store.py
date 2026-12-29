@@ -70,6 +70,14 @@ def whole(id):
     if file(id).exists(): return id
     return next((e['id'] for e in all_of_them() if e.get('short') == id), id)
 
+def named(project, title):
+    """The project first, once."""
+    return title if not project or title.lower().startswith(project.lower() + ':') else f'{project}: {title}'
+def project_of(pane):
+    """The project of the piece that a session is at."""
+    try: rows = json.loads((DIR / '.work').read_text())
+    except (OSError, ValueError): return ''
+    return next((w['project'] for w in rows if w['session'] == pane and w['is'] not in ('done', 'dropped', 'next')), '')
 def works():
     """The accepted work as ph work has it (the floor writes it down), each piece as a page to read and comment on. It stands on a screen of its own."""
     try: rows = json.loads((DIR / '.work').read_text())
@@ -81,7 +89,7 @@ def works():
         except OSError: continue
         facts = [('Your words', f"\"{w['yes']}\", {w['yes at']}, {w['source']}"), ('It ends when', w['ends']), ('Now', w['step'] + (f", {w['checked']} checked" if w['checked'] else '')), ('Its page', f"[{w['page']}]({w['page']})" if w['page'].startswith(('/', 'http')) else w['page']), ('With', w['session']), ('Work', f"The guess is {w['guess']} min. Its begin was not seen, so its time is not measured" if w['imported'] else f"{w['took']} min, and {w['rest']} min of rest. The guess was {w['guess']} min" if w['started'] else f"The guess is {w['guess']} min"), ('After', w['after']), ('Found in', w['found in']), ('Proof', w['proof'] + (f", seen by {w['seen by']}" if w['proof'] else '')), ('Why it took so long, or so short', w['why'])]
         id = f"work-{w['id']}"; put(DIR / '.tasks' / f'{id}.md', f"# {w['title']}\n\n`{w['id']}` \u00b7 {w['project']}\n\n" + '\n'.join(f'- **{k}:** {v}' for k, v in facts if v) + '\n\n' + re.sub(r'## (?:Pieces, each with its check|Reports)\n\s*(?=##|\Z)', '', rest))
-        out.append({'id': id, 'short': w['id'], 'project': w['project'], 'title': w['title'], 'asked': n, 'holds': False, 'state': 'work', 'work': w, 'parts': [{'name': 'The piece', 'file': f'.tasks/{id}.md'}], 'yes': ''})
+        out.append({'id': id, 'short': w['id'], 'project': w['project'], 'title': named(w['project'], w['title']), 'asked': n, 'holds': False, 'state': 'work', 'work': w, 'parts': [{'name': 'The piece', 'file': f'.tasks/{id}.md'}], 'yes': ''})
     return out
 def asked_as(id):
     """What a yes to this card is a yes to. If it is another one when the yes is sent, the yes does not count."""
@@ -97,7 +105,7 @@ def waits(es):
     for w in sorted(rows, key=lambda w: w['n']):
         if w['group'] == 'holds' and w['kind'] != 'page' and w['pane'] and w['state'] not in ('working', 'gone') and w['pane'] not in holds and not (w['pane'] in own and w['kind'] in ('phantom', 'needs')): new[w['pane']] = w
     said = lambda w: ' '.join(w['message'].split()) or 'It waits for you'
-    return [{'id': f'wait-{w["pane"]}', 'project': w['who'], 'title': said(w) if len(said(w)) <= 180 else said(w)[:177] + '...', 'asked': w['waiting_since'], 'holds': w['kind'] not in ('phantom', 'needs'), 'state': 'open', 'kind': 'waits', 'go': w['pane'], 'parts': [], 'yes': '', **{k: w.get(k, '') for k in ('about', 'message', 'does', 'does_no')},
+    return [{'id': f'wait-{w["pane"]}', 'project': w['who'], 'title': named(project_of(w['pane']), said(w) if len(said(w)) <= 180 else said(w)[:177] + '...'), 'asked': w['waiting_since'], 'holds': w['kind'] not in ('phantom', 'needs'), 'state': 'open', 'kind': 'waits', 'go': w['pane'], 'parts': [], 'yes': '', **{k: w.get(k, '') for k in ('about', 'message', 'does', 'does_no')},
              # A dialog takes a key and no words.
              **({'enter': 'yes', 'enter_no': 'no'} if w['kind'] in ('phantom', 'needs') else {}),
              'answer': {'comments': [], 'whole': [], 'yes': None}} for w in new.values()]
