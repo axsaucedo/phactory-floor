@@ -10,7 +10,7 @@ def play(name, end, then, pace, sends, pick=None):
     d = hand.TMP / f'typed-{name.replace(" ", "-")}' / 'board'; shutil.rmtree(d.parent, ignore_errors=True); subprocess.run([sys.executable, str(hand.HERE / 'demo.py'), str(d)], check=True)
     h = hand.Hand(d, 100, 40, pictures=False); h.does('\r', 900); h.does('\r'); h.does(WORDS); h.does(end, 600)
     for c in then: h.send(c); h.take(pace, quiet=pace)
-    h.settle(1200); s = h.state(); says = (d / 'sent-to-the-phantom.txt'); sent = says.read_text() if says.exists() else ''; a = hand.entry(d, 'logo')['answer']; h.kill()
+    h.settle(1200); says = (d / 'sent-to-the-phantom.txt'); sends and hand.until(h, lambda: says.exists() and says.read_text(), 9); s = h.state(); sent = says.read_text() if says.exists() else ''; a = hand.entry(d, 'logo')['answer']; h.kill()
     good = bool(sent) == sends and [c['text'] for c in a['comments']] == [WORDS + (then if end == PAGE else '')] and (a['yes'] or {}).get('is') == pick
     print('ok  ' if good else 'FAIL', name, '' if good else (s, sent, a), flush=True); return None if good else name
 ALL = [('a click and one', PAGE, 'one or the other', 90, False), ('a click and another', PAGE, ' another one', 90, False), ('back and one', BACK, 'one or the other', 90, False), ('back and another', BACK, ' another one', 90, False), ('Enter and no', '\r', 'no, not that one', 120, False), ('Enter and only', '\r', 'only if it is blue', 60, False),

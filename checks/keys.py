@@ -50,8 +50,7 @@ def back(name):
 def send(name):
     keys, want, words = SEND[name]; d, h = board(name); out = d / 'sent-to-the-phantom.txt'
     for x in keys: h.does(x, 350)
-    end = time.time() + 4
-    while time.time() < end and not out.exists(): time.sleep(0.1)
+    hand.until(h, lambda: out.exists() and words in out.read_text() and h.state().get('screen') == want, 9); h.settle(400)
     s = h.state(); h.kill(); sent = out.read_text() if out.exists() else ''; return name, s['screen'] == want and s['id'] not in ('', 'logo') and words in sent and sent.count('the owner says') == 1, (s, sent)
 def link(name):
     d, h = board(name, 160 if LINKS[name] == 'foot' else 73 if LINKS[name] == 'narrow' else 100); at = lambda: h.state().get('at'); foot = lambda: h.state().get('foot', '')
