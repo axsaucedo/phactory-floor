@@ -28,6 +28,10 @@ ok('the title is the question: a text is not needed, and one of a word is refuse
 for f in d.glob('bare.*'): f.unlink()
 ok('refused with a title of one word, or with a bad ID', 'title' in add('nope', '--title', 'Read').stderr and 'ID' in add('../x', '--title', 'Is this an entry?').stderr)
 ok('refused with a file that is not there', '--file' in add('nope', '--title', 'Is this an entry?', '--file', 'Plan=/not/there.md').stderr and not any(e['id'] == 'nope' for e in hand.entries(d)))
+odd, sketch = d.parent / 'odd.bin', d.parent / 'sketch.PNG'; odd.write_bytes(b'\x89\xff\x00'); sketch.write_bytes(b'\x89PNG\xff')
+r = add('nope', '--title', 'Is this an entry?', '--file', f'Plan={odd}'); ok('a file that is no text and no picture is refused, with what to do', r.returncode and 'Give a page of Markdown' in r.stderr and 'Traceback' not in r.stderr and not any(e['id'] == 'nope' for e in hand.entries(d)), r.stderr)
+r = add('drawn', '--title', 'Is this an entry?', '--file', f'Sketch={sketch}'); ok('and a picture is taken', r.returncode == 0, r.stderr)
+for f in d.glob('drawn.*'): f.unlink()
 hand.store(d, 'save', 'lantern', inp=json.dumps({'comments': [{'part': 'lantern.md', 'line': 3, 'quote': 'red', 'text': 'how red?\nas a tomato?'}], 'whole': [{'text': 'soon please'}], 'yes': True}))
 keys = lambda id: json.dumps({'asked_as': hand.entry(d, id)['asked_as'], 'yes': 'yes', 'each': []})   # what was pressed in the floor
 ok('sent to the phantom', hand.store(d, 'send', 'lantern', inp=keys('lantern'), **X).returncode == 0)

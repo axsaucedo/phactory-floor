@@ -26,5 +26,12 @@ part = next(p['file'] for p in hand.entry(d, 'c07')['parts'] if p['name'] == 'Su
 h.settle(2500); click(short['c07']); until(h, lambda: is_open('c07')); h.does('C'); h.does('go on.'); h.does('\r', 700); c07 = lambda: hand.entry(d, 'c07')['answer']
 ok('a comment on the last line before the question keeps its line once the card was opened and another was written', until(h, lambda: [c['text'] for c in c07()['whole']] == ['go on.']) and [(c['line'], c['text']) for c in c07()['comments']] == [(5, 'not this one')], c07()); h.does('\x7f', 700)
 ok('.ids has all of them, each in a line', until(h, lambda: sorted(listed()) == sorted(short.values())), listed()); hand.store(d, 'end', 'c04'); ok('and not one that is ended', until(h, lambda: short['c04'] not in listed() and len(listed()) == 13), listed())
+# A picture that is given as a file is shown as the picture: its red is on the screen, and it is no part that cannot be read.
+from PIL import Image
+red = d.parent / 'red sketch.png'; Image.new('RGB', (400, 200), (255, 0, 0)).save(red)
+r = hand.store(d, 'add', 'c08', '--project', 'shop', '--title', 'What becomes of c08?', '--kind', 'permission', '--yes', 'It is done.', '--no', 'It is not.', '--summary', 'The shop has room for one more, for an hour of work.', '--file', f'Sketch={red}', place=''); assert not r.returncode, r.stderr
+h.settle(2500); click(short['c08']); until(h, lambda: is_open('c08')); page = (d / '.pages/c08.md').read_text(); f = d.parent / 'red.png'
+def reds(): h.shot(f); return sum(p[0] > 240 and p[1] < 15 and p[2] < 15 for p in Image.open(f).convert('RGB').getdata())
+ok('a picture as a file is shown as the picture', '![Sketch](' in page and 'cannot be read' not in page and until(h, lambda: reds() > 5000), page); h.does('\x7f', 700)
 click(short['c04']); ok('which says that it is settled', until(h, lambda: f"#{short['c04']}_is_settled" in st().get('bar', '')) and not (d / '.open').exists() and st().get('screen') == 'overview', st()); h.does('w', 500); click(short['c03']); ok('from the Work too', until(h, lambda: is_open('c03')), st())
 click('../x'); ok('what is no ID opens nothing', until(h, lambda: not (d / '.open').exists()) and is_open('c03'), st()); h.kill(); print('failed:', ', '.join(bad) or 'none'); sys.exit(bool(bad))
