@@ -9,6 +9,7 @@ mod pace;
 mod row;
 mod work;
 
+use crate::clock::{self, Instant};
 use crate::draw::*;
 use crate::entry::Open;
 use crate::json::{self, J};
@@ -23,7 +24,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed};
 use std::sync::{Arc, mpsc};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 const WHITE: Rgb = (255, 255, 255);
 const SOFT: Rgb = (236, 233, 246);
@@ -510,6 +511,8 @@ fn write_pressed(rx: mpsc::Receiver<String>, file: PathBuf) {
         if n > 2100 {
             let _ = write_whole(&file, &all.split_inclusive('\n').skip(n - 2000).collect::<String>());
         }
+        #[cfg(test)]
+        clock::end();
     }
 }
 /// A time in UTC, with its thousandths.
@@ -723,7 +726,7 @@ fn worker(rx: mpsc::Receiver<Job>, store: PathBuf, dir: PathBuf, pending: Arc<At
 }
 
 pub fn now() -> f64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0.0, |d| d.as_secs_f64())
+    clock::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0.0, |d| d.as_secs_f64())
 }
 
 fn age(asked: f64) -> String {
@@ -1037,7 +1040,7 @@ pub fn run(mut tty: Tty, store: PathBuf, dir: PathBuf, size: Size) -> Result<(),
         let (pending, dir, store, replies) = (pending.clone(), dir.clone(), store.clone(), rep_tx.clone());
         std::thread::spawn(move || worker(rx, store, dir, pending, err_tx, list_tx, replies))
     };
-    std::thread::spawn(find_python);
+    clock::spawn(find_python);
     let (press_tx, presses) = mpsc::channel();
     let p = {
         let file = dir.join(".pressed");
@@ -2086,6 +2089,8 @@ impl App {
     fn name_letters(&mut self) {
         let now = self.letters();
         if now != self.named.0 && let Some(to) = &self.named.1 {
+            #[cfg(test)]
+            clock::begin();
             let _ = to.send(now.clone());
             self.named.0 = now;
         }
@@ -2171,6 +2176,8 @@ impl App {
             _ => "nothing went out",
         };
         if let Some(to) = &self.pressed {
+            #[cfg(test)]
+            clock::begin();
             let _ = to.send(format!("{line},\"is\":\"{is}\"}}\n"));
         }
         counts
@@ -2692,7 +2699,7 @@ impl App {
             Some((pane, short, yes, title, words, name)) => {
                 self.later.insert(id.clone(), Job::Send(id.clone(), keys));
                 let (to, id, session) = (self.replies.0.clone(), id.clone(), self.whose(&id));
-                std::thread::spawn(move || drop(to.send(asks::Reply::Entered(id, name.clone(), asks::enter(&pane, &session, &short, yes, &title, &words, &name)))));
+                clock::spawn(move || drop(to.send(asks::Reply::Entered(id, name.clone(), asks::enter(&pane, &session, &short, yes, &title, &words, &name)))));
             }
             None => self.job(Job::Send(id.clone(), keys)),
         }
@@ -2830,7 +2837,7 @@ impl App {
     /// To the tab of a session, by ph and beside the screen. Only what fails comes back.
     fn focus(&self, pane: &str) {
         let (pane, to) = (pane.to_string(), self.replies.0.clone());
-        std::thread::spawn(move || {
+        clock::spawn(move || {
             let why = match ph().args(["focus", &pane]).stderr(std::process::Stdio::piped()).output() {
                 Ok(o) if o.status.success() => return,
                 Ok(o) => String::from_utf8_lossy(&o.stderr).lines().last().unwrap_or("ph did not say why").trim_start_matches("ph: ").to_string(),

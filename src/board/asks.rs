@@ -517,7 +517,7 @@ fn hand_in(its: Vec<Ask>, name: &str, yes: bool, no: &str) -> (Vec<(Ask, String)
             if !how.as_ref().is_err_and(|e| e.starts_with(SILENT)) {
                 break;
             }
-            std::thread::sleep(Duration::from_millis(500));
+            clock::sleep(Duration::from_millis(500));
             how = request(&json, wait);
         }
         let how = how.and_then(|h| match h.split_once(": ") {
@@ -557,7 +557,7 @@ pub(super) fn enter(pane: &str, session: &str, card: &str, yes: bool, title: &st
         if !how.as_ref().is_err_and(|e| e.starts_with(SILENT)) {
             break;
         }
-        std::thread::sleep(Duration::from_millis(500));
+        clock::sleep(Duration::from_millis(500));
         how = request(&json, 3);
     }
     let how = how?;
@@ -599,6 +599,8 @@ pub(super) fn letters() -> Option<mpsc::Sender<String>> {
             if request(&format!("{{\"op\":\"answer\",\"text\":\"ready\",\"v\":5,\"data\":\"{}\"}}", b64(&l)), 3).is_ok_and(|t| !t.is_empty() && t.chars().all(|c| l.contains(c))) && !ONE.swap(true, std::sync::atomic::Ordering::Relaxed) {
                 super::FRESH.store(true, std::sync::atomic::Ordering::Relaxed);
             }
+            #[cfg(test)]
+            clock::end();
         }
     });
     Some(to)
@@ -940,7 +942,7 @@ impl App {
             }
             let to = self.replies.0.clone();
             let (name, session) = (self.name(was, &line), self.whose(&id));
-            std::thread::spawn(move || drop(to.send(Reply::Entered(id, name.clone(), enter(&pane, &session, &pane, yes, &title, &line, &name)))));
+            clock::spawn(move || drop(to.send(Reply::Entered(id, name.clone(), enter(&pane, &session, &pane, yes, &title, &line, &name)))));
             let at = now();
             let what = self.entries[was].going();
             self.sent_words(was, at);
@@ -950,7 +952,7 @@ impl App {
         let to = self.replies.0.clone();
         // The same card comes again with other sessions, and their answer is another one.
         let name = self.name(was, &format!("{} {}", if yes { "yes" } else { "no" }, its.iter().map(|a| a.id()).collect::<Vec<_>>().join(" ")));
-        std::thread::spawn(move || {
+        clock::spawn(move || {
             let word = if yes { "yes" } else { "no" };
             let (done, bad) = hand_in(its, &name, yes, if yes { "" } else { &words });
             let _ = to.send(Reply::Asks { id, done, bad, yes, words, title, what: word.into() });
@@ -1163,7 +1165,7 @@ impl App {
         let Some(jobs) = self.jobs.clone() else { return };
         self.pending.fetch_add(1, Relaxed);
         let (pending, pane, session) = (self.pending.clone(), a.pane.clone(), a.session.clone());
-        std::thread::spawn(move || {
+        clock::spawn(move || {
             let line = format!("To your question that I have just answered with {}: {words}", if yes { "yes" } else { "no" });
             let end = Instant::now() + Duration::from_secs(4);
             while enter(&pane, &session, &pane, yes, &title, &line, "").is_err() {
@@ -1171,7 +1173,7 @@ impl App {
                     let _ = jobs.send(Job::Tell(String::new(), String::new(), format!("On the Phactory Floor, on the question \"{title}\" (session {pane}, answered with {}), the owner says:\n    {words}\n    The session could not take these words, so please give them to it.\n", if yes { "yes" } else { "no" })));
                     return;
                 }
-                std::thread::sleep(Duration::from_millis(400));
+                clock::sleep(Duration::from_millis(400));
             }
             pending.fetch_sub(1, Relaxed);
         });

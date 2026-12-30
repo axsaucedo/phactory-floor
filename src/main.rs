@@ -1,5 +1,6 @@
 // The board beside the phantom. bin/board starts it, and has the commands of the phantom too (store.py).
 mod board;
+mod clock;
 mod draw;
 mod entry;
 mod json;
