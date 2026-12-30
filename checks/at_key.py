@@ -189,7 +189,7 @@ def proofless(name, again):
     f.h.does(key, 700); f.ok('their key sends the same once more', f.until(lambda: f.got() == had * 2), f.got()); f.ok('and nothing is said of it any more', f.until(lambda: 'as yours' not in f.row() and not typed()), (f.row(), typed())); return f.end()
 # The same for an answer to a session: ph refuses it at once.
 def proofless_session():
-    f = Floor('no-proof-session'); f.add('--enter', 'shop', 'yes, hang it', 'no, wait'); f.start(); f.open(); f.ph.reply = {'ok': False, 'err': 'ph has seen no key of the host user on the Phactory Floor just now; nothing was answered'}; f.h.does('\x01y', 700); f.ok('the row says it', f.until(lambda: SAID['yes'] in f.row()), f.row()); f.kill(); f.ph.reply = {'ok': True, 'text': 'entered'}; f.start(); f.ok('also after a new start', f.until(lambda: SAID['yes'] in f.row()), f.row())
+    f = Floor('no-proof-session'); f.add('--enter', 'shop', 'yes, hang it', 'no, wait'); f.start(); f.open(); f.ph.reply = {'ok': False, 'err': 'ph has seen no key of the host user on the Phactory Floor just now; nothing was answered'}; f.h.does('\x01y', 700); f.ok('the row says it', f.until(lambda: SAID['yes'] in f.row()), f.row()); f.until(lambda: not (f.d / '.typed/lamp.sent').exists()); f.h.settle(800); f.kill(); f.ph.reply = {'ok': True, 'text': 'entered'}; f.start(); f.ok('also after a new start', f.until(lambda: SAID['yes'] in f.row()), f.row())
     reads(f); f.h.does('\x01y', 700); f.h.settle(1500); lists(f); f.ok('and no more once their key has sent it', f.until(lambda: 'Yes: yes, hang it' in f.got() and 'as yours' not in f.row() and not list((f.d / '.typed').glob('*'))), (f.row(), f.got())); return f.end()
 # Words beside a yes that the session does not take go to the phantom from the Floor itself, with an ID, since ph takes nothing else for a key of theirs.
 def follows():
@@ -243,5 +243,5 @@ CASES = {'equal': equal, 'slow': slow, 'stood': stood, 'typed here': typed_here,
 if __name__ == '__main__':
     if len(sys.argv) > 1: sys.exit(bool(CASES[sys.argv[1]]()))
     def one(n): r = subprocess.run([sys.executable, __file__, n], capture_output=True, text=True); print(f'-- {n}\n{(r.stdout + r.stderr[-900:]).strip()}', flush=True); return n if r.returncode else None
-    with ThreadPoolExecutor(4) as pool: bad = [b for b in pool.map(one, CASES) if b]
+    with ThreadPoolExecutor(8) as pool: bad = [b for b in pool.map(one, [c for c in CASES if c != 'slow']) if b]   # nearly all of their time is waiting; key_time.py plays 'slow'
     print('failed:', ', '.join(bad) or 'none'); sys.exit(bool(bad))
