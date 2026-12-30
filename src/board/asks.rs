@@ -584,6 +584,12 @@ pub(super) fn one() -> bool {
     ONE.load(std::sync::atomic::Ordering::Relaxed)
 }
 
+/// Our words name the key as somebody has to press it. In a ph that takes no letters from us, the first C-a is its own: there they need 2. Outside of ph 1 is enough.
+pub(super) fn keys(words: &str) -> String {
+    static OUTSIDE: std::sync::LazyLock<bool> = std::sync::LazyLock::new(|| std::env::var_os("PH_PANE").is_none_or(|p| p.is_empty()));
+    if one() || *OUTSIDE { words.replace("C-a C-a", "C-a") } else { words.into() }
+}
+
 /// Tells ph which letters answer here after a C-a, each time they change, one after the other.
 pub(super) fn letters() -> Option<mpsc::Sender<String>> {
     std::env::var_os("PH_ASKS")?;

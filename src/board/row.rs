@@ -146,7 +146,7 @@ impl App {
             &[("j  k", "down, up"), ("enter", "open, and there answer it"), ("tab", "all of a section, or five"), ("v", "cards or lines"), ("p", "the pace at the top, or not"), ("t", "to the tab of its session"), ("q", if self.beside { "to the phantom" } else { "close" })]
         };
         let (lead, soft) = (self.theme.lead[1], SOFT);
-        let c_a = |s: &str| if super::asks::one() { s.replace("C-a C-a", "C-a") } else { s.into() };
+        let c_a = super::asks::keys;
         let line = |y: usize, k: &str, what: &str| { let (k, what): (String, String) = (c_a(k), c_a(what)); format!("\x1b[{};{}H\x1b[38;2;{};{};{}m{k:<11}\x1b[38;2;{};{};{}m{what}\x1b[0m", self.pace.rows + y, self.left + 4, lead.0, lead.1, lead.2, soft.0, soft.1, soft.2) };
         let mut out = format!("\x1b[{};{}H\x1b[38;2;255;255;255m{here}\x1b[0m", self.pace.rows + 2, self.left + 4);
         for (i, (k, what)) in all.iter().enumerate().take(self.size.rows.saturating_sub(5)) {

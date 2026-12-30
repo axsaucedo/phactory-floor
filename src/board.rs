@@ -1371,7 +1371,7 @@ impl App {
             return self.plain(&c, 0.0);
         }
         // How many more wait below, where nothing else has to be said. A click goes on to them.
-        let (says, ink) = if self.says.is_empty() && below > 0 { (format!("{below} more below"), self.theme.lead[1]) } else { (self.says.clone(), if self.says.starts_with("sent: ") { GREEN } else { self.theme.lead[2] }) };
+        let (says, ink) = if self.says.is_empty() && below > 0 { (format!("{below} more below"), self.theme.lead[1]) } else { (asks::keys(&self.says), if self.says.starts_with("sent: ") { GREEN } else { self.theme.lead[2] }) };
         let (m, mut hits, right, words) = self.keys_line(items, &says, ink, self.says.is_empty());
         if self.says.is_empty() && below > 0 {
             hits.push((w - 36.0 * u - right, w, "\x1b[6~"));
@@ -1414,7 +1414,7 @@ impl App {
         let opens = foot.contains("Enter opens") || self.linked && !foot.contains("Enter comments");
         let mut items: Vec<Key> = Vec::new();
         if self.lights() && self.lit.is_none() {
-            items.push((if asks::one() { "C-a" } else { "C-a C-a" }, "answer".into(), "\x01", 9));
+            items.push((if asks::keys("C-a C-a") == "C-a" { "C-a" } else { "C-a C-a" }, "answer".into(), "\x01", 9));
         }
         if en.asks() && self.lit.is_some() {
             let (yes, no) = if let At::Each(i, _) = self.at { (format!("yes to {}", i + 1), format!("no to {}", i + 1)) } else { ("send yes".into(), "send no".into()) };
@@ -1719,7 +1719,7 @@ impl App {
 
     /// The line at the foot of an entry: what is picked and what sends it, or what the board has to say. None while there is nothing.
     fn bar(&self, e: usize) -> Option<(String, String, Rgb)> {
-        self.bar_says(e).map(|b| if asks::one() { (b.0.replace("C-a C-a", "C-a"), b.1.replace("C-a C-a", "C-a"), b.2) } else { b })
+        self.bar_says(e).map(|b| (asks::keys(&b.0), asks::keys(&b.1), b.2))
     }
 
     fn bar_says(&self, e: usize) -> Option<(String, String, Rgb)> {

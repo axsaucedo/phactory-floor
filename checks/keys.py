@@ -86,9 +86,15 @@ def fails(name):
     for x in keys: h.does(x, 700)   # t counts for a card that has stood for a moment
     good = hand.until(h, lambda: words in h.state().get('bar', ''), 9); s = h.state(); h.kill(); return name, good, s
 
+def outside(name):
+    """In ph the first C-a is its own, so there the words name 2. Without ph 1 is enough, and they say so, in the bar and on the page of all keys."""
+    board(name)[1].kill(); d = hand.TMP / 'keys' / str(zlib.crc32(name.encode())) / 'board'; h = hand.Hand(d, 100, 40, pictures=False, PH_PANE=''); h.does('\r', 700)
+    keys = h.state().get('keys', ''); h.does('?', 0); page = more(h); h.does('q', 400); h.does('\x01y', 900); s = h.state(); h.kill()
+    return name, 'C-a_answer' in keys and 'C-a_C-a' not in keys and 'C-a' in page and 'C-a C-a' not in page and s['screen'] == 'overview', (keys, page[:300], s)
+
 if __name__ == '__main__':
     with get_context('spawn').Pool(6) as p:
         a, b = p.map_async(state, [(n, k) for n in STATES for k in 'yn'], 1), p.map_async(link, list(LINKS), 1)
-        c, e, f = p.map_async(back, list(BACK), 1), p.map_async(send, list(SEND), 1), p.map_async(fails, list(FAILS), 1); all = a.get() + b.get() + c.get() + e.get() + f.get()
+        c, e, f = p.map_async(back, list(BACK), 1), p.map_async(send, list(SEND), 1), p.map_async(fails, list(FAILS), 1); g = p.map_async(outside, ['outside of ph 1 C-a is named, and it answers'], 1); all = g.get() + a.get() + b.get() + c.get() + e.get() + f.get()
     for name, good, more in all: print('ok  ' if good else 'FAIL', name, '' if good else more)
     bad = [a[0] for a in all if not a[1]]; print('failed:', ', '.join(bad) or 'none'); sys.exit(bool(bad))
