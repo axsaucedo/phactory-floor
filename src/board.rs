@@ -3190,11 +3190,11 @@ impl App {
         }
     }
 
-    /// Whether the mark is on the screen: with the wheel the list goes on without it.
+    /// Whether the card with the mark is whole on the screen: with the wheel the list goes on without it.
     fn mark_seen(&mut self) -> bool {
         let ch = self.size.cell.1 as f64;
         let (from, high) = ((self.osel_to() / ch) as i64, (self.osel_high() / ch) as i64);
-        self.over.is_none() || from + high > self.otop_to && from < self.otop_to + (self.size.rows + self.pace.rows - self.pace.high()) as i64 - 1
+        self.over.is_none() || from >= self.otop_to && from + high < self.otop_to + (self.size.rows + self.pace.rows - self.pace.high()) as i64
     }
 
     /// The list never ends above the foot of the screen.
@@ -3971,6 +3971,8 @@ impl App {
     }
 
     fn resize(&mut self, size: Size) {
+        // Who has scrolled away from the mark stays there.
+        let seen = self.entry || self.mark_seen();
         self.fit_in(size);
         self.row_was.clear();
         // Before the new picture, not after it: that left the board black until the next key.
@@ -3985,7 +3987,7 @@ impl App {
         (self.over, self.head, self.bare, self.foot, self.card_foot, self.trans, self.more) = (None, None, None, None, None, None, None);
         // The reader keeps the line one is at, and what is being typed.
         self.fit();
-        self.settle();
+        if seen { self.settle() } else { self.keep_in() }
         (self.otop, self.osel) = (self.otop_to as f64, self.osel_to());
     }
 
@@ -4069,8 +4071,9 @@ impl App {
                     _ => {
                         let _ = child.kill();
                         let _ = child.wait();
-                        self.pace.gone = true;
-                        RESIZED.store(true, Relaxed);
+                        if !std::mem::replace(&mut self.pace.gone, true) {
+                            RESIZED.store(true, Relaxed);
+                        }
                         self.slow.0 += 1;
                         self.slow.1 = (self.slow.0 < 6).then(|| Instant::now() + Duration::from_secs(5 << self.slow.0));
                     }

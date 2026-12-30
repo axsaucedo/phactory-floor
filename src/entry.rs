@@ -169,8 +169,9 @@ impl Open {
             let parts = entry.notes.iter().filter(|c| c.sent.is_some() == sent).map(|c| match entry.parts.iter().position(|p| p.1 == c.part) {
                 // The reader looks for the words from this line on. Where they are gone, it stays in its part, which may be shorter now.
                 Some(p) => {
-                    // The next part has a heading over it, but not the question that stands above the page.
-                    let end = starts.get(p + 1).map_or(whole - 2, |next| next - if above == Some(p + 1) { 2 } else { 3 });
+                    // Its last line with words: the reader goes on from an empty one to the next heading. The next part has a heading over it, but not the
+                    // question that stands above the page.
+                    let end = starts.get(p + 1).map_or(whole - 4, |next| next - if above == Some(p + 1) { 2 } else { 4 });
                     // One on the heading of the part is kept on its line 1.
                     let heading = entry.parts.len() > 1 && c.line <= 1 && c.quote == entry.parts[p].0;
                     written(&name, if heading { starts[p] - 2 } else { (starts[p] + c.line.max(1) - 1).min(end.max(starts[p])) }, &c.text, &c.quote)

@@ -994,6 +994,8 @@ impl App {
         let e = &mut self.entries[was];
         self.away.insert(e.id.clone(), Away { at, was: (e.state.clone(), e.holds), what: what.clone(), mark: mark(e), ..Away::default() });
         (e.state, e.holds, e.wrote, e.away) = ("progress".into(), false, at, true);
+        // Why an answer before did not get in has been read by now.
+        e.failed_as.clear();
         let id = e.id.clone();
         (self.refused, self.over, self.open, self.spare, self.entry, self.at) = (None, None, None, (None, None), false, At::Page);
         self.places.remove(&id);

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """After an answer the list stays where it was, and the mark is on the card that has moved up into the place, or on the one above it if it was the last. By mouse and by
 key. A card that comes or changes meanwhile moves nothing, also not for somebody who has scrolled away from the mark."""
-import os, shutil, subprocess, sys, time
+import os, shutil, signal, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
 import hand
 until = hand.until; bad = []
@@ -43,9 +43,11 @@ def last_mouse():
 def one_comes():
     f = Floor('one-comes', MANY); f.to('c09'); was = f.at(); time.sleep(11); f.add('new', '--place', '12'); until(f.h, lambda: f.st().get('entries') == '15'); f.h.settle(1200); ok('a card that comes when nobody has pressed a key for a while leaves the mark and the list', f.at() == was and was[1] > 0, (was, f.at()))
     f.h.does('g', 400); f.h.send('\x1b[<65;300;700M' * 8); f.h.settle(700); was = f.at(); f.add('c13', title='And what becomes of c13 now?'); f.h.settle(2500); ok('and who has scrolled away from the mark stays there', was[1] > 5 and f.at() == was, (was, f.at())); f.h.kill()
+def laid_out_anew():
+    f = Floor('laid-out-anew', MANY); f.h.send('\x1b[<65;300;700M' * 6); until(f.h, lambda: f.at()[1] == 6); f.h.settle(700); was = f.at(); os.kill(f.h.pid, signal.SIGWINCH); f.h.settle(1500); ok('who has scrolled away stays there also when the screen is laid out anew, as for metrics that fail late', was[1] == 6 and f.at() == was, (was, f.at())); f.h.kill()
 def leaves_top():
     f = Floor('leaves-top', MANY); was = f.key('c02'); f.answered(1); f.h.settle(1500); ok('one that leaves the Top 5: the next one has the mark in its place', f.at() == ('c03', was[1]), (was, f.at())); f.h.kill()
-CASES = {f.__name__: f for f in (example, middle_key, last_key, middle_mouse, last_mouse, one_comes, leaves_top)}
+CASES = {f.__name__: f for f in (example, middle_key, last_key, middle_mouse, last_mouse, one_comes, laid_out_anew, leaves_top)}
 if __name__ == '__main__':
     if case := os.environ.get('CASE'): CASES[case](); sys.exit(bool(bad))
     def one(c): r = subprocess.run([sys.executable, __file__], env={**os.environ, 'CASE': c}, capture_output=True, text=True); print((r.stdout + r.stderr[-900:]).strip(), flush=True); return c if r.returncode else None
