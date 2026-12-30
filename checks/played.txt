@@ -386,7 +386,7 @@ keys enter C "only on Sunday" enter
     card lamp: open, yes: -
       not sent, on the whole: "only on Sunday"
 keys C-a y
-    state: screen=overview id=lamp row=0 entries=1 list=0 bar=ph_did_not_answer:_it_may_have_gone_out_already,_press_once_more._Your_words_are_kept keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
+    state: screen=overview id=lamp row=0 entries=1 list=0 bar=May_the_lantern_move?:_ph_did_not_answer,_it_may_have_gone_out_already._Your_words_are_kept keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
     card lamp: open, yes: yes not sent
       not sent, on the whole: "only on Sunday"
     to ph: answer 1 | floor |  |  |  | On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
@@ -421,7 +421,7 @@ start 100 40
     card lamp: open, yes: -
 ph lost
 keys enter C-a y
-    state: screen=overview id=lamp row=0 entries=1 list=0 bar=ph_did_not_answer:_it_may_have_gone_out_already,_press_once_more._Your_words_are_kept keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
+    state: screen=overview id=lamp row=0 entries=1 list=0 bar=May_the_lantern_move?:_ph_did_not_answer,_it_may_have_gone_out_already._Your_words_are_kept keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
     card lamp: open, yes: yes not sent
     to ph: answer 1 | floor |  |  |  | On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
           Yes: The red one is bought. | 
@@ -474,7 +474,7 @@ start 100 40
     card lamp: open, yes: -
 ph late
 keys enter C-a y
-    state: screen=overview id=lamp row=0 entries=1 list=0 bar=ph_did_not_answer:_it_may_have_gone_out_already,_press_once_more._Your_words_are_kept keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
+    state: screen=overview id=lamp row=0 entries=1 list=0 bar=May_the_lantern_move?:_ph_did_not_answer,_it_may_have_gone_out_already._Your_words_are_kept keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
     card lamp: open, yes: yes not sent
     to ph: answer 1 | floor |  |  |  | On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
           Yes: The red one is bought. | 

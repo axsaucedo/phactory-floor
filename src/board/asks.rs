@@ -1281,7 +1281,13 @@ impl App {
             format!("not sent: {why}. Your words are kept, send it again")
         };
         self.refused = Some((id.into(), self.says.clone()));
+        let open = self.entry && self.open.as_ref().is_some_and(|o| o.id == id);
         if let Some(e) = self.entries.iter_mut().find(|e| e.id == id) {
+            // The line at the foot stands on whichever card is open, and a key that it names would answer that one. The card itself says the key.
+            if silent && !open {
+                let what = super::DOUBT.split(", ").next().unwrap_or_default();
+                self.says = format!("{}: {SILENT}, {what}. Your words are kept", e.told());
+            }
             let back = |t: &mut Option<f64>| if t.is_some() && *t == at { *t = None };
             e.notes.iter_mut().chain(&mut e.whole).for_each(|n| back(&mut n.sent));
             e.said.iter_mut().chain(e.each.iter_mut().filter_map(|q| q.said.as_mut())).for_each(|s| back(&mut s.1));
@@ -1304,7 +1310,6 @@ impl App {
             if unproved(&why) {
                 let _ = super::write_typed(&self.dir, id, "unproved", &e.unproved);
                 self.unproved.insert(id.into(), e.unproved.clone());
-                let open = self.entry && self.open.as_ref().is_some_and(|o| o.id == id);
                 self.says = if open { e.no_proof() } else { e.no_proof().and_then(|_| e.came_back()) }.unwrap_or(std::mem::take(&mut self.says));
             }
             if e.ask {

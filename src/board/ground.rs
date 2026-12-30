@@ -604,6 +604,29 @@ fn a_card_that_comes_back_is_not_taken_for_the_open_one() {
     assert!(g.words().contains("your yes didn't arrive as yours, press y once more"), "its own row has the key: {}", g.words());
 }
 
+/// The same where ph does not answer, and somebody has opened the next card meanwhile.
+#[test]
+fn a_card_that_ph_is_silent_about_is_not_taken_for_the_open_one() {
+    let mut g = Ground::new(100, 55, || {
+        card("lamp", &["--title", "May the lamp move?"], "");
+        card("door", &["--title", "May the door be green?"], "");
+    });
+    g.ph(How::Lost, usize::MAX);
+    ["g", "\r"].iter().for_each(|k| g.key(k));
+    let first = g.state("id");
+    let (title, other) = if first == "lamp" { ("May the lamp move?", "door") } else { ("May the door be green?", "lamp") };
+    g.key("\x01");
+    // The board tries it 3 times, with half a second between them.
+    g.press("y", 50);
+    g.press("g", 350);
+    g.press("\r", 100);
+    assert!(g.a.away.contains_key(&first) && (g.state("screen"), g.state("id")) == ("entry".into(), other.into()), "the check itself: {}", g.words());
+    g.rest(9000);
+    assert_eq!((g.state("screen"), g.state("id")), ("entry".into(), other.into()), "{}", g.words());
+    assert_eq!(g.a.says, format!("{title}: ph did not answer, it may have gone out already. Your words are kept"), "{}", g.words());
+    assert!(g.words().contains("it may have gone out already, press once more"), "its own row has the key: {}", g.words());
+}
+
 /// The list is read while 1 of 3 answers is on its way, as when anything else changes just then.
 #[test]
 fn a_card_with_a_question_left_is_no_new_one() {
