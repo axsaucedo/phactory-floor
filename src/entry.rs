@@ -31,6 +31,13 @@ pub struct Open {
     known: String,
     /// When those were written that were on their way as the page was opened.
     away: Vec<f64>,
+    /// Which file the page is and when it was last changed at all, as the disk has it: no program can set that time back.
+    made: Option<(u64, i64, i64)>,
+}
+
+fn as_made(file: &Path) -> Option<(u64, i64, i64)> {
+    use std::os::unix::fs::MetadataExt;
+    file.metadata().ok().map(|m| (m.ino(), m.ctime(), m.ctime_nsec()))
 }
 
 /// Links lead from the folder of the part, and the page is in another one. A picture is copied beside the page, since the
@@ -174,8 +181,13 @@ impl Open {
         };
         let known = file(false);
         for (f, s) in [(&page, &text), (&notes, &known), (&sent, &file(true))] {
-            std::fs::write(f, s).map_err(|e| format!("{}: {e}", f.display()))?;
+            // One that is right stays as it is: another floor may show it.
+            if f != &page || std::fs::read_to_string(f).ok().as_ref() != Some(s) {
+                std::fs::write(f, s).map_err(|e| format!("{}: {e}", f.display()))?;
+            }
         }
+        // First when, then what: a change after that has another time.
+        let made = as_made(&page).filter(|_| std::fs::read_to_string(&page).is_ok_and(|t| t == text));
         // The reader names these keys at its foot. The board takes them before it, and Tab too, so Down goes to the next link.
         let ends = [("o", "send"), ("O", "and next")];
         let with = With {
@@ -188,7 +200,7 @@ impl Open {
         };
         let r = Reader::open(page.clone(), Some(notes.clone()), line.unwrap_or(1), size, with)?;
         let away = entry.notes.iter().chain(&entry.whole).filter(|n| n.sent.is_some()).map(|n| n.at).collect();
-        Ok(Open { e, id: entry.id.clone(), text, r, size, closed: false, starts, whole, asks: question(entry, dir), up: if line.unwrap_or(1) > 1 { i64::MAX } else { 0 }, page, notes, known, away })
+        Ok(Open { e, id: entry.id.clone(), text, r, size, closed: false, starts, whole, asks: question(entry, dir), up: if line.unwrap_or(1) > 1 { i64::MAX } else { 0 }, page, notes, known, away, made })
     }
 
     /// The words of the reader's last row, without its colours, which may change within a word.
@@ -240,6 +252,11 @@ impl Open {
             self.r.key("\x1b");
         }
         self.r.reading("y")
+    }
+
+    /// Whether the page is still the file that was made here, and nobody has written to it since.
+    pub fn as_made(&self) -> bool {
+        self.made.is_some() && self.made == as_made(&self.page)
     }
 
     /// Whether the entry has another text by now.

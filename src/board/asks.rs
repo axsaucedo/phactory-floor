@@ -309,17 +309,17 @@ fn card(asks: &[&Ask], words: Option<&Words>, beside: &[(String, String, String)
             page += &format!("**Why it asks:** {why}\n\n");
         }
     }
-    if first.gone {
+    if asks.iter().any(|a| a.gone) {
         page += "**The question has left its screen:** Claude Code's own check refused this, and the session went on without it. It is not needed any more, unless you want it tried again.\n\n";
     }
     if !e.failed_as.is_empty() {
         let (how, why) = (fault(&e.failed_as), e.failed_as.trim_end_matches('.'));
         page += &format!("**Your answer {how}:** {why}. {}\n\n", if how == "did not get in" { "Nothing was run." } else { "Nothing is pressed again without your key." });
     }
-    if first.lasting {
+    if asks.iter().any(|a| a.lasting) {
         page += "**A yes is remembered** for this folder, and it does not ask again. There is no yes for just this once.\n\n";
     }
-    if first.cut {
+    if asks.iter().any(|a| a.cut) {
         page += &format!("**{} itself has cut this,** so not all of it stands here. {}\n\n", first.who(), if e.in_tab { "Here you can only say no. The yes is in its own tab, where you can read it whole: `t` goes there." } else { "`t` goes to its tab." });
     }
     for a in asks {
@@ -331,14 +331,14 @@ fn card(asks: &[&Ask], words: Option<&Words>, beside: &[(String, String, String)
     // What cannot be taken back is shown to the last letter, and never in short.
     let act = first.command.as_deref().is_some_and(|c| acts(&all).first().is_some_and(|a| a.weight < 4) || held(c));
     // The rows of a screen cannot be told from lines, and where a text after << ends only the shell knows. Neither is taken apart.
-    let act = act || first.command.as_deref().is_some_and(|c| first.on_screen() || c.contains("<<"));
+    let act = act || asks.len() > 1 || first.command.as_deref().is_some_and(|c| first.on_screen() || c.contains("<<"));
     let whole = whole || act;
-    let much = if first.cut { "as much of it as there is" } else { "all of it" };
+    let much = if asks.iter().any(|a| a.cut) { "as much of it as there is" } else { "all of it" };
     match (whole, first.command.is_some()) {
         (true, true) if act => page += &format!("**Command**, {much}.{keys}\n\n"),
         (false, true) => page += &format!("**Command** (shortened, `a` shows all of it)\n\n{}\n", fence(&plain(&short(&all)))),
         (true, true) => page += &format!("**Command**, {much} (`a` shortens it).{keys}\n\n"),
-        _ => page += &format!("**On the screen of {}**, {}.{keys}\n\n", if asks.len() > 1 { "each session" } else { "the session" }, if first.cut { "as many of its words as there are" } else { "all its words" }),
+        _ => page += &format!("**On the screen of {}**, {}.{keys}\n\n", if asks.len() > 1 { "each session" } else { "the session" }, if asks.iter().any(|a| a.cut) { "as many of its words as there are" } else { "all its words" }),
     }
     if whole || first.command.is_none() {
         for a in asks {
@@ -678,6 +678,7 @@ pub(super) fn still(why: &str) -> bool {
     why == "the keys were pressed, and the question still stands on its screen"
 }
 
+pub(super) const REWRITTEN: &str = "another program has changed this page: Backspace, open it again, and read it";
 /// ph refused it since another session is in that pane by now. Once more would be refused too, until the phantom asks anew.
 pub(super) const OTHER: &str = "another session is in that pane now, so tell the phantom";
 /// And then it can go to that one.
@@ -950,9 +951,8 @@ impl App {
             return self.leave(was, at, what);
         };
         // They have read the page, so it has to be the one that was made here: a file any program can change.
-        let page = self.dir.join(".pages").join(format!("{id}.md"));
-        if self.open.as_ref().is_some_and(|o| self.entry && o.e == was) && std::fs::read_to_string(page).unwrap_or_default() != self.open.as_ref().map_or("", |o| &o.text) {
-            return refuse(self, "another program has changed this page: Backspace, open it again, and read it".into());
+        if self.open.as_ref().is_some_and(|o| self.entry && o.e == was && !o.as_made()) {
+            return refuse(self, REWRITTEN.into());
         }
         if self.entries[was].of.is_empty() {
             let word = if yes { &self.entries[was].enter.0 } else { &self.entries[was].enter.1 };
@@ -1167,6 +1167,14 @@ impl App {
             let (id, ask) = (self.entries[i].id.clone(), self.entries[i].ask);
             self.away.insert(id.clone(), Away { at, was: ("open".into(), false), mark: m, ..Away::default() });
             self.not_sent(&id, why);
+            // All this comes from files, so the yes or no in it wants its key again.
+            if let Some(e) = self.entries.iter_mut().find(|e| e.id == id) {
+                for (said, was) in std::iter::once((&mut e.said, &mut e.was)).chain(e.each.iter_mut().map(|q| (&mut q.said, &mut q.was))) {
+                    if let Some((yes, None)) = *said {
+                        (*said, *was) = (None, Some(yes));
+                    }
+                }
+            }
             if !ask {
                 self.job(Job::Again(id));
             }

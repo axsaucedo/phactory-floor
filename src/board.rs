@@ -422,6 +422,10 @@ impl Entry {
             }
         }
     }
+    /// What would go out beside an answer, each with its place.
+    fn unsent_words(&self) -> Vec<String> {
+        self.notes.iter().chain(&self.whole).filter(|n| n.sent.is_none()).map(|n| format!("{} {} {} {}", n.part, n.line, n.quote, n.text)).collect()
+    }
     /// Why nothing may go out from it: what was written on it before cannot be read, or is in a file of its own.
     fn not_sound(&self, dir: &Path, unsaved: bool) -> Option<String> {
         // The file itself too: while somebody types no new list is read, and it can break meanwhile.
@@ -477,14 +481,16 @@ impl Entry {
         // Each by its name only where that says more than the line for all.
         let says_all = all.is_some_and(|y| !(if y { yes } else { no }).is_empty());
         out.extend(self.each.iter().filter(|q| !says_all || q.instead.is_some()).filter_map(|q| q.said.filter(|s| s.1.is_none()).map(|s| format!("{}, {}{}", if s.0 { "Yes" } else { "No" }, q.name, back(q.instead)))));
-        out.extend(self.notes.iter().filter(new).map(|n| format!("{}, line {}, on \"{}\": {}", self.parts.iter().rfind(|p| p.1 == n.part).map_or(&n.part, |p| &p.0), n.line, n.quote, n.text)));
+        // Only their own words have lines of their own.
+        let one = |s: &str| s.replace(ENDS, " ");
+        out.iter_mut().for_each(|o| *o = one(o));
+        out.extend(self.notes.iter().filter(new).map(|n| format!("{}, line {}, on \"{}\": {}", one(self.parts.iter().rfind(|p| p.1 == n.part).map_or(&n.part, |p| &p.0)), n.line, one(&n.quote), n.text)));
         out.extend(self.whole.iter().filter(new).map(|n| format!("On the whole: {}", n.text)));
         let short = if self.short.is_empty() { String::new() } else { format!("{} ", self.short) };
-        let mut text = format!("On the Phactory Floor, {short}\"{}\" ({}, entry {}), the owner says:", self.title, self.project, self.id);
+        let mut text = format!("On the Phactory Floor, {short}\"{}\" ({}, entry {}), the owner says:", one(&self.title), one(&self.project), self.id);
         for o in out {
-            // The ends of a line as Python has them.
             let o = o.replace("\r\n", "\n");
-            let mut lines: Vec<&str> = o.split(['\n', '\r', '\u{b}', '\u{c}', '\u{1c}', '\u{1d}', '\u{1e}', '\u{85}', '\u{2028}', '\u{2029}']).collect();
+            let mut lines: Vec<&str> = o.split(ENDS).collect();
             lines.pop_if(|l| l.is_empty());
             lines.iter().for_each(|l| text += &format!("\n    {l}"));
         }
@@ -1079,6 +1085,8 @@ const LIT: Duration = Duration::from_secs(5);
 const STOOD: Duration = Duration::from_millis(300);
 /// A click counts for what the pointer has moved to, or for what has stood under it for so long.
 const RESTED: Duration = Duration::from_secs(1);
+/// The ends of a line as Python has them.
+const ENDS: [char; 10] = ['\n', '\r', '\u{b}', '\u{c}', '\u{1c}', '\u{1d}', '\u{1e}', '\u{85}', '\u{2028}', '\u{2029}'];
 const LOOK: &str = "look again, then press once more";
 /// On a card that is read while its question goes.
 const OVER: &str = "This question is over. The card stays until you close it";
@@ -1144,7 +1152,7 @@ struct App {
     osel: f64,
     foot: Option<Foot>,
     /// The row that says how many more wait below, for that number.
-    more: Option<(usize, Rc<Canvas>)>,
+    more: Option<(usize, Rc<Canvas>, Rc<Canvas>)>,
     /// The same on an open card, and whether the last key went to a link.
     card_foot: Option<Foot>,
     linked: bool,
@@ -1184,6 +1192,8 @@ struct App {
     errs: mpsc::Receiver<(String, Result<(), String>)>,
     /// The cards of which the disk did not take the last words, and since when. They are only here, and are written again.
     unsaved: HashMap<String, Instant>,
+    /// The comments that were typed here, by card and words.
+    own: std::collections::HashSet<(String, String)>,
     lists: mpsc::Receiver<(u64, String)>,
     /// How much was written so far, what the files were like when they were read last, and a list that waits.
     written: u64,
@@ -1363,7 +1373,7 @@ pub fn run(mut tty: Tty, store: PathBuf, dir: PathBuf, size: Size) -> Result<(),
     let mut a = App {
         pace, tty, size, left: 0, theme, dir, entries, pics: HashMap::new(), picked: Default::default(), next: 1, stamp: 0, tmp, old: Vec::new(), out: String::new(), after: String::new(), last: Vec::new(), made: false, uid: Cell::new(1),
         at_work: false, other: String::new(), lit: None, named: (String::new(), asks::letters()), one: false, ids: String::new(), card_foot: None, more: None, linked: false, over: None, over_hits: Vec::new(), sel: 0, cards, wide: std::array::from_fn(|g| kept.contains(&g.to_string())), otop: 0.0, otop_to: 0, list_top: 0, osel: 0.0, foot: None, typed: Typed::default(), line: (String::new(), None), head: None, yes: HashMap::new(), bare: None, open: None, at: At::Page, spare: (None, None), entry: false, trans: None, places: HashMap::new(), says: String::new(), moved: Instant::now(),
-        jobs: Some(jobs), cut_rows, pending, errs, unsaved: HashMap::new(), theirs: HashMap::new(), lists, away: HashMap::new(), doubts, unproved, replies: (rep_tx, rep_rx), later: HashMap::new(), states: asks::Answers::default(), given: HashMap::new(), tries: HashMap::new(), whose: HashMap::new(), written: 0, files: 0, news: None, read_at: 0, asks: Vec::new(), asks_due: false, menus: Vec::new(), said_there: Vec::new(), answered: Vec::new(), words: Vec::new(), asked: String::new(), rows: None, wholes: Default::default(), enters, refused: None,
+        jobs: Some(jobs), cut_rows, pending, errs, unsaved: HashMap::new(), own: Default::default(), theirs: HashMap::new(), lists, away: HashMap::new(), doubts, unproved, replies: (rep_tx, rep_rx), later: HashMap::new(), states: asks::Answers::default(), given: HashMap::new(), tries: HashMap::new(), whose: HashMap::new(), written: 0, files: 0, news: None, read_at: 0, asks: Vec::new(), asks_due: false, menus: Vec::new(), said_there: Vec::new(), answered: Vec::new(), words: Vec::new(), asked: String::new(), rows: None, wholes: Default::default(), enters, refused: None,
         graph: std::env::var("PH_GRAPH").ok().filter(|g| !g.trim().is_empty()), metrics: None, can: can(), slow: (0, None), row_was: String::new(), helping: false, asked_from: String::new(), beside: std::env::var_os("PH_NOTES").is_some(), state_file: std::env::var_os("BOARD_STATE").map(PathBuf::from), shown: String::new(),
         on: OnScreen { place: String::new(), cards: Vec::new(), since: Instant::now(), up: 0, pointer: None, quiet: Instant::now(), moved: false }, pointer: None, pressed: Some(press_tx),
     };
@@ -1725,8 +1735,9 @@ impl App {
         if y == self.size.rows as i64 - 1 {
             return self.foot_row();
         }
-        if y == self.size.rows as i64 - 2 && self.below() > 0 {
-            return self.more_row();
+        // While the list moves it is whole.
+        if let Some((n, at)) = self.below().filter(|b| y >= b.1 && self.otop == self.otop_to as f64) {
+            return self.more_row(n, y == at);
         }
         let (c, _) = self.overview();
         let ch = self.size.cell.1 as f64;
@@ -1735,28 +1746,34 @@ impl App {
         self.pict(&[(c, top, 0.0, ch)], &tints)
     }
 
-    /// How many that wait stand under the last row of the screen, also those behind "and N more". If there are any, the row that says so covers the last one of the list.
-    fn below(&self) -> usize {
+    /// How many that wait stand under the last row of the screen, also those behind "and N more", and the row of the screen that says so, right under the last card
+    /// that is there whole. None if nothing comes below, also where "and N more" is all that is left.
+    fn below(&self) -> Option<(usize, i64)> {
+        let ch = self.size.cell.1 as f64;
         let after = |rows: i64| {
-            let end = (self.otop_to + rows) as f64 * self.size.cell.1 as f64;
-            let last = self.over.as_ref().filter(|_| !self.at_work).and_then(|o| o.1.iter().take_while(|r| r.y + r.high <= end + 1.0).last());
-            last.map_or(0, |last| self.entries.iter().skip(last.e + 1).filter(|e| e.group() < 3).count())
+            let end = (self.otop_to + rows) as f64 * ch;
+            let all = &self.over.as_ref().filter(|_| !self.at_work)?.1;
+            let last = all.iter().take_while(|r| r.y + r.high <= end + 1.0).count();
+            let (last, next) = (all.get(last.checked_sub(1)?)?, all.get(last)?);
+            let n = self.entries.iter().skip(last.e + 1).filter(|e| e.group() < 3).count();
+            (n > 0 && self.entries.get(next.e)?.group() < 3).then(|| (n, ((last.y + last.high) / ch).ceil() as i64 - self.otop_to))
         };
         let rows = self.size.rows as i64 - 1;
-        if after(rows) == 0 { 0 } else { after(rows - 1) }
+        after(rows).and_then(|_| after(rows - 1)).map(|(n, y)| (n, y.min(rows - 1)))
     }
 
-    /// Right under the last card, whatever else the floor has to say: how many more wait below. A click goes on to them.
-    fn more_row(&mut self) -> u32 {
-        let n = self.below();
+    /// How many more wait below, whatever else the floor has to say, and nothing under it: half a card would show half of its yes and no. A click goes on to them.
+    fn more_row(&mut self, n: usize, says: bool) -> u32 {
         if self.more.as_ref().is_none_or(|m| m.0 != n) {
             let ((u, w, ch), words) = (self.dims(), format!("{n} more card{} below", if n == 1 { "" } else { "s" }));
             let wide = self.blank().one(&words, 14.0, self.theme.lead[1], true, (0.0, 0.0), w, ch, false);
             let mut m = self.blank();
             m.one(&words, 14.0, self.theme.lead[1], true, ((w - wide) / 2.0, 0.0), w - 30.0 * u, ch, false);
-            self.more = Some((n, self.keep(m)));
+            let none = self.blank();
+            self.more = Some((n, self.keep(m), self.keep(none)));
         }
-        let c = self.more.as_ref().unwrap().1.clone();
+        let m = self.more.as_ref().unwrap();
+        let c = if says { m.1.clone() } else { m.2.clone() };
         self.plain(&c, 0.0)
     }
 
@@ -2265,12 +2282,21 @@ impl App {
 
     /// Take over what was written in the reader, and what it has for the clipboard.
     fn hear(&mut self) {
+        self.hear_as(false);
+    }
+    /// OWN is that a comment was being typed here until now, so 1 new one is theirs. Any other has to have stood on the screen before an answer takes it along.
+    fn hear_as(&mut self, own: bool) {
         let Some(o) = self.open.as_mut().filter(|_| self.entry) else { return };
         if let Some(words) = o.r.copied() {
             self.after += &format!("\x1b]52;c;{}\x1b\\", b64(words));
         }
         let e = o.e;
+        let was = self.entries[e].unsent_words();
         if o.hear(&mut self.entries[e]) {
+            let mut new: Vec<String> = self.entries[e].unsent_words().into_iter().filter(|w| !was.contains(w)).collect();
+            if own && new.len() == 1 {
+                self.own.insert((self.entries[e].id.clone(), new.remove(0)));
+            }
             self.over = None;
             let _ = self.save(e);
         }
@@ -2325,7 +2351,9 @@ impl App {
     /// everywhere but where one types or has selected something. Only Backspace goes back, one step.
     fn entry_key(&mut self, k: &str) {
         let (was, at_home) = self.open.as_ref().map_or((Vec::new(), false), |o| (o.signs(), o.at_home()));
+        let typing = self.open.as_ref().is_some_and(|o| o.typing());
         self.on_page(k);
+        self.hear_as(typing);
         self.follow(&was, at_home, k);
     }
 
@@ -2358,7 +2386,7 @@ impl App {
             _ if !own && !o.r.reading(k) => {
                 o.closed = o.r.key(k);
                 if o.closed {
-                    return self.back();
+                    self.back();
                 }
             }
             // First to the links of the paragraph one is at. Where it has none left, on to the answers and the parts.
@@ -2387,14 +2415,13 @@ impl App {
             "\x1b" => o.closed = o.r.key("\x0c"),
             "q" => self.says = "Backspace goes back".into(),
             // On a page that a link led to, Backspace is the way back to the entry.
-            "\x7f" if o.at_home() => return self.back(),
+            "\x7f" if o.at_home() => self.back(),
             "C" => {
                 o.r.go(o.whole);
                 o.r.key("\r");
             }
             _ => o.closed = o.r.key(k),
         }
-        self.hear();
     }
 
     /// The keys that answer here after C-a, none where nothing can be answered.
@@ -2439,14 +2466,23 @@ impl App {
     /// How the screen is laid out, and the cards on it.
     fn on_screen(&mut self) -> (String, Vec<(String, String, String, i64)>) {
         let size = format!("{} {} {} {} {:?}", self.size.cols, self.size.rows, self.left, self.pace.rows, self.size.cell);
-        let is = |e: &Entry, y: i64| (e.id.clone(), e.asked_as.clone(), e.told(), y);
+        if !self.helping && (!self.entry || self.open.is_none()) {
+            self.overview();
+        }
+        // With what goes out beside an answer and was not typed here since the start.
+        let own = &self.own;
+        let beside = |e: &Entry| {
+            let mut h = std::collections::hash_map::DefaultHasher::new();
+            e.unsent_words().into_iter().filter(|w| !own.contains(&(e.id.clone(), w.clone()))).collect::<Vec<_>>().hash(&mut h);
+            h.finish()
+        };
+        let is = |e: &Entry, y: i64| (e.id.clone(), format!("{} {:x}", e.asked_as, beside(e)), e.told(), y);
         if self.helping {
             return ("the keys".into(), Vec::new());
         }
         if let Some(o) = self.open.as_ref().filter(|_| self.entry) {
             return (format!("a card, {size}"), vec![is(&self.entries[o.e], 0)]);
         }
-        self.overview();
         let rows = self.over.as_ref().map_or(Vec::new(), |o| o.1.iter().filter_map(|r| Some(is(self.entries.get(r.e)?, r.y as i64))).collect());
         (format!("the list, {size} {} {}", self.at_work, self.otop_to), rows)
     }
@@ -2466,6 +2502,8 @@ impl App {
     }
     /// Every key and click that answers comes through here. It counts for the card that is shown, and else it changes nothing. True if it counts.
     fn press(&mut self, e: usize, key: &str, act: impl FnOnce(&mut App)) -> bool {
+        // What came since the last look belongs to what has to have stood there.
+        self.hear();
         let id = self.entries[e].id.clone();
         let (at, counts) = (now(), self.stands(&id, key.starts_with("a click")));
         let e = &self.entries[e];
@@ -3016,6 +3054,9 @@ impl App {
             return;
         }
         // Nothing goes out over older words that nobody can read, or that were put aside: neither to the phantom nor into a session.
+        if self.open.as_ref().is_some_and(|o| self.entry && o.e == was && !o.as_made()) {
+            return self.stays_here(was, asks::REWRITTEN.into());
+        }
         if let Some(why) = self.entries[was].not_sound(&self.dir, self.unsaved.contains_key(&self.entries[was].id)) {
             return self.stays_here(was, why);
         }
@@ -3347,8 +3388,8 @@ impl App {
                 self.sel = near.unwrap_or(self.sel);
             }
             // The first that waits below the screen comes to its top. Where only hidden ones are left, their section opens.
-            "\x1b[6~" if self.below() > 0 => {
-                let from = self.entries.iter().filter(|e| e.group() < 3).count() - self.below();
+            "\x1b[6~" if self.below().is_some() => {
+                let from = self.entries.iter().filter(|e| e.group() < 3).count() - self.below().map_or(0, |b| b.0);
                 if let Some(i) = (from..n).find(|i| !self.hidden(*i) && self.entries[*i].group() < 3) {
                     self.sel = i;
                     self.otop_to = i64::MAX / 2;
@@ -3530,12 +3571,12 @@ impl App {
                     o.up = up + 3;
                     return;
                 }
-                let was = o.signs();
+                let (was, typing) = (o.signs(), o.typing());
                 o.r.mouse(b, x, y - over as f64 * ch, press);
                 if b == 64 && o.at_home() && was == o.signs() {
                     o.up = (up - 3).max(0);
                 }
-                return self.hear();
+                return self.hear_as(typing);
             }
             if row >= HEAD {
                 let up = self.above(e).1;
@@ -3570,7 +3611,7 @@ impl App {
             let key = self.foot.as_ref().and_then(|f| f.2.iter().find(|h| x >= h.0 && x < h.1)).map(|h| h.2);
             return key.map_or((), |k| self.key(k));
         }
-        if row == self.size.rows as i64 - 2 && self.below() > 0 {
+        if self.below().is_some_and(|b| row >= b.1) {
             return self.key("\x1b[6~");
         }
         let at = y + self.otop.round() * ch;
@@ -3797,8 +3838,8 @@ impl App {
                     out += &format!("section {g}: and {more} more\n");
                 }
             }
-            if self.below() > 0 {
-                out += &format!("{} more below the screen\n", self.below());
+            if let Some((n, _)) = self.below() {
+                out += &format!("{n} more below the screen\n");
             }
             return out;
         };

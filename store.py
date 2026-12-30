@@ -246,6 +246,7 @@ def add(v):
     if a.new and (not f.exists() or a.file or a.summary or text): refuse('--new is for a card that comes back, and its page is all there is: no --summary, no --file and no text')
     if a.new and not (os.path.isabs(a.new) and os.path.isfile(a.new)): refuse(f'--new takes the whole path of a page that is there, and not {a.new}')
     if text and len(text) < 20: refuse('the text is what the title leaves out. Say it in a sentence, or leave it out: the title is the question')
+    if any(one(x) != x for x in (a.project, a.yes, a.no, *a.ask)): refuse('--project, --yes, --no and each --ask are 1 line')
     if not 8 <= len(a.title) <= 90 or '\n' in a.title: refuse('a title is one line of 8 to 90 letters, and says what is asked')
     if a.kind not in KINDS: refuse(f'--kind is one of {", ".join(KINDS)}')
     go, enter, enter_no = (x.strip() for x in a.enter)
@@ -344,6 +345,7 @@ def save(id, new):
         mark.unlink()
     dump(file(id, '.answer'), {**old, 'each': each, 'comments': keep('comments') + fresh('comments'), 'whole': keep('whole') + fresh('whole'), 'yes': yes})
     return file(id, '.answer').stat().st_mtime_ns
+def one(s): return re.sub('[\n\r\x0b\x0c\x1c-\x1e\x85\u2028\u2029]', ' ', s)   # as ENDS in src/board.rs
 def hand_over(text):
     """To a ph that knows no IDs. If it cannot take it, it goes into the file. One that knows them gets it from the floor itself."""
     notes = os.environ.get('PH_NOTES')
@@ -402,14 +404,15 @@ def send(id, keys):
     if all_one := new and len(new) == len(each) and len({x['is'] for x in new}) == 1: out.append(f'No to all: {e["no"]}' if new[0]['is'] == 'no' else f'Yes to all: {e["yes"]}')
     for name, x in zip(e.get('asks', []), each):
         if x and not x['sent']: all_one and e['no' if x['is'] == 'no' else 'yes'] or out.append(f'{"No" if x["is"] == "no" else "Yes"}, {name}'); x['sent'] = now
+    out = [one(o) for o in out]   # only their own words have lines of their own
     for c in a['comments']:
-        if not c['sent']: out.append(f'{names.get(c["part"], c["part"])}, line {c["line"]}, on "{c["quote"]}": {c["text"]}'); c['sent'] = now
+        if not c['sent']: out.append(f'{one(names.get(c["part"], c["part"]))}, line {c["line"]}, on "{one(c["quote"])}": {c["text"]}'); c['sent'] = now
     for c in a['whole']:
         if not c['sent']: out.append(f'On the whole: {c["text"]}'); c['sent'] = now
     if not out: refuse('the card has changed since: press y or n once more' if left else 'nothing new to send')
     # If this cannot be written down as sent, it is not sent: else it would go out twice.
     probe = DIR / '.can-write'; probe.write_text(''); probe.unlink()
-    lines = [f'On the Phactory Floor, {e["short"] + " " if e.get("short") else ""}"{e["title"]}" ({e["project"]}, entry {id}), the owner says:'] + [l for o in out for l in o.splitlines()]
+    lines = [f'On the Phactory Floor, {e["short"] + " " if e.get("short") else ""}"{one(e["title"])}" ({one(e["project"])}, entry {id}), the owner says:'] + [l for o in out for l in o.splitlines()]
     hand_over('\n    '.join(lines) + '\n')
     # What was not pressed stays as it was found: the floor shows it, and wants the key.
     dump(file(id, '.answer'), {**a, 'yes': a['yes'] or found['yes'], 'each': [x or y for x, y in zip(each, (found.get('each') or []) + [None] * 6)]})
