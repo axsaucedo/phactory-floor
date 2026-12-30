@@ -6,6 +6,7 @@ script begins anew in it for each request, with nothing left of the last one. So
 of src/board/ground.rs, which knows ls and tell.
 
 A check that takes longer than LIMIT seconds (30) is ended and red. A red chance sequence is not cut down here, since that takes up to half a minute: ANY_CUT=30 does it.
+It says how much of the time was work, of the checks and of store.py. The rest was waiting: for an event, a file, or a core of a busy Mac.
 NAME... plays only checks with that in their name. serve SOCKET is for a test program that nobody gave a server (cargo test)."""
 import io, json, os, pathlib, random, socket, subprocess, sys, tempfile, time, traceback
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -76,9 +77,19 @@ def serve(path, parent):
             with c.makefile('rb') as f:
                 while head := f.read(4):
                     j = json.loads(f.read(int.from_bytes(head))); signal.alarm(0)
-                    b = json.dumps(dict(zip(('code', 'out', 'err'), play(j['script'], j['args'], j['env'], j['in']))), ensure_ascii=False).encode(); c.sendall(len(b).to_bytes(4) + b)
+                    was = sum(os.times()[:4]); b = json.dumps(dict(zip(('code', 'out', 'err'), play(j['script'], j['args'], j['env'], j['in']))), ensure_ascii=False).encode()
+                    with open(path + '.work', 'a') as w: w.write(f"{pathlib.Path(j['env'].get('BOARD_STATE', '/0/state')).parent.name} {sum(os.times()[:4]) - was:.4f}\n")
+                    c.sendall(len(b).to_bytes(4) + b)
         finally: os._exit(0)
     os._exit(0)
+
+
+def ended(p):
+    """Whether this part is over, and then how long it has worked."""
+    if p[1].returncode is None:
+        pid, how, used = os.wait4(p[1].pid, os.WNOHANG)
+        if pid: p[1].returncode = os.waitstatus_to_exitcode(how); p[5] = used.ru_utime + used.ru_stime
+    return p[1].returncode is not None
 
 
 def main():
@@ -97,18 +108,24 @@ def main():
     parts += [([long], {'ANY_FROM': str(n), 'ANY_RUNS': '2'}) for n in range(1, 41, 2)] if long in names else []
     env = {'ANY_CUT': '0', **os.environ, 'FLOOR_FAST': str(sock)}; limit = float(os.environ.get('LIMIT') or 30); go, red, took, all_, most = [], [], [], [], int(os.environ.get('JOBS') or os.cpu_count())
     def end(p):
-        p[3].seek(0); out = p[3].read().decode(errors='replace'); p[3].close(); took.append((time.time() - p[2], p[0][0][0].split('::')[-1], p[0][1].get('ANY_FROM') or p[0][1].get('PART', ''))); all_.append([*took[-1][1:], round(p[2] - built, 2), round(time.time() - built, 2), p[1].returncode, p[4], 'the second time it is another text' in out])
+        p[3].seek(0); out = p[3].read().decode(errors='replace'); p[3].close(); took.append((time.time() - p[2], p[0][0][0].split('::')[-1], p[0][1].get('ANY_FROM') or p[0][1].get('PART', ''))); all_.append([*took[-1][1:], round(p[2] - built, 2), round(time.time() - built, 2), p[1].returncode, p[4], 'the second time it is another text' in out, round(p[5], 3), p[1].pid])
         if p[1].returncode: red.append(f'== {" ".join(p[0][0])} {p[0][1] or ""}{" OVER THE LIMIT" if p[4] else ""}\n{out}')
     while parts or go:
         while parts and len(go) < most:
             # Into a file: a pipe is full after 64 KB, and a red check of the screens says more than that.
-            part = parts.pop(0); said = tempfile.TemporaryFile(); go.append([part, real_popen([program, *part[0], '--exact', '--test-threads=1', '--nocapture'], cwd=ROOT, env={**env, **part[1]}, stdout=said, stderr=subprocess.STDOUT), time.time(), said, False])
+            part = parts.pop(0); said = tempfile.TemporaryFile(); go.append([part, real_popen([program, *part[0], '--exact', '--test-threads=1', '--nocapture'], cwd=ROOT, env={**env, **part[1]}, stdout=said, stderr=subprocess.STDOUT), time.time(), said, False, 0.0])
         for p in go:
-            if time.time() - p[2] > limit and p[1].poll() is None: p[4] = True; p[1].kill(); p[1].wait()
-        for p in [p for p in go if p[1].poll() is not None]: go.remove(p); end(p)
+            if time.time() - p[2] > limit and not ended(p): p[4] = True; p[1].kill()
+        for p in [p for p in go if ended(p)]: go.remove(p); end(p)
         time.sleep(.003)
-    sock.unlink(missing_ok=True); print(*red, sep='\n'); (ROOT / 'tmp/fast.json').write_text(json.dumps({'build': built - began, 'checks': time.time() - built, 'parts': all_}))
+    work = {}; said = pathlib.Path(f'{sock}.work')
+    for l in said.read_text().splitlines() if said.exists() else []: pid, s = l.split(); work[pid] = work.get(pid, 0) + float(s)
+    # Each part: its name, which part, begin, end, exit code, over the limit, a text that changes by itself, its own work and that of store.py for it.
+    for a in all_: a[8] = round(work.get(str(a[8]), 0), 3)
+    said.unlink(missing_ok=True); sock.unlink(missing_ok=True); print(*red, sep='\n'); (ROOT / 'tmp/fast.json').write_text(json.dumps({'build': built - began, 'checks': time.time() - built, 'parts': all_}))
     print('the longest:', ', '.join(f'{n}{f} {s:.2f} s' for s, n, f in sorted(took, reverse=True)[:6]))
+    each = [sum(x) for x in zip(*((a[3] - a[2], a[7], a[8]) for a in all_))] or [0, 0, 0]
+    print(f'all parts together: {each[0]:.1f} s, of these {each[1]:.1f} s work of the checks and {each[2]:.1f} s of store.py')
     print(f'{len(took) - len(red)} parts green, {len(red)} red. Build {built - began:.1f} s, checks {time.time() - built:.2f} s'); sys.exit(bool(red))
 
 
