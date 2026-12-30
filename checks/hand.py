@@ -28,11 +28,16 @@ def env(d, extra=None):
     t = TMP / 't'; t.mkdir(parents=True, exist_ok=True)
     e = {k: v for k, v in os.environ.items() if not k.startswith('PH_')}
     # bin/board finds the metrics of this Mac by itself: their strip would move every row, and count real work.
-    return {**e, 'BOARD_METRICS': '/usr/bin/false', 'PATH': f'{b}:{e["PATH"]}', 'BOARD_DIR': str(d), 'TMPDIR': str(t), 'METRICS_DATA': str(TMP / 'metrics-data'), **(extra or {})}
+    return {**e, 'BOARD_PYTHON': 'python3', 'BOARD_METRICS': '/usr/bin/false', 'PATH': f'{b}:{e["PATH"]}', 'BOARD_DIR': str(d), 'TMPDIR': str(t), 'METRICS_DATA': str(TMP / 'metrics-data'), **(extra or {})}
 
-def store(d, *a, inp='', place='99', score=('1', '0'), **extra):
-    """A command of the phantom, or of the board itself. Never through the real ph. A new card goes behind the others, if it says no place, and has a score."""
-    if a[0] == 'add' and score and '--score' not in a and not (d / f'{a[1]}.json').exists(): a += ('--score', *score)
+def settled(f):
+    """One that cannot be read gets no guess from here: the store has to refuse it by itself."""
+    try: return json.loads(f.read_text())['state'] == 'done'
+    except (OSError, ValueError, LookupError, TypeError): return False
+def store(d, *a, inp='', place='99', guess='60', **extra):
+    """A command of the phantom, or of the board itself. Never through the real ph. A new card goes behind the others, if it says no place, and has a guess, also one that was settled."""
+    f = d / f'{a[1]}.json' if a[0] == 'add' else None
+    if f and guess and '--guess' not in a and (not f.exists() or settled(f)): a += ('--guess', guess)
     if a[0] == 'add' and place and not {'--place', '--before', '--after'} & set(a): a += ('--place', place)
     return subprocess.run([str(BOARD), *a], input=inp, capture_output=True, text=True, env=env(d, extra))
 def entries(d): return json.loads(store(d, 'cards').stdout)
@@ -41,8 +46,11 @@ def entry(d, id): return next(e for e in entries(d) if e['id'] == id)
 def until(h, what, secs=20):
     """Until that is so, while the program goes on being read. On a busy Mac everything comes later, and only what never comes is a fault."""
     end = time.time() + secs
-    while not what() and time.time() < end: h.take(80, quiet=80)
-    return bool(what())
+    def so():
+        try: return bool(what())
+        except FileNotFoundError: return False   # the program has not written it yet: that is not so, and no end of the whole suite
+    while not (there := so()) and time.time() < end: h.take(80, quiet=80)
+    return there or so()
 
 def letters(text, cols):
     """The row of keys at the foot, which is the only text on the board: its letters and colours in the cells of a terminal."""
@@ -64,16 +72,27 @@ def letters(text, cols):
 class Ph:
     """Stands in for ph's socket: keeps what it is told and by which process, and answers with `reply`, or with what `then` gives. One that is slow holds up no other."""
     def __init__(self, path):
-        self.slow = 0; self.then = None; self.got, self.named, self.by, self.reply = [], [], [], {'ok': True, 'text': ''}; path.unlink(missing_ok=True); self.s = socket.socket(socket.AF_UNIX); self.s.bind(str(path)); self.s.listen(); threading.Thread(target=self.run, daemon=True).start()
+        self.slow = 0; self.then = self.state = None; self.got, self.named, self.by, self.reply = [], [], [], {'ok': True, 'text': ''}; path.unlink(missing_ok=True); self.s = socket.socket(socket.AF_UNIX); self.s.bind(str(path)); self.s.listen(); threading.Thread(target=self.run, daemon=True).start()
     def run(self):
         while True:
             c, _ = self.s.accept(); threading.Thread(target=self.one, args=(c,), daemon=True).start()
     def one(self, c):
-        h = c.recv(5, socket.MSG_WAITALL); b = c.recv(struct.unpack('>I', h[1:])[0], socket.MSG_WAITALL); j = json.loads(b); names = j.get('text') == 'ready' and 'data' in j; names or self.by.append(struct.unpack('i', c.getsockopt(0, 2, 4))[0]); (self.named if names else self.got).append((h[:1], j))   # the letters that it names are no answer
-        r = self.then and self.then(json.loads(b)); time.sleep(self.slow); r = json.dumps(r if isinstance(r, dict) else self.reply).encode()
+        h = c.recv(5, socket.MSG_WAITALL); b = c.recv(struct.unpack('>I', h[1:])[0], socket.MSG_WAITALL); j = json.loads(b)
+        if j.get('op') in ('state', 'read'): return self.says(c, self.state() if self.state and j['op'] == 'state' else {'ok': False, 'err': 'unknown op'})   # asked every 4 seconds, and no answer of anybody
+        names = j.get('text') == 'ready' and 'data' in j; names or self.by.append(struct.unpack('i', c.getsockopt(0, 2, 4))[0]); (self.named if names else self.got).append((h[:1], j))   # the letters that it names are no answer
+        r = self.then and self.then(json.loads(b)); time.sleep(self.slow); self.says(c, r if isinstance(r, dict) else self.reply)
+    def says(self, c, r):
+        r = json.dumps(r).encode()
         try: c.sendall(b'J' + struct.pack('>I', len(r)) + r)
         except OSError: pass   # who asked waits no more
         c.close()
+
+def floor(D):
+    """What the Floor itself hands to the socket with an ID goes to the ph in this folder, as if `ph floor` had been called."""
+    def then(j):
+        if j.get('op') != 'floor': return
+        r = subprocess.run([str(D / 'ph'), 'floor', '--id', j['id']], input=j['text'], capture_output=True, text=True); return {'ok': True, 'text': r.stdout.strip()} if not r.returncode else {'ok': False, 'err': r.stderr.strip()}
+    return then
 
 class Hand:
     def __init__(self, d, cols=100, rows=55, command=None, pictures=True, **extra):
@@ -82,10 +101,10 @@ class Hand:
         self.state_file.unlink(missing_ok=True)   # that of the program before says nothing of this one
         self.pid, self.fd = pty.fork()
         if self.pid == 0:
-            os.execvpe((command or [str(BOARD)])[0], command or [str(BOARD)], env(d, {'BOARD_STATE': str(self.state_file), **extra}))
+            os.execvpe((command or [str(BOARD)])[0], command or [str(BOARD)], env(d, {'BOARD_STATE': str(self.state_file), 'PH_PANE': 'a-check', **extra}))
         fcntl.ioctl(self.fd, termios.TIOCSWINSZ, struct.pack('HHHH', rows, cols, 0, 0))
         os.kill(self.pid, signal.SIGWINCH)
-        self.take(3000, until=b'\x1b[c'); self.send(ANSWERS); end = time.time() + 20
+        self.take(3000, until=b'\x1b[c'); self.send(ANSWERS); end = time.time() + 90
         while not command and not self.state().get('screen') and time.time() < end: self.take(100, quiet=100)   # on a busy Mac the first picture takes longer than a pause
         self.settle()
 

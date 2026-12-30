@@ -2,12 +2,15 @@
 """Phactory Floor, for the phantom:
 
   board add ID --title "QUESTION?" --project NAME --summary "OVERVIEW" --kind KIND [--step STEP] --yes "WHAT THEN HAPPENS" --no "WHAT THEN HAPPENS"
-            --place N | --before ID | --after ID [--ask "NAME. DETAILS"]... [--file "NAME=/WHOLE/PATH.md"]... [< TEXT.md]
+            --guess MINUTES [--later MINUTES] --place N | --before ID | --after ID [--ask "NAME. DETAILS"]... [--file "NAME=/WHOLE/PATH"]... [< TEXT.md]
                  The title is the question, and the card shows it once. TEXT.md is optional: 1 sentence for what the title leaves out, at least 20 letters.
                  The same command with the same ID changes a card and opens it again.
        --summary the overview, in at most 20 lines and 1,900 letters. docs/cards.md has a template for each kind of card.
        --kind    review, decision or permission. A review has a --step: Research, ADRs or Verification, and --checked "2 of 4" says how much of a
                  Verification is proven.
+       --guess   how long agents work after a yes, or 0 if it starts no work. A new card needs it, and it stands beside the robot in hours. --later
+                 MINUTES is what may follow after another yes, and shows from 60 minutes up. A card that is open or in progress keeps both,
+                 unless you give them. One that is settled needs its --guess again.
        --place   a new card needs its place: --place N, --before ID or --after ID. An open card that you change keeps its place.
        --ask     one of several things to approve. They can be answered by one yes, or each by itself.
        --ways "2" the overview has a numbered list, and a yes takes this number. A comment beside the yes goes along with it, and counts where it says
@@ -18,66 +21,128 @@
        --enter PANE "TEXT OF A YES" "TEXT OF A NO", in place of --yes and --no: the answer is entered in that session to the letter, as if the host
                  user had typed it there. The card shows both texts, and leaves when the session goes on. With --blocks it is for a session that does
                  not stand still at it: the card stays, and ph enters the words also while it works.
-       --gives PANE --ends "WHERE IT ENDS" --guess MINUTES: a yes makes the piece of work by itself, with the words and the card as its source, and
+       --gives PANE --ends "WHERE IT ENDS", with a guess above 0: a yes makes the piece of work by itself, with the words and the card as its source, and
                  gives it to that session. You hear it in one line.
        --new /WHOLE/PATH, in place of --summary, --file and a text: a card that comes back after comments. The page says only what is new since they
                  saw it, with one link to all the rest. The comments that were sent are put aside, and none is lost.
   board top ID PLACE      move an open card to this place, 1 or more. The others move down
   board end ID "WHY"      it is settled: it goes from the list, and stands under Done
-  board back ID PLACE     they answered with words, and it needs them again, at that place. For the row of a session that waits: board back PANE
+  board back ID PLACE     they answered with words, and it needs them again, at that place. For the question of a session: its short ID, or board back PANE
+  board score ID NOW LATER   other numbers beside the robot, in hours. The guess stays, and the card isn't asked anew
   board ls                what is open, in its order. What the host user has written and not sent is not shown
 
-Each entry also has a short ID of three signs, which the host user sees. It never changes and is not used again, and each
-command takes it in place of the ID.
+Each entry also has a short ID of three signs, which the host user sees, the question of a session too. It never changes and is
+not used for another, nobody chooses it, and each command takes it in place of the ID. The same question of the same session has the same one again.
 
 How to write a card: docs/cards.md beside this file.
 The floor itself uses cards, save ID and send ID. Entries are files in $BOARD_DIR, and what is sent is added to $PH_NOTES."""
-import argparse, hashlib, fcntl, json, os, pathlib, random, re, subprocess, sys, time
+import argparse, functools, hashlib, fcntl, json, os, pathlib, random, re, subprocess, sys, time
 DIR = pathlib.Path(os.environ.get('BOARD_DIR', '.')).absolute()
 KINDS = ('review', 'decision', 'permission'); STEPS = ('Research', 'ADRs', 'Verification'); TOP = 5
 SIGNS = 'abcdefghjkmnpqrstuvwxyz23456789'   # without those that look alike: 0 and o, 1 and l and i
 
-NAMES = {}   # the ID of what was sent, for the board
 def refuse(why): sys.exit(f'floor: refused, {why}')
 def put(p, text):
-    if p.exists() and p.read_text() == text: return
+    if p.exists() and p.read_bytes() == text.encode(): return
     p.parent.mkdir(parents=True, exist_ok=True); t = p.with_name(p.name + '.tmp'); t.write_text(text); t.replace(p)
 def dump(p, d): put(p, json.dumps(d, ensure_ascii=False, indent=1))
 def file(id, kind=''):
     if not re.fullmatch(r'[a-z0-9][a-z0-9-]{0,40}', id): refuse('an ID is small letters, digits and -')
     return DIR / f'{id}{kind}.json'
+BAD = {}
+def read(p, *needs):
+    """A card or an answer, or nothing where the file cannot be read: BAD says why. Such a file is never written, and never taken for one that is not there."""
+    try: d = json.loads(p.read_text())
+    except OSError as e: BAD[p.name] = e.strerror
+    except UnicodeDecodeError as e: BAD[p.name] = f'byte {e.start + 1} is no letter'
+    except json.JSONDecodeError as e: BAD[p.name] = f'it breaks off or is wrong in line {e.lineno}'
+    else:
+        if isinstance(d, dict) and all(k in d for k in needs) and isinstance(d.get('asked', 0), (int, float)): return d
+        BAD[p.name] = 'it holds something else'
+CARD = ('id', 'title', 'state', 'holds')
+def sound(id):
+    """Nothing is done to a card while its file or its answer cannot be read."""
+    for p, needs in ((file(id), CARD), (file(id, '.answer'), ())):
+        if p.exists() and read(p, *needs) is None: refuse(f'{p.name} cannot be read: {BAD[p.name]}. Nothing is written to {id}. Put {p} right by hand')
 def load(id):
     """An entry with what the owner wrote. A piece of work comes from ph work and has no file here."""
     f = file(id); a = file(id, '.answer')
-    e = json.loads(f.read_text()) if f.exists() else next((x for x in works() if x['id'] == id), None)
+    e = read(f, *CARD) if f.exists() else next((x for x in works() if x['id'] == id), None)
     if e is None: refuse(f'there is no {id}')
-    e['answer'] = w = json.loads(a.read_text()) if a.exists() else {'comments': [], 'whole': [], 'yes': None}
+    w = read(a) if a.exists() else {}
+    if w is None: e['unread'] = True
+    e['answer'] = w = {'comments': [], 'whole': [], 'yes': None, **(w or {})}
     # Comments that an older version put aside when an entry was asked anew stand with the others again.
     for c in [c for c in w.get('past', []) if 'text' in c]: w['past'].remove(c); w['comments' if c.get('part') else 'whole'].append(c)
     return e
-def all_of_them(): return [json.loads(p.read_text()) for p in sorted(DIR.glob('*.json')) if not p.name.endswith('.answer.json')]
+def all_of_them(): return [e for p in sorted(DIR.glob('*.json')) if not p.name.endswith('.answer.json') and (e := read(p, *CARD))]
+def bad_shorts():
+    """The three signs of cards that cannot be read, as far as they still stand in the file."""
+    return {m[1]: n[:-5] for n in BAD if not n.endswith('.answer.json') and (m := re.search(r'"short": *"(\w{3})"', words_of(DIR / n)))}
+def shown(e):
+    """As the floor gets it. One whose answer cannot be read says so, and a mark stays: the floor takes it for one without words (save, send). It asks nothing meanwhile: a yes
+    could not be written down, and the floor would enter it in its session all the same, and once more after the file is put right."""
+    l = load(e['id']); l.get('unread') and put(DIR / '.unread' / e['id'], ''); return {**l, **e, 'answer': l['answer'], **({**dict.fromkeys(('go', 'enter', 'enter_no', 'yes', 'no', 'ways'), ''), 'asks': [], 'asked_as': 'unread', 'title': f'Your marks and comments here cannot be read now: {e["title"]}'} if l.get('unread') else {})}
 
+KEPT = 10000
+def known():
+    """The three signs that questions of sessions have had, the oldest first: a line in .shorts has the signs, what is asked as a number without its words, and
+    the ID of the entry. Of several lines for the same the last one counts."""
+    return [l.split(' ', 2) for l in words_of(DIR / '.shorts').splitlines() if l.count(' ') > 1]
+def taken(): return {e.get('short') for e in all_of_them()} | {*bad_shorts()} | {f.stem for f in (DIR.parent / 'work').glob('???.md')} | {k[0] for k in known()}   # one pool for cards, work and questions
+def a_new_one(taken):
+    """With a digit in it, it is never a word. Empty if none is left, and then the next list looks again."""
+    s = random.choice([s for s in (a + b + c for a in SIGNS for b in SIGNS for c in SIGNS) if s not in taken and any(x.isdigit() for x in s)] or ['']); s and taken.add(s); return s
 def shorts():
     """Three signs for each entry that has none yet. Those of ended entries stay taken, since their files stay."""
-    es = all_of_them(); taken = {e.get('short') for e in es} | {f.stem for f in (DIR.parent / 'work').glob('???.md')}   # work has its own from the same pool
-    for e in es:
-        if e.get('short'): continue
-        # With a digit in it, it is never a word.
-        free = [s for s in (a + b + c for a in SIGNS for b in SIGNS for c in SIGNS) if s not in taken and any(x.isdigit() for x in s)]
-        e['short'] = random.choice(free); taken.add(e['short']); dump(file(e['id']), e)
+    new = [e for e in all_of_them() if not e.get('short')]; all = taken() if new else set()
+    for e in new: e['short'] = a_new_one(all); dump(file(e['id']), e)
+def signed(rows, asks, sure):
+    """Three signs for each question of a session. An entry keeps those that it has while words come to its menu, and when the menu goes and the words stay.
+    ASKS are the questions that the floor has from ph itself: the ID of the entry, its panes, and the questions in it. A row beside one of them is shown there.
+    SURE is false for whoever does not know these: the entry of a row is not written down then."""
+    old = known(); at = {k: (n, s, id) for n, (s, k, id) in enumerate(old)}; all, used, new, its, among, last = None, set(), [], {r['go']: r for r in rows}, {}, {id: (s, k) for s, k, id in old}
+    def sign(id, keys, early=()):
+        nonlocal all
+        s = next((at[k][1] for k in sorted((k for k in keys if k in at), key=lambda k: -at[k][0]) if at[k][1] not in used), '')
+        # Before ph had named the session it was known by its pane. Only the very last line of this entry can be that.
+        if not s and id in last and last[id][1] in early and last[id][0] not in used: s = last[id][0]
+        if not s: all = all or taken(); s = a_new_one(all)
+        if not s: return ''
+        used.add(s); had = len(new)
+        for k in keys:
+            if k not in at or at[k][1] != s or sure and at[k][2] != id: at[k] = (len(old) + len(new), s, id); new.append(f'{s} {k} {id}\n')
+        # An earlier question that comes again is the last one of its entry once more.
+        if sure and last.get(id, ('',))[0] != s and len(new) == had: new.append(f'{s} {keys[0]} {id}\n')
+        return s
+    for id, panes, of in asks:
+        since = float(of[0].rsplit('-', 1)[1])
+        # What ph has waiting comes some seconds later. Only with a menu that is not older than this question it is about the same.
+        s = sign(id, of + [k for p in panes if p in its and its[p]['menu_since'] > since - 5 for k in its[p]['keys']]); among.update({p: s for p in panes})
+    for r in rows: r['short'] = among.get(r['go']) or sign(r['id'], r['keys'], r['early']); del r['keys'], r['early']
+    if new:
+        with open(DIR / '.shorts', 'a') as f: f.write(''.join(new))
+    free(used | {last[id][0] for id in last.keys() & {*(DIR / '.order').read_text().split()}}); return rows
+def free(waits):
+    """There are 17,624 signs, and each menu takes some. Those of the questions of sessions stay taken until KEPT newer ones have come, or as long as they wait."""
+    old = known(); signs = list(dict.fromkeys(s for s, _, _ in reversed(old)))
+    if len(signs) <= KEPT: return
+    stay = {*signs[:KEPT // 10 * 9], *waits}; t = DIR / '.shorts.tmp'; t.write_text(''.join(f'{s} {k} {id}\n' for s, k, id in old if s in stay)); t.replace(DIR / '.shorts')
+def named_by(short): return [id for id, s in {id: s for s, _, id in known()}.items() if s == short]
 def whole(id):
     """The ID that belongs to three signs, or the one that was given."""
     if file(id).exists(): return id
-    return next((e['id'] for e in all_of_them() if e.get('short') == id), id)
+    return next((e['id'] for e in all_of_them() if e.get('short') == id), bad_shorts().get(id) or (named_by(id) or [id])[-1])
 
 def named(project, title):
     """The project first, once."""
     return title if not project or title.lower().startswith(project.lower() + ':') else f'{project}: {title}'
 def project_of(pane):
-    """The project of the piece that a session is at."""
+    """The project of the piece that a session is at. The list can be of an older ph work, which had no at, by and branch: the floor writes it anew only once it runs."""
     try: rows = json.loads((DIR / '.work').read_text())
     except (OSError, ValueError): return ''
-    return next((w['project'] for w in rows if w['session'] == pane and w['is'] not in ('done', 'dropped', 'next')), '')
+    return next((w['project'] for w in rows if w['session'] == pane and w.get('at')), '')
+@functools.cache   # each piece looks itself up here: without it each page was read once for each piece
 def works():
     """The accepted work as ph work has it (the floor writes it down), each piece as a page to read and comment on. It stands on a screen of its own."""
     try: rows = json.loads((DIR / '.work').read_text())
@@ -85,41 +150,54 @@ def works():
     out = []
     for n, w in enumerate(rows):
         if w['is'] == 'dropped' or w['is'] == 'done' and w['ended'][:10] != time.strftime('%Y-%m-%d', time.gmtime()): continue
-        try: _, _, rest = (DIR.parent / 'work' / f"{w['id']}.md").read_text().partition('\n\n')
-        except OSError: continue
-        facts = [('Your words', f"\"{w['yes']}\", {w['yes at']}, {w['source']}"), ('It ends when', w['ends']), ('Now', w['step'] + (f", {w['checked']} checked" if w['checked'] else '')), ('Its page', f"[{w['page']}]({w['page']})" if w['page'].startswith(('/', 'http')) else w['page']), ('With', w['session']), ('Work', f"The guess is {w['guess']} min. Its begin was not seen, so its time is not measured" if w['imported'] else f"{w['took']} min, and {w['rest']} min of rest. The guess was {w['guess']} min" if w['started'] else f"The guess is {w['guess']} min"), ('After', w['after']), ('Found in', w['found in']), ('Proof', w['proof'] + (f", seen by {w['seen by']}" if w['proof'] else '')), ('Why it took so long, or so short', w['why'])]
+        if not (p := DIR.parent / 'work' / f"{w['id']}.md").exists(): continue
+        _, _, rest = words_of(p).partition('\n\n')
+        facts = [('Your words', f"\"{w['yes']}\", {w['yes at']}, {w['source']}" if w['yes'] else ''), ('It ends when', w['ends']), ('Now', w['is'] + (f": {w['by']}" if w.get('by') else '')), ('Step', w['step'] + (f", {w['checked']} checked" if w['checked'] else '')), ('Its branch', w.get('branch')), ('Its page', f"[{w['page']}]({w['page']})" if w['page'].startswith(('/', 'http')) else w['page']), ('With', w['session']), ('Work', f"{w['took']} min, and {w['rest']} min of rest" if w['started'] and not w['imported'] else ''), ('After', w['after']), ('Found in', w['found in']), ('Proof', w['proof'] + (f", seen by {w['seen by']}" if w['proof'] else '')), ('Why it took so long, or so short', w['why'])]
         id = f"work-{w['id']}"; put(DIR / '.tasks' / f'{id}.md', f"# {w['title']}\n\n`{w['id']}` \u00b7 {w['project']}\n\n" + '\n'.join(f'- **{k}:** {v}' for k, v in facts if v) + '\n\n' + re.sub(r'## (?:Pieces, each with its check|Reports)\n\s*(?=##|\Z)', '', rest))
         out.append({'id': id, 'short': w['id'], 'project': w['project'], 'title': named(w['project'], w['title']), 'asked': n, 'holds': False, 'state': 'work', 'work': w, 'parts': [{'name': 'The piece', 'file': f'.tasks/{id}.md'}], 'yes': ''})
     return out
+PICTURES = ('.png', '.jpg', '.jpeg', '.gif', '.webp', '.heic')   # as in src/entry.rs, beside()
 def words_of(p):
     """A page as it is. One that nobody can read is empty, and holds up no other card."""
     try: return p.read_text('utf-8', 'backslashreplace')
     except OSError: return ''
-def asked_as(id):
-    """What a yes to this card is a yes to, with all that it sets in motion. If it is another one when the yes is sent, the yes does not count. The time, the score
-    and the place are not in it, and of the pages behind the card only their names: a session may still write on them."""
-    if not file(id).exists(): return ''   # the Phactory Work asks nothing
+def asked_of(id):
+    """What a yes to this card is a yes to, with all that it sets in motion. If it is another one when the yes is sent, the yes does not count: the floor looks at
+    their key (changed in src/board.rs). The time, the score and the place are not in it, and of the pages behind the card only their names: a session may still write on them."""
+    if not file(id).exists(): return None   # the Phactory Work asks nothing
     e = json.loads(file(id).read_text()); words = [words_of(DIR / x) for x in (f'{id}.md', f'{id}.summary.md', *[p['file'] for p in e.get('parts', [])[:1]])]   # the first page is what is new, on a card that comes back
-    return hashlib.sha256(json.dumps([e['title'], e.get('yes'), e.get('no'), e.get('asks'), *[e.get(k) for k in ('go', 'enter', 'enter_no', 'ways', 'gives', 'ends', 'guess', 'work', 'step', 'project', 'parts')], *words]).encode()).hexdigest()[:16]
+    return [e['title'], e.get('yes'), e.get('no'), e.get('asks'), *[e.get(k) for k in ('go', 'enter', 'enter_no', 'ways', 'gives', 'ends', 'guess', 'work', 'step', 'project', 'parts')], *words]
+def asked_as(id): of = asked_of(id); return hashlib.sha256(json.dumps(of).encode()).hexdigest()[:16] if of else ''
 def waits(es):
     """The sessions that stand still until the host user comes, from what ph says (the floor writes it down). None of one that goes on or is closed, no page that is open for reading, and none twice:
-    what a session needs stands on its card if it has one. A dialog in its tab is another thing, unless the card is about just that."""
+    what a session needs stands on its card if it has one. A menu in its tab is another thing, unless the card is about just that, and is one entry with what is asked beside it."""
     try: rows = json.loads((DIR / '.waiting').read_text())
     except (OSError, ValueError): return []
-    holds, own = {e.get('pane') for e in es if e['holds']}, {e.get('pane') for e in es}; new = {}
+    holds, own = {e.get('pane') for e in es if e['holds']}, {e.get('pane') for e in es}; got = {}
     for w in sorted(rows, key=lambda w: w['n']):
-        if w['group'] == 'holds' and w['kind'] != 'page' and w['pane'] and w['state'] not in ('working', 'gone') and w['pane'] not in holds and not (w['pane'] in own and w['kind'] in ('phantom', 'needs')): new[w['pane']] = w
-    said = lambda w: ' '.join(w['message'].split()) or 'It waits for you'
-    return [{'id': f'wait-{w["pane"]}', 'project': w['who'], 'title': named(project_of(w['pane']), said(w) if len(said(w)) <= 180 else said(w)[:177] + '...'), 'asked': w['waiting_since'], 'holds': w['kind'] not in ('phantom', 'needs'), 'state': 'open', 'kind': 'waits', 'go': w['pane'], 'parts': [], 'yes': '', **{k: w.get(k, '') for k in ('about', 'message', 'does', 'does_no')},
-             # A dialog takes a key and no words.
-             **({'enter': 'yes', 'enter_no': 'no'} if w['kind'] in ('phantom', 'needs') else {}),
-             'answer': {'comments': [], 'whole': [], 'yes': None}} for w in new.values()]
+        p, asks = w['pane'], w['kind'] in ('phantom', 'needs')
+        if not p or w['kind'] == 'page' or w['state'] in ('working', 'gone') or p in holds or p in own and asks: continue
+        if w['group'] == 'holds': got.setdefault(p, {})['words' if asks else 'menu'] = w
+        elif w['kind'] == 'permission' and w['state'] == 'blocked': got.setdefault(p, {})['still'] = w   # ph names a session once, so with words its menu is only here
+    out = []; key = lambda *k: hashlib.sha256(json.dumps(k).encode()).hexdigest()[:16]; said = lambda w: ' '.join(w['message'].split()) or 'It waits for you'
+    for p, g in got.items():
+        words = g.get('words'); menu = g.get('menu') or words and g.get('still'); w = words or menu
+        if not w: continue
+        who = w.get('session') or p
+        out.append({'id': f'wait-{p}', 'project': w['who'], 'title': named(project_of(p), said(w) if len(said(w)) <= 180 else said(w)[:177] + '...'), 'asked': w['waiting_since'], 'holds': bool(menu), 'state': 'open', 'kind': 'waits', 'go': p, 'parts': [], 'yes': '', **{k: w.get(k, '') for k in ('about', 'message', 'does', 'does_no')},
+                    'by': words['kind'] if words else '', 'menu_since': menu['waiting_since'] if menu else 0,
+                    # The words of a menu are always the same, so it is known by when it came.
+                    'keys': ([key(who, 'menu', menu['waiting_since'])] if menu else []) + ([key(who, words['message'])] if words else []),
+                    'early': ([key(p, 'menu', menu['waiting_since'])] if menu else []) + ([key(p, words['message'])] if words else []),
+                    # A menu takes a key and no words.
+                    **({} if menu else {'enter': 'yes', 'enter_no': 'no'}), 'answer': {'comments': [], 'whole': [], 'yes': None}})
+    return out
 def unsent(id):
     """An answer that ph did not take yet, or a comment that was not sent, stays until the host user sends it or takes it back."""
-    a = load(id)['answer']; return any(c and not c.get('sent') for c in [a.get('yes'), *(a.get('each') or []), *a['comments'], *a['whole']])
+    e = load(id); a = e['answer']; return 'unread' in e or any(c and not c.get('sent') for c in [a.get('yes'), *(a.get('each') or []), *a['comments'], *a['whole']])
 def wrote(id):
     """Words on a card that are not sent. One that is ended stays in the list with them: only the host user sends them or takes them away."""
-    a = load(id)['answer']; return any(not c.get('sent') for c in a['comments'] + a['whole'])
+    e = load(id); a = e['answer']; return 'unread' in e or any(not c.get('sent') for c in a['comments'] + a['whole'])
 def settled(e): return {**e, 'state': 'open', 'holds': False, 'over': True} if e['state'] == 'done' else e
 def go_on(es):
     """A card that is answered in a session is over when its session waits no more, by what the floor wrote down after the card came."""
@@ -135,12 +213,14 @@ def order(rows=None):
     sections out of it (sorted in src/board.rs)."""
     f = DIR / '.order'; cards = {e['id']: e for e in sorted(all_of_them(), key=lambda e: e.get('asked', 0)) if e['state'] == 'open'}
     # The first time, by the places that the cards had, in the order in which they stood on the screen.
-    had = f.read_text().split() if f.exists() else sorted((i for i in cards if cards[i].get('top')), key=lambda i: (0 if cards[i]['top'] <= TOP else 1 if cards[i]['holds'] else 2, cards[i]['top']))
-    here = [i for i in had if i in cards or (not (DIR / f'{i}.json').exists() if rows is None else i in rows)]
+    had = f.read_text(errors='replace').split() if f.exists() else sorted((i for i in cards if cards[i].get('top')), key=lambda i: (0 if cards[i]['top'] <= TOP else 1 if cards[i]['holds'] else 2, cards[i]['top']))
+    here = [i for i in had if i in cards or f'{i}.json' in BAD or (not (DIR / f'{i}.json').exists() if rows is None else i in rows)]
     here[TOP:TOP] = [i for i in [*cards, *(rows or [])] if i not in here]; put(f, ''.join(i + '\n' for i in here)); return here
 def listed(rows=None):
+    """ROWS are the questions of sessions that the floor has in its list. One that it has from ph itself is a list in JSON: its ID, its panes and its questions."""
+    asks = [json.loads(r) for r in rows or [] if r[:1] == '[']; sure = rows is not None; rows = [r if r[:1] != '[' else json.loads(r)[0] for r in rows] if sure else None
     here = order(rows); es = sorted((settled(e) for e in go_on(all_of_them()) if e['state'] != 'done' or wrote(e['id'])), key=lambda e: (e['state'] != 'open', here.index(e['id']) if e['id'] in here else 0, e.get('asked', 0)))
-    return [{**load(e['id']), **e, 'asked_as': asked_as(e['id'])} for e in es] + waits([e for e in es if not e.get('over')]) + [{**f, 'answer': load(f['id'])['answer']} for f in works()]
+    return [{'asked_as': asked_as(e['id']), 'asked_of': asked_of(e['id']), **shown(e)} for e in es] + signed(waits([e for e in es if not e.get('over')]), asks, sure) + [shown(f) for f in works()]
 
 def stands_still(pane):
     """Whether a session waits, by what ph says and not by what anybody thinks."""
@@ -159,13 +239,14 @@ def is_there(pane):
 
 def add(v):
     p = argparse.ArgumentParser(prog='board add'); p.add_argument('id'); p.add_argument('--title', required=True); p.add_argument('--project', required=True); p.add_argument('--summary', default=''); p.add_argument('--kind', default=''); p.add_argument('--step', default='')
-    p.add_argument('--yes', default=''); p.add_argument('--ways', default=''); p.add_argument('--no', default=''); p.add_argument('--ask', action='append', default=[]); p.add_argument('--holds', metavar='PANE'); p.add_argument('--blocks', action='store_true'); p.add_argument('--score', nargs=2, type=float, metavar=('NOW', 'LATER')); p.add_argument('--checked', default=''); p.add_argument('--work', default=''); p.add_argument('--from', metavar='PANE', dest='of', default=''); p.add_argument('--gives', metavar='PANE', default=''); p.add_argument('--ends', default=''); p.add_argument('--guess', type=int, default=0); p.add_argument('--enter', nargs=3, metavar=('PANE', 'YES', 'NO'), default=('', '', '')); p.add_argument('--before', default=''); p.add_argument('--after', default=''); p.add_argument('--place', type=int, default=0); p.add_argument('--new', metavar='PATH', default=''); p.add_argument('--file', action='append', default=[], metavar='NAME=PATH')
+    p.add_argument('--yes', default=''); p.add_argument('--ways', default=''); p.add_argument('--no', default=''); p.add_argument('--ask', action='append', default=[]); p.add_argument('--holds', metavar='PANE'); p.add_argument('--blocks', action='store_true'); p.add_argument('--checked', default=''); p.add_argument('--work', default=''); p.add_argument('--from', metavar='PANE', dest='of', default=''); p.add_argument('--gives', metavar='PANE', default=''); p.add_argument('--ends', default=''); p.add_argument('--guess', type=int); p.add_argument('--later', type=int); p.add_argument('--enter', nargs=3, metavar=('PANE', 'YES', 'NO'), default=('', '', '')); p.add_argument('--before', default=''); p.add_argument('--after', default=''); p.add_argument('--place', type=int, default=0); p.add_argument('--new', metavar='PATH', default=''); p.add_argument('--file', action='append', default=[], metavar='NAME=PATH')
     a = p.parse_args(v); f = file(a.id); text = '' if sys.stdin.isatty() else sys.stdin.read().strip()
     if not f.exists() and re.fullmatch(rf'[{SIGNS}]{{3}}', a.id) and re.search(r'\d', a.id): refuse(f'there is no entry {a.id}. A new one gets its three signs by itself')
     if a.id.startswith('tasks-'): refuse('IDs that begin with tasks- are for the list of tasks')
     if a.new and (not f.exists() or a.file or a.summary or text): refuse('--new is for a card that comes back, and its page is all there is: no --summary, no --file and no text')
     if a.new and not (os.path.isabs(a.new) and os.path.isfile(a.new)): refuse(f'--new takes the whole path of a page that is there, and not {a.new}')
     if text and len(text) < 20: refuse('the text is what the title leaves out. Say it in a sentence, or leave it out: the title is the question')
+    if any(one(x) != x for x in (a.project, a.yes, a.no, *a.ask)): refuse('--project, --yes, --no and each --ask are 1 line')
     if not 8 <= len(a.title) <= 90 or '\n' in a.title: refuse('a title is one line of 8 to 90 letters, and says what is asked')
     if a.kind not in KINDS: refuse(f'--kind is one of {", ".join(KINDS)}')
     go, enter, enter_no = (x.strip() for x in a.enter)
@@ -180,7 +261,13 @@ def add(v):
     if a.step not in (*STEPS, '') or a.kind == 'review' and not a.step: refuse('--step is Research, ADRs or Verification, and a review needs one')
     if a.work and not (DIR.parent / 'work' / f'{a.work}.md').exists(): refuse(f'there is no work {a.work}. ph work lists it')
     if a.gives and (go or a.work): refuse('--gives makes a new piece of work out of the yes: a card that enters its answer in a session, or that has its --work, needs none')
-    if bool(a.gives) != bool(a.ends.strip()) or bool(a.gives) != (a.guess > 0): refuse('--gives PANE, --ends "WHERE IT ENDS" and --guess MINUTES go together')
+    was = json.loads(f.read_text()) if f.exists() else {}
+    mine = was if was.get('state') != 'done' else {}   # one that is settled comes up as another question, with its own minutes
+    if not mine and a.guess is None: refuse('--guess MINUTES is missing: how long agents work after a yes, or 0 if it starts no work')
+    guess = mine.get('guess', 0) if a.guess is None else a.guess; score = mine.get('score')
+    if a.later is not None and a.later < 60 and a.later != 0: refuse('--later shows from 60 minutes up: give 60 or more, or 0 for none')
+    if (a.guess, a.later) != (None, None): now, later = score or (guess / 60, 0); score = scored([now if a.guess is None else guess / 60, later if a.later is None else a.later / 60])
+    if bool(a.gives) != bool(a.ends.strip()) or a.gives and not guess: refuse('--gives PANE and --ends "WHERE IT ENDS" go together, with a --guess above 0')
     if a.gives and not is_there(a.gives): refuse(f'there is no session {a.gives} to give it to')
     if a.checked and not (a.step == STEPS[2] and re.fullmatch(r'\d+ of \d+', a.checked)): refuse('--checked is as "2 of 4", and only for a Verification')
     brief = a.summary.strip(); lines = [l for l in brief.splitlines() if l.strip()]; seen = re.sub(r'\]\([^)]*\)', ']', brief)
@@ -188,12 +275,15 @@ def add(v):
     if len(lines) > 20 or len(seen) > 1900: refuse(f'the summary has {len(lines)} lines and {len(seen)} letters. It has at most 20 and 1,900, so that whoever reads only that can answer')
     if a.holds and not stands_still(a.holds): refuse(f'{a.holds} does not wait: by ph it works or is done. Leave --holds out')
     parts = ([{'name': 'Summary', 'file': f'{a.id}.summary.md'}] if brief else []) + ([{'name': 'The question' if brief else 'Summary', 'file': f'{a.id}.md'}] if text else [])
-    for one in a.file:
-        name, _, path = one.partition('=')
-        if not name or not os.path.isabs(path) or not os.path.isfile(path): refuse(f'--file takes NAME=/WHOLE/PATH of a file that is there, and not {one}')
+    for named_file in a.file:
+        name, _, path = named_file.partition('=')
+        if not name or not os.path.isabs(path) or not os.path.isfile(path): refuse(f'--file takes NAME=/WHOLE/PATH of a file that is there, and not {named_file}')
+        if not path.lower().endswith(PICTURES):
+            try: open(path, encoding='utf-8').read()
+            except (OSError, ValueError): refuse(f'--file {path} is no text and no picture that the floor shows ({", ".join(p[1:] for p in PICTURES)}). Give a page of Markdown with a link to it')
         parts.append({'name': name, 'file': path})
     if a.new: parts = [{'name': 'What is new', 'file': a.new}]
-    was = json.loads(f.read_text()) if f.exists() else {}; w = file(a.id, '.answer')
+    w = file(a.id, '.answer')
     if was and w.exists():
         # It is asked anew, so it wants its own yes. The comments that were sent stay, but not under a page that says only what is new.
         old = load(a.id)['answer']
@@ -202,13 +292,12 @@ def add(v):
         if a.new:
             for k in ('comments', 'whole'): old['before'] = old.get('before', []) + [c for c in old[k] if c.get('sent')]; old[k] = [c for c in old[k] if not c.get('sent')]
         dump(w, old)
-    score = scored(a.score) if a.score else was.get('score')
     at = where(a, was)
     if not a.new: brief and put(DIR / f'{a.id}.summary.md', brief + '\n'); text and put(DIR / f'{a.id}.md', text + '\n')
-    dump(f, {'id': a.id, 'short': was.get('short', ''), 'project': a.project, 'title': a.title, 'asked': time.time(), 'holds': bool(a.holds or a.blocks), 'go': go, 'stays': bool(go and not a.holds), 'enter': enter, 'enter_no': enter_no, 'pane': a.holds or go or a.of or was.get('pane', ''), 'state': 'open', 'kind': a.kind, 'step': a.step, 'checked': a.checked, 'score': score, 'work': a.work, 'gives': a.gives, 'ways': a.ways.strip(), 'ends': a.ends.strip(), 'guess': a.guess, 'parts': parts, 'yes': a.yes, 'no': a.no, 'asks': a.ask})
+    dump(f, {'id': a.id, 'short': was.get('short', ''), 'project': a.project, 'title': a.title, 'asked': time.time(), 'holds': bool(a.holds or a.blocks), 'go': go, 'stays': bool(go and not a.holds), 'enter': enter, 'enter_no': enter_no, 'pane': a.holds or go or a.of or was.get('pane', ''), 'state': 'open', 'kind': a.kind, 'step': a.step, 'checked': a.checked, 'score': score, 'work': a.work, 'gives': a.gives, 'ways': a.ways.strip(), 'ends': a.ends.strip(), 'guess': guess, 'parts': parts, 'yes': a.yes, 'no': a.no, 'asks': a.ask})
     shorts(); n = stand(a.id, at) if at else order().index(a.id) + 1; print(f'{json.loads(f.read_text())["short"]} {a.id} is on the Phactory Floor, at place {n}' + (', opened again' if was else ''))
 def scored(two):
-    if not all(0 <= n < 1000 for n in two): refuse('a score is two numbers from 0 up')
+    if not all(0 <= n < 1000 for n in two): refuse('a guess and a score are from 0 up, and below 1,000 hours')
     return list(two)
 def where(a, was):
     """The place that a card is to have, or none if it keeps its own. A new one has to say it: nothing stands somewhere by its age."""
@@ -227,9 +316,10 @@ def top(id, n):
     if id not in order(): refuse(f'{id} is not open')
     stand(id, number(n)); show(open_only=True)
 def back(id, n=''):
-    """What has their answer waits for them again: a card, or the row of a session by its pane."""
+    """What has their answer waits for them again: a card, or the question of a session by its three signs or its pane."""
+    its = named_by(id); id = whole(id)
     if file(id).exists(): n = n and number(n); dump(file(id), {**json.loads(file(id).read_text()), 'state': 'open', 'asked': time.time()}); n and stand(id, n); return
-    f = DIR / '.wrote'; all = f.read_text().splitlines() if f.exists() else []; left = [l for l in all if l.split(' ')[0] not in (f'wait-{id}', id) and not l.startswith(f'ask-{id}-')]
+    f = DIR / '.wrote'; all = f.read_text(errors='replace').splitlines() if f.exists() else []; left = [l for l in all if l.split(' ')[0] not in (f'wait-{id}', id, *its) and not l.startswith(f'ask-{id}-')]
     rows = {l.split(' ')[0] for l in all if l not in left and ' back ' not in l}
     if not rows: refuse(f'nothing of {id} has an answer here')
     put(f, ''.join(l + '\n' for l in left + [f'{r} back {time.time()} -' for r in sorted(rows)]))   # with that time the next answer has another ID: ph takes each only once
@@ -245,29 +335,64 @@ def save(id, new):
     fresh = lambda k: [{**c, 'at': c.get('at') or now, 'sent': None} for c in new.get(k, []) if not c.get('sent') and c['text'].strip() and (c.get('at'), c['text']) not in gone]
     yes = old['yes'] if old['yes'] and old['yes'].get('sent') else ({'at': now, 'sent': None, 'is': 'no' if new['yes'] == 'no' else 'yes'} if new.get('yes') else None)
     was = old.get('each') or []; each = [w if w and w.get('sent') else {'at': now, 'sent': None, 'is': 'no' if n == 'no' else 'yes'} if n else None for n, w in zip(new.get('each', []), was + [None] * 6)]
+    if (mark := DIR / '.unread' / id).exists():
+        # The floor had this card without what stands in the file. What it does not hand over it may not know, so the file is set aside whole before it is written.
+        has = [(c.get('at'), c['text']) for k in ('comments', 'whole') for c in new.get(k, [])]
+        if any(c and not c.get('sent') for c in [old['yes'], *was]) or any(not c.get('sent') and (c.get('at'), c['text']) not in has for c in old['comments'] + old['whole']):
+            n = 1
+            while (aside := DIR / f'{id}.answer.before-{n}').exists(): n += 1
+            aside.write_bytes(file(id, '.answer').read_bytes())
+        mark.unlink()
     dump(file(id, '.answer'), {**old, 'each': each, 'comments': keep('comments') + fresh('comments'), 'whole': keep('whole') + fresh('whole'), 'yes': yes})
     return file(id, '.answer').stat().st_mtime_ns
-def hand_over(text, id=''):
-    """To ph, which knows whether a key of the host user was seen on our pane. With an ID it takes the same answer only once, so what it does not confirm is
-    tried again, and what it does not take was not sent. A ph that knows no IDs gets it as before: if it cannot take it, it goes into the file."""
+def one(s): return re.sub('[\n\r\x0b\x0c\x1c-\x1e\x85\u2028\u2029]', ' ', s)   # as ENDS in src/board.rs
+def hand_over(text):
+    """To a ph that knows no IDs. If it cannot take it, it goes into the file. One that knows them gets it from the floor itself."""
     notes = os.environ.get('PH_NOTES')
-    if notes and id and os.environ.get('PH_ANSWERS'):
-        why = 'ph does not answer'
-        for wait in (3, 5, 8):
-            try: r = subprocess.run([os.environ.get('PH_BIN', 'ph'), 'floor', '--id', id], input=text, capture_output=True, text=True, timeout=wait)
-            except subprocess.TimeoutExpired: continue
-            except OSError as e: refuse(f'{why}: {e.strerror}')
-            if r.returncode == 0: return
-            why = (r.stderr or r.stdout).strip().split('\n')[-1] or why; time.sleep(.5)
-        refuse(why)
     if notes:
         try: r = subprocess.run([os.environ.get('PH_BIN', 'ph'), 'floor'], input=text, capture_output=True, text=True, timeout=10)
         except (OSError, subprocess.TimeoutExpired): r = None
         if r and r.returncode == 0 and r.stdout.strip() in ('typed', 'not typed'): return
     with open(notes or DIR / 'sent-to-the-phantom.txt', 'a') as f: f.write(text)
+def answer_of(id): f = file(id, '.answer'); return {'comments': [], 'whole': [], 'yes': None, **(json.loads(f.read_text()) if f.exists() else {})}
+def is_booked(a, keys): return any(c and c.get('sent') == keys['sent'] for c in [a['yes'], *(a.get('each') or []), *a['comments'], *a['whole'], *a.get('past', [])])
+def book(id, keys):
+    """ph has it: what was in the message is written down as sent, and nothing else is, whatever they wrote and the phantom changed since. KEYS is what the floor wrote down at their key. A second time changes nothing."""
+    a = answer_of(id); now = keys['sent']; f = file(id); e = json.loads(f.read_text()) if f.exists() else {}; booked = is_booked(a, keys)
+    asked = e.get('asked', 0) <= now; same = asked and keys['asked_as'] == asked_as(id); had = a.get('each') or []; past = a.get('past', [])
+    if not booked:
+        for k in ('comments', 'whole'):
+            new = [{**c, 'sent': now} for c in keys[k]]; left = [c for c in a[k] if not c.get('sent')]; is_ = lambda c: [c.get(w) for w in ('part', 'line', 'quote', 'text')]
+            for c in new:
+                n = next((n for n, d in enumerate(left) if is_(d) == is_(c)), None)
+                if n is not None: left.pop(n)
+            a[k] = [c for c in a[k] if c.get('sent')] + new + left
+        picked = lambda k: {'at': now, 'sent': now, 'is': k}
+        if same:
+            if keys['yes'] and not (a['yes'] or {}).get('sent'): a['yes'] = picked(keys['yes'])
+            if keys['each']: a['each'] = [picked(k) if k and not (x or {}).get('sent') else x for x, k in zip(had + [None] * 6, keys['each'])]
+        # It was the answer to another question, so it is kept and answers nothing.
+        else: past = past + [picked(k) for k in [keys['yes'], *keys['each']] if k]
+    got = [bool(x and x.get('sent')) for x in a.get('each') or []]   # what asks for several things stays until each has its answer
+    if asked and e.get('state', 'done') != 'done' and (same or not any([keys['yes'], *keys['each']])) and not (any(got) and not all(got)): dump(f, {**e, 'state': 'progress', 'holds': False})
+    if not booked: dump(file(id, '.answer'), {**a, **({'past': past} if past else {})})
+def unbook(id, keys):
+    """ph does not have it, or nobody knows: its comments are drafts again, and its yes or no is only in the file. What was written since is one already."""
+    a = answer_of(id)
+    if is_booked(a, keys): return print('written down')
+    if keys.get('asked_as') == asked_as(id) and load(id).get('asked', 0) <= keys['sent']:
+        pale = lambda x, k: x or (k and {'at': keys['sent'], 'sent': None, 'is': k})
+        a['yes'] = pale(a['yes'], keys['yes'])
+        if keys['each']: a['each'] = [pale(x, k) for x, k in zip((a.get('each') or []) + [None] * 6, keys['each'])]
+    for k in ('comments', 'whole'): a[k] = [c for c in a[k] if c.get('sent')] + [{**c, 'sent': None} for c in keys[k] if not any(not d.get('sent') and d['text'] == c['text'] and d.get('at') == c['at'] for d in a[k])] + [c for c in a[k] if not c.get('sent')]
+    dump(file(id, '.answer'), a)
 def send(id, keys):
     """What is new becomes one message. Its first line is not set in and the others are: so ph tells one from the next.
-    KEYS is what was pressed in the floor for this card, and only such a yes or no goes out: one that is just in the file, anybody can have written."""
+    KEYS is what was pressed in the floor for this card, and only such a yes or no goes out: one that is just in the file, anybody can have written.
+    For a ph that knows IDs the floor makes the same message (message in src/board.rs)."""
+    if os.environ.get('PH_ANSWERS') or keys.get('id'): refuse('the floor hands that over itself, at a key')
+    if aside := next(iter(sorted(DIR.glob(f'{id}.answer.before-*'))), None): refuse(f'older words on this card were not sent, and are in {aside}: look there, and move it away')
+    if (DIR / '.unread' / id).exists() and keys.get('asked_as') != asked_as(id): refuse('what was written here before can be read again: look at it, and send it once more')
     e = load(id); a = e['answer']; now = time.time(); names = {p['file']: p['name'] for p in e['parts']}; out = []
     left, found = False, a
     same = keys.get('asked_as') == asked_as(id)
@@ -276,20 +401,19 @@ def send(id, keys):
     left = not same and any(k in ('yes', 'no') for k in [keys.get('yes'), *keys.get('each', [])])
     if a['yes'] and not a['yes']['sent']: out.append(f'No: {e.get("no") or e.get("enter_no") or "not this, " + e["yes"]}' if a['yes'].get('is') == 'no' else f'Yes{", " + e["ways"] if e.get("ways") else ""}: {e["yes"] or e.get("enter")}' + (' (the comment beside it counts where it says something else)' if e.get('ways') and any(not c['sent'] for c in a['comments'] + a['whole']) else '')); a['yes']['sent'] = now
     each = a.get('each') or []; new = [x for x in each if x and not x['sent']]
-    if new and len(new) == len(each) and len({x['is'] for x in new}) == 1: out.append(f'No to all: {e["no"]}' if new[0]['is'] == 'no' else f'Yes to all: {e["yes"]}')
+    if all_one := new and len(new) == len(each) and len({x['is'] for x in new}) == 1: out.append(f'No to all: {e["no"]}' if new[0]['is'] == 'no' else f'Yes to all: {e["yes"]}')
     for name, x in zip(e.get('asks', []), each):
-        if x and not x['sent']: out.append(f'{"No" if x["is"] == "no" else "Yes"}, {name}'); x['sent'] = now
+        if x and not x['sent']: all_one and e['no' if x['is'] == 'no' else 'yes'] or out.append(f'{"No" if x["is"] == "no" else "Yes"}, {name}'); x['sent'] = now
+    out = [one(o) for o in out]   # only their own words have lines of their own
     for c in a['comments']:
-        if not c['sent']: out.append(f'{names.get(c["part"], c["part"])}, line {c["line"]}, on "{c["quote"]}": {c["text"]}'); c['sent'] = now
+        if not c['sent']: out.append(f'{one(names.get(c["part"], c["part"]))}, line {c["line"]}, on "{one(c["quote"])}": {c["text"]}'); c['sent'] = now
     for c in a['whole']:
         if not c['sent']: out.append(f'On the whole: {c["text"]}'); c['sent'] = now
     if not out: refuse('the card has changed since: press y or n once more' if left else 'nothing new to send')
     # If this cannot be written down as sent, it is not sent: else it would go out twice.
     probe = DIR / '.can-write'; probe.write_text(''); probe.unlink()
-    lines = [f'On the Phactory Floor, {e["short"] + " " if e.get("short") else ""}"{e["title"]}" ({e["project"]}, entry {id}), the owner says:'] + [l for o in out for l in o.splitlines()]
-    # The same answer once more has the same ID, and another try after ph had no proof of a key has a new one.
-    text = '\n    '.join(lines) + '\n'; name = 'c' + hashlib.sha256(json.dumps([id, e.get('asked'), a.get('tries', 0), text, [c.get('at') for c in a['comments'] + a['whole'] if c['sent'] == now]]).encode()).hexdigest()[:30]
-    hand_over(text, name); NAMES[id] = name
+    lines = [f'On the Phactory Floor, {one(e["short"]) + " " if e.get("short") else ""}"{one(e["title"])}" ({one(e["project"])}, entry {id}), the owner says:'] + [l for o in out for l in o.splitlines()]
+    hand_over('\n    '.join(lines) + '\n')
     # What was not pressed stays as it was found: the floor shows it, and wants the key.
     dump(file(id, '.answer'), {**a, 'yes': a['yes'] or found['yes'], 'each': [x or y for x, y in zip(each, (found.get('each') or []) + [None] * 6)]})
     got = [bool(x) for x in each]   # what asks for several things stays until each has its answer
@@ -300,7 +424,7 @@ def again(id):
     e = load(id); a = e['answer']; all = [a.get('yes'), *(a.get('each') or []), *a['comments'], *a['whole']]; last = max((c['sent'] for c in all if c and c.get('sent')), default=None)
     for c in all:
         if c and c.get('sent') and c['sent'] == last: c['sent'] = None
-    dump(file(id, '.answer'), {k: v for k, v in {**a, 'tries': a.get('tries', 0) + 1}.items()}); d = json.loads(file(id).read_text()); d['state'] == 'done' or dump(file(id), {**d, 'state': 'open'})
+    dump(file(id, '.answer'), a); d = json.loads(file(id).read_text()); d['state'] == 'done' or dump(file(id), {**d, 'state': 'open'})
 
 def goes_on(id):
     """A yes that was just sent goes into the accepted work by itself: a new piece for the session that the card names, or the next step of the one it is about."""
@@ -315,11 +439,16 @@ def words(score):
     n = lambda x: f'{x:.0f}' if x >= 9.95 else f'{max(x, .1):.1f}'.removesuffix('.0') if x > 0 else '0'
     return f' (score {n(score[0])}' + (f', later {n(score[1])}' if score[1] >= 1 else '') + ')' if score else ''
 def show(open_only=False):
-    here = order(); es = {e['id']: e for e in all_of_them()}
+    here = order(); es = {e['id']: e for e in all_of_them()}; signs = {id: s for s, _, id in known()}
     for n, i in enumerate(here, 1):
-        e = es.get(i); print(f'{n} {e["short"]} {i:20} {"holds up work" if e["holds"] else "open":14} {e["project"]}: {e["title"]}{words(e.get("score"))}' if e else f'{n}     {i:20} a question of a session')
+        e = es.get(i)
+        if f'{i}.json' in BAD: print(f'{n}     {i:20} cannot be read, and keeps its place'); continue
+        print(f'{n} {e.get("short", "")} {i:20} {"holds up work" if e["holds"] else "open":14} {e.get("project", "")}: {e["title"]}{words(e.get("score"))}' if e else f'{n} {signs.get(i, ""):3} {i:20} a question of a session')
     for e in es.values():
-        if not open_only and e['state'] not in ('open', 'done'): print(f'  {e["short"]} {e["id"]:20} {e["state"]:14} {e["project"]}: {e["title"]}{words(e.get("score"))}')
+        if not open_only and e['state'] not in ('open', 'done'): print(f'  {e.get("short", "")} {e["id"]:20} {e["state"]:14} {e.get("project", "")}: {e["title"]}{words(e.get("score"))}')
+    [read(p) for p in DIR.glob('*.answer.json')]
+    for n, why in sorted(BAD.items()): print(f'  {n} cannot be read: {why}. Put it right by hand, no command changes it')
+    for p in sorted(DIR.glob('*.answer.before-*')): print(f'  {p.name} has older words that were not sent. Nothing of that card goes out until somebody has looked there and moved it away')
 
 def main():
     cmd, *a = sys.argv[1:] or ['help']; DIR.mkdir(parents=True, exist_ok=True)
@@ -327,12 +456,14 @@ def main():
     with open(DIR / '.lock', 'w') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         shorts()
-        if a and cmd in ('save', 'send', 'add', 'end', 'top', 'back'): a[0] = whole(a[0])
+        if a and cmd in ('save', 'send', 'unsent', 'add', 'end', 'top'): a[0] = whole(a[0])
+        if a and cmd in ('save', 'send', 'unsent', 'again', 'add', 'end', 'top', 'back', 'score'): sound(whole(a[0]))
         if cmd == 'cards': print(json.dumps(listed(a[1:] if a[:1] == ['rows'] else None), ensure_ascii=False))
         elif cmd == 'save': print(save(a[0], json.load(sys.stdin)))
-        elif cmd == 'tell': hand_over(sys.stdin.read(), *a[:1])
+        elif cmd == 'tell': hand_over(sys.stdin.read())
         elif cmd == 'again' and a: again(a[0])
-        elif cmd == 'send': before = load(a[0])['answer']; given = '' if sys.stdin.isatty() else sys.stdin.read().strip(); send(a[0], json.loads(given or '{}')); print(NAMES.get(a[0], ''))
+        elif cmd == 'send': before = answer_of(a[0]); keys = json.loads(('' if sys.stdin.isatty() else sys.stdin.read().strip()) or '{}'); (book if keys.get('id') and os.environ.get('BOARD_KEY') else send)(a[0], keys)
+        elif cmd == 'unsent' and a: unbook(a[0], json.load(sys.stdin))
         elif cmd == 'add': add(a)
         elif cmd == 'end' and a: end(*a[:2]); print(f'{a[0]} is settled')
         elif cmd == 'top' and len(a) > 1: top(*a[:2])
@@ -344,7 +475,7 @@ def main():
         elif cmd == 'ls': show()
         else: sys.exit(__doc__)
     # By itself: it writes to sessions, and that takes as long as they are busy. The next answer must not wait for it, since ph looks for its key.
-    if cmd == 'send' and [load(a[0])['answer'].get(k) for k in ('yes', 'each')] != [before.get(k) for k in ('yes', 'each')]: subprocess.Popen([sys.executable, os.path.abspath(__file__), 'goes-on', a[0]], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    if cmd == 'send' and [answer_of(a[0]).get(k) for k in ('yes', 'each')] != [before.get(k) for k in ('yes', 'each')]: subprocess.Popen([sys.executable, os.path.abspath(__file__), 'goes-on', a[0]], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 
 if __name__ == '__main__':
     try: main()

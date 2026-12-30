@@ -108,6 +108,8 @@ impl App {
         let quote = |s: &str| format!("'{}'", s.replace('\'', "'\\''"));
         let keys: Vec<_> = row.keys.iter().filter(|k| k.0 != "\x7f").collect();
         let list = keys.iter().map(|k| format!("[{},{},{},{}]", json::quote(k.0), k.1, k.2 - 1, k.0 == here)).collect::<Vec<_>>().join(",");
+        // Nothing of ours is drawn until it ends, and then the board's own words come back with its screen.
+        self.tell(format!("{}{} in place of the screen, and backspace leads back\n", self.program(), if here == "m" { "the map is shown," } else { "the metrics are shown," }));
         self.tty.write(END);
         let done = self.tty.lend(&format!("export FLOOR_ROW={} FLOOR_KEYS={}; {}", quote(&row.text), quote(&format!("[{list}]")), command.unwrap_or_default()));
         self.tty.write(BEGIN);
@@ -146,7 +148,7 @@ impl App {
             &[("j  k", "down, up"), ("enter", "open, and there answer it"), ("tab", "all of a section, or five"), ("v", "cards or lines"), ("p", "the pace at the top, or not"), ("t", "to the tab of its session"), ("q", if self.beside { "to the phantom" } else { "close" })]
         };
         let (lead, soft) = (self.theme.lead[1], SOFT);
-        let c_a = |s: &str| if super::asks::one() { s.replace("C-a C-a", "C-a") } else { s.into() };
+        let c_a = super::asks::keys;
         let line = |y: usize, k: &str, what: &str| { let (k, what): (String, String) = (c_a(k), c_a(what)); format!("\x1b[{};{}H\x1b[38;2;{};{};{}m{k:<11}\x1b[38;2;{};{};{}m{what}\x1b[0m", self.pace.rows + y, self.left + 4, lead.0, lead.1, lead.2, soft.0, soft.1, soft.2) };
         let mut out = format!("\x1b[{};{}H\x1b[38;2;255;255;255m{here}\x1b[0m", self.pace.rows + 2, self.left + 4);
         for (i, (k, what)) in all.iter().enumerate().take(self.size.rows.saturating_sub(5)) {

@@ -8,4 +8,4 @@ The sign over the door waits for it. **I would take 2,** since it is still clear
 - **2** is round, and its flame can be seen from the street.
 - **3** is the tallest, so it says less about the shop.
 
-After that you are asked whether the sign is painted.
+The painter begins on the day of your answer.

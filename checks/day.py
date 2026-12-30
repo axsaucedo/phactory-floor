@@ -8,7 +8,7 @@ ENV = {**os.environ, 'BOARD_DIR': str(D), 'PH_BIN': PH or '/usr/bin/false', 'PH_
 def board(*a, inp=''): 
     r = subprocess.run([str(H.parent / 'bin/board'), *a], input=inp, capture_output=True, text=True, env=ENV); print((r.stdout or r.stderr).strip()); return r.returncode
 def add(id, project, title, minutes, text, yes='', holds='', files=()):
-    a = ['add', id, '--title', title, '--project', project, '--kind', 'decision', '--summary', 'The shop has room for one more lamp. A yes costs an hour, a no costs nothing.'] + ['--yes', yes or 'It is taken.', '--no', 'It stays as it is.'] + [x for n, f in files for x in ('--file', f'{n}={f}')]
+    a = ['add', id, '--title', title, '--project', project, '--kind', 'decision', '--summary', 'The shop has room for one more lamp. A yes costs an hour, a no costs nothing.'] + ['--yes', yes or 'It is taken.', '--no', 'It stays as it is.', '--guess', '60', '--place', '99'] + [x for n, f in files for x in ('--file', f'{n}={f}')]
     if board(*a, *(['--holds', holds] if holds and PH else []), inp=text) and holds: board(*a, inp=text)   # that session does not wait just now
     f = D / f'{id}.json'; e = json.loads(f.read_text()); e['asked'] = time.time() - 60 * minutes; f.write_text(json.dumps(e, ensure_ascii=False, indent=1))
 DAY = H / 'day'

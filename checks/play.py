@@ -74,7 +74,8 @@ for s in ((40, 12), (200, 60), (30, 8), (100, 40)): size(h, *s)
 ok('very small and very large windows one after the other', on(h) == ('entry', 'logo'), h.state()); h.kill()
 
 h = new(73, 47); h.pictures = True; h.read(); full = lambda: sum(bool(h.rows.get(y)) for y in range(1, h.size[1] + 1)); h.does('j'); size(h, 147, 47)
-ok('after a change of size every row is there at once', full() == 46, full()); h.does('\r', 900); size(h, 73, 47); ok('in an entry too, whose last row has the keys', full() == 46, full())
+ok('after a change of size every row is there at once', full() == 46, full()); h.does('\r', 900); size(h, 73, 47); ok('in an entry too, whose last row has the keys', full() == 46, full()); size(h, 147, 47); wide = S(h, 'keys'); size(h, 40, 47); narrow = S(h, 'keys'); size(h, 147, 47)
+ok('where the window gets too narrow for all keys of a card the least needed go, and they come back', 0 < len(narrow) < len(wide) and S(h, 'keys') == wide, (wide, narrow, S(h, 'keys'))); size(h, 73, 47)
 for i in range(4):   # a busy Mac draws too few pictures of the way: then once more, and whatever is seen has to go to the left
     if i: h.kill(); h = new(73, 47); h.pictures = True; h.read(); h.does('j'); h.does('\r', 900)
     h.does('C'); h.does('fine'); h.does('\r', 600); time.sleep(1.5); h.settle(); h.send('\x01O'); seen, end = [], time.time() + 6
@@ -94,6 +95,7 @@ h = metrics('exit 0', 'read x; exit 0'); hand.until(h, lambda: 'Metrics' in h.ro
 h = metrics('exit 0', 'exit 1'); h.does('s', 600); ok('metrics that do not start leave the board as it was', until(seen) and S(h, 'screen') == 'overview', h.state()); h.does('\r', 700); ok('and its keys work too', S(h, 'screen') == 'entry', h.state()); h.kill()
 h = metrics('exit 1', 'exit 0'); h.does('s', 600); ok('without their engine there is no key', not seen() and S(h, 'screen') == 'overview', h.state()); h.kill()
 h = metrics('exec sleep 60', 'exit 0'); time.sleep(3); h.settle(); h.does('s', 600); ok('nor with one that does not know the question, which is ended', not seen() and not subprocess.run(['pgrep', '-P', str(h.pid)], capture_output=True, text=True).stdout.strip(), h.state()); h.kill()
+late = d.parent / 'late'; late.unlink(missing_ok=True); h = metrics(f'[ -e {late} ] && exit 0; touch {late}; exec sleep 60', 'read x; exit 0'); ok('metrics that are too slow once are asked again', hand.until(h, lambda: 'Metrics' in h.row, 30), h.row); h.does('s', 600); ok('and then s runs them', until(seen), h.state()); h.kill()
 h = new(65, 40, BOARD_METRICS='/no/such/now'); h.does('s', 600); ok('nor where nothing is', S(h, 'screen') == 'overview', h.state()); h.kill()
 h = new(73, 47, PH_NOTES=str(d.parent / 'n.txt'), PH_BIN='/usr/bin/true'); h.does('q', 600); ok('beside the phantom q does not close it', os.waitpid(h.pid, os.WNOHANG)[0] == 0); h.kill()
 h = new(); h.does('q', 300); time.sleep(0.6); ok('alone it does', os.waitpid(h.pid, os.WNOHANG)[0] == h.pid)

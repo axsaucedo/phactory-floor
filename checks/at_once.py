@@ -121,14 +121,21 @@ def ends(sent):
     if not hand.until(h, lambda: 'progress' not in row() and 'not sent' in row(), 5): wrong.append(f'the row: {row()}')
     if (d / 'sent-to-the-phantom.txt').exists(): wrong.append('something went out')
     h.kill(); return 0 if not wrong else '; '.join(wrong)
+# python3 may be a script that needs a second to begin. Once the Floor has found the program behind it, the script begins no more. One that cannot say it is used as it is.
+def python(finds):
+    d = board('python' if finds else 'python-as-it-is'); slow = d.parent / 'slow'; slow.mkdir(); f, did = slow / 'python3', slow / 'did'; f.write_text(f'#!/bin/sh\necho "$1 $2" >> {did}\n' + ('' if finds else '[ "$1" = -c ] && exit 1\n') + f'exec {sys.executable} "$@"\n'); f.chmod(0o755)
+    h = hand.Hand(d, 100, 40, pictures=False, BOARD_PYTHON='', PATH=f'{slow}:{hand.env(d)["PATH"]}'); asked = hand.until(h, lambda: did.exists() and any(l.startswith('-c') for l in did.read_text().split('\n')), 20); h.settle(2500); did.write_text('')
+    h.to('logo'); h.does('\r', 700); h.does('C', 300); h.does('hang it high', 100); h.does('\r', 300); kept = hand.until(h, lambda: [c['text'] for c in hand.entry(d, 'logo')['answer']['whole']] == ['hang it high'], 30); h.kill(); began = did.read_text().split('\n')
+    return 0 if asked and kept and any('save' in l or 'store.py' in l for l in began) != finds else f'asked {asked}, kept {kept}, began {began}'
+PYTHONS = {'python3 begins by its own program, not by a script before it': True, 'and one that does not say where it is does its work as before': False}
 ENDS = {'ended right after a letter, no word is lost': False, 'ended right after a send, the words and the yes are there as not sent': True}
 FIRST = 'an answer goes before the drafts of another card, and with the words on its own'
 ROW, LETTERS = 'a session that waits comes into the list', 'a new card comes soon after a comment, though each saving is slow'
 WAYS = [f'{a}, {b}' for a, b in (('a question', 'slow'), ('a card', 'slow'), ('a comment', 'slow'), ('a question', 'refused'), ('a card', 'refused'), ('a comment', 'refused'), ('a question', 'gone'), ('a card', 'gone'), ('a comment', 'gone'))]
 if __name__ == '__main__':
-    if len(sys.argv) > 1: print(json.dumps(row_comes() if sys.argv[1] == ROW else letters() if sys.argv[1] == LETTERS else before_drafts() if sys.argv[1] == FIRST else ends(ENDS[sys.argv[1]]) if sys.argv[1] in ENDS else plain(sys.argv[1]) if sys.argv[1] in KEYS else answer(sys.argv[1]) if sys.argv[1] in ANSWERS else way(sys.argv[1]))); sys.exit()
+    if len(sys.argv) > 1: print(json.dumps(row_comes() if sys.argv[1] == ROW else letters() if sys.argv[1] == LETTERS else before_drafts() if sys.argv[1] == FIRST else ends(ENDS[sys.argv[1]]) if sys.argv[1] in ENDS else python(PYTHONS[sys.argv[1]]) if sys.argv[1] in PYTHONS else plain(sys.argv[1]) if sys.argv[1] in KEYS else answer(sys.argv[1]) if sys.argv[1] in ANSWERS else way(sys.argv[1]))); sys.exit()
     def one(n): r = subprocess.run([sys.executable, __file__, n], capture_output=True, text=True); return n, json.loads(r.stdout.strip().split('\n')[-1]) if r.returncode == 0 else r.stderr[-500:]
-    with ThreadPoolExecutor(4) as pool: all = list(pool.map(one, [ROW, LETTERS, FIRST, *ENDS, *WAYS, *KEYS, *ANSWERS]))
+    with ThreadPoolExecutor(4) as pool: all = list(pool.map(one, [ROW, LETTERS, FIRST, *PYTHONS, *ENDS, *WAYS, *KEYS, *ANSWERS]))
     bad = []
     for n, t in all:
         good = isinstance(t, int) and t <= {ROW: 900, LETTERS: 5000}.get(n, LIMIT) or isinstance(t, list) and max(t[0]) <= LIMIT and not t[1]; bad += [] if good else [n]

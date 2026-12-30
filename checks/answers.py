@@ -55,7 +55,7 @@ def by_hand(name):
         rows, went, ls = d.parent / 'rows.json', d.parent / 'went', d.parent / 'ls.json'; ls.write_text('[]'); ph = d.parent / 'ph'; ph.write_text(f'#!/bin/sh\n[ "$1" = waiting ] && cat {rows}; [ "$1" = ls ] && cat {ls}; [ "$1" = focus ] && echo "$2" >> {went}; exit 0\n'); ph.chmod(0o755)
         W = lambda n, pane, state, message, kind='phantom', group='holds': {'n': n, 'pane': pane, 'who': pane or 'closed', 'state': state, 'message': message, 'kind': kind, 'group': group, 'waiting_since': time.time() - 60 * n}
         for id, pane in (('lamp', 'shop'), ('three', 'cart')): e = json.loads((d / f'{id}.json').read_text()); e['pane'] = pane; (d / f'{id}.json').write_text(json.dumps(e))
-        all = [W(1, 'docs', 'blocked', 'dialog open', ''), W(2, 'docs', 'blocked', 'Is the old "sign" to go?\nIt hangs askew.'), W(3, 'busy', 'working', 'later'), W(4, '', 'gone', 'trust this folder', 'permission'), W(5, 'shop', 'idle', 'the lamp?'), W(6, 'cart', 'blocked', 'may it run?', 'permission'), W(7, 'look', 'idle', 'a page', '', 'read'), W(8, 'new', 'none', 'trust this folder', 'permission'), W(9, 'page', 'idle', 'read tasks/new.md', 'page')]
+        all = [W(1, 'docs', 'blocked', 'Which sign?', 'needs'), W(2, 'docs', 'blocked', 'Is the old "sign" to go?\nIt hangs askew.'), W(3, 'busy', 'working', 'later'), W(4, '', 'gone', 'trust this folder', 'permission'), W(5, 'shop', 'idle', 'the lamp?'), W(6, 'cart', 'blocked', 'may it run?', 'permission'), W(7, 'look', 'idle', 'a page', '', 'read'), W(8, 'new', 'none', 'trust this folder', 'permission'), W(9, 'page', 'idle', 'read tasks/new.md', 'page')]
         rows.write_text(json.dumps(all)); waits = lambda: {e['go']: e['title'] for e in hand.entries(d) if e.get('go')}
         h = hand.Hand(d, 65, 47, PH_NOTES=str(d / 'sent-to-the-phantom.txt'), PH_BIN=str(ph)); want = {'docs': 'Is the old "sign" to go? It hangs askew.', 'cart': 'may it run?', 'new': 'trust this folder'}
         ok('what stands still is there by itself: once each, none that works or is closed, and none whose question has a card', soon(waits, want, h), waits())
@@ -151,9 +151,15 @@ def by_hand(name):
                 time.sleep(.6)
             return soon(lambda: said(d, 'lamp'), want[1])
         ok('a click on Yes in the list sends it', sweep(('list', ('yes', True)), 815, range(200, 260, 16))); anew('lamp'); ok('and one on No', sweep(('list', ('no', True)), 910, range(200, 260, 16)))
+        # With a comment on it that was not typed here, a click in the list opens the card: the row has only the number of comments.
+        anew('lamp'); hand.store(d, 'save', 'lamp', inp=json.dumps({'comments': [], 'whole': [{'text': 'from elsewhere', 'at': 7.5}]})); hand.until(h, lambda: any('What becomes' in l and '1 not sent' in l for l in (d / '.shown.txt').read_text().split('\n'))); had = note()
+        for y in range(200, 260, 16):
+            h.take(1100, until=b'never'); click(815, y); h.settle(700)
+            if h.state().get('screen') == 'entry': break
+        ok('a click on Yes in the list opens a card with a comment that was not typed here, and sends nothing', h.state().get('screen') == 'entry' and note() == had and said(d, 'lamp') != ('yes', True), (h.state(), note()[len(had):], said(d, 'lamp'))); h.does('\x7f', 700)
         anew('lamp'); h.does('\r', 700); ok('a click on Yes in the card', sweep(('card', ('yes', True)), 876, range(60, 90, 12))); anew('lamp'); h.does('\r', 700); ok('and on No there', sweep(('card', ('no', True)), 950, range(60, 90, 12)))
     if name == 'several':
-        h.does('j'); h.does('\r', 700); h.does('\x01y', 900); ok('one yes for all goes out at once', soon(lambda: each(d), [('yes', True)] * 3) and 'Yes to all: All three go out.' in note(), (each(d), note()))
+        h.does('j'); h.does('\r', 700); h.does('\x01y', 900); ok('one yes for all goes out at once', soon(lambda: each(d), [('yes', True)] * 3) and 'Yes to all: All three go out.' in note() and 'Yes, ' not in note().split('Yes to all')[-1], (each(d), note()))
         anew('three'); h.does('\r', 700); h.does(UP + DOWN + DOWN); a = at(); h.does('\x01y', 400); ok('y on one of them marks only that, and nothing goes', a == 'yes0' and soon(lambda: each(d), [('yes', False), None, None]) and h.state().get('screen') == 'entry', (a, each(d)))
         h.does('\x01y', 300); ok('y again takes it back', soon(lambda: each(d), [None, None, None]) or not each(d), each(d)); h.does('\x01y', 300); h.does('\x01\r', 900)
         ok('o sends what is marked, and the card stays open for the rest', soon(lambda: 'Yes, The shop opens' in note() and each(d) == [('yes', True), None, None], True, h) and hand.entry(d, 'three')['state'] == 'open' and 'pushed' not in note().split('the owner says')[-1] and each(d) == [('yes', True), None, None], (note(), hand.entry(d, 'three')['state'], each(d)))
@@ -161,7 +167,7 @@ def by_hand(name):
         h.does('\x01y', 900); ok('y then answers what is left, and not over that no', soon(lambda: hand.entry(d, 'three')['state'] == 'progress' and each(d) == [('yes', True), ('no', True), ('yes', True)] and 'Yes, The sign is hung' in note() and 'No, The page is pushed' in note(), True), (each(d), note()))
         r = hand.store(d, 'add', 'three', '--project', 'shop', '--title', 'And these three?', '--kind', 'permission', '--summary', 'The shop has room for one more lamp, and all are here.', '--yes', 'All go out.', '--no', 'None goes.', '--ask', 'One thing', '--ask', 'Another', inp='It is asked anew, in other words.'); h.settle(1500)
         walk(h, 'three')
-        ok('asked anew it has no answers', each(d) == [], each(d)); h.does('\r', 700); h.does('\x01n', 900); ok('and No to all is one line', soon(lambda: 'No to all: None goes.' in note(), True), note())
+        ok('asked anew it has no answers', each(d) == [], each(d)); h.does('\r', 700); h.does('\x01n', 900); ok('and No to all is one line', soon(lambda: 'No to all: None goes.' in note(), True) and 'No, ' not in note().split('No to all')[-1], note())
     if name == 'pressed':
         wrote = lambda yes, *c: hand.store(d, 'save', 'lamp', inp=json.dumps({'comments': [], 'whole': [{'text': x} for x in c], 'yes': yes})); drops = lambda: note().split('On the Phactory Floor')[-1]
         on = lambda: [h.does('j') for _ in range(9) if h.state().get('id') != 'lamp'] and None

@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""ph work: the accepted work, a page for each piece in ~/.ph/phantom/work, with the source of its yes, its steps and its proof.
+"""ph work: the accepted work, a page for each piece in ~/.ph/phantom/work, with the source of its yes and its proof. Where a
+piece stands is not typed: it is looked up from the cards of the floor, the sessions of ph and git.
 
-  ph work                       what waits for the host user, what stands still, what is at work and what is next (ls --json for a program)
-  ph work ID                    the page of a piece
+  ph work                       what waits for the host user, for a merge or for its end, what stands still, is at work and is next (ls --json for a program)
+  ph work ID                    the page of a piece, where it stands and by what, and all its cards with their answers
 
 Of the session that has the piece:
+  ph work ID branch [REPO BRANCH]... the branches it is built on, all of them, or without words the one of this folder. Once is enough: git tells the rest
   ph work ID going "COMMENT"        a step began or is done, or the plan changed. It wakes nobody
   ph work ID review "COMMENT"       the page of the step is ready for the host user
   ph work ID question "COMMENT"     you cannot go on without an answer: the question with your advice
@@ -15,13 +17,13 @@ Of the session that has the piece:
   ph work ID failed N "WHY"         its check fails, so it is open again
 
 Of the phantom alone:
-  ph work add --title T --project P --yes "THE WORDS" --source SOURCE --ends "WHERE" --guess MINUTES
+  ph work add --title T --project P --yes "THE WORDS" --source SOURCE --ends "WHERE"
               [--steps V] [--begins V] [--piece "WHAT: ITS CHECK"]... [--after ID] [--found-in ID]
               SOURCE is where the yes can be looked up: "ledger 2026-12-28 14:08:09", "card dm7", "log 28 14:08" or "note FILE:LINE",
               each in quotes. The time of the yes is taken from there
               --steps V is for small work that never had the others. --begins V is for work whose ADRs have their yes already: it keeps
               R and A as steps that are behind it, with this yes
-              MINUTES is what you think. The guess is that times what the last ten pieces took of it
+              [--guess MINUTES] is kept, and nothing counts with it
   ph work import FILE           many at once: a line for each, as add and skip take them, and # before a remark. add ... --as NAME gives a piece a
                                 name that --after and --found-in of other lines may use. Every line is looked at first, and then all are written
                                 or none
@@ -30,24 +32,25 @@ Of the phantom alone:
   ph work give ID PANE          to a session, which gets one message with the page
   ph work card SHORT            what the floor calls when a yes is sent: a card with --gives makes its piece and gives it, one with --work ID goes on
                                 a step. You get one line on it. On a permission with a comment beside the yes the piece waits for you to give it
-  ph work step ID STEP PAGE     Research, ADRs or Verification, and the page to look at
-  ph work approved ID STEP "THE WORDS" SOURCE    the next step begins
-  ph work end ID PROOF WHO [--why "REASON"]      PROOF is commit REPO SHA, file PATH or page ADDRESS. WHO has looked at it, and is not the
-              session that did it. A commit has to be in main. The reason is asked for if the guess was far off.
+  ph work ID cards SHORT...     cards that belong to it and do not name it themselves, as older ones
+  ph work approved ID STEP "THE WORDS" SOURCE    a yes to a step that was not on a card. The next one begins
+  ph work end ID PROOF WHO      PROOF is commit REPO SHA, file PATH or page ADDRESS. WHO has looked at it, and is not the
+              session that did it. A commit has to be in main.
               Its card goes from in progress by itself, and so it does after drop
   ph work drop ID "REASON"      SOURCE of a later no, or the ID that replaces it
   ph work check                 whether each source has its words and each proof is there, each yes has its piece, also one in a comment, on a page
-                                or in the chat, what stands still, what has nothing new for an hour while its session works, and what is
+                                or in the chat, what is over and waits for its end, what stands still, what cannot be looked up, and what is
                                 under next though a session says it is at it. Sentences that are only perhaps a yes are counted; check --all lists them
   ph work skip SOURCE "WHY"     that yes needs no piece, or it was none"""
-import argparse, fcntl, gzip, json, os, pathlib, random, re, shlex, statistics, subprocess, sys, time, zlib
+import argparse, fcntl, functools, gzip, json, os, pathlib, random, re, shlex, subprocess, sys, time, zlib
 
 PH = pathlib.Path(os.environ.get('PH_DIR') or pathlib.Path.home() / '.ph'); BOARDS = pathlib.Path(os.environ.get('WORK_BOARD') or PH / 'phantom/board')
 WORK, BOARD, LEDGER, LOG = BOARDS.parent / 'work', BOARDS, PH / 'mandate-ledger.md', PH / 'phantom/log.md'
 ME = os.environ.get('PH_PANE', ''); NOW = float(os.environ.get('WORK_NOW') or time.time())
 STEPS = {'R': 'Research', 'A': 'ADRs', 'V': 'Verification'}; SIGNS = 'abcdefghjkmnpqrstuvwxyz23456789'   # as on the cards
-HEAD = ('id', 'title', 'project', 'state', 'session', 'steps', 'step', 'page', 'checked', 'ends', 'yes', 'yes at', 'source', 'thought', 'guess', 'after', 'found in', 'order', 'started', 'ended', 'took', 'rest', 'imported', 'why', 'proof', 'seen by', 'replaced by')
+HEAD = ('id', 'title', 'project', 'session', 'branch', 'steps', 'page', 'ends', 'yes', 'yes at', 'source', 'cards', 'thought', 'guess', 'after', 'found in', 'order', 'started', 'ended', 'took', 'rest', 'imported', 'why', 'proof', 'seen by', 'replaced by')
 OPEN = ('next', 'going'); LOCK = []
+PLACES = ('waits for the host user', 'to be ended', 'waits for a merge', 'stands still', 'unknown', 'at work', 'next', 'done', 'dropped')
 
 def refuse(why): sys.exit(f'work: refused, {why}')
 def stamp(t=None): return time.strftime('%Y-%m-%d %H:%M', time.gmtime(NOW if t is None else t))
@@ -64,23 +67,83 @@ def ph(*a, quiet=False):
 def one_line(s): return re.sub(r'[\x00-\x1f\x7f-\x9f]', '', ' '.join(str(s).split()))   # it ends in a terminal
 
 # ---- the pages
-def load(id):
-    f = WORK / f'{id}.md'
-    if not re.fullmatch(f'[{SIGNS}]{{3}}', id) or not f.exists(): refuse(f'there is no work {id}. ph work lists it')
-    head, _, rest = f.read_text().partition('\n\n'); w = {k: '' for k in HEAD} | dict(l.split(': ', 1) if ': ' in l else (l.rstrip(':'), '') for l in head.split('\n')); w['id'] = id
+class Unread(Exception): pass
+def read(id):
+    """A page, with where its piece is by it. Unread says why nothing can be done with it, and only for the faults of a page that are named here: one of our own is seen."""
+    if not re.fullmatch(f'[{SIGNS}]{{3}}', id): raise Unread('its name is no ID')
+    try: text = (WORK / f'{id}.md').read_text()
+    except OSError as e: raise Unread(e.strerror)
+    except UnicodeDecodeError as e: raise Unread(f'byte {e.start + 1} is no letter')
+    head, _, rest = text.partition('\n\n'); w = dict(l.split(': ', 1) if ': ' in l else (l.rstrip(':'), '') for l in head.split('\n')); w = {k: w.get(k, '') for k in HEAD} | {'id': id}   # an older page also has a state and a step, which are looked up now
+    w['state'] = 'dropped' if w['replaced by'] else 'done' if w['ended'] else 'going' if w['session'] else 'next'
     pieces, _, reports = rest.partition('## Reports\n'); w['pieces'] = [(m[1] == 'x', m[2], m[3] or '') for m in re.finditer(r'^- \[(.)\] (.*?)(?:\. Proof: (.*))?$', pieces, re.M)]; lines = reports.strip('\n').split('\n'); n = next((i for i, l in enumerate(lines) if not l.startswith('- ')), len(lines)); w['reports'] = [l[2:] for l in lines[:n]]
     # What somebody wrote on the page by hand is theirs, and stands behind the reports from then on.
-    w['own'] = '\n'.join([l for l in head.split('\n') if re.split(r': |:$', l)[0] not in HEAD] + [l for l in pieces.split('\n') if l.strip() and not l.startswith('## Pieces, each') and not re.match(r'- \[.\] ', l)] + lines[n:]).strip('\n'); return w
+    w['own'] = '\n'.join([l for l in head.split('\n') if re.split(r': |:$', l)[0] not in (*HEAD, 'state', 'step', 'checked')] + [l for l in pieces.split('\n') if l.strip() and not l.startswith('## Pieces, each') and not re.match(r'- \[.\] ', l)] + lines[n:]).strip('\n')
+    if not w['steps'].split() or not set(w['steps'].split()) <= set(STEPS): raise Unread('it does not say its steps')
+    for k, number in (('order', int), ('started', when)):
+        try: w[k] and (k == 'order' or w['state'] == 'going') and number(w[k])   # the start is only counted from while it goes on
+        except ValueError: raise Unread(f'"{one_line(w[k])[:20]}" is no {"number" if k == "order" else "time"}, at {k}')
+    return w
+def load(id):
+    if not re.fullmatch(f'[{SIGNS}]{{3}}', id) or not (WORK / f'{id}.md').exists(): refuse(f'there is no work {id}. ph work lists it')
+    try: return read(id)
+    except Unread as e: refuse(f'the page of {id} cannot be read: {e}. No program changes it, so put {WORK / id}.md right by hand')
 def save(w):
-    n = sum(p[0] for p in w['pieces']); w['checked'] = f"{n} of {len(w['pieces'])}" if w['pieces'] and w['step'] == STEPS['V'] else ''
     text = '\n'.join(f'{k}: {one_line(w[k])}'.rstrip() for k in HEAD if w.get(k) not in ('', None)) + '\n\n## Pieces, each with its check\n\n'
     text += '\n'.join(f"- [{'x' if d else ' '}] {what}" + (f'. Proof: {p}' if p else '') for d, what, p in w['pieces']) + '\n\n## Reports\n\n' + '\n'.join(f'- {r}' for r in w['reports']) + '\n' + (f"\n{w['own']}\n" if w.get('own') else '')
     WORK.mkdir(parents=True, exist_ok=True); f = WORK / f"{w['id']}.md"; new = f.with_suffix('.new'); new.write_text(text); new.replace(f)
-def all_work(): return [load(f.stem) for f in sorted(WORK.glob('???.md'))]
+UNREAD = {}
+def all_work():
+    """Every piece whose page can be read. The others hold up none of them, and are in UNREAD with why."""
+    out = []
+    for f in sorted(WORK.glob('???.md')):
+        try: out.append(read(f.stem))
+        except Unread as e: UNREAD[f.stem] = str(e)
+    return out
+def says_unread(id, *words):
+    """Whether a page that cannot be read has one of these in it. What can be seen of it still counts, so that nobody takes its yes or its card for free."""
+    try: text = (WORK / f'{id}.md').read_text(errors='replace')
+    except OSError: return False
+    return any(re.search(rf'(?<!\w){re.escape(x)}(?!\w)', text) for x in words)
 def report(w, word, text): w['reports'].append(f'{stamp()} {word}: {one_line(text)}')
-def cards(): return [json.loads(f.read_text()) for f in BOARD.glob('*.json') if not f.name.endswith('.answer.json')]
+BROKEN = set()
+def cards():
+    out = []
+    for f in BOARD.glob('*.json'):
+        if f.name.endswith('.answer.json'): continue
+        try: c = json.loads(f.read_text())
+        except (OSError, ValueError): c = None
+        out.append(c) if isinstance(c, dict) and c.get('id') else BROKEN.add(f.name)
+    return out
+def answer(c):
+    """What was answered on a card. {} is a card without an answer, and None is one that cannot be read: then nobody knows what they said or wrote there."""
+    f = BOARD / f"{c['id']}.answer.json"
+    try: a = json.loads(f.read_text()) if f.exists() else {}
+    except (OSError, ValueError): a = None
+    if not isinstance(a, dict): BROKEN.add(f.name); return None
+    return a
+def names(c, w): return w['id'] in str(c.get('work') or '').split() or c.get('short') in w['cards'].split()
+def cards_of(w, floor):
+    """All its cards, the newest last: those that name it, that were put to it by hand, or that a yes of it comes from."""
+    from_it = set(re.findall(r'\bcard (\w{3})\b', ' '.join([w['source'], *re.findall(r'\((card \w{3})\)', '\n'.join(w['reports']))]))); return sorted((c for c in floor if names(c, w) or c.get('short') in from_it), key=lambda c: c.get('asked') or 0)
+def yes_on(c):
+    """When they said yes on a card as it is asked now, or nothing. One that asks several things has it once each is answered."""
+    a = answer(c) or {}; all = (a.get('each') or [])[:len(c['asks'])] if c.get('asks') else [a.get('yes')]
+    return max(x['sent'] for x in all) if all and len(all) >= len(c.get('asks') or [1]) and all_sent(all) and any(x.get('is') != 'no' for x in all) else None
+def all_sent(xs): return all(x and x.get('sent') for x in xs)
+def step_of(w, floor):
+    """The step by the newest word on one: a card that names the piece, or a yes that was written down. After a yes comes the next."""
+    mine, seen = w['steps'].split(), []
+    for c in cards_of(w, floor):
+        if names(c, w) and c.get('step') in STEPS.values():
+            if answer(c) is None: return 'unknown'
+            t = yes_on(c); seen.append((stamp(t or c.get('asked') or 0), c['step'], bool(t)))
+    seen += [(m[1], m[3], m[4] != ',') for r in w['reports'] if (m := re.match(r'(.{16}) (step: )?(Research|ADRs|Verification)( approved:|,)', r))]
+    seen = sorted((s for s in seen if s[1][0] in mine), key=lambda s: (s[0], mine.index(s[1][0]), s[2]))   # in the same minute the later step is the newer word
+    return STEPS[mine[min(mine.index(seen[-1][1][0]) + seen[-1][2], len(mine) - 1)] if seen else mine[0]]
 def new_id(more=()):
     taken = {c.get('short') for c in cards()} | {*more} | {f.stem for f in WORK.glob('???.md')}
+    if (f := BOARD / '.shorts').exists(): taken |= {l[:3] for l in f.read_text(errors='replace').splitlines()}   # the questions of sessions have theirs from the same pool
     while True:
         s = ''.join(random.choice(SIGNS) for _ in range(3))
         if s not in taken and any(c.isdigit() for c in s): return s
@@ -88,19 +151,19 @@ def new_id(more=()):
 # ---- what can be looked up again
 def source(s):
     """Why this source of a yes does not hold, or nothing."""
-    if m := re.fullmatch(r'ledger (\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)', s): return None if LEDGER.exists() and f'- {m[1]} UTC' in LEDGER.read_text() else f'{s} is not there'
-    if m := re.fullmatch(r'card (\w{3})', s): return None if any(c.get('short') == m[1] for c in cards()) else f'{s} is not there'
-    if m := re.fullmatch(r'log (?:\d{4}-\d\d-)?(\d\d \d\d:\d\d)', s): return None if LOG.exists() and re.search(rf'^- \d{{4}}-\d\d-{m[1]} UTC', LOG.read_text(), re.M) else f'{s} is not there'
+    if m := re.fullmatch(r'ledger (\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)', s): return None if LEDGER.exists() and f'- {m[1]} UTC' in LEDGER.read_text(errors='replace') else f'{s} is not there'
+    if m := re.fullmatch(r'card (\w{3})', s): c = next((c for c in cards() if c.get('short') == m[1]), None); return f'{s} is not there' if not c else f'the answer on {s} cannot be read' if answer(c) is None else None
+    if m := re.fullmatch(r'log (?:\d{4}-\d\d-)?(\d\d \d\d:\d\d)', s): return None if LOG.exists() and re.search(rf'^- \d{{4}}-\d\d-{m[1]} UTC', LOG.read_text(errors='replace'), re.M) else f'{s} is not there'
     if m := re.fullmatch(r'note (.+):(\d+)', s):
-        f = PH / 'notes' / os.path.expanduser(m[1]); return None if f.is_file() and len(f.read_text().split('\n')) >= int(m[2]) else f'{s} is not there'
+        f = PH / 'notes' / os.path.expanduser(m[1]); return None if f.is_file() and len(f.read_text(errors='replace').split('\n')) >= int(m[2]) else f'{s} is not there'
     return 'a source is as: ledger 2026-12-28 14:08:09, card dm7, log 28 14:08, or note FILE:LINE'
 flat = lambda s: ' '.join(re.sub(r'\\+n|\\+(?=")', ' ', s).lower().split())
 def words_at(s):
     """All that they said at that place."""
-    if m := re.fullmatch(r'ledger (.*)', s): return re.search(rf'^- {m[1]} UTC.*(?:\n(?!- ).*)*', LEDGER.read_text(), re.M)[0]
-    if m := re.fullmatch(r'log (?:\d{4}-\d\d-)?(.*)', s): return '\n'.join(x[0] for x in re.finditer(rf'^- \d{{4}}-\d\d-{m[1]} UTC.*(?:\n(?!- ).*)*', LOG.read_text(), re.M))
-    if m := re.fullmatch(r'note (.+):(\d+)', s): l = (PH / 'notes' / os.path.expanduser(m[1])).read_text().split('\n'); n = int(m[2]); return '\n'.join(l[n - 1:n + 12])
-    c = next(c for c in cards() if c.get('short') == s[5:]); f = BOARD / f"{c['id']}.answer.json"; a = json.loads(f.read_text()) if f.exists() else {}; said = [a.get('yes'), *(a.get('each') or []), *(a.get('past') or [])]
+    if m := re.fullmatch(r'ledger (.*)', s): return re.search(rf'^- {m[1]} UTC.*(?:\n(?!- ).*)*', LEDGER.read_text(errors='replace'), re.M)[0]
+    if m := re.fullmatch(r'log (?:\d{4}-\d\d-)?(.*)', s): return '\n'.join(x[0] for x in re.finditer(rf'^- \d{{4}}-\d\d-{m[1]} UTC.*(?:\n(?!- ).*)*', LOG.read_text(errors='replace'), re.M))
+    if m := re.fullmatch(r'note (.+):(\d+)', s): l = (PH / 'notes' / os.path.expanduser(m[1])).read_text(errors='replace').split('\n'); n = int(m[2]); return '\n'.join(l[n - 1:n + 12])
+    c = next(c for c in cards() if c.get('short') == s[5:]); a = answer(c); said = [a.get('yes'), *(a.get('each') or []), *(a.get('past') or [])]
     return '\n'.join([x['text'] for k in ('comments', 'whole', 'before') for x in a.get(k) or [] if x.get('sent')] + ['Yes: ' + c.get('yes', '') + ' ' + c.get('enter', '') + ' ' + ' '.join(c.get('asks') or []) for x in said if x and x.get('sent') and x.get('is') != 'no'])
 def says(words, s):
     """Why these are not their words there. Parts of them with ... between are all looked for."""
@@ -110,9 +173,9 @@ def says(words, s):
 def said_at(s):
     """When they said it, by the source and not by when somebody wrote it down here."""
     if m := re.fullmatch(r'ledger (.{16}):\d\d', s): return m[1]
-    if m := re.fullmatch(r'log (?:\d{4}-\d\d-)?(.*)', s): return re.search(rf'^- (\d{{4}}-\d\d-{m[1]}) UTC', LOG.read_text(), re.M)[1]
+    if m := re.fullmatch(r'log (?:\d{4}-\d\d-)?(.*)', s): return re.search(rf'^- (\d{{4}}-\d\d-{m[1]}) UTC', LOG.read_text(errors='replace'), re.M)[1]
     if m := re.fullmatch(r'card (.*)', s):
-        c = next(c for c in cards() if c.get('short') == m[1]); f = BOARD / f"{c['id']}.answer.json"; a = json.loads(f.read_text()) if f.exists() else {}
+        c = next(c for c in cards() if c.get('short') == m[1]); a = answer(c)
         all = [x['sent'] for x in [a.get('yes'), *(a.get('each') or []), *(a.get('past') or []), *a.get('comments', []), *a.get('whole', [])] if x and x.get('sent')]; return stamp(max(all)) if all else ''
     return stamp((PH / 'notes' / os.path.expanduser(re.fullmatch(r'note (.+):\d+', s)[1])).stat().st_mtime)
 def in_main(repo, sha):
@@ -128,7 +191,36 @@ def proof(s):
     if re.fullmatch(r'page https?://\S+', s): return None
     return 'a proof is as: commit REPO SHA, file /WHOLE/PATH, or page ADDRESS'
 
+@functools.cache
+def branches(repo):
+    """Each branch of a repository: what git says of it, once for all pieces. Nothing if there is no such repository."""
+    git = lambda *a: subprocess.run(['git', '-C', repo, *a], capture_output=True, text=True)
+    mains = [b for b in ('main', 'master', 'origin/main', 'origin/master') if git('rev-parse', '-q', '--verify', b).returncode == 0]; r = git('for-each-ref', '--format=%(refname:short) %(objectname:short=10)', 'refs/heads')
+    if r.returncode or not mains: return None
+    own = {l[:40] for b in mains for l in git('rev-list', '--first-parent', b).stdout.split('\n')}; whole = dict(l.split() for l in git('for-each-ref', '--format=%(refname:short) %(objectname)', 'refs/heads').stdout.splitlines())
+    there = {n for b in mains for n in git('for-each-ref', f'--merged={b}', '--format=%(refname:short)', 'refs/heads').stdout.split()}
+    # A branch that stands on a commit of main itself has none of its own, or was only moved forward: that says nothing.
+    return {n: (sha, 'ahead' if n not in there else 'nothing' if whole[n] in own else 'merged') for n, sha in (l.split() for l in r.stdout.splitlines())}
+def built(w):
+    """What git says of its branches: a word, and what it goes by."""
+    said = []
+    for b in (b for b in w['branch'].split(' | ') if b):
+        repo, _, name = b.rpartition(' ')
+        if not repo: return 'unknown', f'its page names no repository for the branch {name}'
+        there = branches(repo)
+        if there is None: return 'unknown', f'{repo} cannot be read, or has no main'
+        if name not in there: return 'unknown', f'there is no branch {name} in {repo}'
+        said.append((there[name][1], repo, name, there[name][0]))
+    if ahead := [f'{n} of {pathlib.Path(r).name}' for s, r, n, _ in said if s == 'ahead']: return 'ahead', ', '.join(ahead)
+    return ('merged', f'commit {said[-1][1]} {said[-1][3]}') if said and all(s[0] == 'merged' for s in said) else ('', '')
+
 # ---- what ph knows by itself
+@functools.cache
+def sessions():
+    """The sessions of ph by their name, or nothing if ph does not say."""
+    r = ph('ls', '--json', quiet=True)
+    try: return {p['pane']: p for p in json.loads(r.stdout) if not p.get('exit')} if r.returncode == 0 else None
+    except ValueError: return None
 STATES = {}
 def log_lines():
     """The log of ph, back over two weeks. Only today is in log.jsonl; each day before has a file of its own, by UTC, and is packed a moment after."""
@@ -161,20 +253,40 @@ def took(w):
         if t > at: work += (t - at) if busy else 0; at = t
         busy = s == 'working'
     work += (NOW - at) if busy else 0; return round(work / 60), max(0, round((NOW - a - work) / 60))
-def standing(w, panes, floor):
-    """Where it is, by what can be seen and not by what anybody wrote."""
+def last_word(w):
+    """The last report of its session: the word and what is behind it."""
+    return next(((m[1], m[2]) for r in reversed(w['reports']) if (m := re.match(r'.{16} (given|going|review|question|stuck|done|piece|checked|failed)\b[^:]*: (.*)', r))), ('', ''))
+def is_at(w, p, all):
+    """Whether the session P is at this one of its pieces: yes, no, or nothing if it does not say. What it asks counts before what it says it is doing."""
+    open = [x['id'] for x in all if x['session'] == w['session'] and x['state'] in OPEN]; said = []
+    for text in (p.get('needs'), p.get('about')): said = said or [i for i in [*open, *UNREAD] if re.search(rf'\b{i}\b', text or '')]
+    return w['id'] in said if said else True if open == [w['id']] else None
+def standing(w, panes, floor, all):
+    """Where it is, and by what. The first source that says something counts, and the order is in .github/adrs/002."""
     if w['state'] not in OPEN: return w['state'], ''
-    if card := next((c for c in floor if c.get('work') == w['id'] and c['state'] == 'open'), None): return 'waits for the host user', card.get('short', '')
-    if w['state'] == 'next': return 'next', ''
-    p = next((p for p in panes if p['pane'] == w['session']), None)
-    if not p or p.get('exit'): return 'stands still', ''
-    if p['state'] == 'blocked' or p.get('needs'): return 'waits for the host user', ''
-    log = log_of(w['session']); rests = p['state'] != 'working' and NOW - max([t for t, _ in log if t <= NOW] or [0], default=0) > 600
-    return 'stands still' if rests else 'at work', ''
-def rest_since(w, panes):
-    log = [t for t, _ in log_of(w['session']) if t <= NOW]; m = round((NOW - max(log)) / 60) if log else 0; long = f'{m} min' if m < 60 else f'{m // 60} h'
-    return f"{long}, its session {'rests' if any(p['pane'] == w['session'] for p in panes) else 'was closed'}"
-def factor(): return statistics.median([int(w['took'] or 0) / int(w['thought']) for w in sorted((w for w in all_work() if w['state'] == 'done' and w['took'] and not w['imported']), key=lambda w: w['ended'])[-10:]] or [1 / 3])
+    if card := next((c for c in floor if c.get('state') == 'open' and names(c, w)), None): return 'waits for the host user', f"card {card.get('short')}"
+    who = w['session']; p, at, asks = None, None, False
+    if who and panes is None: return 'unknown', 'ph does not say what its session does'
+    if p := (panes or {}).get(who) if who else None:
+        asks, at = p.get('state') == 'blocked' or bool(p.get('needs')), is_at(w, p, all)
+        if asks and at: return 'waits for the host user', f'{who} asks'
+        if p.get('state') == 'working' and at: return 'at work', who
+        if p.get('state') == 'working' and at is None and last_word(w)[0] != 'done': return 'unknown', f'{who} works, has several pieces and names none of them in ph about'
+    git, by = built(w)
+    if git == 'unknown': return git, by
+    if git == 'ahead': return 'waits for a merge', by
+    if git == 'merged': return 'to be ended', 'its branch is in main'
+    if last_word(w)[0] == 'done': return 'to be ended', f'{who} said done'
+    if asks and at is None: return 'waits for the host user', f'{who} asks, and does not say about which piece'
+    if not who: return 'next', ''
+    if not p: return 'stands still', f'{who} was closed'
+    log = [t for t, _ in log_of(who) if t <= NOW]; m = round((NOW - max(log)) / 60) if log else None
+    if at is False and p.get('state') == 'working': return 'stands still', f'{who} is at another piece'
+    if m is not None and m <= 10: return 'at work', who
+    return 'stands still', f'{who} rests' + ('' if m is None else f' for {m} min' if m < 60 else f' for {m // 60} h')
+def ending(w):
+    """The command that ends it, with what can be looked up filled in."""
+    git, by = built(w); return f"ph work end {w['id']} {shlex.quote(by) if git == 'merged' else 'PROOF'} WHO"
 
 # ---- the commands
 def made(v, before=(), names={}):
@@ -184,7 +296,7 @@ def made(v, before=(), names={}):
     p.add_argument('--begins', default=''); p.add_argument('--as', dest='name', default='')
     p.add_argument('--guess', type=int, default=0); p.add_argument('--steps', default='RAV'); p.add_argument('--piece', action='append', default=[]); p.add_argument('--after', default=''); p.add_argument('--found-in', default='')
     a = p.parse_args(v)
-    for k, what in (('yes', 'the words of the host user, without which nothing is accepted'), ('source', 'where these words can be looked up'), ('title', 'what it is'), ('project', 'which project'), ('ends', 'where it ends'), ('guess', 'how many minutes of work you think it takes')):
+    for k, what in (('yes', 'the words of the host user, without which nothing is accepted'), ('source', 'where these words can be looked up'), ('title', 'what it is'), ('project', 'which project'), ('ends', 'where it ends')):
         if not getattr(a, k): refuse(f'--{k} is missing: {what}')
     if why := source(a.source) or says(a.yes, a.source): refuse(why)
     steps = [s for s in 'RAV' if s in a.steps.upper().replace(' ', '')]
@@ -194,13 +306,14 @@ def made(v, before=(), names={}):
     if same := next((w for w in there if flat(w['title']) == flat(a.title) and w['source'] == a.source), None): refuse(f"{same['id']} has this title and this source already")
     at = a.begins[:1].upper() or steps[0]
     if at not in steps: refuse(f"--begins is one of its steps, {' '.join(steps)}")
-    w = dict.fromkeys(HEAD, '') | {'id': new_id([w['id'] for w in before]), 'title': a.title, 'project': a.project, 'state': 'next', 'steps': ' '.join(steps), 'step': STEPS[at], 'ends': a.ends, 'yes': a.yes, 'yes at': said_at(a.source), 'source': a.source, 'thought': a.guess, 'guess': max(1, round(a.guess * factor())), 'after': a.after, 'found in': a.found_in, 'order': max([int(x['order'] or 0) for x in there] or [0]) + 1, 'pieces': [(False, one_line(x), '') for x in a.piece], 'reports': []}
+    w = dict.fromkeys(HEAD, '') | {'id': new_id([w['id'] for w in before]), 'title': a.title, 'project': a.project, 'state': 'next', 'steps': ' '.join(steps), 'ends': a.ends, 'yes': a.yes, 'yes at': said_at(a.source), 'source': a.source, 'guess': a.guess or '', 'after': a.after, 'found in': a.found_in, 'order': max([int(x['order'] or 0) for x in there] or [0]) + 1, 'pieces': [(False, one_line(x), '') for x in a.piece], 'reports': []}
     for s in steps[:steps.index(at)]: report(w, f'{STEPS[s]} approved', f'{a.yes} ({a.source})')
     return w, a.name
-def add(v): w, _ = made(v); save(w); print(f"{w['id']} is accepted: {w['title']}, a guess of {w['guess']} min")
+def add(v): w, _ = made(v); save(w); print(f"{w['id']} is accepted: {w['title']}")
 def bring(file):
     try: lines = pathlib.Path(os.path.expanduser(file)).read_text().split('\n')
     except OSError as e: refuse(f'{file}: {e.strerror}')
+    except UnicodeDecodeError as e: refuse(f'{file}: byte {e.start + 1} is no letter')
     new, names, skips, bad = [], {}, [], []
     for n, l in enumerate(lines, 1):
         if not l.strip() or l.lstrip().startswith('#'): continue
@@ -230,73 +343,79 @@ def reword(id, words='', *src):
     if why := source(src) or says(words, src): refuse(why)
     report(w, 'the yes is', f"now {words} ({src}), and was {w['yes']} ({w['source']})"); w.update({'yes': words, 'source': src, 'yes at': said_at(src)}); save(w); print(f'{id}: {words} ({src})')
 def give(id, pane, comment=''):
-    w = load(id); panes = [p['pane'] for p in json.loads(ph('ls', '--json').stdout or '[]')]
+    w = load(id); panes = sessions()
+    if panes is None: refuse('ph does not say which sessions there are')
     if w['state'] not in OPEN: refuse(f"{id} is {w['state']}")
     if pane not in panes: refuse(f'there is no session {pane}')
     w.update(session=pane, state='going', started=w['started'] or stamp()); report(w, 'given', f'to {pane}'); save(w)
-    ph('tell', pane, f"From the phantom, a piece of work for you, {id}: {w['title']}{'' if w['title'][-1] in '.?!' else '.'}{comment} It ends when: {w['ends']}. Its page: {WORK / (id + '.md')} . Report with: ph work {id} going, review, question, stuck or done, and your words behind it; ph work {id} piece \"WHAT: ITS CHECK\" for what you build, and ph work {id} checked N \"PROOF\" once a piece has passed its check against the real thing."); print(f'{id} is with {pane}')
+    ph('tell', pane, f"From the phantom, a piece of work for you, {id}: {w['title']}{'' if w['title'][-1] in '.?!' else '.'}{comment} It ends when: {w['ends']}. Its page: {WORK / (id + '.md')} , and ph work {id} prints it with its cards and their answers. Once you have a branch, say it once, in its folder: ph work {id} branch. Report with: ph work {id} going, review, question, stuck or done, and your words behind it; ph work {id} piece \"WHAT: ITS CHECK\" for what you build, and ph work {id} checked N \"PROOF\" once a piece has passed its check against the real thing."); print(f'{id} is with {pane}')
 def from_card(short):
     """The yes that was sent on a card: a new piece for the session that the card names, or the next step of the piece it is about."""
-    c = next((c for c in cards() if c.get('short') == short), None) or refuse(f'there is no card {short}'); f = BOARD / f"{c['id']}.answer.json"; a = json.loads(f.read_text()) if f.exists() else {}
+    c = next((c for c in cards() if c.get('short') == short), None) or refuse(f'there is no card {short}'); a = answer(c)
+    if a is None: refuse(f"the answer on card {short} cannot be read, so no piece is made and nobody has the yes. Put {BOARD / c['id']}.answer.json right by hand, and then: ph work card {short}")
     sent = lambda x: x and x.get('sent'); each = (a.get('each') or [])[:len(c.get('asks') or [])]
     if c.get('asks') and not (len(each) == len(c['asks']) and all(map(sent, each))): return   # it goes on once each has its answer
     yes = [n for n, x in zip(c['asks'], each) if x.get('is') != 'no'] if c.get('asks') else [c.get('yes') or c.get('enter')] if sent(a.get('yes')) and a['yes'].get('is') != 'no' else []
     if not yes: return
     said = [x['text'] for k in ('comments', 'whole') for x in a.get(k) or [] if sent(x) and x['sent'] >= c.get('asked', 0)]; words, src = ' ... '.join(yes + said), f'card {short}'
     comment = f" The host user wrote beside the yes: \"{one_line(' / '.join(said))}\". If the comment changes what is to be done, ask the phantom before you begin." if said else ''; waits = bool(said) and c.get('kind') == 'permission'
-    if c.get('work'):
-        w = load(c['work']); w['state'] in OPEN or refuse(f"{w['id']} is {w['state']}, and the yes changes nothing there"); id, pane = w['id'], w['session']
-        if c.get('step') and c['step'] == w['step']: approved(id, c['step'], words, *src.split())
-        else: report(w, 'answered', f'{words} ({src})'); save(w); print(f'{id} has the answer')
-        said_to = f"From the phantom, the host user said yes on card {short} to your piece {id}, {w['title']}: {' and '.join(yes)}{'' if yes[-1].endswith('.') else '.'}{comment} It stands at {load(id)['step']} now, and its page is {WORK / (id + '.md')} ."
-    else:
-        begins = {'Research': 'A', 'ADRs': 'V'}.get(c.get('step'), 'V'); w, _ = made(['--title', c['title'], '--project', c['project'], '--yes', words, '--source', src, '--ends', c['ends'], '--guess', str(c['guess']), '--steps', 'RAV' if c.get('step') in ('Research', 'ADRs') else 'V', '--begins', begins])
-        save(w); id, pane = w['id'], c['gives']; print(f'{id} is made')
-    if waits: return print(f'it waits for you, since a comment stands beside the yes: "{one_line(" / ".join(said))}". Then: ph work give {id} {pane or "PANE"}')
-    if not pane or pane not in [p['pane'] for p in json.loads(ph('ls', '--json').stdout or '[]') if not p.get('exit')]: return print(f"no session has it: {pane or 'none'} is not there")
-    if c.get('work'): ph('tell', pane, said_to); print(f'{pane} was told')
-    else: give(id, pane, comment)
-def step(id, name, page):
-    w = load(id); full = STEPS.get(name[:1].upper()); full in [STEPS[s] for s in w['steps'].split()] or refuse(f"{id} has the steps {w['steps']}")
-    w.update(step=full, page=page); report(w, 'step', f'{full}, {page}'); save(w)
+    there = lambda pane: pane and pane in (sessions() or {}); written = one_line(' / '.join(said)); tell = []
+    for id in str(c.get('work') or '').split():
+        try: w = read(id)
+        except Unread as e: print(f'the page of {id} cannot be read: {e}. The yes stands on card {short} and nobody else was told of it: put {WORK / id}.md right by hand, and tell its session'); continue
+        if w['state'] not in OPEN: print(f"{id} is {w['state']}, and the yes changes nothing there"); continue
+        report(w, 'answered', f'{words} ({src})'); save(w); pane = w['session']; print(f'{id} has the answer')
+        if waits: print(f'it waits for you, since a comment stands beside the yes: "{written}". Then: ph work give {id} {pane or "PANE"}'); continue
+        if not there(pane): print(f"no session has it: {pane or 'none'} is not there"); continue
+        tell.append((pane, f"From the phantom, the host user said yes on card {short} to your piece {id}, {w['title']}: {' and '.join(yes)}{'' if yes[-1].endswith('.') else '.'}{comment} It stands at {step_of(w, cards())} now, and ph work {id} prints its page and its cards."))
+    for pane, text in tell: ph('tell', pane, text); print(f'{pane} was told')   # after all writing, since the first word to ph lets others write
+    if c.get('work'): return
+    begins = {'Research': 'A', 'ADRs': 'V'}.get(c.get('step'), 'V'); w, _ = made(['--title', c['title'], '--project', c['project'], '--yes', words, '--source', src, '--ends', c['ends'], '--steps', 'RAV' if c.get('step') in ('Research', 'ADRs') else 'V', '--begins', begins])
+    save(w); id, pane = w['id'], c['gives']; print(f'{id} is made')
+    if waits: return print(f'it waits for you, since a comment stands beside the yes: "{written}". Then: ph work give {id} {pane or "PANE"}')
+    if not there(pane): return print(f"no session has it: {pane or 'none'} is not there")
+    give(id, pane, comment)
 def approved(id, name, words='', *src):
     src = ' '.join(src)
     w = load(id); full = STEPS.get(name[:1].upper()); mine = w['steps'].split()
     if full not in [STEPS[s] for s in mine]: refuse(f"{id} has the steps {w['steps']}")
     if not words or not src: refuse('a yes to a step needs its words and their source')
     if why := source(src) or says(words, src): refuse(why)
-    i = [STEPS[s] for s in mine].index(full); report(w, f'{full} approved', f'{words} ({src})')
-    if i + 1 < len(mine): w.update(step=STEPS[mine[i + 1]], page='')
-    save(w); print(f"{id}: {w['step']}")
+    report(w, f'{full} approved', f'{words} ({src})'); save(w); print(f"{id}: {step_of(w, cards())}")
 def leave(w, why):
     """The cards of a piece that has ended go from in progress by themselves, so what stands there is what goes on."""
-    is_of = lambda c, x: c.get('work') == x['id'] or x['source'] == f"card {c.get('short')}"
+    is_of = lambda c, x: names(c, x) or x['source'] == f"card {c.get('short')}"
     for c in cards():
         if c.get('state') != 'progress' or not is_of(c, w) or any(x['state'] in OPEN and is_of(c, x) for x in all_work() if x['id'] != w['id']): continue
-        f = BOARD / f"{c['id']}.answer.json"; a = json.loads(f.read_text()) if f.exists() else {}
-        if any(not x.get('sent') for k in ('comments', 'whole') for x in a.get(k) or []): print(f"card {c['short']} stays: something is written on it and not sent"); continue
+        if at := [i for i in UNREAD if i in str(c.get('work') or '').split() or says_unread(i, c.get('short') or c['id'])]: print(f"card {c['short']} stays: {at[0]} may need it, and its page cannot be read"); continue
+        a = answer(c)
+        if a is None: print(f"card {c['short']} stays: its answer cannot be read"); continue
+        if any(x and not x.get('sent') for x in [a.get('yes'), *(a.get('each') or []), *(a.get('comments') or []), *(a.get('whole') or [])]): print(f"card {c['short']} stays: something is written or picked on it and not sent"); continue
         r = subprocess.run([sys.executable, str(pathlib.Path(__file__).with_name('store.py')), 'end', c['short'], one_line(why)], capture_output=True, text=True, env={**os.environ, 'BOARD_DIR': str(BOARD)}); print(f"card {c['short']} " + ('has gone too' if r.returncode == 0 else 'stays: ' + r.stderr.strip()))
-def end(id, what='', who='', *more):
-    w = load(id); why = more[1] if len(more) > 1 and more[0] == '--why' else ''; n = sum(p[0] for p in w['pieces'])
-    parts = w['state'] == 'next' and w['pieces'] and n == len(w['pieces'])   # its parts were with several sessions, and all passed
-    if w['state'] != 'going' and not parts: refuse(f"{id} is {w['state']}" + (f", and {n} of {len(w['pieces'])} pieces have passed their check" if w['pieces'] else ''))
+def end(id, what='', who=''):
+    w = load(id); n = sum(p[0] for p in w['pieces'])
+    parts = w['pieces'] and n == len(w['pieces'])   # its parts were with several sessions, and all passed
+    if w['state'] not in OPEN or w['state'] == 'next' and not parts and built(w)[0] != 'merged': refuse(f"{id} is {w['state']}" + (f", and {n} of {len(w['pieces'])} pieces have passed their check" if w['pieces'] else ''))
     if not what or not who: refuse('an end needs its PROOF, and WHO has looked at it')
     if bad := proof(what): refuse(bad)
     if who == w['session']: refuse(f'{who} did it, so somebody else has to look at the proof')
     if n < len(w['pieces']): refuse(f"{n} of {len(w['pieces'])} pieces have passed their check")
-    guess = int(w['guess']); untimed = w['imported'] or not w['started']; work, rest = ('', '') if untimed else took(w)
-    if not untimed and (work > 2 * guess or work < guess / 2) and not why: refuse(f"it took {work} min and the guess was {guess}: say why with --why \"REASON\", and write what it teaches into kb/learnings/how-long-work-takes.md")
-    w.update(state='done', ended=stamp(), took=work, rest=rest, why=why, proof=what, **{'seen by': who}); report(w, 'ended', what); save(w); print(f'{id} is done' + ('' if untimed else f': {work} min of work, {rest} min of rest, a guess of {guess}')); leave(w, f'over: {what}')
+    untimed = w['imported'] or not w['started']; work, rest = ('', '') if untimed else took(w)
+    w.update(ended=stamp(), took=work, rest=rest, proof=what, **{'seen by': who}); report(w, 'ended', what); save(w); print(f'{id} is done' + ('' if untimed else f': {work} min of work, {rest} min of rest')); leave(w, f'over: {what}')
 def drop(id, why=''):
     w = load(id); why or refuse('dropping needs a REASON: the SOURCE of a later no, or the ID that replaces it')
     if re.fullmatch(f'[{SIGNS}]{{3}}', why): load(why)
     elif bad := source(why): refuse(bad)
-    w.update(state='dropped', ended=stamp(), **{'replaced by': why}); report(w, 'dropped', why); save(w); leave(w, f'dropped: {why}')
+    w.update(ended=stamp(), **{'replaced by': why}); report(w, 'dropped', why); save(w); leave(w, f'dropped: {why}')
 def first(id): w = load(id); w['order'] = min(int(x['order'] or 0) for x in all_work()) - 1; save(w)
 def hear(id, word, *a):
     w = load(id)
-    if word not in ('going', 'review', 'question', 'stuck', 'done', 'piece', 'checked', 'failed'): refuse(f'{word} is no report: going, review, question, stuck, done, piece, checked or failed')
+    if word not in ('branch', 'cards', 'going', 'review', 'question', 'stuck', 'done', 'piece', 'checked', 'failed'): refuse(f'{word} is no report: branch, going, review, question, stuck, done, piece, checked or failed')
     if ME != 'phantom' and ME != w['session']: refuse(f"{w['session'] or 'nobody'} has it, and only that session reports on it")
+    if word == 'branch': return on_branch(w, a)
+    if word == 'cards':
+        if gone := [s for s in a if s not in [c.get('short') for c in cards()]] or not a: refuse(f'there is no card {gone[0]}' if a else 'which cards? Their three signs')
+        w['cards'] = ' '.join(dict.fromkeys([*w['cards'].split(), *a])); report(w, 'cards', ' '.join(a)); return save(w)
     if word in ('checked', 'failed'):
         n = int(a[0]) if a and a[0].isdigit() else 0
         if not 1 <= n <= len(w['pieces']): refuse(f"which piece? {id} has {len(w['pieces'])}")
@@ -313,48 +432,78 @@ def hear(id, word, *a):
     # A review and an end are told to the phantom. ph wakes it at once for words such as "ready" and "done", and gives it all others up to 15 minutes later.
     if word in ('review', 'done'): ph('tell', 'phantom', f"ph work, {'ready for review' if word == 'review' else word}: {say}")
     if word == 'done': ph('done', say)
+def on_branch(w, a):
+    """The repository is written down and not the worktree, which goes with the merge."""
+    git = lambda repo, *more: subprocess.run(['git', '-C', os.path.expanduser(repo), *more], capture_output=True, text=True).stdout.strip(); a = a or ('.', git('.', 'branch', '--show-current')); out = []
+    if len(a) % 2 or not all(a): refuse('it is REPO BRANCH, for each of its branches, or nothing in a folder that is on it')
+    for repo, name in zip(a[::2], a[1::2]):
+        top = git(repo, 'rev-parse', '--path-format=absolute', '--git-common-dir'); repo = top.removesuffix('/.git') if top else refuse(f'{repo} is no repository'); there = branches(repo)
+        if there is None: refuse(f'{repo} has no main')
+        if name not in there: refuse(f'there is no branch {name} in {repo}')
+        if name in ('main', 'master'): refuse(f'{name} is what it is merged into, and no branch of its own')
+        out.append(f'{repo} {name}')
+    w['branch'] = ' | '.join(out); report(w, 'branch', w['branch']); save(w); print(f"{w['id']} is on {w['branch']}")
+def looked_up(all, floor):
+    """Each piece with all that is looked up for it."""
+    panes = sessions()
+    for w in all:
+        where, by = standing(w, panes, floor, all); t = took(w) if w['state'] == 'going' and w['started'] else (w['took'] or 0, w['rest'] or 0); n = sum(p[0] for p in w['pieces']); step = step_of(w, floor)
+        yield {**{k: w[k] for k in HEAD}, 'state': w['state'], 'step': step, 'checked': f"{n} of {len(w['pieces'])}" if w['pieces'] and step == STEPS['V'] else '', 'is': where, 'by': by, 'at': bool(w['state'] in OPEN and (p := (panes or {}).get(w['session'])) and is_at(w, p, all)), 'card': by[5:] if by.startswith('card ') else '', 'end': ending(w) if where == 'to be ended' else '', 'took': t[0], 'rest': t[1], 'last': one_line((w['reports'] or [''])[-1])[17:]}
 def rows():
-    panes, floor = json.loads(ph('ls', '--json').stdout or '[]'), cards(); out = []
-    for w in all_work():
-        where, card = standing(w, panes, floor); t = took(w) if w['state'] == 'going' else (w['took'] or 0, w['rest'] or 0); out.append({**{k: w[k] for k in HEAD}, 'is': where, 'card': card, 'took': t[0], 'rest': t[1], 'last': one_line((w['reports'] or [''])[-1])[17:], 'since': rest_since(w, panes) if where == 'stands still' else ''})
-    ended = {r['id'] for r in out if r['state'] not in OPEN}
+    out = list(looked_up(all_work(), cards())); ended = {r['id'] for r in out if r['state'] not in OPEN}
     for r in out: r['ready'] = r['is'] == 'next' and (not r['after'] or r['after'] in ended)
-    place = lambda r: (['waits for the host user', 'stands still', 'at work', 'next', 'done', 'dropped'].index(r['is']), int(r['order'] or 0)); return sorted(out, key=place)
+    return sorted(out, key=lambda r: (PLACES.index(r['is']), int(r['order'] or 0)))
+def broken(): return [f'card {n} cannot be read, so ' + ('what was answered there' if n.endswith('.answer.json') else 'whether a piece waits on it') + ' is unknown' for n in sorted(BROKEN)]
+def unread():
+    """A line for each page that cannot be read, as the floor takes them: it shows them under unknown."""
+    return [{**dict.fromkeys(HEAD, ''), 'id': id, 'title': 'Its page cannot be read', 'state': '', 'step': '', 'checked': '', 'is': 'unknown', 'by': why, 'at': False, 'card': '', 'end': '', 'took': 0, 'rest': 0, 'last': '', 'ready': False} for id, why in sorted(UNREAD.items()) if re.fullmatch(f'[{SIGNS}]{{3}}', id)]
 def show(as_json=False):
     rs = rows()
-    if as_json: return print(json.dumps(rs, ensure_ascii=False, indent=1))
-    ready = sum(int(r['guess']) for r in rs if r['ready']); print(f"{ready // 60} h {ready % 60} min of work is ready and needs nothing from the host user"); was = ''
+    if as_json: return print(json.dumps(rs + unread(), ensure_ascii=False, indent=1))
+    if UNREAD: print(f"missing here, since {'its page' if len(UNREAD) == 1 else 'their pages'} cannot be read: {', '.join(sorted(UNREAD))}. ph work check says why")
+    for l in broken(): print(l)
+    n = lambda p: sum(r['is'] == p for r in rs); print(', '.join(f'{n(p)} {p}' for p in PLACES[:-2] if n(p)) or 'no work is open'); was = ''
     for r in rs:
         if r['is'] == 'dropped' or r['is'] == 'done' and not r['ended'].startswith(stamp()[:10]): continue
         if r['is'] != was: was = r['is']; print(f'\n{was}')
-        steps = ' '.join(s.lower() if STEPS[s] != r['step'] else s for s in r['steps'].split()); print(f"  {r['id']}  {steps:<6}{', ' + r['checked'] + ' checked' if r['checked'] else ''}  {r['project']}: {r['title']}  ({'' if r['imported'] else str(r['took']) + ' of '}{r['guess']} min{', ' + r['session'] if r['session'] else ''}{', card ' + r['card'] if r['card'] else ''})  {r['last'][:93]}")
+        steps = ' '.join(s.lower() if STEPS[s] != r['step'] else s for s in r['steps'].split()) + (', step unknown' if r['step'] == 'unknown' else ''); print(f"  {r['id']}  {steps:<6}{', ' + r['checked'] + ' checked' if r['checked'] else ''}  {r['project']}: {r['title']}{' (' + r['by'] + ')' if r['by'] else ''}  {r['last'][:93]}")
+        if r['end']: print(f"       {r['end']}")
+def page(id):
+    """The file as it is, and then what is looked up: where it stands, and its cards with all that was answered on them."""
+    w = load(id); print((WORK / f'{id}.md').read_text().rstrip()); floor = cards(); r = next(r for r in looked_up(all_work(), floor) if r['id'] == id)
+    print(f"\n## Looked up now\n\n- {r['is']}{': ' + r['by'] if r['by'] else ''}\n- step: {r['step']}"); r['end'] and print(f"- to end it: {r['end']}")
+    for l in broken(): print(f'- {l}')
+    mine = cards_of(w, floor); print('\n## Its cards\n' if mine else '\nIt has no cards.')
+    for c in mine:
+        a = answer(c) or {}; print(one_line(f"- {c.get('short')} {c['title']} ({c.get('step') or c.get('kind') or 'card'}, {'in progress' if c['state'] == 'progress' else 'over' if c['state'] == 'done' else c['state']}, asked {stamp(c.get('asked') or 0)})" + ('' if answer(c) is not None else ': its answer cannot be read')))
+        said = [(x['sent'], x['text']) for k in ('comments', 'whole', 'before', 'past') for x in a.get(k) or [] if x.get('sent') and x.get('text')]
+        said += [(x['sent'], ('no' if x.get('is') == 'no' else 'yes') + (f": {c['asks'][n]}" if n is not None and n < len(c.get('asks') or []) else '')) for n, x in [(None, a.get('yes')), *enumerate(a.get('each') or []), *((None, x) for x in a.get('past') or [])] if x and x.get('sent') and x.get('is')]
+        for t, text in sorted(said, key=lambda s: s[0]): print(f'  - {stamp(t)} {one_line(text)}')
 def check(whole=False):
-    bad, perhaps, all = [], [], all_work(); skips = WORK / 'skipped.txt'; skipped = skips.read_text() if skips.exists() else ''; known = {w['source'] for w in all} | {m for w in all for r in w['reports'] for m in re.findall(r'\(((?:ledger|card|log|note) [^)]*)\)', r)}
+    bad, perhaps, all = [], [], all_work(); skips = WORK / 'skipped.txt'; skipped = skips.read_text(errors='replace') if skips.exists() else ''; known = {w['source'] for w in all} | {m for w in all for r in w['reports'] for m in re.findall(r'\(((?:ledger|card|log|note) [^)]*)\)', r)}
+    bad += [f"{id}: its page cannot be read: {why}. Put {WORK / id}.md right by hand" for id, why in sorted(UNREAD.items())]
     for w in all:
         if why := source(w['source']) or says(w['yes'], w['source']): bad.append(f"{w['id']}: {why}")
         if w['state'] == 'done' and (why := proof(w['proof'])): bad.append(f"{w['id']}: {why}")
     first_day = min([w['yes at'] for w in all] or [stamp()])[:10]
-    for m in re.finditer(r'^- (\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) UTC: the host user answered (.*(?:\n(?!- ).*)*)', LEDGER.read_text() if LEDGER.exists() else '', re.M):
+    for m in re.finditer(r'^- (\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) UTC: the host user answered (.*(?:\n(?!- ).*)*)', LEDGER.read_text(errors='replace') if LEDGER.exists() else '', re.M):
         card = re.search(r'Phactory Floor, (\w{3}) ', m[2])
         if m[1][:10] < first_day or not re.search(r'(?:\\n|\n)\s*Yes\b', m[2]): continue
-        if f'ledger {m[1]}' not in known and f'ledger {m[1]}' not in skipped and not (card and f'card {card[1]}' in known): bad.append(f"ledger {m[1]}: a yes{' on card ' + card[1] if card else ''} without a piece of work, and no line why not")
+        if f'ledger {m[1]}' not in known and f'ledger {m[1]}' not in skipped and not (card and f'card {card[1]}' in known) and not any(says_unread(i, f'ledger {m[1]}', *([f'card {card[1]}'] if card else [])) for i in UNREAD): bad.append(f"ledger {m[1]}: a yes{' on card ' + card[1] if card else ''} without a piece of work, and no line why not")
     # An ok in their own words, on a card, on a page or in the chat. Which of them are a yes only somebody who reads them can say.
     OK = r'\b(yes|ye?p|yeah|ok|okay|approved?|agreed?|lgtm|do it|go ahead|looks? good|sounds good|let\'?s (?:do|go))\b'; mark = lambda s, text: s not in known and s not in skipped and perhaps.append(f'{s}: perhaps a yes, "{one_line(text)[:90]}"')
-    for m in re.finditer(r'^- (\d{4}-\d\d-)(\d\d \d\d:\d\d) UTC, (?:the host user|he) said: (.*)', LOG.read_text() if LOG.exists() else '', re.M):
+    for m in re.finditer(r'^- (\d{4}-\d\d-)(\d\d \d\d:\d\d) UTC, (?:the host user|he) said: (.*)', LOG.read_text(errors='replace') if LOG.exists() else '', re.M):
         if (m[1] + m[2])[:10] >= first_day and re.search(OK, m[3], re.I) and not re.match(r'On ("|the (Phactory )?[Ff]loor)', m[3]): mark(f'log {m[2]}', m[3])
     for f in sorted((PH / 'notes').glob('*.txt')):
         if stamp(f.stat().st_mtime)[:10] < first_day: continue
         for n, l in enumerate(f.read_text(errors='replace').split('\n'), 1):
             if re.match(r'\S+:\d+: ', l) and re.search(OK, l.split(': ', 1)[1], re.I): mark(f'note {f.name}:{n}', l.split(': ', 1)[1])
     for c in cards():
-        f = BOARD / f"{c['id']}.answer.json"; a = json.loads(f.read_text()) if f.exists() else {}; hit = next((x['text'] for k in ('comments', 'whole', 'before') for x in a.get(k) or [] if x.get('sent') and stamp(x['sent'])[:10] >= first_day and re.search(OK, x['text'], re.I)), None)
+        a = answer(c) or {}; hit = next((x['text'] for k in ('comments', 'whole', 'before') for x in a.get(k) or [] if x.get('sent') and stamp(x['sent'])[:10] >= first_day and re.search(OK, x['text'], re.I)), None)
         if hit and c.get('short'): mark(f"card {c['short']}", hit)
-    bad += [f"{r['id']}: stands still, {r['title']} ({r['session'] or 'no session'})" for r in rows() if r['is'] == 'stands still']
-    panes = {p['pane']: p for p in json.loads(ph('ls', '--json').stdout or '[]')}; doing = lambda p: one_line(p.get('about') or p.get('message') or 'nothing')[:120]
+    bad += [f"{r['id']}: {r['is']}, {r['title']} ({r['by']})" + (f". {r['end']}" if r['end'] else '') for r in rows() if r['is'] in ('to be ended', 'stands still', 'unknown')] + broken()
     for w in all:
-        p = panes.get(w['session']); last = when(w['reports'][-1][:16] if w['reports'] else w['started']); m = round((NOW - last) / 60) if last else 0
-        if w['state'] == 'going' and p and p.get('state') == 'working' and m >= 60: bad.append(f"{w['id']}: nothing new for {m // 60} h {m % 60} min, {w['title']}. {w['session']} says: {doing(p)}")
-        if w['state'] == 'next' and (n := next((n for n, p in panes.items() if p.get('state') == 'working' and re.search(rf'\b{w["id"]}\b', p.get('about') or '')), None)): bad.append(f"{w['id']}: stands under next, and {n} is at it: ph work give {w['id']} {n}")
+        if w['state'] == 'next' and (n := next((n for n, p in (sessions() or {}).items() if p.get('state') == 'working' and re.search(rf'\b{w["id"]}\b', p.get('about') or '')), None)): bad.append(f"{w['id']}: stands under next, and {n} is at it: ph work give {w['id']} {n}")
     print('\n'.join(bad) or f'{len(all)} pieces: each source and each proof is there, and each yes in the ledger has its piece')
     if perhaps: print('\n'.join(['', *perhaps]) if whole else f'\n{len(perhaps)} sentences are perhaps a yes: ph work check --all lists them')
     sys.exit(bool(bad))
@@ -363,7 +512,7 @@ def skip(src, why=''):
     why or refuse('WHY does that yes need no piece?'); WORK.mkdir(parents=True, exist_ok=True); open(WORK / 'skipped.txt', 'a').write(f'{src}: {one_line(why)}\n')
 
 if __name__ == '__main__':
-    a = sys.argv[1:]; mine = {'add': lambda *v: add(list(v)), 'first': first, 'give': give, 'step': step, 'approved': approved, 'end': end, 'drop': drop, 'skip': skip, 'import': bring, 'yes': reword}
+    a = sys.argv[1:]; mine = {'add': lambda *v: add(list(v)), 'first': first, 'give': give, 'approved': approved, 'end': end, 'drop': drop, 'skip': skip, 'import': bring, 'yes': reword}
     try:
         if not a or a[0] == 'ls': show('--json' in a)
         elif a[0] in ('help', '--help', '-h'): print(__doc__)
@@ -372,6 +521,7 @@ if __name__ == '__main__':
         elif a[0] in mine:
             if ME != 'phantom': refuse('only the phantom adds, orders, hands out and ends work. Report with: ph work ID going "COMMENT"')
             alone(); mine[a[0]](*a[1:])
-        elif len(a) == 1: load(a[0]); print((WORK / f'{a[0]}.md').read_text(), end='')
+        elif len(a) == 1: page(a[0])
         else: alone(); hear(*a)
+    except OSError as e: refuse(f'{e.strerror}: {e.filename}')
     except TypeError: refuse(f'that is not how it goes. ph work help tells: {shlex.join(a)[:80]}')
