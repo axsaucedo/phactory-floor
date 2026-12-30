@@ -2981,7 +2981,8 @@ impl App {
         self.come_back();
         self.turned_up();
         self.doubted();
-        let fresh = self.entries.iter().filter(|e| e.group() < 3 && !was.iter().any(|w| w.0 == e.id && w.1 < 3)).map(|e| format!("new: {}", e.told())).next();
+        // One that comes back with an answer of theirs is no new one: its row says what became of it.
+        let fresh = self.entries.iter().filter(|e| e.group() < 3 && !was.iter().any(|w| w.0 == e.id && w.1 < 3)).map(|e| e.mine().unwrap_or_else(|| format!("new: {}", e.told()))).next();
         let place = |id: &str| self.entries.iter().position(|e| e.id == id);
         let still = was.get(self.sel).and_then(|w| place(&w.0));
         self.on.moved |= still.is_none();
