@@ -583,6 +583,27 @@ fn an_answer_that_ph_does_not_take_at_once() {
     }
 }
 
+/// The line at the foot stands on whichever card is open. What it says of another one has that one's title and no key, which would answer this one.
+#[test]
+fn a_card_that_comes_back_is_not_taken_for_the_open_one() {
+    let mut g = Ground::new(100, 55, || {
+        card("lamp", &["--title", "May the lamp move?"], "");
+        card("door", &["--title", "May the door be green?"], "");
+    });
+    g.ph(How::NoProof, usize::MAX);
+    ["g", "\r"].iter().for_each(|k| g.key(k));
+    let first = g.state("id");
+    let (title, other) = if first == "lamp" { ("May the lamp move?", "door") } else { ("May the door be green?", "lamp") };
+    ["\x01", "y"].iter().for_each(|k| g.key(k));
+    g.rest(5000);
+    ["g", "\r"].iter().for_each(|k| g.key(k));
+    assert_eq!((g.state("screen"), g.state("id")), ("entry".into(), other.into()), "the check itself: {}", g.words());
+    g.becomes("read", ph::NO_PROOF);
+    assert_eq!((g.state("screen"), g.state("id")), ("entry".into(), other.into()), "{}", g.words());
+    assert_eq!(g.a.says, format!("{title}: your yes didn't arrive as yours"), "{}", g.words());
+    assert!(g.words().contains("your yes didn't arrive as yours, press y once more"), "its own row has the key: {}", g.words());
+}
+
 /// The list is read while 1 of 3 answers is on its way, as when anything else changes just then.
 #[test]
 fn a_card_with_a_question_left_is_no_new_one() {

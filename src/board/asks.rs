@@ -1211,7 +1211,8 @@ impl App {
                     e.came_unproved();
                     let _ = super::write_typed(&self.dir, id, "unproved", &e.unproved);
                     self.unproved.insert(id.into(), e.unproved.clone());
-                    self.says = e.no_proof().unwrap_or(std::mem::take(&mut self.says));
+                    let open = self.entry && self.open.as_ref().is_some_and(|o| o.id == id);
+                    self.says = if open { e.no_proof() } else { e.no_proof().and_then(|_| e.came_back()) }.unwrap_or(std::mem::take(&mut self.says));
                 }
                 self.returns.insert(m.clone());
                 self.job(Job::Again(id.into(), m.clone(), w.1.clone()));
@@ -1303,7 +1304,8 @@ impl App {
             if unproved(&why) {
                 let _ = super::write_typed(&self.dir, id, "unproved", &e.unproved);
                 self.unproved.insert(id.into(), e.unproved.clone());
-                self.says = e.no_proof().unwrap_or(std::mem::take(&mut self.says));
+                let open = self.entry && self.open.as_ref().is_some_and(|o| o.id == id);
+                self.says = if open { e.no_proof() } else { e.no_proof().and_then(|_| e.came_back()) }.unwrap_or(std::mem::take(&mut self.says));
             }
             if e.ask {
                 let _ = strike(&self.dir, &mark);

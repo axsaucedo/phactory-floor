@@ -301,6 +301,13 @@ impl Entry {
         }
         (self.state == "progress" && self.wrote > 0.0).then(|| if self.given { format!("answered {}, {}", clock(self.wrote), self.how) } else if self.how.is_empty() { format!("you answered {}{on}", clock(self.wrote)) } else { format!("you answered {}, {}", clock(self.wrote), self.how) })
     }
+    /// That it is back, for the line at the foot, which stands on every card and beside every row: with its title, and without the key, which would
+    /// answer whatever is open there.
+    fn came_back(&self) -> Option<String> {
+        let says = self.mine()?;
+        let key = |p: &&str| ["press ", "answer them", "send it again", "t looks"].iter().any(|k| p.starts_with(k));
+        Some(format!("{}: {}", self.told(), says.split(", ").take_while(|p| !key(p)).collect::<Vec<_>>().join(", ")))
+    }
     /// How what is not sent stands on its card.
     fn to_send(&self) -> &'static str {
         if self.unsaved { "only in memory" } else { "to send" }
@@ -2989,8 +2996,9 @@ impl App {
         self.come_back();
         self.turned_up();
         self.doubted();
-        // One that comes back with an answer of theirs is no new one: its row says what became of it.
-        let fresh = self.entries.iter().filter(|e| e.group() < 3 && !was.iter().any(|w| w.0 == e.id && w.1 < 3)).map(|e| e.mine().unwrap_or_else(|| format!("new: {}", e.told()))).next();
+        // One that comes back with an answer of theirs is no new one. If it is open, it says by itself what became of that.
+        let open = self.open.as_ref().filter(|_| self.entry).map(|o| o.id.clone());
+        let fresh = self.entries.iter().filter(|e| e.group() < 3 && !was.iter().any(|w| w.0 == e.id && w.1 < 3)).filter(|e| e.mine().is_none() || open.as_ref() != Some(&e.id)).map(|e| e.came_back().unwrap_or_else(|| format!("new: {}", e.told()))).next();
         let place = |id: &str| self.entries.iter().position(|e| e.id == id);
         let still = was.get(self.sel).and_then(|w| place(&w.0));
         self.on.moved |= still.is_none();

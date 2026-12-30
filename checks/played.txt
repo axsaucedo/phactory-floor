@@ -524,7 +524,7 @@ keys C-a y
           Yes: The red one is bought.
           On the whole: only on Sunday |
 ph becomes read "without proof that you typed it"
-    state: screen=overview id=lamp row=0 entries=1 list=0 bar=your_yes_didn't_arrive_as_yours,_press_y_once_more keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
+    state: screen=overview id=lamp row=0 entries=1 list=0 bar=May_the_lantern_move?:_your_yes_didn't_arrive_as_yours keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
     card lamp: open, yes: yes not sent
       not sent, on the whole: "only on Sunday"
 look
@@ -590,7 +590,7 @@ keys enter C-a y
       answer 2 | floor |  |  |  | On the Phactory Floor, a0b "The sign goes out: may it?" (shop, entry key), the owner says:
           Yes: yes, hang it out |
 ph becomes "not known" "ph stopped while it was typed"
-    state: screen=overview id=key row=0 entries=1 list=0 bar=you_answered_00:00,_ph_does_not_know_whether_shop_has_it,_t_looks keys=enter_open|t_its_tab|v_lines|q_to_the_phantom pace=0 drawn=0 words=
+    state: screen=overview id=key row=0 entries=1 list=0 bar=The_sign_goes_out:_may_it?:_you_answered_00:00,_ph_does_not_know_whether_shop_has_it keys=enter_open|t_its_tab|v_lines|q_to_the_phantom pace=0 drawn=0 words=
 look
     > the list
     > > a0b open, you answered 00:00, ph does not know whether shop has it, t looks, Review: Verification: The sign goes out: may it? (0 comments, 0 not sent, score 1)
