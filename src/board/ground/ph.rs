@@ -23,6 +23,8 @@ pub enum How {
     Lost,
     /// Neither now, but ph takes it later (`goes_on`).
     Late,
+    /// It types it into the session, and cannot say whether it went in.
+    Unsure(String),
     /// ph has seen no key: the phantom gets it all the same, and it is no yes there. A session does not get it.
     NoProof,
     Refuses(String),
@@ -136,11 +138,12 @@ impl Ph {
             ("floor", Some(why)) => return Err(format!("{why}; {nothing}")),
             (_, Some(_)) => "not entered",
             ("floor", None) => "arrived",
+            ("enter", None) if matches!(how, How::Unsure(_)) => "not known",
             ("enter", None) => "entered",
             _ => "pressed",
         };
         if !id.is_empty() {
-            let why = refused.clone().unwrap_or_default();
+            let why = if let How::Unsure(why) = how { why.clone() } else { refused.clone().unwrap_or_default() };
             self.answers.push(Answer { id: id.into(), ask: s("name").into(), words, state: state.into(), why, pane: pane.clone() });
         }
         if let Some(why) = refused {
@@ -161,6 +164,7 @@ impl Ph {
         Ok(match (op, how) {
             ("floor", How::NoProof) => "not typed".into(),
             ("floor", _) => "typed".into(),
+            ("enter", How::Unsure(why)) => format!("not known: {why}"),
             ("enter", _) => "taken".into(),
             _ => format!("{pane} has the {text}"),
         })

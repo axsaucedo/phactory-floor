@@ -646,6 +646,35 @@ fn a_card_whose_answer_does_not_get_in_is_not_taken_for_the_open_one() {
     }
 }
 
+/// ph cannot say whether the session has the answer. t looks in the tab of the card that is open, so only that card itself may name it.
+#[test]
+fn an_answer_that_ph_is_not_sure_of_names_its_card() {
+    let mut g = Ground::new(100, 55, || {
+        card("lamp", &["--title", "May the lamp move?", "--enter", "shop", "yes, hang it", "no, wait", "--place", "1"], "");
+        card("door", &["--title", "May the door be green?", "--place", "2"], "");
+    });
+    g.ph(How::Lost, usize::MAX);
+    ["g", "\r"].iter().for_each(|k| g.key(k));
+    assert_eq!(g.state("id"), "lamp", "the check itself: {}", g.words());
+    g.key("\x01");
+    g.press("y", 50);
+    g.press("g", 350);
+    g.press("\r", 100);
+    assert!(g.a.away.contains_key("lamp") && (g.state("screen"), g.state("id")) == ("entry".into(), "door".into()), "the check itself: {}", g.words());
+    g.ph(How::Unsure("nobody was there to look".into()), usize::MAX);
+    // Only as long as its reply takes: what the list says later has a check of its own.
+    let mut said = Vec::new();
+    for _ in 0..40 {
+        g.rest(50);
+        if said.last() != Some(&g.a.says) {
+            said.push(g.a.says.clone());
+        }
+    }
+    assert_eq!(g.state("id"), "door", "{}", g.words());
+    let its: Vec<&String> = said.iter().filter(|s| s.contains("ph does not know whether shop has it")).collect();
+    assert!(!its.is_empty() && its.iter().all(|s| s.starts_with("May the lamp move?: ") && !s.contains("t looks")), "{said:?}");
+}
+
 /// The list is read while 1 of 3 answers is on its way, as when anything else changes just then.
 #[test]
 fn a_card_with_a_question_left_is_no_new_one() {

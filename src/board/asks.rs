@@ -1018,7 +1018,7 @@ impl App {
                 match (how, self.later.remove(&id)) {
                     // A card is in a file, and only what is sent is written there as sent.
                     (Ok(how), Some(job)) => {
-                        self.says = how;
+                        self.says = self.at_foot(&id, how);
                         if let Some(m) = mark {
                             let _ = write_down(&self.dir, &m, now(), &name);
                         }
@@ -1028,7 +1028,7 @@ impl App {
                         self.job(job);
                     }
                     (Ok(how), None) => {
-                        self.says = how;
+                        self.says = self.at_foot(&id, how);
                         self.away.remove(&id);
                         self.has(&id);
                         if let Some(m) = mark {
@@ -1104,6 +1104,16 @@ impl App {
         self.asks_due = true;
         self.list();
         true
+    }
+
+    /// What ph said of an answer, for the line at the foot. That one stands on whichever card is open, and t there leads to the tab of that card. So what
+    /// asks for a look at the tab has the title of its card and no key, but for on the card itself.
+    fn at_foot(&self, id: &str, how: String) -> String {
+        let open = self.entry && self.open.as_ref().is_some_and(|o| o.id == id);
+        match self.entries.iter().find(|e| e.id == id) {
+            Some(e) if !open && how.contains(", t looks") => format!("{}: {}", e.told(), how.replacen(", t looks", "", 1)),
+            _ => how,
+        }
     }
 
     /// Nothing of it is on its way any more: what is still not sent is what the disk keeps of it.
