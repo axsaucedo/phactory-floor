@@ -54,7 +54,7 @@ def read(p, *needs):
     except UnicodeDecodeError as e: BAD[p.name] = f'byte {e.start + 1} is no letter'
     except json.JSONDecodeError as e: BAD[p.name] = f'it breaks off or is wrong in line {e.lineno}'
     else:
-        if isinstance(d, dict) and all(k in d for k in needs): return d
+        if isinstance(d, dict) and all(k in d for k in needs) and isinstance(d.get('asked', 0), (int, float)): return d
         BAD[p.name] = 'it holds something else'
 CARD = ('id', 'title', 'state', 'holds')
 def sound(id):
@@ -77,8 +77,9 @@ def bad_shorts():
     """The three signs of cards that cannot be read, as far as they still stand in the file."""
     return {m[1]: n[:-5] for n in BAD if not n.endswith('.answer.json') and (m := re.search(r'"short": *"(\w{3})"', words_of(DIR / n)))}
 def shown(e):
-    """As the floor gets it. One whose answer cannot be read says so, and a mark stays: the floor takes it for one without words (save, send). A yes from then counts no more."""
-    l = load(e['id']); l.get('unread') and put(DIR / '.unread' / e['id'], ''); return {**l, **e, 'answer': l['answer'], **({'asked_as': 'unread', 'title': f'Your marks and comments here cannot be read now: {e["title"]}'} if l.get('unread') else {})}
+    """As the floor gets it. One whose answer cannot be read says so, and a mark stays: the floor takes it for one without words (save, send). It asks nothing meanwhile: a yes
+    could not be written down, and the floor would enter it in its session all the same, and once more after the file is put right."""
+    l = load(e['id']); l.get('unread') and put(DIR / '.unread' / e['id'], ''); return {**l, **e, 'answer': l['answer'], **({**dict.fromkeys(('go', 'enter', 'enter_no', 'yes', 'no', 'ways'), ''), 'asks': [], 'asked_as': 'unread', 'title': f'Your marks and comments here cannot be read now: {e["title"]}'} if l.get('unread') else {})}
 
 def shorts():
     """Three signs for each entry that has none yet. Those of ended entries stay taken, since their files stay."""
@@ -352,9 +353,9 @@ def show(open_only=False):
     for n, i in enumerate(here, 1):
         e = es.get(i)
         if f'{i}.json' in BAD: print(f'{n}     {i:20} cannot be read, and keeps its place'); continue
-        print(f'{n} {e["short"]} {i:20} {"holds up work" if e["holds"] else "open":14} {e["project"]}: {e["title"]}{words(e.get("score"))}' if e else f'{n}     {i:20} a question of a session')
+        print(f'{n} {e.get("short", "")} {i:20} {"holds up work" if e["holds"] else "open":14} {e.get("project", "")}: {e["title"]}{words(e.get("score"))}' if e else f'{n}     {i:20} a question of a session')
     for e in es.values():
-        if not open_only and e['state'] not in ('open', 'done'): print(f'  {e["short"]} {e["id"]:20} {e["state"]:14} {e["project"]}: {e["title"]}{words(e.get("score"))}')
+        if not open_only and e['state'] not in ('open', 'done'): print(f'  {e.get("short", "")} {e["id"]:20} {e["state"]:14} {e.get("project", "")}: {e["title"]}{words(e.get("score"))}')
     [read(p) for p in DIR.glob('*.answer.json')]
     for n, why in sorted(BAD.items()): print(f'  {n} cannot be read: {why}. Put it right by hand, no command changes it')
     for p in sorted(DIR.glob('*.answer.before-*')): print(f'  {p.name} has older words that were not sent. Nothing of that card goes out until somebody has looked there and moved it away')
