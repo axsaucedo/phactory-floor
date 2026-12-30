@@ -25,10 +25,10 @@ objc2-core-text = { version = "0.3", default-features = false, features = ["std"
 [profile.release]
 strip = true
 
-# A test build is compiled quickly, and its pictures are still made at the speed of the finished program.
+# A test build is compiled quickly, and paints no picture itself. What it uses from others is as fast as in the finished program.
 [profile.dev]
 debug = 0
-opt-level = 1
+opt-level = 0
 [profile.dev.build-override]
 opt-level = 3
 [profile.dev.package."*"]

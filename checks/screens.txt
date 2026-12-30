@@ -1,0 +1,3539 @@
+==== nothing waits
+    3    28  mark 6x60 #b070ff
+   18    60  46.0 bold #ffffff "φactory Floor" in 3 colours
+   99    60  31.0 #8f8aa3 "Nothing waits for you."
+ 1749     0  box #2a2340 round 0 1600x2
+ 1749    60  23.0 bold #00b0ff "v"
+ 1749    84  23.0 #8f8aa3 "lines"
+ 1749   166  23.0 bold #00b0ff "q"
+ 1749   192  23.0 #8f8aa3 "to the phantom"
+the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;0;176;255mw^[38;2;236;233;246m Work ^[0m   ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
+  > the list
+
+==== the list
+   18    60  46.0 bold #ffffff "φactory Floor" in 3 colours
+   25  1316  24.0 #8f8aa3 "1 blocking   ·   12 open"
+   96    60  21.0 bold #00b0ff "TOP 5"
+  112   143  box #2a2340 round 0 1397x2
+  135    28  mark 6x126 #b070ff
+  138    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+  144    84  23.0 bold #00b0ff "#a0b"
+  144   159  23.0 bold #ff5e87 "Permission"
+  144  1382  23.0 bold #ffffff "3"
+  144  1438  23.0 #8f8aa3 "12"
+  144  1488  23.0 #8f8aa3 "1 h"
+  146  1414  box #00b0ff round 2 6x4
+  147  1416  box #00b0ff round 0 3x6
+  152  1406  box #00b0ff round 6 22x18
+  158  1411  hole round 2 4x5
+  158  1419  hole round 2 4x5
+  178    84  31.0 bold #ffffff "May the lamps in the shop be changed?"
+  215    84  23.0 #a08ed6 "shop"
+  215  1342  21.0 bold #8f8aa3 "○"
+  215  1372  23.0 bold #68de96 "Yes"
+  215  1442  21.0 bold #8f8aa3 "○"
+  215  1472  23.0 bold #ff5e87 "No"
+  270    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+  276    84  23.0 bold #00b0ff "#a1b"
+  276   155  23.0 bold #ff5e87 "Permission"
+  276  1414  23.0 bold #ffffff "1"
+  276  1485  23.0 #8f8aa3 "2 h"
+  278  1443  box #00b0ff round 2 6x4
+  279  1444  box #00b0ff round 0 3x6
+  284  1435  box #00b0ff round 6 22x18
+  290  1440  hole round 2 4x5
+  290  1448  hole round 2 4x5
+  310    84  31.0 bold #ffffff "Which door gets the new sign, the one at the front or the one that leads to the yard?"
+  347    84  23.0 #a08ed6 "shop"
+  347  1342  21.0 bold #8f8aa3 "○"
+  347  1372  23.0 bold #68de96 "Yes"
+  347  1442  21.0 bold #8f8aa3 "○"
+  347  1472  23.0 bold #ff5e87 "No"
+  402    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+  408    84  23.0 bold #00b0ff "#a2b"
+  408   158  23.0 bold #ff5e87 "Permission"
+  408  1413  23.0 bold #ffffff "1"
+  408  1484  23.0 #8f8aa3 "3 h"
+  410  1442  box #00b0ff round 2 6x4
+  411  1444  box #00b0ff round 0 3x6
+  416  1434  box #00b0ff round 6 22x18
+  422  1439  hole round 2 4x5
+  422  1447  hole round 2 4x5
+  442    84  31.0 bold #ffffff "Which of the lamps go?"
+  479    84  23.0 #a08ed6 "shop"
+  479   157  23.0 #8f8aa3 "2 things"
+  479  1342  21.0 bold #8f8aa3 "○"
+  479  1372  23.0 bold #68de96 "Yes"
+  479  1442  21.0 bold #8f8aa3 "○"
+  479  1472  23.0 bold #ff5e87 "No"
+  534    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+  540    84  23.0 bold #00b0ff "#a3b"
+  540   158  23.0 bold #00b0ff "Review"
+  540   262  23.0 #8f8aa3 "R"
+  540   294  23.0 #8f8aa3 "A"
+  540   326  23.0 bold #000000 "V"
+  540   363  23.0 bold #00b0ff "Verification, 2 of 4 checked"
+  540  1413  23.0 bold #ffffff "1"
+  540  1484  23.0 #8f8aa3 "4 h"
+  541   319  box #00b0ff round 8 30x30
+  542  1442  box #00b0ff round 2 6x4
+  543  1444  box #00b0ff round 0 3x6
+  548  1434  box #00b0ff round 6 22x18
+  554  1439  hole round 2 4x5
+  554  1447  hole round 2 4x5
+  574    84  31.0 bold #ffffff "Is the window done?"
+  611    84  23.0 #a08ed6 "shop"
+  611  1342  21.0 bold #8f8aa3 "○"
+  611  1372  23.0 bold #68de96 "Yes"
+  611  1442  21.0 bold #8f8aa3 "○"
+  611  1472  23.0 bold #ff5e87 "No"
+  666    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+  672    84  23.0 bold #00b0ff "#a4b"
+  672   159  23.0 bold #ff5e87 "Permission"
+  672  1390  23.0 bold #ffffff "0.2"
+  672  1485  23.0 #8f8aa3 "5 h"
+  674  1443  box #00b0ff round 2 6x4
+  675  1444  box #00b0ff round 0 3x6
+  680  1435  box #00b0ff round 6 22x18
+  686  1440  hole round 2 4x5
+  686  1448  hole round 2 4x5
+  706    84  31.0 bold #ffffff "Is the shop open on day 0?"
+  743    84  23.0 #a08ed6 "shop"
+  743  1342  21.0 bold #8f8aa3 "○"
+  743  1372  23.0 bold #68de96 "Yes"
+  743  1442  21.0 bold #8f8aa3 "○"
+  743  1472  23.0 bold #ff5e87 "No"
+  822    60  21.0 bold #ff9e42 "BLOCKING"
+  822   183  21.0 #ff9e42 "1"
+  838   216  box #2a2340 round 0 1324x2
+  856    60  card #b070ff at 0.08, line #ff9e42, round 18 1480x43
+  860    84  23.0 bold #00b0ff "#acb"
+  860   156  26.0 bold #ffffff "May the key be copied?"
+  860  1403  23.0 bold #ffffff "1"
+  860  1474  23.0 #ff9e42 "13 h"
+  863  1432  box #00b0ff round 2 6x4
+  864  1434  box #00b0ff round 0 3x6
+  869  1424  box #00b0ff round 6 22x18
+  875  1429  hole round 2 4x5
+  875  1437  hole round 2 4x5
+  921    60  21.0 bold #b070ff "OPEN"
+  921   133  21.0 #b070ff "7"
+  937   168  box #2a2340 round 0 1372x2
+  963    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+  969    84  23.0 bold #00b0ff "#a5b"
+  969   158  23.0 bold #ff5e87 "Permission"
+  969  1389  23.0 bold #ffffff "0.2"
+  969  1484  23.0 #8f8aa3 "6 h"
+  971  1442  box #00b0ff round 2 6x4
+  972  1443  box #00b0ff round 0 3x6
+  977  1434  box #00b0ff round 6 22x18
+  983  1439  hole round 2 4x5
+  983  1447  hole round 2 4x5
+ 1003    84  31.0 bold #ffffff "Is the shop open on day 1?"
+ 1040    84  23.0 #a08ed6 "shop"
+ 1040  1342  21.0 bold #8f8aa3 "○"
+ 1040  1372  23.0 bold #68de96 "Yes"
+ 1040  1442  21.0 bold #8f8aa3 "○"
+ 1040  1472  23.0 bold #ff5e87 "No"
+ 1095    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1101    84  23.0 bold #00b0ff "#a6b"
+ 1101   159  23.0 bold #ff5e87 "Permission"
+ 1101  1391  23.0 bold #ffffff "0.2"
+ 1101  1485  23.0 #8f8aa3 "7 h"
+ 1103  1444  box #00b0ff round 2 6x4
+ 1104  1445  box #00b0ff round 0 3x6
+ 1109  1436  box #00b0ff round 6 22x18
+ 1115  1441  hole round 2 4x5
+ 1115  1449  hole round 2 4x5
+ 1135    84  31.0 bold #ffffff "Is the shop open on day 2?"
+ 1172    84  23.0 #a08ed6 "shop"
+ 1172  1342  21.0 bold #8f8aa3 "○"
+ 1172  1372  23.0 bold #68de96 "Yes"
+ 1172  1442  21.0 bold #8f8aa3 "○"
+ 1172  1472  23.0 bold #ff5e87 "No"
+ 1227    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1233    84  23.0 bold #00b0ff "#a7b"
+ 1233   157  23.0 bold #ff5e87 "Permission"
+ 1233  1389  23.0 bold #ffffff "0.2"
+ 1233  1484  23.0 #8f8aa3 "8 h"
+ 1235  1442  box #00b0ff round 2 6x4
+ 1236  1444  box #00b0ff round 0 3x6
+ 1241  1434  box #00b0ff round 6 22x18
+ 1247  1439  hole round 2 4x5
+ 1247  1447  hole round 2 4x5
+ 1267    84  31.0 bold #ffffff "Is the shop open on day 3?"
+ 1304    84  23.0 #a08ed6 "shop"
+ 1304  1342  21.0 bold #8f8aa3 "○"
+ 1304  1372  23.0 bold #68de96 "Yes"
+ 1304  1442  21.0 bold #8f8aa3 "○"
+ 1304  1472  23.0 bold #ff5e87 "No"
+ 1359    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1365    84  23.0 bold #00b0ff "#a8b"
+ 1365   159  23.0 bold #ff5e87 "Permission"
+ 1365  1389  23.0 bold #ffffff "0.2"
+ 1365  1484  23.0 #8f8aa3 "9 h"
+ 1367  1442  box #00b0ff round 2 6x4
+ 1368  1443  box #00b0ff round 0 3x6
+ 1373  1434  box #00b0ff round 6 22x18
+ 1379  1439  hole round 2 4x5
+ 1379  1447  hole round 2 4x5
+ 1399    84  31.0 bold #ffffff "Is the shop open on day 4?"
+ 1436    84  23.0 #a08ed6 "shop"
+ 1436  1342  21.0 bold #8f8aa3 "○"
+ 1436  1372  23.0 bold #68de96 "Yes"
+ 1436  1442  21.0 bold #8f8aa3 "○"
+ 1436  1472  23.0 bold #ff5e87 "No"
+ 1491    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1497    84  23.0 bold #00b0ff "#a9b"
+ 1497   159  23.0 bold #ff5e87 "Permission"
+ 1497  1379  23.0 bold #ffffff "0.2"
+ 1497  1474  23.0 #8f8aa3 "10 h"
+ 1499  1432  box #00b0ff round 2 6x4
+ 1500  1433  box #00b0ff round 0 3x6
+ 1505  1424  box #00b0ff round 6 22x18
+ 1511  1429  hole round 2 4x5
+ 1511  1437  hole round 2 4x5
+ 1531    84  31.0 bold #ffffff "Is the shop open on day 5?"
+ 1568    84  23.0 #a08ed6 "shop"
+ 1568  1342  21.0 bold #8f8aa3 "○"
+ 1568  1372  23.0 bold #68de96 "Yes"
+ 1568  1442  21.0 bold #8f8aa3 "○"
+ 1568  1472  23.0 bold #ff5e87 "No"
+ 1617    88  25.0 bold #00b0ff "and 2 more"
+ 1617   242  22.0 #8f8aa3 "tab"
+ 1749     0  box #2a2340 round 0 1600x2
+ 1749    60  23.0 bold #00b0ff "enter"
+ 1749   129  23.0 #8f8aa3 "open"
+ 1749   215  23.0 bold #00b0ff "v"
+ 1749   239  23.0 #8f8aa3 "lines"
+ 1749   321  23.0 bold #00b0ff "q"
+ 1749   347  23.0 #8f8aa3 "to the phantom"
+the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;0;176;255mw^[38;2;236;233;246m Work ^[0m   ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
+  > the list
+  > > a0b Top 5 open, Permission: May the lamps in the shop be changed? (0 comments, 0 not sent, score 3, later 12)
+  >   a1b Top 5 open, Permission: Which door gets the new sign, the one at the front or the one that leads to the yard? (0 comments, 0 not sent, score 1)
+  >   a2b Top 5 open, Permission: Which of the lamps go? (0 comments, 0 not sent, score 1)
+  >   a3b Top 5 open, Review: Verification: Is the window done? (0 comments, 0 not sent, score 1)
+  >   a4b Top 5 open, Permission: Is the shop open on day 0? (0 comments, 0 not sent, score 0.2)
+  >   acb blocking, Permission: May the key be copied? (0 comments, 0 not sent, score 1)
+  >   a5b open, Permission: Is the shop open on day 1? (0 comments, 0 not sent, score 0.2)
+  >   a6b open, Permission: Is the shop open on day 2? (0 comments, 0 not sent, score 0.2)
+  >   a7b open, Permission: Is the shop open on day 3? (0 comments, 0 not sent, score 0.2)
+  >   a8b open, Permission: Is the shop open on day 4? (0 comments, 0 not sent, score 0.2)
+  >   a9b open, Permission: Is the shop open on day 5? (0 comments, 0 not sent, score 0.2)
+  > section 2: and 2 more
+
+==== the list: 3 down
+   18    60  46.0 bold #ffffff "φactory Floor" in 3 colours
+   25  1316  24.0 #8f8aa3 "1 blocking   ·   12 open"
+   96    60  21.0 bold #00b0ff "TOP 5"
+  112   143  box #2a2340 round 0 1397x2
+  138    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+  144    84  23.0 bold #00b0ff "#a0b"
+  144   159  23.0 bold #ff5e87 "Permission"
+  144  1382  23.0 bold #ffffff "3"
+  144  1438  23.0 #8f8aa3 "12"
+  144  1488  23.0 #8f8aa3 "1 h"
+  146  1414  box #00b0ff round 2 6x4
+  147  1416  box #00b0ff round 0 3x6
+  152  1406  box #00b0ff round 6 22x18
+  158  1411  hole round 2 4x5
+  158  1419  hole round 2 4x5
+  178    84  31.0 bold #ffffff "May the lamps in the shop be changed?"
+  215    84  23.0 #a08ed6 "shop"
+  215  1342  21.0 bold #8f8aa3 "○"
+  215  1372  23.0 bold #68de96 "Yes"
+  215  1442  21.0 bold #8f8aa3 "○"
+  215  1472  23.0 bold #ff5e87 "No"
+  270    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+  276    84  23.0 bold #00b0ff "#a1b"
+  276   155  23.0 bold #ff5e87 "Permission"
+  276  1414  23.0 bold #ffffff "1"
+  276  1485  23.0 #8f8aa3 "2 h"
+  278  1443  box #00b0ff round 2 6x4
+  279  1444  box #00b0ff round 0 3x6
+  284  1435  box #00b0ff round 6 22x18
+  290  1440  hole round 2 4x5
+  290  1448  hole round 2 4x5
+  310    84  31.0 bold #ffffff "Which door gets the new sign, the one at the front or the one that leads to the yard?"
+  347    84  23.0 #a08ed6 "shop"
+  347  1342  21.0 bold #8f8aa3 "○"
+  347  1372  23.0 bold #68de96 "Yes"
+  347  1442  21.0 bold #8f8aa3 "○"
+  347  1472  23.0 bold #ff5e87 "No"
+  402    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+  408    84  23.0 bold #00b0ff "#a2b"
+  408   158  23.0 bold #ff5e87 "Permission"
+  408  1413  23.0 bold #ffffff "1"
+  408  1484  23.0 #8f8aa3 "3 h"
+  410  1442  box #00b0ff round 2 6x4
+  411  1444  box #00b0ff round 0 3x6
+  416  1434  box #00b0ff round 6 22x18
+  422  1439  hole round 2 4x5
+  422  1447  hole round 2 4x5
+  442    84  31.0 bold #ffffff "Which of the lamps go?"
+  479    84  23.0 #a08ed6 "shop"
+  479   157  23.0 #8f8aa3 "2 things"
+  479  1342  21.0 bold #8f8aa3 "○"
+  479  1372  23.0 bold #68de96 "Yes"
+  479  1442  21.0 bold #8f8aa3 "○"
+  479  1472  23.0 bold #ff5e87 "No"
+  531    28  mark 6x126 #b070ff
+  534    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+  540    84  23.0 bold #00b0ff "#a3b"
+  540   158  23.0 bold #00b0ff "Review"
+  540   262  23.0 #8f8aa3 "R"
+  540   294  23.0 #8f8aa3 "A"
+  540   326  23.0 bold #000000 "V"
+  540   363  23.0 bold #00b0ff "Verification, 2 of 4 checked"
+  540  1413  23.0 bold #ffffff "1"
+  540  1484  23.0 #8f8aa3 "4 h"
+  541   319  box #00b0ff round 8 30x30
+  542  1442  box #00b0ff round 2 6x4
+  543  1444  box #00b0ff round 0 3x6
+  548  1434  box #00b0ff round 6 22x18
+  554  1439  hole round 2 4x5
+  554  1447  hole round 2 4x5
+  574    84  31.0 bold #ffffff "Is the window done?"
+  611    84  23.0 #a08ed6 "shop"
+  611  1342  21.0 bold #8f8aa3 "○"
+  611  1372  23.0 bold #68de96 "Yes"
+  611  1442  21.0 bold #8f8aa3 "○"
+  611  1472  23.0 bold #ff5e87 "No"
+  666    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+  672    84  23.0 bold #00b0ff "#a4b"
+  672   159  23.0 bold #ff5e87 "Permission"
+  672  1390  23.0 bold #ffffff "0.2"
+  672  1485  23.0 #8f8aa3 "5 h"
+  674  1443  box #00b0ff round 2 6x4
+  675  1444  box #00b0ff round 0 3x6
+  680  1435  box #00b0ff round 6 22x18
+  686  1440  hole round 2 4x5
+  686  1448  hole round 2 4x5
+  706    84  31.0 bold #ffffff "Is the shop open on day 0?"
+  743    84  23.0 #a08ed6 "shop"
+  743  1342  21.0 bold #8f8aa3 "○"
+  743  1372  23.0 bold #68de96 "Yes"
+  743  1442  21.0 bold #8f8aa3 "○"
+  743  1472  23.0 bold #ff5e87 "No"
+  822    60  21.0 bold #ff9e42 "BLOCKING"
+  822   183  21.0 #ff9e42 "1"
+  838   216  box #2a2340 round 0 1324x2
+  856    60  card #b070ff at 0.08, line #ff9e42, round 18 1480x43
+  860    84  23.0 bold #00b0ff "#acb"
+  860   156  26.0 bold #ffffff "May the key be copied?"
+  860  1403  23.0 bold #ffffff "1"
+  860  1474  23.0 #ff9e42 "13 h"
+  863  1432  box #00b0ff round 2 6x4
+  864  1434  box #00b0ff round 0 3x6
+  869  1424  box #00b0ff round 6 22x18
+  875  1429  hole round 2 4x5
+  875  1437  hole round 2 4x5
+  921    60  21.0 bold #b070ff "OPEN"
+  921   133  21.0 #b070ff "7"
+  937   168  box #2a2340 round 0 1372x2
+  963    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+  969    84  23.0 bold #00b0ff "#a5b"
+  969   158  23.0 bold #ff5e87 "Permission"
+  969  1389  23.0 bold #ffffff "0.2"
+  969  1484  23.0 #8f8aa3 "6 h"
+  971  1442  box #00b0ff round 2 6x4
+  972  1443  box #00b0ff round 0 3x6
+  977  1434  box #00b0ff round 6 22x18
+  983  1439  hole round 2 4x5
+  983  1447  hole round 2 4x5
+ 1003    84  31.0 bold #ffffff "Is the shop open on day 1?"
+ 1040    84  23.0 #a08ed6 "shop"
+ 1040  1342  21.0 bold #8f8aa3 "○"
+ 1040  1372  23.0 bold #68de96 "Yes"
+ 1040  1442  21.0 bold #8f8aa3 "○"
+ 1040  1472  23.0 bold #ff5e87 "No"
+ 1095    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1101    84  23.0 bold #00b0ff "#a6b"
+ 1101   159  23.0 bold #ff5e87 "Permission"
+ 1101  1391  23.0 bold #ffffff "0.2"
+ 1101  1485  23.0 #8f8aa3 "7 h"
+ 1103  1444  box #00b0ff round 2 6x4
+ 1104  1445  box #00b0ff round 0 3x6
+ 1109  1436  box #00b0ff round 6 22x18
+ 1115  1441  hole round 2 4x5
+ 1115  1449  hole round 2 4x5
+ 1135    84  31.0 bold #ffffff "Is the shop open on day 2?"
+ 1172    84  23.0 #a08ed6 "shop"
+ 1172  1342  21.0 bold #8f8aa3 "○"
+ 1172  1372  23.0 bold #68de96 "Yes"
+ 1172  1442  21.0 bold #8f8aa3 "○"
+ 1172  1472  23.0 bold #ff5e87 "No"
+ 1227    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1233    84  23.0 bold #00b0ff "#a7b"
+ 1233   157  23.0 bold #ff5e87 "Permission"
+ 1233  1389  23.0 bold #ffffff "0.2"
+ 1233  1484  23.0 #8f8aa3 "8 h"
+ 1235  1442  box #00b0ff round 2 6x4
+ 1236  1444  box #00b0ff round 0 3x6
+ 1241  1434  box #00b0ff round 6 22x18
+ 1247  1439  hole round 2 4x5
+ 1247  1447  hole round 2 4x5
+ 1267    84  31.0 bold #ffffff "Is the shop open on day 3?"
+ 1304    84  23.0 #a08ed6 "shop"
+ 1304  1342  21.0 bold #8f8aa3 "○"
+ 1304  1372  23.0 bold #68de96 "Yes"
+ 1304  1442  21.0 bold #8f8aa3 "○"
+ 1304  1472  23.0 bold #ff5e87 "No"
+ 1359    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1365    84  23.0 bold #00b0ff "#a8b"
+ 1365   159  23.0 bold #ff5e87 "Permission"
+ 1365  1389  23.0 bold #ffffff "0.2"
+ 1365  1484  23.0 #8f8aa3 "9 h"
+ 1367  1442  box #00b0ff round 2 6x4
+ 1368  1443  box #00b0ff round 0 3x6
+ 1373  1434  box #00b0ff round 6 22x18
+ 1379  1439  hole round 2 4x5
+ 1379  1447  hole round 2 4x5
+ 1399    84  31.0 bold #ffffff "Is the shop open on day 4?"
+ 1436    84  23.0 #a08ed6 "shop"
+ 1436  1342  21.0 bold #8f8aa3 "○"
+ 1436  1372  23.0 bold #68de96 "Yes"
+ 1436  1442  21.0 bold #8f8aa3 "○"
+ 1436  1472  23.0 bold #ff5e87 "No"
+ 1491    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1497    84  23.0 bold #00b0ff "#a9b"
+ 1497   159  23.0 bold #ff5e87 "Permission"
+ 1497  1379  23.0 bold #ffffff "0.2"
+ 1497  1474  23.0 #8f8aa3 "10 h"
+ 1499  1432  box #00b0ff round 2 6x4
+ 1500  1433  box #00b0ff round 0 3x6
+ 1505  1424  box #00b0ff round 6 22x18
+ 1511  1429  hole round 2 4x5
+ 1511  1437  hole round 2 4x5
+ 1531    84  31.0 bold #ffffff "Is the shop open on day 5?"
+ 1568    84  23.0 #a08ed6 "shop"
+ 1568  1342  21.0 bold #8f8aa3 "○"
+ 1568  1372  23.0 bold #68de96 "Yes"
+ 1568  1442  21.0 bold #8f8aa3 "○"
+ 1568  1472  23.0 bold #ff5e87 "No"
+ 1617    88  25.0 bold #00b0ff "and 2 more"
+ 1617   242  22.0 #8f8aa3 "tab"
+ 1749     0  box #2a2340 round 0 1600x2
+ 1749    60  23.0 bold #00b0ff "enter"
+ 1749   129  23.0 #8f8aa3 "open"
+ 1749   215  23.0 bold #00b0ff "v"
+ 1749   239  23.0 #8f8aa3 "lines"
+ 1749   321  23.0 bold #00b0ff "q"
+ 1749   347  23.0 #8f8aa3 "to the phantom"
+the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;0;176;255mw^[38;2;236;233;246m Work ^[0m   ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
+  > the list
+  >   a0b Top 5 open, Permission: May the lamps in the shop be changed? (0 comments, 0 not sent, score 3, later 12)
+  >   a1b Top 5 open, Permission: Which door gets the new sign, the one at the front or the one that leads to the yard? (0 comments, 0 not sent, score 1)
+  >   a2b Top 5 open, Permission: Which of the lamps go? (0 comments, 0 not sent, score 1)
+  > > a3b Top 5 open, Review: Verification: Is the window done? (0 comments, 0 not sent, score 1)
+  >   a4b Top 5 open, Permission: Is the shop open on day 0? (0 comments, 0 not sent, score 0.2)
+  >   acb blocking, Permission: May the key be copied? (0 comments, 0 not sent, score 1)
+  >   a5b open, Permission: Is the shop open on day 1? (0 comments, 0 not sent, score 0.2)
+  >   a6b open, Permission: Is the shop open on day 2? (0 comments, 0 not sent, score 0.2)
+  >   a7b open, Permission: Is the shop open on day 3? (0 comments, 0 not sent, score 0.2)
+  >   a8b open, Permission: Is the shop open on day 4? (0 comments, 0 not sent, score 0.2)
+  >   a9b open, Permission: Is the shop open on day 5? (0 comments, 0 not sent, score 0.2)
+  > section 2: and 2 more
+
+==== the list: the last
+   18    60  46.0 bold #ffffff "φactory Floor" in 3 colours
+   25  1316  24.0 #8f8aa3 "1 blocking   ·   12 open"
+   96    60  21.0 bold #00b0ff "TOP 5"
+  112   143  box #2a2340 round 0 1397x2
+  138    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+  144    84  23.0 bold #00b0ff "#a0b"
+  144   159  23.0 bold #ff5e87 "Permission"
+  144  1382  23.0 bold #ffffff "3"
+  144  1438  23.0 #8f8aa3 "12"
+  144  1488  23.0 #8f8aa3 "1 h"
+  146  1414  box #00b0ff round 2 6x4
+  147  1416  box #00b0ff round 0 3x6
+  152  1406  box #00b0ff round 6 22x18
+  158  1411  hole round 2 4x5
+  158  1419  hole round 2 4x5
+  178    84  31.0 bold #ffffff "May the lamps in the shop be changed?"
+  215    84  23.0 #a08ed6 "shop"
+  215  1342  21.0 bold #8f8aa3 "○"
+  215  1372  23.0 bold #68de96 "Yes"
+  215  1442  21.0 bold #8f8aa3 "○"
+  215  1472  23.0 bold #ff5e87 "No"
+  270    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+  276    84  23.0 bold #00b0ff "#a1b"
+  276   155  23.0 bold #ff5e87 "Permission"
+  276  1414  23.0 bold #ffffff "1"
+  276  1485  23.0 #8f8aa3 "2 h"
+  278  1443  box #00b0ff round 2 6x4
+  279  1444  box #00b0ff round 0 3x6
+  284  1435  box #00b0ff round 6 22x18
+  290  1440  hole round 2 4x5
+  290  1448  hole round 2 4x5
+  310    84  31.0 bold #ffffff "Which door gets the new sign, the one at the front or the one that leads to the yard?"
+  347    84  23.0 #a08ed6 "shop"
+  347  1342  21.0 bold #8f8aa3 "○"
+  347  1372  23.0 bold #68de96 "Yes"
+  347  1442  21.0 bold #8f8aa3 "○"
+  347  1472  23.0 bold #ff5e87 "No"
+  402    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+  408    84  23.0 bold #00b0ff "#a2b"
+  408   158  23.0 bold #ff5e87 "Permission"
+  408  1413  23.0 bold #ffffff "1"
+  408  1484  23.0 #8f8aa3 "3 h"
+  410  1442  box #00b0ff round 2 6x4
+  411  1444  box #00b0ff round 0 3x6
+  416  1434  box #00b0ff round 6 22x18
+  422  1439  hole round 2 4x5
+  422  1447  hole round 2 4x5
+  442    84  31.0 bold #ffffff "Which of the lamps go?"
+  479    84  23.0 #a08ed6 "shop"
+  479   157  23.0 #8f8aa3 "2 things"
+  479  1342  21.0 bold #8f8aa3 "○"
+  479  1372  23.0 bold #68de96 "Yes"
+  479  1442  21.0 bold #8f8aa3 "○"
+  479  1472  23.0 bold #ff5e87 "No"
+  534    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+  540    84  23.0 bold #00b0ff "#a3b"
+  540   158  23.0 bold #00b0ff "Review"
+  540   262  23.0 #8f8aa3 "R"
+  540   294  23.0 #8f8aa3 "A"
+  540   326  23.0 bold #000000 "V"
+  540   363  23.0 bold #00b0ff "Verification, 2 of 4 checked"
+  540  1413  23.0 bold #ffffff "1"
+  540  1484  23.0 #8f8aa3 "4 h"
+  541   319  box #00b0ff round 8 30x30
+  542  1442  box #00b0ff round 2 6x4
+  543  1444  box #00b0ff round 0 3x6
+  548  1434  box #00b0ff round 6 22x18
+  554  1439  hole round 2 4x5
+  554  1447  hole round 2 4x5
+  574    84  31.0 bold #ffffff "Is the window done?"
+  611    84  23.0 #a08ed6 "shop"
+  611  1342  21.0 bold #8f8aa3 "○"
+  611  1372  23.0 bold #68de96 "Yes"
+  611  1442  21.0 bold #8f8aa3 "○"
+  611  1472  23.0 bold #ff5e87 "No"
+  666    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+  672    84  23.0 bold #00b0ff "#a4b"
+  672   159  23.0 bold #ff5e87 "Permission"
+  672  1390  23.0 bold #ffffff "0.2"
+  672  1485  23.0 #8f8aa3 "5 h"
+  674  1443  box #00b0ff round 2 6x4
+  675  1444  box #00b0ff round 0 3x6
+  680  1435  box #00b0ff round 6 22x18
+  686  1440  hole round 2 4x5
+  686  1448  hole round 2 4x5
+  706    84  31.0 bold #ffffff "Is the shop open on day 0?"
+  743    84  23.0 #a08ed6 "shop"
+  743  1342  21.0 bold #8f8aa3 "○"
+  743  1372  23.0 bold #68de96 "Yes"
+  743  1442  21.0 bold #8f8aa3 "○"
+  743  1472  23.0 bold #ff5e87 "No"
+  822    60  21.0 bold #ff9e42 "BLOCKING"
+  822   183  21.0 #ff9e42 "1"
+  838   216  box #2a2340 round 0 1324x2
+  856    60  card #b070ff at 0.08, line #ff9e42, round 18 1480x43
+  860    84  23.0 bold #00b0ff "#acb"
+  860   156  26.0 bold #ffffff "May the key be copied?"
+  860  1403  23.0 bold #ffffff "1"
+  860  1474  23.0 #ff9e42 "13 h"
+  863  1432  box #00b0ff round 2 6x4
+  864  1434  box #00b0ff round 0 3x6
+  869  1424  box #00b0ff round 6 22x18
+  875  1429  hole round 2 4x5
+  875  1437  hole round 2 4x5
+  921    60  21.0 bold #b070ff "OPEN"
+  921   133  21.0 #b070ff "7"
+  937   168  box #2a2340 round 0 1372x2
+  963    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+  969    84  23.0 bold #00b0ff "#a5b"
+  969   158  23.0 bold #ff5e87 "Permission"
+  969  1389  23.0 bold #ffffff "0.2"
+  969  1484  23.0 #8f8aa3 "6 h"
+  971  1442  box #00b0ff round 2 6x4
+  972  1443  box #00b0ff round 0 3x6
+  977  1434  box #00b0ff round 6 22x18
+  983  1439  hole round 2 4x5
+  983  1447  hole round 2 4x5
+ 1003    84  31.0 bold #ffffff "Is the shop open on day 1?"
+ 1040    84  23.0 #a08ed6 "shop"
+ 1040  1342  21.0 bold #8f8aa3 "○"
+ 1040  1372  23.0 bold #68de96 "Yes"
+ 1040  1442  21.0 bold #8f8aa3 "○"
+ 1040  1472  23.0 bold #ff5e87 "No"
+ 1095    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1101    84  23.0 bold #00b0ff "#a6b"
+ 1101   159  23.0 bold #ff5e87 "Permission"
+ 1101  1391  23.0 bold #ffffff "0.2"
+ 1101  1485  23.0 #8f8aa3 "7 h"
+ 1103  1444  box #00b0ff round 2 6x4
+ 1104  1445  box #00b0ff round 0 3x6
+ 1109  1436  box #00b0ff round 6 22x18
+ 1115  1441  hole round 2 4x5
+ 1115  1449  hole round 2 4x5
+ 1135    84  31.0 bold #ffffff "Is the shop open on day 2?"
+ 1172    84  23.0 #a08ed6 "shop"
+ 1172  1342  21.0 bold #8f8aa3 "○"
+ 1172  1372  23.0 bold #68de96 "Yes"
+ 1172  1442  21.0 bold #8f8aa3 "○"
+ 1172  1472  23.0 bold #ff5e87 "No"
+ 1227    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1233    84  23.0 bold #00b0ff "#a7b"
+ 1233   157  23.0 bold #ff5e87 "Permission"
+ 1233  1389  23.0 bold #ffffff "0.2"
+ 1233  1484  23.0 #8f8aa3 "8 h"
+ 1235  1442  box #00b0ff round 2 6x4
+ 1236  1444  box #00b0ff round 0 3x6
+ 1241  1434  box #00b0ff round 6 22x18
+ 1247  1439  hole round 2 4x5
+ 1247  1447  hole round 2 4x5
+ 1267    84  31.0 bold #ffffff "Is the shop open on day 3?"
+ 1304    84  23.0 #a08ed6 "shop"
+ 1304  1342  21.0 bold #8f8aa3 "○"
+ 1304  1372  23.0 bold #68de96 "Yes"
+ 1304  1442  21.0 bold #8f8aa3 "○"
+ 1304  1472  23.0 bold #ff5e87 "No"
+ 1359    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1365    84  23.0 bold #00b0ff "#a8b"
+ 1365   159  23.0 bold #ff5e87 "Permission"
+ 1365  1389  23.0 bold #ffffff "0.2"
+ 1365  1484  23.0 #8f8aa3 "9 h"
+ 1367  1442  box #00b0ff round 2 6x4
+ 1368  1443  box #00b0ff round 0 3x6
+ 1373  1434  box #00b0ff round 6 22x18
+ 1379  1439  hole round 2 4x5
+ 1379  1447  hole round 2 4x5
+ 1399    84  31.0 bold #ffffff "Is the shop open on day 4?"
+ 1436    84  23.0 #a08ed6 "shop"
+ 1436  1342  21.0 bold #8f8aa3 "○"
+ 1436  1372  23.0 bold #68de96 "Yes"
+ 1436  1442  21.0 bold #8f8aa3 "○"
+ 1436  1472  23.0 bold #ff5e87 "No"
+ 1488    28  mark 6x126 #b070ff
+ 1491    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1497    84  23.0 bold #00b0ff "#a9b"
+ 1497   159  23.0 bold #ff5e87 "Permission"
+ 1497  1379  23.0 bold #ffffff "0.2"
+ 1497  1474  23.0 #8f8aa3 "10 h"
+ 1499  1432  box #00b0ff round 2 6x4
+ 1500  1433  box #00b0ff round 0 3x6
+ 1505  1424  box #00b0ff round 6 22x18
+ 1511  1429  hole round 2 4x5
+ 1511  1437  hole round 2 4x5
+ 1531    84  31.0 bold #ffffff "Is the shop open on day 5?"
+ 1568    84  23.0 #a08ed6 "shop"
+ 1568  1342  21.0 bold #8f8aa3 "○"
+ 1568  1372  23.0 bold #68de96 "Yes"
+ 1568  1442  21.0 bold #8f8aa3 "○"
+ 1568  1472  23.0 bold #ff5e87 "No"
+ 1617    88  25.0 bold #00b0ff "and 2 more"
+ 1617   242  22.0 #8f8aa3 "tab"
+ 1749     0  box #2a2340 round 0 1600x2
+ 1749    60  23.0 bold #00b0ff "tab"
+ 1749   107  23.0 #8f8aa3 "show all"
+ 1749   223  23.0 bold #00b0ff "enter"
+ 1749   292  23.0 #8f8aa3 "open"
+ 1749   378  23.0 bold #00b0ff "v"
+ 1749   402  23.0 #8f8aa3 "lines"
+ 1749   484  23.0 bold #00b0ff "q"
+ 1749   510  23.0 #8f8aa3 "to the phantom"
+the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;0;176;255mw^[38;2;236;233;246m Work ^[0m   ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
+  > the list
+  >   a0b Top 5 open, Permission: May the lamps in the shop be changed? (0 comments, 0 not sent, score 3, later 12)
+  >   a1b Top 5 open, Permission: Which door gets the new sign, the one at the front or the one that leads to the yard? (0 comments, 0 not sent, score 1)
+  >   a2b Top 5 open, Permission: Which of the lamps go? (0 comments, 0 not sent, score 1)
+  >   a3b Top 5 open, Review: Verification: Is the window done? (0 comments, 0 not sent, score 1)
+  >   a4b Top 5 open, Permission: Is the shop open on day 0? (0 comments, 0 not sent, score 0.2)
+  >   acb blocking, Permission: May the key be copied? (0 comments, 0 not sent, score 1)
+  >   a5b open, Permission: Is the shop open on day 1? (0 comments, 0 not sent, score 0.2)
+  >   a6b open, Permission: Is the shop open on day 2? (0 comments, 0 not sent, score 0.2)
+  >   a7b open, Permission: Is the shop open on day 3? (0 comments, 0 not sent, score 0.2)
+  >   a8b open, Permission: Is the shop open on day 4? (0 comments, 0 not sent, score 0.2)
+  > > a9b open, Permission: Is the shop open on day 5? (0 comments, 0 not sent, score 0.2)
+  > section 2: and 2 more
+
+==== the list: its section opened
+   18    60  46.0 bold #ffffff "φactory Floor" in 3 colours
+   25  1316  24.0 #8f8aa3 "1 blocking   ·   12 open"
+   96    60  21.0 bold #00b0ff "TOP 5"
+  112   143  box #2a2340 round 0 1397x2
+  138    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+  144    84  23.0 bold #00b0ff "#a0b"
+  144   159  23.0 bold #ff5e87 "Permission"
+  144  1382  23.0 bold #ffffff "3"
+  144  1438  23.0 #8f8aa3 "12"
+  144  1488  23.0 #8f8aa3 "1 h"
+  146  1414  box #00b0ff round 2 6x4
+  147  1416  box #00b0ff round 0 3x6
+  152  1406  box #00b0ff round 6 22x18
+  158  1411  hole round 2 4x5
+  158  1419  hole round 2 4x5
+  178    84  31.0 bold #ffffff "May the lamps in the shop be changed?"
+  215    84  23.0 #a08ed6 "shop"
+  215  1342  21.0 bold #8f8aa3 "○"
+  215  1372  23.0 bold #68de96 "Yes"
+  215  1442  21.0 bold #8f8aa3 "○"
+  215  1472  23.0 bold #ff5e87 "No"
+  270    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+  276    84  23.0 bold #00b0ff "#a1b"
+  276   155  23.0 bold #ff5e87 "Permission"
+  276  1414  23.0 bold #ffffff "1"
+  276  1485  23.0 #8f8aa3 "2 h"
+  278  1443  box #00b0ff round 2 6x4
+  279  1444  box #00b0ff round 0 3x6
+  284  1435  box #00b0ff round 6 22x18
+  290  1440  hole round 2 4x5
+  290  1448  hole round 2 4x5
+  310    84  31.0 bold #ffffff "Which door gets the new sign, the one at the front or the one that leads to the yard?"
+  347    84  23.0 #a08ed6 "shop"
+  347  1342  21.0 bold #8f8aa3 "○"
+  347  1372  23.0 bold #68de96 "Yes"
+  347  1442  21.0 bold #8f8aa3 "○"
+  347  1472  23.0 bold #ff5e87 "No"
+  402    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+  408    84  23.0 bold #00b0ff "#a2b"
+  408   158  23.0 bold #ff5e87 "Permission"
+  408  1413  23.0 bold #ffffff "1"
+  408  1484  23.0 #8f8aa3 "3 h"
+  410  1442  box #00b0ff round 2 6x4
+  411  1444  box #00b0ff round 0 3x6
+  416  1434  box #00b0ff round 6 22x18
+  422  1439  hole round 2 4x5
+  422  1447  hole round 2 4x5
+  442    84  31.0 bold #ffffff "Which of the lamps go?"
+  479    84  23.0 #a08ed6 "shop"
+  479   157  23.0 #8f8aa3 "2 things"
+  479  1342  21.0 bold #8f8aa3 "○"
+  479  1372  23.0 bold #68de96 "Yes"
+  479  1442  21.0 bold #8f8aa3 "○"
+  479  1472  23.0 bold #ff5e87 "No"
+  534    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+  540    84  23.0 bold #00b0ff "#a3b"
+  540   158  23.0 bold #00b0ff "Review"
+  540   262  23.0 #8f8aa3 "R"
+  540   294  23.0 #8f8aa3 "A"
+  540   326  23.0 bold #000000 "V"
+  540   363  23.0 bold #00b0ff "Verification, 2 of 4 checked"
+  540  1413  23.0 bold #ffffff "1"
+  540  1484  23.0 #8f8aa3 "4 h"
+  541   319  box #00b0ff round 8 30x30
+  542  1442  box #00b0ff round 2 6x4
+  543  1444  box #00b0ff round 0 3x6
+  548  1434  box #00b0ff round 6 22x18
+  554  1439  hole round 2 4x5
+  554  1447  hole round 2 4x5
+  574    84  31.0 bold #ffffff "Is the window done?"
+  611    84  23.0 #a08ed6 "shop"
+  611  1342  21.0 bold #8f8aa3 "○"
+  611  1372  23.0 bold #68de96 "Yes"
+  611  1442  21.0 bold #8f8aa3 "○"
+  611  1472  23.0 bold #ff5e87 "No"
+  666    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+  672    84  23.0 bold #00b0ff "#a4b"
+  672   159  23.0 bold #ff5e87 "Permission"
+  672  1390  23.0 bold #ffffff "0.2"
+  672  1485  23.0 #8f8aa3 "5 h"
+  674  1443  box #00b0ff round 2 6x4
+  675  1444  box #00b0ff round 0 3x6
+  680  1435  box #00b0ff round 6 22x18
+  686  1440  hole round 2 4x5
+  686  1448  hole round 2 4x5
+  706    84  31.0 bold #ffffff "Is the shop open on day 0?"
+  743    84  23.0 #a08ed6 "shop"
+  743  1342  21.0 bold #8f8aa3 "○"
+  743  1372  23.0 bold #68de96 "Yes"
+  743  1442  21.0 bold #8f8aa3 "○"
+  743  1472  23.0 bold #ff5e87 "No"
+  822    60  21.0 bold #ff9e42 "BLOCKING"
+  822   183  21.0 #ff9e42 "1"
+  838   216  box #2a2340 round 0 1324x2
+  856    60  card #b070ff at 0.08, line #ff9e42, round 18 1480x43
+  860    84  23.0 bold #00b0ff "#acb"
+  860   156  26.0 bold #ffffff "May the key be copied?"
+  860  1403  23.0 bold #ffffff "1"
+  860  1474  23.0 #ff9e42 "13 h"
+  863  1432  box #00b0ff round 2 6x4
+  864  1434  box #00b0ff round 0 3x6
+  869  1424  box #00b0ff round 6 22x18
+  875  1429  hole round 2 4x5
+  875  1437  hole round 2 4x5
+  921    60  21.0 bold #b070ff "OPEN"
+  921   133  21.0 #b070ff "7"
+  937   168  box #2a2340 round 0 1372x2
+  963    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+  969    84  23.0 bold #00b0ff "#a5b"
+  969   158  23.0 bold #ff5e87 "Permission"
+  969  1389  23.0 bold #ffffff "0.2"
+  969  1484  23.0 #8f8aa3 "6 h"
+  971  1442  box #00b0ff round 2 6x4
+  972  1443  box #00b0ff round 0 3x6
+  977  1434  box #00b0ff round 6 22x18
+  983  1439  hole round 2 4x5
+  983  1447  hole round 2 4x5
+ 1003    84  31.0 bold #ffffff "Is the shop open on day 1?"
+ 1040    84  23.0 #a08ed6 "shop"
+ 1040  1342  21.0 bold #8f8aa3 "○"
+ 1040  1372  23.0 bold #68de96 "Yes"
+ 1040  1442  21.0 bold #8f8aa3 "○"
+ 1040  1472  23.0 bold #ff5e87 "No"
+ 1095    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1101    84  23.0 bold #00b0ff "#a6b"
+ 1101   159  23.0 bold #ff5e87 "Permission"
+ 1101  1391  23.0 bold #ffffff "0.2"
+ 1101  1485  23.0 #8f8aa3 "7 h"
+ 1103  1444  box #00b0ff round 2 6x4
+ 1104  1445  box #00b0ff round 0 3x6
+ 1109  1436  box #00b0ff round 6 22x18
+ 1115  1441  hole round 2 4x5
+ 1115  1449  hole round 2 4x5
+ 1135    84  31.0 bold #ffffff "Is the shop open on day 2?"
+ 1172    84  23.0 #a08ed6 "shop"
+ 1172  1342  21.0 bold #8f8aa3 "○"
+ 1172  1372  23.0 bold #68de96 "Yes"
+ 1172  1442  21.0 bold #8f8aa3 "○"
+ 1172  1472  23.0 bold #ff5e87 "No"
+ 1227    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1233    84  23.0 bold #00b0ff "#a7b"
+ 1233   157  23.0 bold #ff5e87 "Permission"
+ 1233  1389  23.0 bold #ffffff "0.2"
+ 1233  1484  23.0 #8f8aa3 "8 h"
+ 1235  1442  box #00b0ff round 2 6x4
+ 1236  1444  box #00b0ff round 0 3x6
+ 1241  1434  box #00b0ff round 6 22x18
+ 1247  1439  hole round 2 4x5
+ 1247  1447  hole round 2 4x5
+ 1267    84  31.0 bold #ffffff "Is the shop open on day 3?"
+ 1304    84  23.0 #a08ed6 "shop"
+ 1304  1342  21.0 bold #8f8aa3 "○"
+ 1304  1372  23.0 bold #68de96 "Yes"
+ 1304  1442  21.0 bold #8f8aa3 "○"
+ 1304  1472  23.0 bold #ff5e87 "No"
+ 1359    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1365    84  23.0 bold #00b0ff "#a8b"
+ 1365   159  23.0 bold #ff5e87 "Permission"
+ 1365  1389  23.0 bold #ffffff "0.2"
+ 1365  1484  23.0 #8f8aa3 "9 h"
+ 1367  1442  box #00b0ff round 2 6x4
+ 1368  1443  box #00b0ff round 0 3x6
+ 1373  1434  box #00b0ff round 6 22x18
+ 1379  1439  hole round 2 4x5
+ 1379  1447  hole round 2 4x5
+ 1399    84  31.0 bold #ffffff "Is the shop open on day 4?"
+ 1436    84  23.0 #a08ed6 "shop"
+ 1436  1342  21.0 bold #8f8aa3 "○"
+ 1436  1372  23.0 bold #68de96 "Yes"
+ 1436  1442  21.0 bold #8f8aa3 "○"
+ 1436  1472  23.0 bold #ff5e87 "No"
+ 1488    28  mark 6x126 #b070ff
+ 1491    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1497    84  23.0 bold #00b0ff "#a9b"
+ 1497   159  23.0 bold #ff5e87 "Permission"
+ 1497  1379  23.0 bold #ffffff "0.2"
+ 1497  1474  23.0 #8f8aa3 "10 h"
+ 1499  1432  box #00b0ff round 2 6x4
+ 1500  1433  box #00b0ff round 0 3x6
+ 1505  1424  box #00b0ff round 6 22x18
+ 1511  1429  hole round 2 4x5
+ 1511  1437  hole round 2 4x5
+ 1531    84  31.0 bold #ffffff "Is the shop open on day 5?"
+ 1568    84  23.0 #a08ed6 "shop"
+ 1568  1342  21.0 bold #8f8aa3 "○"
+ 1568  1372  23.0 bold #68de96 "Yes"
+ 1568  1442  21.0 bold #8f8aa3 "○"
+ 1568  1472  23.0 bold #ff5e87 "No"
+ 1617   673  28.0 bold #00b0ff "2 more cards below"
+ 1749     0  box #2a2340 round 0 1600x2
+ 1749    60  23.0 bold #00b0ff "tab"
+ 1749   107  23.0 #8f8aa3 "only 5"
+ 1749   204  23.0 bold #00b0ff "enter"
+ 1749   272  23.0 #8f8aa3 "open"
+ 1749   358  23.0 bold #00b0ff "v"
+ 1749   383  23.0 #8f8aa3 "lines"
+ 1749   464  23.0 bold #00b0ff "q"
+ 1749   490  23.0 #8f8aa3 "to the phantom"
+the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;0;176;255mw^[38;2;236;233;246m Work ^[0m   ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
+  > the list
+  >   a0b Top 5 open, Permission: May the lamps in the shop be changed? (0 comments, 0 not sent, score 3, later 12)
+  >   a1b Top 5 open, Permission: Which door gets the new sign, the one at the front or the one that leads to the yard? (0 comments, 0 not sent, score 1)
+  >   a2b Top 5 open, Permission: Which of the lamps go? (0 comments, 0 not sent, score 1)
+  >   a3b Top 5 open, Review: Verification: Is the window done? (0 comments, 0 not sent, score 1)
+  >   a4b Top 5 open, Permission: Is the shop open on day 0? (0 comments, 0 not sent, score 0.2)
+  >   acb blocking, Permission: May the key be copied? (0 comments, 0 not sent, score 1)
+  >   a5b open, Permission: Is the shop open on day 1? (0 comments, 0 not sent, score 0.2)
+  >   a6b open, Permission: Is the shop open on day 2? (0 comments, 0 not sent, score 0.2)
+  >   a7b open, Permission: Is the shop open on day 3? (0 comments, 0 not sent, score 0.2)
+  >   a8b open, Permission: Is the shop open on day 4? (0 comments, 0 not sent, score 0.2)
+  > > a9b open, Permission: Is the shop open on day 5? (0 comments, 0 not sent, score 0.2)
+  >   aab open, Permission: Is the shop open on day 6? (0 comments, 0 not sent, score 0.2)
+  >   abb open, Permission: Is the shop open on day 7? (0 comments, 0 not sent, score 0.2)
+  > 2 more below the screen
+
+==== the list: as lines
+   18    60  46.0 bold #ffffff "φactory Floor" in 3 colours
+   25  1316  24.0 #8f8aa3 "1 blocking   ·   12 open"
+   96    60  21.0 bold #00b0ff "TOP 5"
+  112   143  box #2a2340 round 0 1397x2
+  132    72  16.0 bold #b070ff "●"
+  132  1131  25.0 #a08ed6 "shop"
+  132  1309  25.0 bold #ffffff "3"
+  132  1370  25.0 #8f8aa3 "12"
+  132  1421  25.0 #8f8aa3 "1 h"
+  132  1466  25.0 bold #00b0ff "#a0b"
+  134   116  30.0 #ece9f6 "May the lamps in the shop be changed?"
+  135    28  mark 6x60 #b070ff
+  145   724  box #3e3460 round 20 84x40
+  145   746  23.0 bold #ece9f6 "yes"
+  145   820  box #3e3460 round 20 84x40
+  145   847  23.0 bold #ece9f6 "no"
+  150  1344  box #00b0ff round 2 7x4
+  151  1346  box #00b0ff round 0 3x7
+  156  1336  box #00b0ff round 7 24x20
+  163  1341  hole round 2 4x5
+  163  1350  hole round 2 4x5
+  168   116  22.0 #8f8aa3 "Open   ·   Permission   ·   yes: It moves to the window."
+  198    72  16.0 bold #b070ff "●"
+  198  1131  25.0 #a08ed6 "shop"
+  198  1344  25.0 bold #ffffff "1"
+  198  1418  25.0 #8f8aa3 "2 h"
+  198  1471  25.0 bold #00b0ff "#a1b"
+  200   116  30.0 #ece9f6 "Which door gets the new sign, the one at th…"
+  211   724  box #3e3460 round 20 84x40
+  211   746  23.0 bold #ece9f6 "yes"
+  211   820  box #3e3460 round 20 84x40
+  211   847  23.0 bold #ece9f6 "no"
+  216  1375  box #00b0ff round 2 7x4
+  217  1377  box #00b0ff round 0 3x7
+  222  1366  box #00b0ff round 7 24x20
+  229  1372  hole round 2 4x5
+  229  1380  hole round 2 4x5
+  234   116  22.0 #8f8aa3 "Open   ·   Permission   ·   yes: 2: It moves to the window."
+  264    72  16.0 bold #b070ff "●"
+  264  1131  25.0 #a08ed6 "shop"
+  264  1343  25.0 bold #ffffff "1"
+  264  1418  25.0 #8f8aa3 "3 h"
+  264  1467  25.0 bold #00b0ff "#a2b"
+  266   116  30.0 #ece9f6 "Which of the lamps go?"
+  277   724  box #3e3460 round 20 84x40
+  277   746  23.0 bold #ece9f6 "yes"
+  277   820  box #3e3460 round 20 84x40
+  277   847  23.0 bold #ece9f6 "no"
+  282  1374  box #00b0ff round 2 7x4
+  283  1376  box #00b0ff round 0 3x7
+  288  1366  box #00b0ff round 7 24x20
+  295  1371  hole round 2 4x5
+  295  1380  hole round 2 4x5
+  300   116  22.0 #8f8aa3 "Open   ·   Permission   ·   yes: It moves to the window."
+  330    72  16.0 bold #b070ff "●"
+  330  1131  25.0 #a08ed6 "shop"
+  330  1343  25.0 bold #ffffff "1"
+  330  1417  25.0 #8f8aa3 "4 h"
+  330  1467  25.0 bold #00b0ff "#a3b"
+  332   116  30.0 #ece9f6 "Is the window done?"
+  343   724  box #3e3460 round 20 84x40
+  343   746  23.0 bold #ece9f6 "yes"
+  343   820  box #3e3460 round 20 84x40
+  343   847  23.0 bold #ece9f6 "no"
+  348  1374  box #00b0ff round 2 7x4
+  349  1376  box #00b0ff round 0 3x7
+  354  1365  box #00b0ff round 7 24x20
+  361  1371  hole round 2 4x5
+  361  1379  hole round 2 4x5
+  366   116  22.0 #8f8aa3 "Open   ·   Review: Verification   ·   yes: It moves to th…"
+  396    72  16.0 bold #b070ff "●"
+  396  1131  25.0 #a08ed6 "shop"
+  396  1318  25.0 bold #ffffff "0.2"
+  396  1418  25.0 #8f8aa3 "5 h"
+  396  1466  25.0 bold #00b0ff "#a4b"
+  398   116  30.0 #ece9f6 "Is the shop open on day 0?"
+  409   724  box #3e3460 round 20 84x40
+  409   746  23.0 bold #ece9f6 "yes"
+  409   820  box #3e3460 round 20 84x40
+  409   847  23.0 bold #ece9f6 "no"
+  414  1374  box #00b0ff round 2 7x4
+  415  1376  box #00b0ff round 0 3x7
+  420  1366  box #00b0ff round 7 24x20
+  427  1371  hole round 2 4x5
+  427  1380  hole round 2 4x5
+  432   116  22.0 #8f8aa3 "Open   ·   Permission   ·   yes: It moves to the window."
+  492    60  21.0 bold #ff9e42 "BLOCKING"
+  492   183  21.0 #ff9e42 "1"
+  508   216  box #2a2340 round 0 1324x2
+  528    72  16.0 bold #ff9e42 "●"
+  528  1131  25.0 #a08ed6 "shop"
+  528  1332  25.0 bold #ffffff "1"
+  528  1406  25.0 #ff9e42 "13 h"
+  528  1469  25.0 bold #00b0ff "#acb"
+  530   116  30.0 bold #ece9f6 "May the key be copied?"
+  541   724  box #3e3460 round 20 84x40
+  541   746  23.0 bold #ece9f6 "yes"
+  541   820  box #3e3460 round 20 84x40
+  541   847  23.0 bold #ece9f6 "no"
+  546  1363  box #00b0ff round 2 7x4
+  547  1365  box #00b0ff round 0 3x7
+  552  1354  box #00b0ff round 7 24x20
+  559  1360  hole round 2 4x5
+  559  1368  hole round 2 4x5
+  564   116  22.0 #8f8aa3 "Permission   ·   yes: It moves to the window."
+  624    60  21.0 bold #b070ff "OPEN"
+  624   133  21.0 #b070ff "7"
+  640   168  box #2a2340 round 0 1372x2
+  660    72  16.0 bold #b070ff "●"
+  660  1131  25.0 #a08ed6 "shop"
+  660  1317  25.0 bold #ffffff "0.2"
+  660  1417  25.0 #8f8aa3 "6 h"
+  660  1467  25.0 bold #00b0ff "#a5b"
+  662   116  30.0 #ece9f6 "Is the shop open on day 1?"
+  673   724  box #3e3460 round 20 84x40
+  673   746  23.0 bold #ece9f6 "yes"
+  673   820  box #3e3460 round 20 84x40
+  673   847  23.0 bold #ece9f6 "no"
+  678  1374  box #00b0ff round 2 7x4
+  679  1375  box #00b0ff round 0 3x7
+  684  1365  box #00b0ff round 7 24x20
+  691  1370  hole round 2 4x5
+  691  1379  hole round 2 4x5
+  696   116  22.0 #8f8aa3 "Permission   ·   yes: It moves to the window."
+  726    72  16.0 bold #b070ff "●"
+  726  1131  25.0 #a08ed6 "shop"
+  726  1319  25.0 bold #ffffff "0.2"
+  726  1419  25.0 #8f8aa3 "7 h"
+  726  1466  25.0 bold #00b0ff "#a6b"
+  728   116  30.0 #ece9f6 "Is the shop open on day 2?"
+  739   724  box #3e3460 round 20 84x40
+  739   746  23.0 bold #ece9f6 "yes"
+  739   820  box #3e3460 round 20 84x40
+  739   847  23.0 bold #ece9f6 "no"
+  744  1375  box #00b0ff round 2 7x4
+  745  1377  box #00b0ff round 0 3x7
+  750  1367  box #00b0ff round 7 24x20
+  757  1372  hole round 2 4x5
+  757  1381  hole round 2 4x5
+  762   116  22.0 #8f8aa3 "Permission   ·   yes: It moves to the window."
+  792    72  16.0 bold #b070ff "●"
+  792  1131  25.0 #a08ed6 "shop"
+  792  1317  25.0 bold #ffffff "0.2"
+  792  1417  25.0 #8f8aa3 "8 h"
+  792  1468  25.0 bold #00b0ff "#a7b"
+  794   116  30.0 #ece9f6 "Is the shop open on day 3?"
+  805   724  box #3e3460 round 20 84x40
+  805   746  23.0 bold #ece9f6 "yes"
+  805   820  box #3e3460 round 20 84x40
+  805   847  23.0 bold #ece9f6 "no"
+  810  1374  box #00b0ff round 2 7x4
+  811  1376  box #00b0ff round 0 3x7
+  816  1365  box #00b0ff round 7 24x20
+  823  1371  hole round 2 4x5
+  823  1379  hole round 2 4x5
+  828   116  22.0 #8f8aa3 "Permission   ·   yes: It moves to the window."
+  858    72  16.0 bold #b070ff "●"
+  858  1131  25.0 #a08ed6 "shop"
+  858  1317  25.0 bold #ffffff "0.2"
+  858  1417  25.0 #8f8aa3 "9 h"
+  858  1466  25.0 bold #00b0ff "#a8b"
+  860   116  30.0 #ece9f6 "Is the shop open on day 4?"
+  871   724  box #3e3460 round 20 84x40
+  871   746  23.0 bold #ece9f6 "yes"
+  871   820  box #3e3460 round 20 84x40
+  871   847  23.0 bold #ece9f6 "no"
+  876  1374  box #00b0ff round 2 7x4
+  877  1375  box #00b0ff round 0 3x7
+  882  1365  box #00b0ff round 7 24x20
+  889  1370  hole round 2 4x5
+  889  1379  hole round 2 4x5
+  894   116  22.0 #8f8aa3 "Permission   ·   yes: It moves to the window."
+  924    72  16.0 bold #b070ff "●"
+  924  1131  25.0 #a08ed6 "shop"
+  924  1306  25.0 bold #ffffff "0.2"
+  924  1406  25.0 #8f8aa3 "10 h"
+  924  1466  25.0 bold #00b0ff "#a9b"
+  926   116  30.0 #ece9f6 "Is the shop open on day 5?"
+  937   724  box #3e3460 round 20 84x40
+  937   746  23.0 bold #ece9f6 "yes"
+  937   820  box #3e3460 round 20 84x40
+  937   847  23.0 bold #ece9f6 "no"
+  942  1363  box #00b0ff round 2 7x4
+  943  1364  box #00b0ff round 0 3x7
+  948  1354  box #00b0ff round 7 24x20
+  955  1359  hole round 2 4x5
+  955  1368  hole round 2 4x5
+  960   116  22.0 #8f8aa3 "Permission   ·   yes: It moves to the window."
+  990    72  16.0 bold #b070ff "●"
+  990  1131  25.0 #a08ed6 "shop"
+  990  1310  25.0 bold #ffffff "0.2"
+  990  1410  25.0 #8f8aa3 "11 h"
+  990  1469  25.0 bold #00b0ff "#aab"
+  992   116  30.0 #ece9f6 "Is the shop open on day 6?"
+ 1003   724  box #3e3460 round 20 84x40
+ 1003   746  23.0 bold #ece9f6 "yes"
+ 1003   820  box #3e3460 round 20 84x40
+ 1003   847  23.0 bold #ece9f6 "no"
+ 1008  1367  box #00b0ff round 2 7x4
+ 1009  1368  box #00b0ff round 0 3x7
+ 1014  1358  box #00b0ff round 7 24x20
+ 1021  1363  hole round 2 4x5
+ 1021  1372  hole round 2 4x5
+ 1026   116  22.0 #8f8aa3 "Permission   ·   yes: It moves to the window."
+ 1056    72  16.0 bold #b070ff "●"
+ 1056  1131  25.0 #a08ed6 "shop"
+ 1056  1307  25.0 bold #ffffff "0.2"
+ 1056  1407  25.0 #8f8aa3 "12 h"
+ 1056  1467  25.0 bold #00b0ff "#abb"
+ 1058   116  30.0 #ece9f6 "Is the shop open on day 7?"
+ 1069   724  box #3e3460 round 20 84x40
+ 1069   746  23.0 bold #ece9f6 "yes"
+ 1069   820  box #3e3460 round 20 84x40
+ 1069   847  23.0 bold #ece9f6 "no"
+ 1074  1364  box #00b0ff round 2 7x4
+ 1075  1365  box #00b0ff round 0 3x7
+ 1080  1355  box #00b0ff round 7 24x20
+ 1087  1360  hole round 2 4x5
+ 1087  1369  hole round 2 4x5
+ 1092   116  22.0 #8f8aa3 "Permission   ·   yes: It moves to the window."
+ 1122    88  25.0 bold #00b0ff "only 5"
+ 1122   183  22.0 #8f8aa3 "tab"
+ 1749     0  box #2a2340 round 0 1600x2
+ 1749    60  23.0 bold #00b0ff "enter"
+ 1749   129  23.0 #8f8aa3 "open"
+ 1749   215  23.0 bold #00b0ff "v"
+ 1749   239  23.0 #8f8aa3 "cards"
+ 1749   330  23.0 bold #00b0ff "q"
+ 1749   356  23.0 #8f8aa3 "to the phantom"
+the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;0;176;255mw^[38;2;236;233;246m Work ^[0m   ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
+  > the list
+  > > a0b Top 5 open, Permission: May the lamps in the shop be changed? (0 comments, 0 not sent, score 3, later 12)
+  >   a1b Top 5 open, Permission: Which door gets the new sign, the one at the front or the one that leads to the yard? (0 comments, 0 not sent, score 1)
+  >   a2b Top 5 open, Permission: Which of the lamps go? (0 comments, 0 not sent, score 1)
+  >   a3b Top 5 open, Review: Verification: Is the window done? (0 comments, 0 not sent, score 1)
+  >   a4b Top 5 open, Permission: Is the shop open on day 0? (0 comments, 0 not sent, score 0.2)
+  >   acb blocking, Permission: May the key be copied? (0 comments, 0 not sent, score 1)
+  >   a5b open, Permission: Is the shop open on day 1? (0 comments, 0 not sent, score 0.2)
+  >   a6b open, Permission: Is the shop open on day 2? (0 comments, 0 not sent, score 0.2)
+  >   a7b open, Permission: Is the shop open on day 3? (0 comments, 0 not sent, score 0.2)
+  >   a8b open, Permission: Is the shop open on day 4? (0 comments, 0 not sent, score 0.2)
+  >   a9b open, Permission: Is the shop open on day 5? (0 comments, 0 not sent, score 0.2)
+  >   aab open, Permission: Is the shop open on day 6? (0 comments, 0 not sent, score 0.2)
+  >   abb open, Permission: Is the shop open on day 7? (0 comments, 0 not sent, score 0.2)
+
+==== the list: as cards again
+   18    60  46.0 bold #ffffff "φactory Floor" in 3 colours
+   25  1316  24.0 #8f8aa3 "1 blocking   ·   12 open"
+   96    60  21.0 bold #00b0ff "TOP 5"
+  112   143  box #2a2340 round 0 1397x2
+  135    28  mark 6x126 #b070ff
+  138    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+  144    84  23.0 bold #00b0ff "#a0b"
+  144   159  23.0 bold #ff5e87 "Permission"
+  144  1382  23.0 bold #ffffff "3"
+  144  1438  23.0 #8f8aa3 "12"
+  144  1488  23.0 #8f8aa3 "1 h"
+  146  1414  box #00b0ff round 2 6x4
+  147  1416  box #00b0ff round 0 3x6
+  152  1406  box #00b0ff round 6 22x18
+  158  1411  hole round 2 4x5
+  158  1419  hole round 2 4x5
+  178    84  31.0 bold #ffffff "May the lamps in the shop be changed?"
+  215    84  23.0 #a08ed6 "shop"
+  215  1342  21.0 bold #8f8aa3 "○"
+  215  1372  23.0 bold #68de96 "Yes"
+  215  1442  21.0 bold #8f8aa3 "○"
+  215  1472  23.0 bold #ff5e87 "No"
+  270    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+  276    84  23.0 bold #00b0ff "#a1b"
+  276   155  23.0 bold #ff5e87 "Permission"
+  276  1414  23.0 bold #ffffff "1"
+  276  1485  23.0 #8f8aa3 "2 h"
+  278  1443  box #00b0ff round 2 6x4
+  279  1444  box #00b0ff round 0 3x6
+  284  1435  box #00b0ff round 6 22x18
+  290  1440  hole round 2 4x5
+  290  1448  hole round 2 4x5
+  310    84  31.0 bold #ffffff "Which door gets the new sign, the one at the front or the one that leads to the yard?"
+  347    84  23.0 #a08ed6 "shop"
+  347  1342  21.0 bold #8f8aa3 "○"
+  347  1372  23.0 bold #68de96 "Yes"
+  347  1442  21.0 bold #8f8aa3 "○"
+  347  1472  23.0 bold #ff5e87 "No"
+  402    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+  408    84  23.0 bold #00b0ff "#a2b"
+  408   158  23.0 bold #ff5e87 "Permission"
+  408  1413  23.0 bold #ffffff "1"
+  408  1484  23.0 #8f8aa3 "3 h"
+  410  1442  box #00b0ff round 2 6x4
+  411  1444  box #00b0ff round 0 3x6
+  416  1434  box #00b0ff round 6 22x18
+  422  1439  hole round 2 4x5
+  422  1447  hole round 2 4x5
+  442    84  31.0 bold #ffffff "Which of the lamps go?"
+  479    84  23.0 #a08ed6 "shop"
+  479   157  23.0 #8f8aa3 "2 things"
+  479  1342  21.0 bold #8f8aa3 "○"
+  479  1372  23.0 bold #68de96 "Yes"
+  479  1442  21.0 bold #8f8aa3 "○"
+  479  1472  23.0 bold #ff5e87 "No"
+  534    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+  540    84  23.0 bold #00b0ff "#a3b"
+  540   158  23.0 bold #00b0ff "Review"
+  540   262  23.0 #8f8aa3 "R"
+  540   294  23.0 #8f8aa3 "A"
+  540   326  23.0 bold #000000 "V"
+  540   363  23.0 bold #00b0ff "Verification, 2 of 4 checked"
+  540  1413  23.0 bold #ffffff "1"
+  540  1484  23.0 #8f8aa3 "4 h"
+  541   319  box #00b0ff round 8 30x30
+  542  1442  box #00b0ff round 2 6x4
+  543  1444  box #00b0ff round 0 3x6
+  548  1434  box #00b0ff round 6 22x18
+  554  1439  hole round 2 4x5
+  554  1447  hole round 2 4x5
+  574    84  31.0 bold #ffffff "Is the window done?"
+  611    84  23.0 #a08ed6 "shop"
+  611  1342  21.0 bold #8f8aa3 "○"
+  611  1372  23.0 bold #68de96 "Yes"
+  611  1442  21.0 bold #8f8aa3 "○"
+  611  1472  23.0 bold #ff5e87 "No"
+  666    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+  672    84  23.0 bold #00b0ff "#a4b"
+  672   159  23.0 bold #ff5e87 "Permission"
+  672  1390  23.0 bold #ffffff "0.2"
+  672  1485  23.0 #8f8aa3 "5 h"
+  674  1443  box #00b0ff round 2 6x4
+  675  1444  box #00b0ff round 0 3x6
+  680  1435  box #00b0ff round 6 22x18
+  686  1440  hole round 2 4x5
+  686  1448  hole round 2 4x5
+  706    84  31.0 bold #ffffff "Is the shop open on day 0?"
+  743    84  23.0 #a08ed6 "shop"
+  743  1342  21.0 bold #8f8aa3 "○"
+  743  1372  23.0 bold #68de96 "Yes"
+  743  1442  21.0 bold #8f8aa3 "○"
+  743  1472  23.0 bold #ff5e87 "No"
+  822    60  21.0 bold #ff9e42 "BLOCKING"
+  822   183  21.0 #ff9e42 "1"
+  838   216  box #2a2340 round 0 1324x2
+  856    60  card #b070ff at 0.08, line #ff9e42, round 18 1480x43
+  860    84  23.0 bold #00b0ff "#acb"
+  860   156  26.0 bold #ffffff "May the key be copied?"
+  860  1403  23.0 bold #ffffff "1"
+  860  1474  23.0 #ff9e42 "13 h"
+  863  1432  box #00b0ff round 2 6x4
+  864  1434  box #00b0ff round 0 3x6
+  869  1424  box #00b0ff round 6 22x18
+  875  1429  hole round 2 4x5
+  875  1437  hole round 2 4x5
+  921    60  21.0 bold #b070ff "OPEN"
+  921   133  21.0 #b070ff "7"
+  937   168  box #2a2340 round 0 1372x2
+  963    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+  969    84  23.0 bold #00b0ff "#a5b"
+  969   158  23.0 bold #ff5e87 "Permission"
+  969  1389  23.0 bold #ffffff "0.2"
+  969  1484  23.0 #8f8aa3 "6 h"
+  971  1442  box #00b0ff round 2 6x4
+  972  1443  box #00b0ff round 0 3x6
+  977  1434  box #00b0ff round 6 22x18
+  983  1439  hole round 2 4x5
+  983  1447  hole round 2 4x5
+ 1003    84  31.0 bold #ffffff "Is the shop open on day 1?"
+ 1040    84  23.0 #a08ed6 "shop"
+ 1040  1342  21.0 bold #8f8aa3 "○"
+ 1040  1372  23.0 bold #68de96 "Yes"
+ 1040  1442  21.0 bold #8f8aa3 "○"
+ 1040  1472  23.0 bold #ff5e87 "No"
+ 1095    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1101    84  23.0 bold #00b0ff "#a6b"
+ 1101   159  23.0 bold #ff5e87 "Permission"
+ 1101  1391  23.0 bold #ffffff "0.2"
+ 1101  1485  23.0 #8f8aa3 "7 h"
+ 1103  1444  box #00b0ff round 2 6x4
+ 1104  1445  box #00b0ff round 0 3x6
+ 1109  1436  box #00b0ff round 6 22x18
+ 1115  1441  hole round 2 4x5
+ 1115  1449  hole round 2 4x5
+ 1135    84  31.0 bold #ffffff "Is the shop open on day 2?"
+ 1172    84  23.0 #a08ed6 "shop"
+ 1172  1342  21.0 bold #8f8aa3 "○"
+ 1172  1372  23.0 bold #68de96 "Yes"
+ 1172  1442  21.0 bold #8f8aa3 "○"
+ 1172  1472  23.0 bold #ff5e87 "No"
+ 1227    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1233    84  23.0 bold #00b0ff "#a7b"
+ 1233   157  23.0 bold #ff5e87 "Permission"
+ 1233  1389  23.0 bold #ffffff "0.2"
+ 1233  1484  23.0 #8f8aa3 "8 h"
+ 1235  1442  box #00b0ff round 2 6x4
+ 1236  1444  box #00b0ff round 0 3x6
+ 1241  1434  box #00b0ff round 6 22x18
+ 1247  1439  hole round 2 4x5
+ 1247  1447  hole round 2 4x5
+ 1267    84  31.0 bold #ffffff "Is the shop open on day 3?"
+ 1304    84  23.0 #a08ed6 "shop"
+ 1304  1342  21.0 bold #8f8aa3 "○"
+ 1304  1372  23.0 bold #68de96 "Yes"
+ 1304  1442  21.0 bold #8f8aa3 "○"
+ 1304  1472  23.0 bold #ff5e87 "No"
+ 1359    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1365    84  23.0 bold #00b0ff "#a8b"
+ 1365   159  23.0 bold #ff5e87 "Permission"
+ 1365  1389  23.0 bold #ffffff "0.2"
+ 1365  1484  23.0 #8f8aa3 "9 h"
+ 1367  1442  box #00b0ff round 2 6x4
+ 1368  1443  box #00b0ff round 0 3x6
+ 1373  1434  box #00b0ff round 6 22x18
+ 1379  1439  hole round 2 4x5
+ 1379  1447  hole round 2 4x5
+ 1399    84  31.0 bold #ffffff "Is the shop open on day 4?"
+ 1436    84  23.0 #a08ed6 "shop"
+ 1436  1342  21.0 bold #8f8aa3 "○"
+ 1436  1372  23.0 bold #68de96 "Yes"
+ 1436  1442  21.0 bold #8f8aa3 "○"
+ 1436  1472  23.0 bold #ff5e87 "No"
+ 1491    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1497    84  23.0 bold #00b0ff "#a9b"
+ 1497   159  23.0 bold #ff5e87 "Permission"
+ 1497  1379  23.0 bold #ffffff "0.2"
+ 1497  1474  23.0 #8f8aa3 "10 h"
+ 1499  1432  box #00b0ff round 2 6x4
+ 1500  1433  box #00b0ff round 0 3x6
+ 1505  1424  box #00b0ff round 6 22x18
+ 1511  1429  hole round 2 4x5
+ 1511  1437  hole round 2 4x5
+ 1531    84  31.0 bold #ffffff "Is the shop open on day 5?"
+ 1568    84  23.0 #a08ed6 "shop"
+ 1568  1342  21.0 bold #8f8aa3 "○"
+ 1568  1372  23.0 bold #68de96 "Yes"
+ 1568  1442  21.0 bold #8f8aa3 "○"
+ 1568  1472  23.0 bold #ff5e87 "No"
+ 1617   673  28.0 bold #00b0ff "2 more cards below"
+ 1749     0  box #2a2340 round 0 1600x2
+ 1749    60  23.0 bold #00b0ff "enter"
+ 1749   129  23.0 #8f8aa3 "open"
+ 1749   215  23.0 bold #00b0ff "v"
+ 1749   239  23.0 #8f8aa3 "lines"
+ 1749   321  23.0 bold #00b0ff "q"
+ 1749   347  23.0 #8f8aa3 "to the phantom"
+the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;0;176;255mw^[38;2;236;233;246m Work ^[0m   ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
+  > the list
+  > > a0b Top 5 open, Permission: May the lamps in the shop be changed? (0 comments, 0 not sent, score 3, later 12)
+  >   a1b Top 5 open, Permission: Which door gets the new sign, the one at the front or the one that leads to the yard? (0 comments, 0 not sent, score 1)
+  >   a2b Top 5 open, Permission: Which of the lamps go? (0 comments, 0 not sent, score 1)
+  >   a3b Top 5 open, Review: Verification: Is the window done? (0 comments, 0 not sent, score 1)
+  >   a4b Top 5 open, Permission: Is the shop open on day 0? (0 comments, 0 not sent, score 0.2)
+  >   acb blocking, Permission: May the key be copied? (0 comments, 0 not sent, score 1)
+  >   a5b open, Permission: Is the shop open on day 1? (0 comments, 0 not sent, score 0.2)
+  >   a6b open, Permission: Is the shop open on day 2? (0 comments, 0 not sent, score 0.2)
+  >   a7b open, Permission: Is the shop open on day 3? (0 comments, 0 not sent, score 0.2)
+  >   a8b open, Permission: Is the shop open on day 4? (0 comments, 0 not sent, score 0.2)
+  >   a9b open, Permission: Is the shop open on day 5? (0 comments, 0 not sent, score 0.2)
+  >   aab open, Permission: Is the shop open on day 6? (0 comments, 0 not sent, score 0.2)
+  >   abb open, Permission: Is the shop open on day 7? (0 comments, 0 not sent, score 0.2)
+  > 2 more below the screen
+
+==== the list: help
+^[2;4H^[38;2;255;255;255mOn the Floor^[0m^[4;4H^[38;2;0;176;255mj  k       ^[38;2;236;233;246mdown, up^[0m^[5;4H^[38;2;0;176;255menter      ^[38;2;236;233;246mopen, and there answer it^[0m^[6;4H^[38;2;0;176;255mtab        ^[38;2;236;233;246mall of a section, or five^[0m^[7;4H^[38;2;0;176;255mv          ^[38;2;236;233;246mcards or lines^[0m^[8;4H^[38;2;0;176;255mp          ^[38;2;236;233;246mthe pace at the top, or not^[0m^[9;4H^[38;2;0;176;255mt          ^[38;2;236;233;246mto the tab of its session^[0m^[10;4H^[38;2;0;176;255mq          ^[38;2;236;233;246mto the phantom^[0m^[54;4H^[38;2;0;176;255many key    ^[38;2;236;233;246mleads back^[0mthe row of keys: ^[0m  ^[38;2;0;176;255mf^[38;2;236;233;246m Floor ^[0m   ^[38;2;0;176;255mw^[38;2;236;233;246m Work ^[0m  ^[48;2;176;112;255m^[38;2;20;14;36m ? Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
+  > the keys are shown, in place of the screen, and any key leads back
+
+==== the list: the work
+    3    28  mark 6x60 #b070ff
+   18    60  46.0 bold #ffffff "φactory Work" in 3 colours
+   25  1468  24.0 #8f8aa3 "0 open"
+   99    60  27.0 #8f8aa3 "No work is accepted yet. A yes on a card that names a session for its work puts it here."
+ 1749     0  box #2a2340 round 0 1600x2
+the row of keys: ^[0m  ^[38;2;0;176;255mf^[38;2;236;233;246m Floor ^[0m  ^[48;2;176;112;255m^[38;2;20;14;36m w Work ^[0m   ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
+  > the work
+  > 0 open
+  > No work is accepted yet. A yes on a card that names a session for its work puts it here.
+
+==== the list: enter on the empty work
+    3    28  mark 6x60 #b070ff
+   18    60  46.0 bold #ffffff "φactory Work" in 3 colours
+   25  1468  24.0 #8f8aa3 "0 open"
+   99    60  27.0 #8f8aa3 "No work is accepted yet. A yes on a card that names a session for its work puts it here."
+ 1749     0  box #2a2340 round 0 1600x2
+the row of keys: ^[0m  ^[38;2;0;176;255mf^[38;2;236;233;246m Floor ^[0m  ^[48;2;176;112;255m^[38;2;20;14;36m w Work ^[0m   ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
+  > the work
+  > 0 open
+  > No work is accepted yet. A yes on a card that names a session for its work puts it here.
+
+==== the list on 60 x 30
+   18    60  46.0 bold #ffffff "φactory Floor" in 3 colours
+   25   676  24.0 #8f8aa3 "1 blocking   ·   12 open"
+   96    60  21.0 bold #00b0ff "TOP 5"
+  112   143  box #2a2340 round 0 757x2
+  135    28  mark 6x126 #b070ff
+  138    60  card #b070ff at 0.08, line #4f3272, round 18 840x120
+  144    84  23.0 bold #00b0ff "#a0b"
+  144   159  23.0 bold #ff5e87 "Permission"
+  144   742  23.0 bold #ffffff "3"
+  144   798  23.0 #8f8aa3 "12"
+  144   848  23.0 #8f8aa3 "1 h"
+  146   774  box #00b0ff round 2 6x4
+  147   776  box #00b0ff round 0 3x6
+  152   766  box #00b0ff round 6 22x18
+  158   771  hole round 2 4x5
+  158   779  hole round 2 4x5
+  178    84  31.0 bold #ffffff "May the lamps in the shop be changed?"
+  215    84  23.0 #a08ed6 "shop"
+  215   702  21.0 bold #8f8aa3 "○"
+  215   732  23.0 bold #68de96 "Yes"
+  215   802  21.0 bold #8f8aa3 "○"
+  215   832  23.0 bold #ff5e87 "No"
+  270    60  card #b070ff at 0.08, line #4f3272, round 18 840x153
+  276    84  23.0 bold #00b0ff "#a1b"
+  276   155  23.0 bold #ff5e87 "Permission"
+  276   774  23.0 bold #ffffff "1"
+  276   845  23.0 #8f8aa3 "2 h"
+  278   803  box #00b0ff round 2 6x4
+  279   804  box #00b0ff round 0 3x6
+  284   795  box #00b0ff round 6 22x18
+  290   800  hole round 2 4x5
+  290   808  hole round 2 4x5
+  310    84  31.0 bold #ffffff "Which door gets the new sign, the one at the front or "
+  347    84  31.0 bold #ffffff "the one that leads to the yard?"
+  384    84  23.0 #a08ed6 "shop"
+  384   702  21.0 bold #8f8aa3 "○"
+  384   732  23.0 bold #68de96 "Yes"
+  384   802  21.0 bold #8f8aa3 "○"
+  384   832  23.0 bold #ff5e87 "No"
+  435    60  card #b070ff at 0.08, line #4f3272, round 18 840x120
+  441    84  23.0 bold #00b0ff "#a2b"
+  441   158  23.0 bold #ff5e87 "Permission"
+  441   773  23.0 bold #ffffff "1"
+  441   844  23.0 #8f8aa3 "3 h"
+  443   802  box #00b0ff round 2 6x4
+  444   804  box #00b0ff round 0 3x6
+  449   794  box #00b0ff round 6 22x18
+  455   799  hole round 2 4x5
+  455   807  hole round 2 4x5
+  475    84  31.0 bold #ffffff "Which of the lamps go?"
+  512    84  23.0 #a08ed6 "shop"
+  512   157  23.0 #8f8aa3 "2 things"
+  512   702  21.0 bold #8f8aa3 "○"
+  512   732  23.0 bold #68de96 "Yes"
+  512   802  21.0 bold #8f8aa3 "○"
+  512   832  23.0 bold #ff5e87 "No"
+  567    60  card #b070ff at 0.08, line #4f3272, round 18 840x120
+  573    84  23.0 bold #00b0ff "#a3b"
+  573   158  23.0 bold #00b0ff "Review"
+  573   262  23.0 #8f8aa3 "R"
+  573   294  23.0 #8f8aa3 "A"
+  573   326  23.0 bold #000000 "V"
+  573   363  23.0 bold #00b0ff "Verification, 2 of 4 checked"
+  573   773  23.0 bold #ffffff "1"
+  573   844  23.0 #8f8aa3 "4 h"
+  574   319  box #00b0ff round 8 30x30
+  575   802  box #00b0ff round 2 6x4
+  576   804  box #00b0ff round 0 3x6
+  581   794  box #00b0ff round 6 22x18
+  587   799  hole round 2 4x5
+  587   807  hole round 2 4x5
+  607    84  31.0 bold #ffffff "Is the window done?"
+  644    84  23.0 #a08ed6 "shop"
+  644   702  21.0 bold #8f8aa3 "○"
+  644   732  23.0 bold #68de96 "Yes"
+  644   802  21.0 bold #8f8aa3 "○"
+  644   832  23.0 bold #ff5e87 "No"
+  699    60  card #b070ff at 0.08, line #4f3272, round 18 840x120
+  705    84  23.0 bold #00b0ff "#a4b"
+  705   159  23.0 bold #ff5e87 "Permission"
+  705   750  23.0 bold #ffffff "0.2"
+  705   845  23.0 #8f8aa3 "5 h"
+  707   803  box #00b0ff round 2 6x4
+  708   804  box #00b0ff round 0 3x6
+  713   795  box #00b0ff round 6 22x18
+  719   800  hole round 2 4x5
+  719   808  hole round 2 4x5
+  739    84  31.0 bold #ffffff "Is the shop open on day 0?"
+  776    84  23.0 #a08ed6 "shop"
+  776   702  21.0 bold #8f8aa3 "○"
+  776   732  23.0 bold #68de96 "Yes"
+  776   802  21.0 bold #8f8aa3 "○"
+  776   832  23.0 bold #ff5e87 "No"
+  825   352  28.0 bold #00b0ff "8 more cards below"
+  924     0  box #2a2340 round 0 960x2
+  924    60  23.0 bold #00b0ff "enter"
+  924   129  23.0 #8f8aa3 "open"
+  924   215  23.0 bold #00b0ff "v"
+  924   239  23.0 #8f8aa3 "lines"
+  924   321  23.0 bold #00b0ff "q"
+  924   347  23.0 #8f8aa3 "to the phantom"
+the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;0;176;255mw^[38;2;236;233;246m Work ^[0m   ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
+  > the list
+  > > a0b Top 5 open, Permission: May the lamps in the shop be changed? (0 comments, 0 not sent, score 3, later 12)
+  >   a1b Top 5 open, Permission: Which door gets the new sign, the one at the front or the one that leads to the yard? (0 comments, 0 not sent, score 1)
+  >   a2b Top 5 open, Permission: Which of the lamps go? (0 comments, 0 not sent, score 1)
+  >   a3b Top 5 open, Review: Verification: Is the window done? (0 comments, 0 not sent, score 1)
+  >   a4b Top 5 open, Permission: Is the shop open on day 0? (0 comments, 0 not sent, score 0.2)
+  >   acb blocking, Permission: May the key be copied? (0 comments, 0 not sent, score 1)
+  >   a5b open, Permission: Is the shop open on day 1? (0 comments, 0 not sent, score 0.2)
+  >   a6b open, Permission: Is the shop open on day 2? (0 comments, 0 not sent, score 0.2)
+  >   a7b open, Permission: Is the shop open on day 3? (0 comments, 0 not sent, score 0.2)
+  >   a8b open, Permission: Is the shop open on day 4? (0 comments, 0 not sent, score 0.2)
+  >   a9b open, Permission: Is the shop open on day 5? (0 comments, 0 not sent, score 0.2)
+  >   aab open, Permission: Is the shop open on day 6? (0 comments, 0 not sent, score 0.2)
+  >   abb open, Permission: Is the shop open on day 7? (0 comments, 0 not sent, score 0.2)
+  > 8 more below the screen
+
+==== the list on 160 x 70
+   18    60  46.0 bold #ffffff "φactory Floor" in 3 colours
+   25  1508  24.0 #8f8aa3 "1 blocking   ·   12 open"
+   96    60  21.0 bold #00b0ff "TOP 5"
+  112   143  box #2a2340 round 0 1589x2
+  135    28  mark 6x126 #b070ff
+  138    60  card #b070ff at 0.08, line #4f3272, round 18 1672x120
+  144    84  23.0 bold #00b0ff "#a0b"
+  144   159  23.0 bold #ff5e87 "Permission"
+  144  1574  23.0 bold #ffffff "3"
+  144  1630  23.0 #8f8aa3 "12"
+  144  1680  23.0 #8f8aa3 "1 h"
+  146  1606  box #00b0ff round 2 6x4
+  147  1608  box #00b0ff round 0 3x6
+  152  1598  box #00b0ff round 6 22x18
+  158  1603  hole round 2 4x5
+  158  1611  hole round 2 4x5
+  178    84  31.0 bold #ffffff "May the lamps in the shop be changed?"
+  215    84  23.0 #a08ed6 "shop"
+  215  1534  21.0 bold #8f8aa3 "○"
+  215  1564  23.0 bold #68de96 "Yes"
+  215  1634  21.0 bold #8f8aa3 "○"
+  215  1664  23.0 bold #ff5e87 "No"
+  270    60  card #b070ff at 0.08, line #4f3272, round 18 1672x120
+  276    84  23.0 bold #00b0ff "#a1b"
+  276   155  23.0 bold #ff5e87 "Permission"
+  276  1606  23.0 bold #ffffff "1"
+  276  1677  23.0 #8f8aa3 "2 h"
+  278  1635  box #00b0ff round 2 6x4
+  279  1636  box #00b0ff round 0 3x6
+  284  1627  box #00b0ff round 6 22x18
+  290  1632  hole round 2 4x5
+  290  1640  hole round 2 4x5
+  310    84  31.0 bold #ffffff "Which door gets the new sign, the one at the front or the one that leads to the yard?"
+  347    84  23.0 #a08ed6 "shop"
+  347  1534  21.0 bold #8f8aa3 "○"
+  347  1564  23.0 bold #68de96 "Yes"
+  347  1634  21.0 bold #8f8aa3 "○"
+  347  1664  23.0 bold #ff5e87 "No"
+  402    60  card #b070ff at 0.08, line #4f3272, round 18 1672x120
+  408    84  23.0 bold #00b0ff "#a2b"
+  408   158  23.0 bold #ff5e87 "Permission"
+  408  1605  23.0 bold #ffffff "1"
+  408  1676  23.0 #8f8aa3 "3 h"
+  410  1634  box #00b0ff round 2 6x4
+  411  1636  box #00b0ff round 0 3x6
+  416  1626  box #00b0ff round 6 22x18
+  422  1631  hole round 2 4x5
+  422  1639  hole round 2 4x5
+  442    84  31.0 bold #ffffff "Which of the lamps go?"
+  479    84  23.0 #a08ed6 "shop"
+  479   157  23.0 #8f8aa3 "2 things"
+  479  1534  21.0 bold #8f8aa3 "○"
+  479  1564  23.0 bold #68de96 "Yes"
+  479  1634  21.0 bold #8f8aa3 "○"
+  479  1664  23.0 bold #ff5e87 "No"
+  534    60  card #b070ff at 0.08, line #4f3272, round 18 1672x120
+  540    84  23.0 bold #00b0ff "#a3b"
+  540   158  23.0 bold #00b0ff "Review"
+  540   262  23.0 #8f8aa3 "R"
+  540   294  23.0 #8f8aa3 "A"
+  540   326  23.0 bold #000000 "V"
+  540   363  23.0 bold #00b0ff "Verification, 2 of 4 checked"
+  540  1605  23.0 bold #ffffff "1"
+  540  1676  23.0 #8f8aa3 "4 h"
+  541   319  box #00b0ff round 8 30x30
+  542  1634  box #00b0ff round 2 6x4
+  543  1636  box #00b0ff round 0 3x6
+  548  1626  box #00b0ff round 6 22x18
+  554  1631  hole round 2 4x5
+  554  1639  hole round 2 4x5
+  574    84  31.0 bold #ffffff "Is the window done?"
+  611    84  23.0 #a08ed6 "shop"
+  611  1534  21.0 bold #8f8aa3 "○"
+  611  1564  23.0 bold #68de96 "Yes"
+  611  1634  21.0 bold #8f8aa3 "○"
+  611  1664  23.0 bold #ff5e87 "No"
+  666    60  card #b070ff at 0.08, line #4f3272, round 18 1672x120
+  672    84  23.0 bold #00b0ff "#a4b"
+  672   159  23.0 bold #ff5e87 "Permission"
+  672  1582  23.0 bold #ffffff "0.2"
+  672  1677  23.0 #8f8aa3 "5 h"
+  674  1635  box #00b0ff round 2 6x4
+  675  1636  box #00b0ff round 0 3x6
+  680  1627  box #00b0ff round 6 22x18
+  686  1632  hole round 2 4x5
+  686  1640  hole round 2 4x5
+  706    84  31.0 bold #ffffff "Is the shop open on day 0?"
+  743    84  23.0 #a08ed6 "shop"
+  743  1534  21.0 bold #8f8aa3 "○"
+  743  1564  23.0 bold #68de96 "Yes"
+  743  1634  21.0 bold #8f8aa3 "○"
+  743  1664  23.0 bold #ff5e87 "No"
+  822    60  21.0 bold #ff9e42 "BLOCKING"
+  822   183  21.0 #ff9e42 "1"
+  838   216  box #2a2340 round 0 1516x2
+  856    60  card #b070ff at 0.08, line #ff9e42, round 18 1672x43
+  860    84  23.0 bold #00b0ff "#acb"
+  860   156  26.0 bold #ffffff "May the key be copied?"
+  860  1595  23.0 bold #ffffff "1"
+  860  1666  23.0 #ff9e42 "13 h"
+  863  1624  box #00b0ff round 2 6x4
+  864  1626  box #00b0ff round 0 3x6
+  869  1616  box #00b0ff round 6 22x18
+  875  1621  hole round 2 4x5
+  875  1629  hole round 2 4x5
+  921    60  21.0 bold #b070ff "OPEN"
+  921   133  21.0 #b070ff "7"
+  937   168  box #2a2340 round 0 1564x2
+  963    60  card #b070ff at 0.08, line #4f3272, round 18 1672x120
+  969    84  23.0 bold #00b0ff "#a5b"
+  969   158  23.0 bold #ff5e87 "Permission"
+  969  1581  23.0 bold #ffffff "0.2"
+  969  1676  23.0 #8f8aa3 "6 h"
+  971  1634  box #00b0ff round 2 6x4
+  972  1635  box #00b0ff round 0 3x6
+  977  1626  box #00b0ff round 6 22x18
+  983  1631  hole round 2 4x5
+  983  1639  hole round 2 4x5
+ 1003    84  31.0 bold #ffffff "Is the shop open on day 1?"
+ 1040    84  23.0 #a08ed6 "shop"
+ 1040  1534  21.0 bold #8f8aa3 "○"
+ 1040  1564  23.0 bold #68de96 "Yes"
+ 1040  1634  21.0 bold #8f8aa3 "○"
+ 1040  1664  23.0 bold #ff5e87 "No"
+ 1095    60  card #b070ff at 0.08, line #4f3272, round 18 1672x120
+ 1101    84  23.0 bold #00b0ff "#a6b"
+ 1101   159  23.0 bold #ff5e87 "Permission"
+ 1101  1583  23.0 bold #ffffff "0.2"
+ 1101  1677  23.0 #8f8aa3 "7 h"
+ 1103  1636  box #00b0ff round 2 6x4
+ 1104  1637  box #00b0ff round 0 3x6
+ 1109  1628  box #00b0ff round 6 22x18
+ 1115  1633  hole round 2 4x5
+ 1115  1641  hole round 2 4x5
+ 1135    84  31.0 bold #ffffff "Is the shop open on day 2?"
+ 1172    84  23.0 #a08ed6 "shop"
+ 1172  1534  21.0 bold #8f8aa3 "○"
+ 1172  1564  23.0 bold #68de96 "Yes"
+ 1172  1634  21.0 bold #8f8aa3 "○"
+ 1172  1664  23.0 bold #ff5e87 "No"
+ 1227    60  card #b070ff at 0.08, line #4f3272, round 18 1672x120
+ 1233    84  23.0 bold #00b0ff "#a7b"
+ 1233   157  23.0 bold #ff5e87 "Permission"
+ 1233  1581  23.0 bold #ffffff "0.2"
+ 1233  1676  23.0 #8f8aa3 "8 h"
+ 1235  1634  box #00b0ff round 2 6x4
+ 1236  1636  box #00b0ff round 0 3x6
+ 1241  1626  box #00b0ff round 6 22x18
+ 1247  1631  hole round 2 4x5
+ 1247  1639  hole round 2 4x5
+ 1267    84  31.0 bold #ffffff "Is the shop open on day 3?"
+ 1304    84  23.0 #a08ed6 "shop"
+ 1304  1534  21.0 bold #8f8aa3 "○"
+ 1304  1564  23.0 bold #68de96 "Yes"
+ 1304  1634  21.0 bold #8f8aa3 "○"
+ 1304  1664  23.0 bold #ff5e87 "No"
+ 1359    60  card #b070ff at 0.08, line #4f3272, round 18 1672x120
+ 1365    84  23.0 bold #00b0ff "#a8b"
+ 1365   159  23.0 bold #ff5e87 "Permission"
+ 1365  1581  23.0 bold #ffffff "0.2"
+ 1365  1676  23.0 #8f8aa3 "9 h"
+ 1367  1634  box #00b0ff round 2 6x4
+ 1368  1635  box #00b0ff round 0 3x6
+ 1373  1626  box #00b0ff round 6 22x18
+ 1379  1631  hole round 2 4x5
+ 1379  1639  hole round 2 4x5
+ 1399    84  31.0 bold #ffffff "Is the shop open on day 4?"
+ 1436    84  23.0 #a08ed6 "shop"
+ 1436  1534  21.0 bold #8f8aa3 "○"
+ 1436  1564  23.0 bold #68de96 "Yes"
+ 1436  1634  21.0 bold #8f8aa3 "○"
+ 1436  1664  23.0 bold #ff5e87 "No"
+ 1491    60  card #b070ff at 0.08, line #4f3272, round 18 1672x120
+ 1497    84  23.0 bold #00b0ff "#a9b"
+ 1497   159  23.0 bold #ff5e87 "Permission"
+ 1497  1571  23.0 bold #ffffff "0.2"
+ 1497  1666  23.0 #8f8aa3 "10 h"
+ 1499  1624  box #00b0ff round 2 6x4
+ 1500  1625  box #00b0ff round 0 3x6
+ 1505  1616  box #00b0ff round 6 22x18
+ 1511  1621  hole round 2 4x5
+ 1511  1629  hole round 2 4x5
+ 1531    84  31.0 bold #ffffff "Is the shop open on day 5?"
+ 1568    84  23.0 #a08ed6 "shop"
+ 1568  1534  21.0 bold #8f8aa3 "○"
+ 1568  1564  23.0 bold #68de96 "Yes"
+ 1568  1634  21.0 bold #8f8aa3 "○"
+ 1568  1664  23.0 bold #ff5e87 "No"
+ 1623    60  card #b070ff at 0.08, line #4f3272, round 18 1672x120
+ 1629    84  23.0 bold #00b0ff "#aab"
+ 1629   156  23.0 bold #ff5e87 "Permission"
+ 1629  1575  23.0 bold #ffffff "0.2"
+ 1629  1670  23.0 #8f8aa3 "11 h"
+ 1631  1628  box #00b0ff round 2 6x4
+ 1632  1629  box #00b0ff round 0 3x6
+ 1637  1620  box #00b0ff round 6 22x18
+ 1643  1625  hole round 2 4x5
+ 1643  1633  hole round 2 4x5
+ 1663    84  31.0 bold #ffffff "Is the shop open on day 6?"
+ 1700    84  23.0 #a08ed6 "shop"
+ 1700  1534  21.0 bold #8f8aa3 "○"
+ 1700  1564  23.0 bold #68de96 "Yes"
+ 1700  1634  21.0 bold #8f8aa3 "○"
+ 1700  1664  23.0 bold #ff5e87 "No"
+ 1755    60  card #b070ff at 0.08, line #4f3272, round 18 1672x120
+ 1761    84  23.0 bold #00b0ff "#abb"
+ 1761   158  23.0 bold #ff5e87 "Permission"
+ 1761  1572  23.0 bold #ffffff "0.2"
+ 1761  1667  23.0 #8f8aa3 "12 h"
+ 1763  1625  box #00b0ff round 2 6x4
+ 1764  1626  box #00b0ff round 0 3x6
+ 1769  1617  box #00b0ff round 6 22x18
+ 1775  1622  hole round 2 4x5
+ 1775  1630  hole round 2 4x5
+ 1795    84  31.0 bold #ffffff "Is the shop open on day 7?"
+ 1832    84  23.0 #a08ed6 "shop"
+ 1832  1534  21.0 bold #8f8aa3 "○"
+ 1832  1564  23.0 bold #68de96 "Yes"
+ 1832  1634  21.0 bold #8f8aa3 "○"
+ 1832  1664  23.0 bold #ff5e87 "No"
+ 1881    88  25.0 bold #00b0ff "only 5"
+ 1881   183  22.0 #8f8aa3 "tab"
+ 2244     0  box #2a2340 round 0 1792x2
+ 2244    60  23.0 bold #00b0ff "enter"
+ 2244   129  23.0 #8f8aa3 "open"
+ 2244   215  23.0 bold #00b0ff "v"
+ 2244   239  23.0 #8f8aa3 "lines"
+ 2244   321  23.0 bold #00b0ff "q"
+ 2244   347  23.0 #8f8aa3 "to the phantom"
+the row of keys: ^[0m                         ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;0;176;255mw^[38;2;236;233;246m Work ^[0m   ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
+  > the list
+  > > a0b Top 5 open, Permission: May the lamps in the shop be changed? (0 comments, 0 not sent, score 3, later 12)
+  >   a1b Top 5 open, Permission: Which door gets the new sign, the one at the front or the one that leads to the yard? (0 comments, 0 not sent, score 1)
+  >   a2b Top 5 open, Permission: Which of the lamps go? (0 comments, 0 not sent, score 1)
+  >   a3b Top 5 open, Review: Verification: Is the window done? (0 comments, 0 not sent, score 1)
+  >   a4b Top 5 open, Permission: Is the shop open on day 0? (0 comments, 0 not sent, score 0.2)
+  >   acb blocking, Permission: May the key be copied? (0 comments, 0 not sent, score 1)
+  >   a5b open, Permission: Is the shop open on day 1? (0 comments, 0 not sent, score 0.2)
+  >   a6b open, Permission: Is the shop open on day 2? (0 comments, 0 not sent, score 0.2)
+  >   a7b open, Permission: Is the shop open on day 3? (0 comments, 0 not sent, score 0.2)
+  >   a8b open, Permission: Is the shop open on day 4? (0 comments, 0 not sent, score 0.2)
+  >   a9b open, Permission: Is the shop open on day 5? (0 comments, 0 not sent, score 0.2)
+  >   aab open, Permission: Is the shop open on day 6? (0 comments, 0 not sent, score 0.2)
+  >   abb open, Permission: Is the shop open on day 7? (0 comments, 0 not sent, score 0.2)
+
+==== the list on 100 x 55
+   18    60  46.0 bold #ffffff "φactory Floor" in 3 colours
+   25  1316  24.0 #8f8aa3 "1 blocking   ·   12 open"
+   96    60  21.0 bold #00b0ff "TOP 5"
+  112   143  box #2a2340 round 0 1397x2
+  135    28  mark 6x126 #b070ff
+  138    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+  144    84  23.0 bold #00b0ff "#a0b"
+  144   159  23.0 bold #ff5e87 "Permission"
+  144  1382  23.0 bold #ffffff "3"
+  144  1438  23.0 #8f8aa3 "12"
+  144  1488  23.0 #8f8aa3 "1 h"
+  146  1414  box #00b0ff round 2 6x4
+  147  1416  box #00b0ff round 0 3x6
+  152  1406  box #00b0ff round 6 22x18
+  158  1411  hole round 2 4x5
+  158  1419  hole round 2 4x5
+  178    84  31.0 bold #ffffff "May the lamps in the shop be changed?"
+  215    84  23.0 #a08ed6 "shop"
+  215  1342  21.0 bold #8f8aa3 "○"
+  215  1372  23.0 bold #68de96 "Yes"
+  215  1442  21.0 bold #8f8aa3 "○"
+  215  1472  23.0 bold #ff5e87 "No"
+  270    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+  276    84  23.0 bold #00b0ff "#a1b"
+  276   155  23.0 bold #ff5e87 "Permission"
+  276  1414  23.0 bold #ffffff "1"
+  276  1485  23.0 #8f8aa3 "2 h"
+  278  1443  box #00b0ff round 2 6x4
+  279  1444  box #00b0ff round 0 3x6
+  284  1435  box #00b0ff round 6 22x18
+  290  1440  hole round 2 4x5
+  290  1448  hole round 2 4x5
+  310    84  31.0 bold #ffffff "Which door gets the new sign, the one at the front or the one that leads to the yard?"
+  347    84  23.0 #a08ed6 "shop"
+  347  1342  21.0 bold #8f8aa3 "○"
+  347  1372  23.0 bold #68de96 "Yes"
+  347  1442  21.0 bold #8f8aa3 "○"
+  347  1472  23.0 bold #ff5e87 "No"
+  402    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+  408    84  23.0 bold #00b0ff "#a2b"
+  408   158  23.0 bold #ff5e87 "Permission"
+  408  1413  23.0 bold #ffffff "1"
+  408  1484  23.0 #8f8aa3 "3 h"
+  410  1442  box #00b0ff round 2 6x4
+  411  1444  box #00b0ff round 0 3x6
+  416  1434  box #00b0ff round 6 22x18
+  422  1439  hole round 2 4x5
+  422  1447  hole round 2 4x5
+  442    84  31.0 bold #ffffff "Which of the lamps go?"
+  479    84  23.0 #a08ed6 "shop"
+  479   157  23.0 #8f8aa3 "2 things"
+  479  1342  21.0 bold #8f8aa3 "○"
+  479  1372  23.0 bold #68de96 "Yes"
+  479  1442  21.0 bold #8f8aa3 "○"
+  479  1472  23.0 bold #ff5e87 "No"
+  534    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+  540    84  23.0 bold #00b0ff "#a3b"
+  540   158  23.0 bold #00b0ff "Review"
+  540   262  23.0 #8f8aa3 "R"
+  540   294  23.0 #8f8aa3 "A"
+  540   326  23.0 bold #000000 "V"
+  540   363  23.0 bold #00b0ff "Verification, 2 of 4 checked"
+  540  1413  23.0 bold #ffffff "1"
+  540  1484  23.0 #8f8aa3 "4 h"
+  541   319  box #00b0ff round 8 30x30
+  542  1442  box #00b0ff round 2 6x4
+  543  1444  box #00b0ff round 0 3x6
+  548  1434  box #00b0ff round 6 22x18
+  554  1439  hole round 2 4x5
+  554  1447  hole round 2 4x5
+  574    84  31.0 bold #ffffff "Is the window done?"
+  611    84  23.0 #a08ed6 "shop"
+  611  1342  21.0 bold #8f8aa3 "○"
+  611  1372  23.0 bold #68de96 "Yes"
+  611  1442  21.0 bold #8f8aa3 "○"
+  611  1472  23.0 bold #ff5e87 "No"
+  666    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+  672    84  23.0 bold #00b0ff "#a4b"
+  672   159  23.0 bold #ff5e87 "Permission"
+  672  1390  23.0 bold #ffffff "0.2"
+  672  1485  23.0 #8f8aa3 "5 h"
+  674  1443  box #00b0ff round 2 6x4
+  675  1444  box #00b0ff round 0 3x6
+  680  1435  box #00b0ff round 6 22x18
+  686  1440  hole round 2 4x5
+  686  1448  hole round 2 4x5
+  706    84  31.0 bold #ffffff "Is the shop open on day 0?"
+  743    84  23.0 #a08ed6 "shop"
+  743  1342  21.0 bold #8f8aa3 "○"
+  743  1372  23.0 bold #68de96 "Yes"
+  743  1442  21.0 bold #8f8aa3 "○"
+  743  1472  23.0 bold #ff5e87 "No"
+  822    60  21.0 bold #ff9e42 "BLOCKING"
+  822   183  21.0 #ff9e42 "1"
+  838   216  box #2a2340 round 0 1324x2
+  856    60  card #b070ff at 0.08, line #ff9e42, round 18 1480x43
+  860    84  23.0 bold #00b0ff "#acb"
+  860   156  26.0 bold #ffffff "May the key be copied?"
+  860  1403  23.0 bold #ffffff "1"
+  860  1474  23.0 #ff9e42 "13 h"
+  863  1432  box #00b0ff round 2 6x4
+  864  1434  box #00b0ff round 0 3x6
+  869  1424  box #00b0ff round 6 22x18
+  875  1429  hole round 2 4x5
+  875  1437  hole round 2 4x5
+  921    60  21.0 bold #b070ff "OPEN"
+  921   133  21.0 #b070ff "7"
+  937   168  box #2a2340 round 0 1372x2
+  963    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+  969    84  23.0 bold #00b0ff "#a5b"
+  969   158  23.0 bold #ff5e87 "Permission"
+  969  1389  23.0 bold #ffffff "0.2"
+  969  1484  23.0 #8f8aa3 "6 h"
+  971  1442  box #00b0ff round 2 6x4
+  972  1443  box #00b0ff round 0 3x6
+  977  1434  box #00b0ff round 6 22x18
+  983  1439  hole round 2 4x5
+  983  1447  hole round 2 4x5
+ 1003    84  31.0 bold #ffffff "Is the shop open on day 1?"
+ 1040    84  23.0 #a08ed6 "shop"
+ 1040  1342  21.0 bold #8f8aa3 "○"
+ 1040  1372  23.0 bold #68de96 "Yes"
+ 1040  1442  21.0 bold #8f8aa3 "○"
+ 1040  1472  23.0 bold #ff5e87 "No"
+ 1095    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1101    84  23.0 bold #00b0ff "#a6b"
+ 1101   159  23.0 bold #ff5e87 "Permission"
+ 1101  1391  23.0 bold #ffffff "0.2"
+ 1101  1485  23.0 #8f8aa3 "7 h"
+ 1103  1444  box #00b0ff round 2 6x4
+ 1104  1445  box #00b0ff round 0 3x6
+ 1109  1436  box #00b0ff round 6 22x18
+ 1115  1441  hole round 2 4x5
+ 1115  1449  hole round 2 4x5
+ 1135    84  31.0 bold #ffffff "Is the shop open on day 2?"
+ 1172    84  23.0 #a08ed6 "shop"
+ 1172  1342  21.0 bold #8f8aa3 "○"
+ 1172  1372  23.0 bold #68de96 "Yes"
+ 1172  1442  21.0 bold #8f8aa3 "○"
+ 1172  1472  23.0 bold #ff5e87 "No"
+ 1227    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1233    84  23.0 bold #00b0ff "#a7b"
+ 1233   157  23.0 bold #ff5e87 "Permission"
+ 1233  1389  23.0 bold #ffffff "0.2"
+ 1233  1484  23.0 #8f8aa3 "8 h"
+ 1235  1442  box #00b0ff round 2 6x4
+ 1236  1444  box #00b0ff round 0 3x6
+ 1241  1434  box #00b0ff round 6 22x18
+ 1247  1439  hole round 2 4x5
+ 1247  1447  hole round 2 4x5
+ 1267    84  31.0 bold #ffffff "Is the shop open on day 3?"
+ 1304    84  23.0 #a08ed6 "shop"
+ 1304  1342  21.0 bold #8f8aa3 "○"
+ 1304  1372  23.0 bold #68de96 "Yes"
+ 1304  1442  21.0 bold #8f8aa3 "○"
+ 1304  1472  23.0 bold #ff5e87 "No"
+ 1359    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1365    84  23.0 bold #00b0ff "#a8b"
+ 1365   159  23.0 bold #ff5e87 "Permission"
+ 1365  1389  23.0 bold #ffffff "0.2"
+ 1365  1484  23.0 #8f8aa3 "9 h"
+ 1367  1442  box #00b0ff round 2 6x4
+ 1368  1443  box #00b0ff round 0 3x6
+ 1373  1434  box #00b0ff round 6 22x18
+ 1379  1439  hole round 2 4x5
+ 1379  1447  hole round 2 4x5
+ 1399    84  31.0 bold #ffffff "Is the shop open on day 4?"
+ 1436    84  23.0 #a08ed6 "shop"
+ 1436  1342  21.0 bold #8f8aa3 "○"
+ 1436  1372  23.0 bold #68de96 "Yes"
+ 1436  1442  21.0 bold #8f8aa3 "○"
+ 1436  1472  23.0 bold #ff5e87 "No"
+ 1491    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1497    84  23.0 bold #00b0ff "#a9b"
+ 1497   159  23.0 bold #ff5e87 "Permission"
+ 1497  1379  23.0 bold #ffffff "0.2"
+ 1497  1474  23.0 #8f8aa3 "10 h"
+ 1499  1432  box #00b0ff round 2 6x4
+ 1500  1433  box #00b0ff round 0 3x6
+ 1505  1424  box #00b0ff round 6 22x18
+ 1511  1429  hole round 2 4x5
+ 1511  1437  hole round 2 4x5
+ 1531    84  31.0 bold #ffffff "Is the shop open on day 5?"
+ 1568    84  23.0 #a08ed6 "shop"
+ 1568  1342  21.0 bold #8f8aa3 "○"
+ 1568  1372  23.0 bold #68de96 "Yes"
+ 1568  1442  21.0 bold #8f8aa3 "○"
+ 1568  1472  23.0 bold #ff5e87 "No"
+ 1617   673  28.0 bold #00b0ff "2 more cards below"
+ 1749     0  box #2a2340 round 0 1600x2
+ 1749    60  23.0 bold #00b0ff "enter"
+ 1749   129  23.0 #8f8aa3 "open"
+ 1749   215  23.0 bold #00b0ff "v"
+ 1749   239  23.0 #8f8aa3 "lines"
+ 1749   321  23.0 bold #00b0ff "q"
+ 1749   347  23.0 #8f8aa3 "to the phantom"
+the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;0;176;255mw^[38;2;236;233;246m Work ^[0m   ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
+  > the list
+  > > a0b Top 5 open, Permission: May the lamps in the shop be changed? (0 comments, 0 not sent, score 3, later 12)
+  >   a1b Top 5 open, Permission: Which door gets the new sign, the one at the front or the one that leads to the yard? (0 comments, 0 not sent, score 1)
+  >   a2b Top 5 open, Permission: Which of the lamps go? (0 comments, 0 not sent, score 1)
+  >   a3b Top 5 open, Review: Verification: Is the window done? (0 comments, 0 not sent, score 1)
+  >   a4b Top 5 open, Permission: Is the shop open on day 0? (0 comments, 0 not sent, score 0.2)
+  >   acb blocking, Permission: May the key be copied? (0 comments, 0 not sent, score 1)
+  >   a5b open, Permission: Is the shop open on day 1? (0 comments, 0 not sent, score 0.2)
+  >   a6b open, Permission: Is the shop open on day 2? (0 comments, 0 not sent, score 0.2)
+  >   a7b open, Permission: Is the shop open on day 3? (0 comments, 0 not sent, score 0.2)
+  >   a8b open, Permission: Is the shop open on day 4? (0 comments, 0 not sent, score 0.2)
+  >   a9b open, Permission: Is the shop open on day 5? (0 comments, 0 not sent, score 0.2)
+  >   aab open, Permission: Is the shop open on day 6? (0 comments, 0 not sent, score 0.2)
+  >   abb open, Permission: Is the shop open on day 7? (0 comments, 0 not sent, score 0.2)
+  > 2 more below the screen
+
+==== a card opens
+   25    28  48.0 #8f8aa3 "‹"
+   28    70  title, 0.98 large
+   35  1473  27.0 bold #00b0ff "#a0b"
+   37  1111  24.0 #8f8aa3 "shop   ·   asked 1 h ago"
+   37  1366  24.0 bold #ffffff "3"
+   37  1424  24.0 #8f8aa3 "12"
+   40  1400  box #00b0ff round 2 6x4
+   41  1401  box #00b0ff round 0 3x6
+   47  1391  box #00b0ff round 6 23x19
+   53  1396  hole round 2 4x5
+   53  1405  hole round 2 4x5
+   74  1323  22.0 bold #ece9f6 "Send"
+   74  1420  22.0 bold #ece9f6 "Yes"
+   74  1496  22.0 bold #ece9f6 "No"
+   75  1305  card #b070ff at 0.12, line #2a2340, round 18 90x36
+   75  1405  card #b070ff at 0.12, line #2a2340, round 18 67x36
+   75  1481  card #b070ff at 0.12, line #2a2340, round 18 59x36
+   79    68  25.0 bold #ffffff "1 Question"
+   79   231  25.0 #8f8aa3 "2 The question"
+  114    68  box #00b0ff round 2 123x4
+  118     0  box #2a2340 round 0 1600x2
+  123    68  28.0 bold #68de96 "Yes"
+  123   138  28.0 #ece9f6 "It moves to the window."
+  165    68  28.0 bold #ff5e87 "No"
+  165   138  28.0 #ece9f6 "It stays."
+ 1590    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1596    84  23.0 bold #00b0ff "#a1b"
+ 1596   155  23.0 bold #ff5e87 "Permission"
+ 1596  1414  23.0 bold #ffffff "1"
+ 1596  1485  23.0 #8f8aa3 "2 h"
+ 1598  1443  box #00b0ff round 2 6x4
+ 1599  1444  box #00b0ff round 0 3x6
+ 1604  1435  box #00b0ff round 6 22x18
+ 1610  1440  hole round 2 4x5
+ 1610  1448  hole round 2 4x5
+ 1630    84  31.0 bold #ffffff "Which door gets the new sign, the one at the front or the one that leads to the yard?"
+ 1667    84  23.0 #a08ed6 "shop"
+ 1667  1342  21.0 bold #8f8aa3 "○"
+ 1667  1372  23.0 bold #68de96 "Yes"
+ 1667  1442  21.0 bold #8f8aa3 "○"
+ 1667  1472  23.0 bold #ff5e87 "No"
+ 1722    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1728    84  23.0 bold #00b0ff "#a2b"
+ 1728   158  23.0 bold #ff5e87 "Permission"
+ 1728  1413  23.0 bold #ffffff "1"
+ 1728  1484  23.0 #8f8aa3 "3 h"
+ 1730  1442  box #00b0ff round 2 6x4
+ 1731  1444  box #00b0ff round 0 3x6
+ 1736  1434  box #00b0ff round 6 22x18
+ 1742  1439  hole round 2 4x5
+ 1742  1447  hole round 2 4x5
+the page in rows 7 to 47, 41 of them
+at line 1 of the page
+its foot:  READING  lamp.md        Enter comments   o send   O and next   Tab yes, no   Backspace back   1/16
+  | ###### Summary
+  | 
+  | The old lamp stands in the way of the shop's door.
+  | 
+  | ###### The question
+  | 
+  | The lamps in the shop are old, and 2 of them are out.
+  | 
+  | - The red one stands at the door
+  | - The blue one is in the window
+  | 
+  | We buy new ones on Friday, and the old ones go to the cellar.
+  | 
+  | ---
+  | 
+  | On the whole entry: a comment here is about all of it.
+the page as the reader draws it: 7722467cf092b9c3
+the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
+  > entry a0b lamp, Permission: May the lamps in the shop be changed?
+  > at part 1 of 2, line 1
+  > score 3, later 12
+  > part 1: Question
+  > part 2: The question
+  > on the whole: 0 comments
+
+==== a card
+    4    28  48.0 #8f8aa3 "‹"
+    6    68  38.0 bold #ffffff "May the lamps in the shop be changed?"
+   14  1473  27.0 bold #00b0ff "#a0b"
+   16  1111  24.0 #8f8aa3 "shop   ·   asked 1 h ago"
+   16  1366  24.0 bold #ffffff "3"
+   16  1424  24.0 #8f8aa3 "12"
+   19  1400  box #00b0ff round 2 6x4
+   20  1401  box #00b0ff round 0 3x6
+   26  1391  box #00b0ff round 6 23x19
+   32  1396  hole round 2 4x5
+   32  1405  hole round 2 4x5
+   53  1323  22.0 bold #ece9f6 "Send"
+   53  1420  22.0 bold #ece9f6 "Yes"
+   53  1496  22.0 bold #ece9f6 "No"
+   54  1305  card #b070ff at 0.12, line #2a2340, round 18 90x36
+   54  1405  card #b070ff at 0.12, line #2a2340, round 18 67x36
+   54  1481  card #b070ff at 0.12, line #2a2340, round 18 59x36
+   58    68  25.0 bold #ffffff "1 Question"
+   58   231  25.0 #8f8aa3 "2 The question"
+   93    68  box #00b0ff round 2 123x4
+   97     0  box #2a2340 round 0 1600x2
+  123    68  28.0 bold #68de96 "Yes"
+  123   138  28.0 #ece9f6 "It moves to the window."
+  165    68  28.0 bold #ff5e87 "No"
+  165   138  28.0 #ece9f6 "It stays."
+ 1749     0  box #2a2340 round 0 1600x2
+ 1749    60  23.0 bold #00b0ff "C-a"
+ 1749   111  23.0 #8f8aa3 "answer"
+ 1749   219  23.0 bold #00b0ff "enter"
+ 1749   288  23.0 #8f8aa3 "comment"
+ 1749   418  23.0 bold #00b0ff "C"
+ 1749   446  23.0 #8f8aa3 "on all of it"
+ 1749   577  23.0 bold #00b0ff "tab"
+ 1749   624  23.0 #8f8aa3 "parts"
+the page in rows 7 to 52, 46 of them
+at line 1 of the page
+its foot:  READING  lamp.md        Enter comments   o send   O and next   Tab yes, no   Backspace back   1/16
+  | ###### Summary
+  | 
+  | The old lamp stands in the way of the shop's door.
+  | 
+  | ###### The question
+  | 
+  | The lamps in the shop are old, and 2 of them are out.
+  | 
+  | - The red one stands at the door
+  | - The blue one is in the window
+  | 
+  | We buy new ones on Friday, and the old ones go to the cellar.
+  | 
+  | ---
+  | 
+  | On the whole entry: a comment here is about all of it.
+the page as the reader draws it: 7722467cf092b9c3
+the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
+  > entry a0b lamp, Permission: May the lamps in the shop be changed?
+  > at part 1 of 2, line 1
+  > score 3, later 12
+  > part 1: Question
+  > part 2: The question
+  > on the whole: 0 comments
+
+==== a card: yes chosen
+    4    28  48.0 #8f8aa3 "‹"
+    6    68  38.0 bold #ffffff "May the lamps in the shop be changed?"
+   14  1473  27.0 bold #00b0ff "#a0b"
+   16  1111  24.0 #8f8aa3 "shop   ·   asked 1 h ago"
+   16  1366  24.0 bold #ffffff "3"
+   16  1424  24.0 #8f8aa3 "12"
+   19  1400  box #00b0ff round 2 6x4
+   20  1401  box #00b0ff round 0 3x6
+   26  1391  box #00b0ff round 6 23x19
+   32  1396  hole round 2 4x5
+   32  1405  hole round 2 4x5
+   53  1323  22.0 bold #ece9f6 "Send"
+   53  1420  22.0 bold #ece9f6 "Yes"
+   53  1496  22.0 bold #ece9f6 "No"
+   54  1305  card #b070ff at 0.12, line #2a2340, round 18 90x36
+   54  1405  card #b070ff at 0.12, line #ffffff, round 18 67x36
+   54  1481  card #b070ff at 0.12, line #2a2340, round 18 59x36
+   58    68  25.0 bold #ffffff "1 Question"
+   58   231  25.0 #8f8aa3 "2 The question"
+   93    68  box #00b0ff round 2 123x4
+   97     0  box #2a2340 round 0 1600x2
+  123    68  28.0 bold #68de96 "Yes"
+  123   138  28.0 #ece9f6 "It moves to the window."
+  165    68  28.0 bold #ff5e87 "No"
+  165   138  28.0 #ece9f6 "It stays."
+ 1716     0  card #b070ff at 0.08, line #2a2340, round 0 1600x33
+ 1716    68  24.0 #ff5e87 "Enter sends yes"
+ 1749     0  box #2a2340 round 0 1600x2
+ 1749    60  23.0 bold #00b0ff "C-a"
+ 1749   111  23.0 #8f8aa3 "answer"
+ 1749   219  23.0 bold #00b0ff "enter"
+ 1749   288  23.0 #8f8aa3 "send yes"
+ 1749   412  23.0 bold #00b0ff "C"
+ 1749   440  23.0 #8f8aa3 "on all of it"
+ 1749   571  23.0 bold #00b0ff "tab"
+ 1749   618  23.0 #8f8aa3 "parts"
+the page in rows 7 to 51, 45 of them
+at line 1 of the page
+its foot:  READING  lamp.md        Enter comments   o send   O and next   Tab yes, no   Backspace back   1/16
+  | ###### Summary
+  | 
+  | The old lamp stands in the way of the shop's door.
+  | 
+  | ###### The question
+  | 
+  | The lamps in the shop are old, and 2 of them are out.
+  | 
+  | - The red one stands at the door
+  | - The blue one is in the window
+  | 
+  | We buy new ones on Friday, and the old ones go to the cellar.
+  | 
+  | ---
+  | 
+  | On the whole entry: a comment here is about all of it.
+the page as the reader draws it: e5e16632d6980ec3
+the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
+  > entry a0b lamp, Permission: May the lamps in the shop be changed?
+  > at part 1 of 2, line 1
+  > score 3, later 12
+  > part 1: Question
+  > part 2: The question
+  > on the whole: 0 comments
+
+==== a card: no chosen
+    4    28  48.0 #8f8aa3 "‹"
+    6    68  38.0 bold #ffffff "May the lamps in the shop be changed?"
+   14  1473  27.0 bold #00b0ff "#a0b"
+   16  1111  24.0 #8f8aa3 "shop   ·   asked 1 h ago"
+   16  1366  24.0 bold #ffffff "3"
+   16  1424  24.0 #8f8aa3 "12"
+   19  1400  box #00b0ff round 2 6x4
+   20  1401  box #00b0ff round 0 3x6
+   26  1391  box #00b0ff round 6 23x19
+   32  1396  hole round 2 4x5
+   32  1405  hole round 2 4x5
+   53  1323  22.0 bold #ece9f6 "Send"
+   53  1420  22.0 bold #ece9f6 "Yes"
+   53  1496  22.0 bold #ece9f6 "No"
+   54  1305  card #b070ff at 0.12, line #2a2340, round 18 90x36
+   54  1405  card #b070ff at 0.12, line #2a2340, round 18 67x36
+   54  1481  card #b070ff at 0.12, line #ffffff, round 18 59x36
+   58    68  25.0 bold #ffffff "1 Question"
+   58   231  25.0 #8f8aa3 "2 The question"
+   93    68  box #00b0ff round 2 123x4
+   97     0  box #2a2340 round 0 1600x2
+  123    68  28.0 bold #68de96 "Yes"
+  123   138  28.0 #ece9f6 "It moves to the window."
+  165    68  28.0 bold #ff5e87 "No"
+  165   138  28.0 #ece9f6 "It stays."
+ 1716     0  card #b070ff at 0.08, line #2a2340, round 0 1600x33
+ 1716    68  24.0 #ff5e87 "Enter sends no"
+ 1749     0  box #2a2340 round 0 1600x2
+ 1749    60  23.0 bold #00b0ff "C-a"
+ 1749   111  23.0 #8f8aa3 "answer"
+ 1749   219  23.0 bold #00b0ff "enter"
+ 1749   288  23.0 #8f8aa3 "send no"
+ 1749   403  23.0 bold #00b0ff "C"
+ 1749   431  23.0 #8f8aa3 "on all of it"
+ 1749   561  23.0 bold #00b0ff "tab"
+ 1749   609  23.0 #8f8aa3 "parts"
+the page in rows 7 to 51, 45 of them
+at line 1 of the page
+its foot:  READING  lamp.md        Enter comments   o send   O and next   Tab yes, no   Backspace back   1/16
+  | ###### Summary
+  | 
+  | The old lamp stands in the way of the shop's door.
+  | 
+  | ###### The question
+  | 
+  | The lamps in the shop are old, and 2 of them are out.
+  | 
+  | - The red one stands at the door
+  | - The blue one is in the window
+  | 
+  | We buy new ones on Friday, and the old ones go to the cellar.
+  | 
+  | ---
+  | 
+  | On the whole entry: a comment here is about all of it.
+the page as the reader draws it: e5e16632d6980ec3
+the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
+  > entry a0b lamp, Permission: May the lamps in the shop be changed?
+  > at part 1 of 2, line 1
+  > score 3, later 12
+  > part 1: Question
+  > part 2: The question
+  > on the whole: 0 comments
+
+==== a card: back to the last thing
+    4    28  48.0 #8f8aa3 "‹"
+    6    68  38.0 bold #ffffff "May the lamps in the shop be changed?"
+   14  1473  27.0 bold #00b0ff "#a0b"
+   16  1111  24.0 #8f8aa3 "shop   ·   asked 1 h ago"
+   16  1366  24.0 bold #ffffff "3"
+   16  1424  24.0 #8f8aa3 "12"
+   19  1400  box #00b0ff round 2 6x4
+   20  1401  box #00b0ff round 0 3x6
+   26  1391  box #00b0ff round 6 23x19
+   32  1396  hole round 2 4x5
+   32  1405  hole round 2 4x5
+   53  1323  22.0 bold #ece9f6 "Send"
+   53  1420  22.0 bold #ece9f6 "Yes"
+   53  1496  22.0 bold #ece9f6 "No"
+   54  1305  card #b070ff at 0.12, line #2a2340, round 18 90x36
+   54  1405  card #b070ff at 0.12, line #2a2340, round 18 67x36
+   54  1481  card #b070ff at 0.12, line #2a2340, round 18 59x36
+   58    68  25.0 #8f8aa3 "1 Question"
+   58   222  25.0 #8f8aa3 "2 The question"
+   97     0  box #2a2340 round 0 1600x2
+ 1716     0  card #b070ff at 0.08, line #2a2340, round 0 1600x33
+ 1716    68  24.0 #ff5e87 "Enter comments on all of it"
+ 1749     0  box #2a2340 round 0 1600x2
+ 1749    60  23.0 bold #00b0ff "C-a"
+ 1749   111  23.0 #8f8aa3 "answer"
+ 1749   219  23.0 bold #00b0ff "enter"
+ 1749   288  23.0 #8f8aa3 "comment"
+ 1749   418  23.0 bold #00b0ff "C"
+ 1749   446  23.0 #8f8aa3 "on all of it"
+ 1749   577  23.0 bold #00b0ff "tab"
+ 1749   624  23.0 #8f8aa3 "parts"
+the page in rows 3 to 51, 49 of them
+at line 16 of the page
+its foot:  READING  lamp.md       Enter comments   o send   O and next   Tab yes, no   Backspace back   16/16
+  | ###### Summary
+  | 
+  | The old lamp stands in the way of the shop's door.
+  | 
+  | ###### The question
+  | 
+  | The lamps in the shop are old, and 2 of them are out.
+  | 
+  | - The red one stands at the door
+  | - The blue one is in the window
+  | 
+  | We buy new ones on Friday, and the old ones go to the cellar.
+  | 
+  | ---
+  | 
+  | On the whole entry: a comment here is about all of it.
+the page as the reader draws it: 3bcf1dc9f1c7909b
+the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
+  > entry a0b lamp, Permission: May the lamps in the shop be changed?
+  > at the line for the whole card
+  > score 3, later 12
+  > part 1: Question
+  > part 2: The question
+  > on the whole: 0 comments
+
+==== a card: a comment is typed
+    4    28  48.0 #8f8aa3 "‹"
+    6    68  38.0 bold #ffffff "May the lamps in the shop be changed?"
+   14  1473  27.0 bold #00b0ff "#a0b"
+   16  1111  24.0 #8f8aa3 "shop   ·   asked 1 h ago"
+   16  1366  24.0 bold #ffffff "3"
+   16  1424  24.0 #8f8aa3 "12"
+   19  1400  box #00b0ff round 2 6x4
+   20  1401  box #00b0ff round 0 3x6
+   26  1391  box #00b0ff round 6 23x19
+   32  1396  hole round 2 4x5
+   32  1405  hole round 2 4x5
+   53  1323  22.0 bold #ece9f6 "Send"
+   53  1420  22.0 bold #ece9f6 "Yes"
+   53  1496  22.0 bold #ece9f6 "No"
+   54  1305  card #b070ff at 0.12, line #2a2340, round 18 90x36
+   54  1405  card #b070ff at 0.12, line #2a2340, round 18 67x36
+   54  1481  card #b070ff at 0.12, line #2a2340, round 18 59x36
+   58    68  25.0 #8f8aa3 "1 Question"
+   58   222  25.0 #8f8aa3 "2 The question"
+   97     0  box #2a2340 round 0 1600x2
+ 1716     0  card #b070ff at 0.08, line #2a2340, round 0 1600x33
+ 1716    68  24.0 #8f8aa3 "Enter ends the comment, then C-a answers"
+the page in rows 3 to 51, 49 of them
+at line 16 of the page
+its foot:  COMMENT  lamp.md                        Enter finishes it   alt+Enter new line   Escape deletes it
+  | ###### Summary
+  | 
+  | The old lamp stands in the way of the shop's door.
+  | 
+  | ###### The question
+  | 
+  | The lamps in the shop are old, and 2 of them are out.
+  | 
+  | - The red one stands at the door
+  | - The blue one is in the window
+  | 
+  | We buy new ones on Friday, and the old ones go to the cellar.
+  | 
+  | ---
+  | 
+  | On the whole entry: a comment here is about all of it.
+a comment on the whole, not sent: "why"
+the page as the reader draws it: c41acf54c3d78b33
+the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
+  > a comment is open for typing
+  > entry a0b lamp, Permission: May the lamps in the shop be changed?
+  > at the line for the whole card
+  > score 3, later 12
+  > part 1: Question
+  > part 2: The question
+  > on the whole: 1 comment
+
+==== a card: the comment is there
+    4    28  48.0 #8f8aa3 "‹"
+    6    68  38.0 bold #ffffff "May the lamps in the shop be changed?"
+   14  1473  27.0 bold #00b0ff "#a0b"
+   16  1111  24.0 #8f8aa3 "shop   ·   asked 1 h ago"
+   16  1366  24.0 bold #ffffff "3"
+   16  1424  24.0 #8f8aa3 "12"
+   19  1400  box #00b0ff round 2 6x4
+   20  1401  box #00b0ff round 0 3x6
+   26  1391  box #00b0ff round 6 23x19
+   32  1396  hole round 2 4x5
+   32  1405  hole round 2 4x5
+   53  1323  22.0 bold #ece9f6 "Send"
+   53  1420  22.0 bold #ece9f6 "Yes"
+   53  1496  22.0 bold #ece9f6 "No"
+   54  1305  card #b070ff at 0.12, line #2a2340, round 18 90x36
+   54  1405  card #b070ff at 0.12, line #2a2340, round 18 67x36
+   54  1481  card #b070ff at 0.12, line #2a2340, round 18 59x36
+   58    68  25.0 #8f8aa3 "1 Question"
+   58   222  25.0 #8f8aa3 "2 The question"
+   97     0  box #2a2340 round 0 1600x2
+ 1716     0  card #b070ff at 0.08, line #2a2340, round 0 1600x33
+ 1716    68  24.0 #ff5e87 "1 not sent yet"
+ 1716  1374  24.0 #8f8aa3 "C-a Enter sends"
+ 1749     0  box #2a2340 round 0 1600x2
+ 1749    60  23.0 bold #00b0ff "C-a"
+ 1749   111  23.0 #8f8aa3 "answer"
+ 1749   219  23.0 bold #00b0ff "enter"
+ 1749   288  23.0 #8f8aa3 "comment"
+ 1749   418  23.0 bold #00b0ff "C"
+ 1749   446  23.0 #8f8aa3 "on all of it"
+ 1749   577  23.0 bold #00b0ff "tab"
+ 1749   624  23.0 #8f8aa3 "parts"
+the page in rows 3 to 51, 49 of them
+at line 16 of the page
+its foot:  READING  lamp.md                                                            kept in lamp.notes.txt
+  | ###### Summary
+  | 
+  | The old lamp stands in the way of the shop's door.
+  | 
+  | ###### The question
+  | 
+  | The lamps in the shop are old, and 2 of them are out.
+  | 
+  | - The red one stands at the door
+  | - The blue one is in the window
+  | 
+  | We buy new ones on Friday, and the old ones go to the cellar.
+  | 
+  | ---
+  | 
+  | On the whole entry: a comment here is about all of it.
+a comment on the whole, not sent: "why"
+the page as the reader draws it: 79da625745456a79
+the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
+  > entry a0b lamp, Permission: May the lamps in the shop be changed?
+  > at the line for the whole card
+  > score 3, later 12
+  > part 1: Question
+  > part 2: The question
+  > on the whole: 1 comment
+
+==== a card: the end of the page
+    4    28  48.0 #8f8aa3 "‹"
+    6    68  38.0 bold #ffffff "May the lamps in the shop be changed?"
+   14  1473  27.0 bold #00b0ff "#a0b"
+   16  1111  24.0 #8f8aa3 "shop   ·   asked 1 h ago"
+   16  1366  24.0 bold #ffffff "3"
+   16  1424  24.0 #8f8aa3 "12"
+   19  1400  box #00b0ff round 2 6x4
+   20  1401  box #00b0ff round 0 3x6
+   26  1391  box #00b0ff round 6 23x19
+   32  1396  hole round 2 4x5
+   32  1405  hole round 2 4x5
+   53  1323  22.0 bold #ece9f6 "Send"
+   53  1420  22.0 bold #ece9f6 "Yes"
+   53  1496  22.0 bold #ece9f6 "No"
+   54  1305  card #b070ff at 0.12, line #2a2340, round 18 90x36
+   54  1405  card #b070ff at 0.12, line #2a2340, round 18 67x36
+   54  1481  card #b070ff at 0.12, line #2a2340, round 18 59x36
+   58    68  25.0 #8f8aa3 "1 Question"
+   58   222  25.0 #8f8aa3 "2 The question"
+   97     0  box #2a2340 round 0 1600x2
+ 1716     0  card #b070ff at 0.08, line #2a2340, round 0 1600x33
+ 1716    68  24.0 #ff5e87 "1 not sent yet"
+ 1716  1374  24.0 #8f8aa3 "C-a Enter sends"
+ 1749     0  box #2a2340 round 0 1600x2
+ 1749    60  23.0 bold #00b0ff "C-a"
+ 1749   111  23.0 #8f8aa3 "answer"
+ 1749   219  23.0 bold #00b0ff "enter"
+ 1749   288  23.0 #8f8aa3 "comment"
+ 1749   418  23.0 bold #00b0ff "C"
+ 1749   446  23.0 #8f8aa3 "on all of it"
+ 1749   577  23.0 bold #00b0ff "tab"
+ 1749   624  23.0 #8f8aa3 "parts"
+the page in rows 3 to 51, 49 of them
+at line 16 of the page
+its foot:  READING  lamp.md        dd deletes it   o send   O and next   Tab yes, no   Backspace back   16/16
+  | ###### Summary
+  | 
+  | The old lamp stands in the way of the shop's door.
+  | 
+  | ###### The question
+  | 
+  | The lamps in the shop are old, and 2 of them are out.
+  | 
+  | - The red one stands at the door
+  | - The blue one is in the window
+  | 
+  | We buy new ones on Friday, and the old ones go to the cellar.
+  | 
+  | ---
+  | 
+  | On the whole entry: a comment here is about all of it.
+a comment on the whole, not sent: "why"
+the page as the reader draws it: 79da625745456a79
+the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
+  > entry a0b lamp, Permission: May the lamps in the shop be changed?
+  > at the line for the whole card
+  > score 3, later 12
+  > part 1: Question
+  > part 2: The question
+  > on the whole: 1 comment
+
+==== a card: the letters are lit
+    4    28  48.0 #8f8aa3 "‹"
+    6    68  38.0 bold #ffffff "May the lamps in the shop be changed?"
+   14  1473  27.0 bold #00b0ff "#a0b"
+   16  1111  24.0 #8f8aa3 "shop   ·   asked 1 h ago"
+   16  1366  24.0 bold #ffffff "3"
+   16  1424  24.0 #8f8aa3 "12"
+   19  1400  box #00b0ff round 2 6x4
+   20  1401  box #00b0ff round 0 3x6
+   26  1391  box #00b0ff round 6 23x19
+   32  1396  hole round 2 4x5
+   32  1405  hole round 2 4x5
+   53  1320  24.0 bold #0b0912 "Enter"
+   53  1431  24.0 bold #0b0912 "y"
+   53  1504  24.0 bold #0b0912 "n"
+   54  1305  box #00b0ff round 18 90x36
+   54  1305  light #00b0ff far 12 90x36
+   54  1405  box #00b0ff round 18 67x36
+   54  1405  light #00b0ff far 12 67x36
+   54  1481  box #00b0ff round 18 59x36
+   54  1481  light #00b0ff far 12 59x36
+   58    68  25.0 #8f8aa3 "1 Question"
+   58   222  25.0 #8f8aa3 "2 The question"
+   97     0  box #2a2340 round 0 1600x2
+ 1716     0  card #b070ff at 0.08, line #2a2340, round 0 1600x33
+ 1716    68  24.0 #ff5e87 "1 not sent yet"
+ 1716  1374  24.0 #8f8aa3 "C-a Enter sends"
+ 1749     0  box #2a2340 round 0 1600x2
+ 1749    60  23.0 bold #00b0ff "y"
+ 1749    85  23.0 #8f8aa3 "send yes"
+ 1749   209  23.0 bold #00b0ff "n"
+ 1749   234  23.0 #8f8aa3 "send no"
+ 1749   349  23.0 bold #00b0ff "enter"
+ 1749   418  23.0 #8f8aa3 "send only the comment"
+the page in rows 3 to 51, 49 of them
+at line 16 of the page
+its foot:  READING  lamp.md        dd deletes it   o send   O and next   Tab yes, no   Backspace back   16/16
+  | ###### Summary
+  | 
+  | The old lamp stands in the way of the shop's door.
+  | 
+  | ###### The question
+  | 
+  | The lamps in the shop are old, and 2 of them are out.
+  | 
+  | - The red one stands at the door
+  | - The blue one is in the window
+  | 
+  | We buy new ones on Friday, and the old ones go to the cellar.
+  | 
+  | ---
+  | 
+  | On the whole entry: a comment here is about all of it.
+a comment on the whole, not sent: "why"
+the page as the reader draws it: 79da625745456a79
+the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
+  > entry a0b lamp, Permission: May the lamps in the shop be changed?
+  > at the line for the whole card
+  > score 3, later 12
+  > part 1: Question
+  > part 2: The question
+  > on the whole: 1 comment
+
+==== a card on 60 x 30
+    4    28  48.0 #8f8aa3 "‹"
+    6    68  32.0 bold #ffffff "May the lamps in the shop be changed?"
+   14   833  27.0 bold #00b0ff "#a0b"
+   16   726  24.0 bold #ffffff "3"
+   16   784  24.0 #8f8aa3 "12"
+   19   760  box #00b0ff round 2 6x4
+   20   761  box #00b0ff round 0 3x6
+   26   751  box #00b0ff round 6 23x19
+   32   756  hole round 2 4x5
+   32   765  hole round 2 4x5
+   53   680  24.0 bold #0b0912 "Enter"
+   53   791  24.0 bold #0b0912 "y"
+   53   864  24.0 bold #0b0912 "n"
+   54   665  box #00b0ff round 18 90x36
+   54   665  light #00b0ff far 12 90x36
+   54   765  box #00b0ff round 18 67x36
+   54   765  light #00b0ff far 12 67x36
+   54   841  box #00b0ff round 18 59x36
+   54   841  light #00b0ff far 12 59x36
+   58    68  25.0 #8f8aa3 "1 Question"
+   58   222  25.0 #8f8aa3 "2 The question"
+   97     0  box #2a2340 round 0 960x2
+  891     0  card #b070ff at 0.08, line #2a2340, round 0 960x33
+  891    68  24.0 #ff5e87 "1 not sent yet"
+  891   734  24.0 #8f8aa3 "C-a Enter sends"
+  924     0  box #2a2340 round 0 960x2
+  924    60  23.0 bold #00b0ff "y"
+  924    85  23.0 #8f8aa3 "send yes"
+  924   209  23.0 bold #00b0ff "n"
+  924   234  23.0 #8f8aa3 "send no"
+  924   349  23.0 bold #00b0ff "enter"
+  924   418  23.0 #8f8aa3 "send only the comment"
+the page in rows 3 to 26, 24 of them
+at line 16 of the page
+its foot:  READING  lamp.md      Tab yes, no   Backspace back   16/16
+  | ###### Summary
+  | 
+  | The old lamp stands in the way of the shop's door.
+  | 
+  | ###### The question
+  | 
+  | The lamps in the shop are old, and 2 of them are out.
+  | 
+  | - The red one stands at the door
+  | - The blue one is in the window
+  | 
+  | We buy new ones on Friday, and the old ones go to the cellar.
+  | 
+  | ---
+  | 
+  | On the whole entry: a comment here is about all of it.
+a comment on the whole, not sent: "why"
+the page as the reader draws it: 02f20f2ab10da409
+the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
+  > entry a0b lamp, Permission: May the lamps in the shop be changed?
+  > at the line for the whole card
+  > score 3, later 12
+  > part 1: Question
+  > part 2: The question
+  > on the whole: 1 comment
+
+==== a card: answered, with the comment
+   18    60  46.0 bold #ffffff "φactory Floor" in 3 colours
+   25  1152  24.0 #8f8aa3 "1 blocking   ·   11 open   ·   1 in progress"
+   96    60  21.0 bold #00b0ff "TOP 5"
+  112   143  box #2a2340 round 0 1397x2
+  135    28  mark 6x126 #b070ff
+  138    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+  144    84  23.0 bold #00b0ff "#a1b"
+  144   155  23.0 bold #ff5e87 "Permission"
+  144  1414  23.0 bold #ffffff "1"
+  144  1485  23.0 #8f8aa3 "2 h"
+  146  1443  box #00b0ff round 2 6x4
+  147  1444  box #00b0ff round 0 3x6
+  152  1435  box #00b0ff round 6 22x18
+  158  1440  hole round 2 4x5
+  158  1448  hole round 2 4x5
+  178    84  31.0 bold #ffffff "Which door gets the new sign, the one at the front or the one that leads to the yard?"
+  215    84  23.0 #a08ed6 "shop"
+  215  1342  21.0 bold #8f8aa3 "○"
+  215  1372  23.0 bold #68de96 "Yes"
+  215  1442  21.0 bold #8f8aa3 "○"
+  215  1472  23.0 bold #ff5e87 "No"
+  270    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+  276    84  23.0 bold #00b0ff "#a2b"
+  276   158  23.0 bold #ff5e87 "Permission"
+  276  1413  23.0 bold #ffffff "1"
+  276  1484  23.0 #8f8aa3 "3 h"
+  278  1442  box #00b0ff round 2 6x4
+  279  1444  box #00b0ff round 0 3x6
+  284  1434  box #00b0ff round 6 22x18
+  290  1439  hole round 2 4x5
+  290  1447  hole round 2 4x5
+  310    84  31.0 bold #ffffff "Which of the lamps go?"
+  347    84  23.0 #a08ed6 "shop"
+  347   157  23.0 #8f8aa3 "2 things"
+  347  1342  21.0 bold #8f8aa3 "○"
+  347  1372  23.0 bold #68de96 "Yes"
+  347  1442  21.0 bold #8f8aa3 "○"
+  347  1472  23.0 bold #ff5e87 "No"
+  402    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+  408    84  23.0 bold #00b0ff "#a3b"
+  408   158  23.0 bold #00b0ff "Review"
+  408   262  23.0 #8f8aa3 "R"
+  408   294  23.0 #8f8aa3 "A"
+  408   326  23.0 bold #000000 "V"
+  408   363  23.0 bold #00b0ff "Verification, 2 of 4 checked"
+  408  1413  23.0 bold #ffffff "1"
+  408  1484  23.0 #8f8aa3 "4 h"
+  409   319  box #00b0ff round 8 30x30
+  410  1442  box #00b0ff round 2 6x4
+  411  1444  box #00b0ff round 0 3x6
+  416  1434  box #00b0ff round 6 22x18
+  422  1439  hole round 2 4x5
+  422  1447  hole round 2 4x5
+  442    84  31.0 bold #ffffff "Is the window done?"
+  479    84  23.0 #a08ed6 "shop"
+  479  1342  21.0 bold #8f8aa3 "○"
+  479  1372  23.0 bold #68de96 "Yes"
+  479  1442  21.0 bold #8f8aa3 "○"
+  479  1472  23.0 bold #ff5e87 "No"
+  534    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+  540    84  23.0 bold #00b0ff "#a4b"
+  540   159  23.0 bold #ff5e87 "Permission"
+  540  1390  23.0 bold #ffffff "0.2"
+  540  1485  23.0 #8f8aa3 "5 h"
+  542  1443  box #00b0ff round 2 6x4
+  543  1444  box #00b0ff round 0 3x6
+  548  1435  box #00b0ff round 6 22x18
+  554  1440  hole round 2 4x5
+  554  1448  hole round 2 4x5
+  574    84  31.0 bold #ffffff "Is the shop open on day 0?"
+  611    84  23.0 #a08ed6 "shop"
+  611  1342  21.0 bold #8f8aa3 "○"
+  611  1372  23.0 bold #68de96 "Yes"
+  611  1442  21.0 bold #8f8aa3 "○"
+  611  1472  23.0 bold #ff5e87 "No"
+  666    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+  672    84  23.0 bold #00b0ff "#a5b"
+  672   158  23.0 bold #ff5e87 "Permission"
+  672  1389  23.0 bold #ffffff "0.2"
+  672  1484  23.0 #8f8aa3 "6 h"
+  674  1442  box #00b0ff round 2 6x4
+  675  1443  box #00b0ff round 0 3x6
+  680  1434  box #00b0ff round 6 22x18
+  686  1439  hole round 2 4x5
+  686  1447  hole round 2 4x5
+  706    84  31.0 bold #ffffff "Is the shop open on day 1?"
+  743    84  23.0 #a08ed6 "shop"
+  743  1342  21.0 bold #8f8aa3 "○"
+  743  1372  23.0 bold #68de96 "Yes"
+  743  1442  21.0 bold #8f8aa3 "○"
+  743  1472  23.0 bold #ff5e87 "No"
+  822    60  21.0 bold #ff9e42 "BLOCKING"
+  822   183  21.0 #ff9e42 "1"
+  838   216  box #2a2340 round 0 1324x2
+  856    60  card #b070ff at 0.08, line #ff9e42, round 18 1480x43
+  860    84  23.0 bold #00b0ff "#acb"
+  860   156  26.0 bold #ffffff "May the key be copied?"
+  860  1403  23.0 bold #ffffff "1"
+  860  1474  23.0 #ff9e42 "13 h"
+  863  1432  box #00b0ff round 2 6x4
+  864  1434  box #00b0ff round 0 3x6
+  869  1424  box #00b0ff round 6 22x18
+  875  1429  hole round 2 4x5
+  875  1437  hole round 2 4x5
+  921    60  21.0 bold #b070ff "OPEN"
+  921   133  21.0 #b070ff "6"
+  937   170  box #2a2340 round 0 1370x2
+  963    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+  969    84  23.0 bold #00b0ff "#a6b"
+  969   159  23.0 bold #ff5e87 "Permission"
+  969  1391  23.0 bold #ffffff "0.2"
+  969  1485  23.0 #8f8aa3 "7 h"
+  971  1444  box #00b0ff round 2 6x4
+  972  1445  box #00b0ff round 0 3x6
+  977  1436  box #00b0ff round 6 22x18
+  983  1441  hole round 2 4x5
+  983  1449  hole round 2 4x5
+ 1003    84  31.0 bold #ffffff "Is the shop open on day 2?"
+ 1040    84  23.0 #a08ed6 "shop"
+ 1040  1342  21.0 bold #8f8aa3 "○"
+ 1040  1372  23.0 bold #68de96 "Yes"
+ 1040  1442  21.0 bold #8f8aa3 "○"
+ 1040  1472  23.0 bold #ff5e87 "No"
+ 1095    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1101    84  23.0 bold #00b0ff "#a7b"
+ 1101   157  23.0 bold #ff5e87 "Permission"
+ 1101  1389  23.0 bold #ffffff "0.2"
+ 1101  1484  23.0 #8f8aa3 "8 h"
+ 1103  1442  box #00b0ff round 2 6x4
+ 1104  1444  box #00b0ff round 0 3x6
+ 1109  1434  box #00b0ff round 6 22x18
+ 1115  1439  hole round 2 4x5
+ 1115  1447  hole round 2 4x5
+ 1135    84  31.0 bold #ffffff "Is the shop open on day 3?"
+ 1172    84  23.0 #a08ed6 "shop"
+ 1172  1342  21.0 bold #8f8aa3 "○"
+ 1172  1372  23.0 bold #68de96 "Yes"
+ 1172  1442  21.0 bold #8f8aa3 "○"
+ 1172  1472  23.0 bold #ff5e87 "No"
+ 1227    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1233    84  23.0 bold #00b0ff "#a8b"
+ 1233   159  23.0 bold #ff5e87 "Permission"
+ 1233  1389  23.0 bold #ffffff "0.2"
+ 1233  1484  23.0 #8f8aa3 "9 h"
+ 1235  1442  box #00b0ff round 2 6x4
+ 1236  1443  box #00b0ff round 0 3x6
+ 1241  1434  box #00b0ff round 6 22x18
+ 1247  1439  hole round 2 4x5
+ 1247  1447  hole round 2 4x5
+ 1267    84  31.0 bold #ffffff "Is the shop open on day 4?"
+ 1304    84  23.0 #a08ed6 "shop"
+ 1304  1342  21.0 bold #8f8aa3 "○"
+ 1304  1372  23.0 bold #68de96 "Yes"
+ 1304  1442  21.0 bold #8f8aa3 "○"
+ 1304  1472  23.0 bold #ff5e87 "No"
+ 1359    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1365    84  23.0 bold #00b0ff "#a9b"
+ 1365   159  23.0 bold #ff5e87 "Permission"
+ 1365  1379  23.0 bold #ffffff "0.2"
+ 1365  1474  23.0 #8f8aa3 "10 h"
+ 1367  1432  box #00b0ff round 2 6x4
+ 1368  1433  box #00b0ff round 0 3x6
+ 1373  1424  box #00b0ff round 6 22x18
+ 1379  1429  hole round 2 4x5
+ 1379  1437  hole round 2 4x5
+ 1399    84  31.0 bold #ffffff "Is the shop open on day 5?"
+ 1436    84  23.0 #a08ed6 "shop"
+ 1436  1342  21.0 bold #8f8aa3 "○"
+ 1436  1372  23.0 bold #68de96 "Yes"
+ 1436  1442  21.0 bold #8f8aa3 "○"
+ 1436  1472  23.0 bold #ff5e87 "No"
+ 1491    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1497    84  23.0 bold #00b0ff "#aab"
+ 1497   156  23.0 bold #ff5e87 "Permission"
+ 1497  1383  23.0 bold #ffffff "0.2"
+ 1497  1478  23.0 #8f8aa3 "11 h"
+ 1499  1436  box #00b0ff round 2 6x4
+ 1500  1437  box #00b0ff round 0 3x6
+ 1505  1428  box #00b0ff round 6 22x18
+ 1511  1433  hole round 2 4x5
+ 1511  1441  hole round 2 4x5
+ 1531    84  31.0 bold #ffffff "Is the shop open on day 6?"
+ 1568    84  23.0 #a08ed6 "shop"
+ 1568  1342  21.0 bold #8f8aa3 "○"
+ 1568  1372  23.0 bold #68de96 "Yes"
+ 1568  1442  21.0 bold #8f8aa3 "○"
+ 1568  1472  23.0 bold #ff5e87 "No"
+ 1623    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1629    84  23.0 bold #00b0ff "#abb"
+ 1629   158  23.0 bold #ff5e87 "Permission"
+ 1629  1380  23.0 bold #ffffff "0.2"
+ 1629  1475  23.0 #8f8aa3 "12 h"
+ 1631  1433  box #00b0ff round 2 6x4
+ 1632  1434  box #00b0ff round 0 3x6
+ 1637  1425  box #00b0ff round 6 22x18
+ 1643  1430  hole round 2 4x5
+ 1643  1438  hole round 2 4x5
+ 1663    84  31.0 bold #ffffff "Is the shop open on day 7?"
+ 1700    84  23.0 #a08ed6 "shop"
+ 1700  1342  21.0 bold #8f8aa3 "○"
+ 1700  1372  23.0 bold #68de96 "Yes"
+ 1700  1442  21.0 bold #8f8aa3 "○"
+ 1700  1472  23.0 bold #ff5e87 "No"
+ 1749     0  box #2a2340 round 0 1600x2
+ 1749    60  23.0 bold #00b0ff "enter"
+ 1749   129  23.0 #8f8aa3 "open"
+ 1749   215  23.0 bold #00b0ff "v"
+ 1749   239  23.0 #8f8aa3 "lines"
+ 1749   321  23.0 bold #00b0ff "q"
+ 1749   347  23.0 #8f8aa3 "to the phantom"
+ 1749  1286  23.0 #68de96 "sent: yes, with 1 comment"
+the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;0;176;255mw^[38;2;236;233;246m Work ^[0m   ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
+  > the list
+  > > a1b Top 5 open, Permission: Which door gets the new sign, the one at the front or the one that leads to the yard? (0 comments, 0 not sent, score 1)
+  >   a2b Top 5 open, Permission: Which of the lamps go? (0 comments, 0 not sent, score 1)
+  >   a3b Top 5 open, Review: Verification: Is the window done? (0 comments, 0 not sent, score 1)
+  >   a4b Top 5 open, Permission: Is the shop open on day 0? (0 comments, 0 not sent, score 0.2)
+  >   a5b Top 5 open, Permission: Is the shop open on day 1? (0 comments, 0 not sent, score 0.2)
+  >   acb blocking, Permission: May the key be copied? (0 comments, 0 not sent, score 1)
+  >   a6b open, Permission: Is the shop open on day 2? (0 comments, 0 not sent, score 0.2)
+  >   a7b open, Permission: Is the shop open on day 3? (0 comments, 0 not sent, score 0.2)
+  >   a8b open, Permission: Is the shop open on day 4? (0 comments, 0 not sent, score 0.2)
+  >   a9b open, Permission: Is the shop open on day 5? (0 comments, 0 not sent, score 0.2)
+  >   aab open, Permission: Is the shop open on day 6? (0 comments, 0 not sent, score 0.2)
+  >   abb open, Permission: Is the shop open on day 7? (0 comments, 0 not sent, score 0.2)
+  >   a0b in progress, you answered 00:00, it has arrived, Permission: May the lamps in the shop be changed? (1 comment, 0 not sent, score 3, later 12)
+
+==== the card door
+    4    28  48.0 #8f8aa3 "‹"
+    6    68  38.0 bold #ffffff "Which door gets the new sign, the one at the front or th…"
+   14  1478  27.0 bold #00b0ff "#a1b"
+   16  1149  24.0 #8f8aa3 "shop   ·   asked 2 h ago"
+   16  1407  24.0 bold #ffffff "1"
+   19  1437  box #00b0ff round 2 6x4
+   20  1439  box #00b0ff round 0 3x6
+   26  1429  box #00b0ff round 6 23x19
+   32  1434  hole round 2 4x5
+   32  1442  hole round 2 4x5
+   53  1323  22.0 bold #ece9f6 "Send"
+   53  1420  22.0 bold #ece9f6 "Yes"
+   53  1496  22.0 bold #ece9f6 "No"
+   54  1305  card #b070ff at 0.12, line #2a2340, round 18 90x36
+   54  1405  card #b070ff at 0.12, line #2a2340, round 18 67x36
+   54  1481  card #b070ff at 0.12, line #2a2340, round 18 59x36
+   97     0  box #2a2340 round 0 1600x2
+  123    68  32.0 bold #ffffff "Which door gets the new sign, the one at the front or the one that leads to the yard?"
+  175    68  28.0 bold #68de96 "Yes"
+  175   138  28.0 #ece9f6 "2: It moves to the window."
+  217    68  28.0 bold #ff5e87 "No"
+  217   138  28.0 #ece9f6 "It stays."
+ 1749     0  box #2a2340 round 0 1600x2
+ 1749    60  23.0 bold #00b0ff "C-a"
+ 1749   111  23.0 #8f8aa3 "answer"
+ 1749   219  23.0 bold #00b0ff "enter"
+ 1749   288  23.0 #8f8aa3 "comment"
+ 1749   418  23.0 bold #00b0ff "C"
+ 1749   446  23.0 #8f8aa3 "on all of it"
+ 1749   577  23.0 bold #00b0ff "tab"
+ 1749   624  23.0 #8f8aa3 "parts"
+the page in rows 8 to 52, 45 of them
+at line 1 of the page
+its foot:  READING  door.md         Enter comments   o send   O and next   Tab yes, no   Backspace back   1/5
+  | The old lamp stands in the way of the shop's door.
+  | 
+  | ---
+  | 
+  | On the whole entry: a comment here is about all of it.
+the page as the reader draws it: 15533ef47a926d3f
+the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
+  > entry a1b door, Permission: Which door gets the new sign, the one at the front or the one that leads to the yard?
+  > at part 1 of 1, line 1
+  > score 1
+  > part 1: Question
+  > on the whole: 0 comments
+
+==== the card two
+    4    28  48.0 #8f8aa3 "‹"
+    6    68  38.0 bold #ffffff "Which of the lamps go?"
+   14  1474  27.0 bold #00b0ff "#a2b"
+   16  1145  24.0 #8f8aa3 "shop   ·   asked 3 h ago"
+   16  1403  24.0 bold #ffffff "1"
+   19  1434  box #00b0ff round 2 6x4
+   20  1435  box #00b0ff round 0 3x6
+   26  1425  box #00b0ff round 6 23x19
+   32  1430  hole round 2 4x5
+   32  1439  hole round 2 4x5
+   53  1323  22.0 bold #ece9f6 "Send"
+   53  1420  22.0 bold #ece9f6 "Yes"
+   53  1496  22.0 bold #ece9f6 "No"
+   54  1305  card #b070ff at 0.12, line #2a2340, round 18 90x36
+   54  1405  card #b070ff at 0.12, line #2a2340, round 18 67x36
+   54  1481  card #b070ff at 0.12, line #2a2340, round 18 59x36
+   56  1230  23.0 #8f8aa3 "0 of 2"
+   58    68  25.0 bold #ffffff "1 Questions"
+   58   245  25.0 #8f8aa3 "2 Summary"
+   58   408  25.0 #8f8aa3 "3 The question"
+   93    68  box #00b0ff round 2 137x4
+   97     0  box #2a2340 round 0 1600x2
+  123    68  28.0 bold #68de96 "Yes"
+  123   138  28.0 #ece9f6 "It moves to the window."
+  165    68  28.0 bold #ff5e87 "No"
+  165   138  28.0 #ece9f6 "It stays."
+  221    68  box #2a2340 round 0 1472x2
+  242  1418  22.0 bold #ece9f6 "yes"
+  242  1497  22.0 bold #ece9f6 "no"
+  243    68  28.0 bold #00b0ff "1"
+  243   108  28.0 bold #ffffff "The red one"
+  243  1402  card #b070ff at 0.12, line #2a2340, round 18 68x36
+  243  1480  card #b070ff at 0.12, line #2a2340, round 18 60x36
+  298  1418  22.0 bold #ece9f6 "yes"
+  298  1497  22.0 bold #ece9f6 "no"
+  299    68  28.0 bold #00b0ff "2"
+  299   108  28.0 bold #ffffff "The blue one"
+  299  1402  card #b070ff at 0.12, line #2a2340, round 18 68x36
+  299  1480  card #b070ff at 0.12, line #2a2340, round 18 60x36
+ 1749     0  box #2a2340 round 0 1600x2
+ 1749    60  23.0 bold #00b0ff "C-a"
+ 1749   111  23.0 #8f8aa3 "answer"
+ 1749   219  23.0 bold #00b0ff "enter"
+ 1749   288  23.0 #8f8aa3 "comment"
+ 1749   418  23.0 bold #00b0ff "arrows"
+ 1749   503  23.0 #8f8aa3 "one by one"
+ 1749   648  23.0 bold #00b0ff "C"
+ 1749   677  23.0 #8f8aa3 "on all of it"
+ 1749   807  23.0 bold #00b0ff "tab"
+ 1749   854  23.0 #8f8aa3 "parts"
+the page in rows 11 to 52, 42 of them
+at line 1 of the page
+its foot:  READING  two.md         Enter comments   o send   O and next   Tab yes, no   Backspace back   1/16
+  | ###### Summary
+  | 
+  | The old lamp stands in the way of the shop's door.
+  | 
+  | ###### The question
+  | 
+  | The lamps in the shop are old, and 2 of them are out.
+  | 
+  | - The red one stands at the door
+  | - The blue one is in the window
+  | 
+  | We buy new ones on Friday, and the old ones go to the cellar.
+  | 
+  | ---
+  | 
+  | On the whole entry: a comment here is about all of it.
+the page as the reader draws it: 7722467cf092b9c3
+the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
+  > entry a2b two, Permission: Which of the lamps go?
+  > at part 1 of 3
+  > score 1
+  > part 1: Questions
+  > part 2: Summary
+  > part 3: The question
+  > on the whole: 0 comments
+
+==== the card two: 1 of 2 marked
+    4    28  48.0 #8f8aa3 "‹"
+    6    68  38.0 bold #ffffff "Which of the lamps go?"
+   14  1474  27.0 bold #00b0ff "#a2b"
+   16  1145  24.0 #8f8aa3 "shop   ·   asked 3 h ago"
+   16  1403  24.0 bold #ffffff "1"
+   19  1434  box #00b0ff round 2 6x4
+   20  1435  box #00b0ff round 0 3x6
+   26  1425  box #00b0ff round 6 23x19
+   32  1430  hole round 2 4x5
+   32  1439  hole round 2 4x5
+   53  1323  22.0 bold #ece9f6 "Send"
+   53  1420  22.0 bold #ece9f6 "Yes"
+   53  1496  22.0 bold #ece9f6 "No"
+   54  1305  card #b070ff at 0.12, line #2a2340, round 18 90x36
+   54  1405  card #b070ff at 0.12, line #2a2340, round 18 67x36
+   54  1481  card #b070ff at 0.12, line #2a2340, round 18 59x36
+   56  1233  23.0 #8f8aa3 "1 of 2"
+   58    68  25.0 bold #ffffff "1 Questions"
+   58   245  25.0 #8f8aa3 "2 Summary"
+   58   408  25.0 #8f8aa3 "3 The question"
+   93    68  box #00b0ff round 2 137x4
+   97     0  box #2a2340 round 0 1600x2
+  123    68  28.0 bold #68de96 "Yes"
+  123   138  28.0 #ece9f6 "It moves to the window."
+  165    68  28.0 bold #ff5e87 "No"
+  165   138  28.0 #ece9f6 "It stays."
+  221    68  box #2a2340 round 0 1472x2
+  242  1418  22.0 bold #0b0912 "yes"
+  242  1497  22.0 bold #ece9f6 "no"
+  243    68  28.0 bold #00b0ff "1"
+  243   108  28.0 bold #ffffff "The red one"
+  243  1402  card #68de96 at 1.00, line #ffffff, round 18 68x36
+  243  1480  card #b070ff at 0.12, line #2a2340, round 18 60x36
+  298  1418  22.0 bold #ece9f6 "yes"
+  298  1497  22.0 bold #ece9f6 "no"
+  299    68  28.0 bold #00b0ff "2"
+  299   108  28.0 bold #ffffff "The blue one"
+  299  1402  card #b070ff at 0.12, line #2a2340, round 18 68x36
+  299  1480  card #b070ff at 0.12, line #2a2340, round 18 60x36
+ 1716     0  card #b070ff at 0.08, line #2a2340, round 0 1600x33
+ 1716    68  24.0 #ece9f6 "1 of 2 answered"
+ 1716  1316  24.0 #8f8aa3 "C-a Enter sends them"
+ 1749     0  box #2a2340 round 0 1600x2
+ 1749    60  23.0 bold #00b0ff "C-a"
+ 1749   111  23.0 #8f8aa3 "answer"
+ 1749   219  23.0 bold #00b0ff "enter"
+ 1749   288  23.0 #8f8aa3 "mark yes"
+ 1749   413  23.0 bold #00b0ff "arrows"
+ 1749   499  23.0 #8f8aa3 "one by one"
+ 1749   643  23.0 bold #00b0ff "C"
+ 1749   672  23.0 #8f8aa3 "on all of it"
+ 1749   802  23.0 bold #00b0ff "tab"
+ 1749   850  23.0 #8f8aa3 "parts"
+the page in rows 11 to 51, 41 of them
+at line 1 of the page
+its foot:  READING  two.md         Enter comments   o send   O and next   Tab yes, no   Backspace back   1/16
+  | ###### Summary
+  | 
+  | The old lamp stands in the way of the shop's door.
+  | 
+  | ###### The question
+  | 
+  | The lamps in the shop are old, and 2 of them are out.
+  | 
+  | - The red one stands at the door
+  | - The blue one is in the window
+  | 
+  | We buy new ones on Friday, and the old ones go to the cellar.
+  | 
+  | ---
+  | 
+  | On the whole entry: a comment here is about all of it.
+the page as the reader draws it: e5e16632d6980ec3
+the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
+  > entry a2b two, Permission: Which of the lamps go?
+  > at part 1 of 3
+  > score 1
+  > part 1: Questions
+  > part 2: Summary
+  > part 3: The question
+  > on the whole: 0 comments
+
+==== the card review
+    4    28  48.0 #8f8aa3 "‹"
+    6    68  38.0 bold #ffffff "Is the window done?"
+   14  1474  27.0 bold #00b0ff "#a3b"
+   16  1144  24.0 #8f8aa3 "shop   ·   asked 4 h ago"
+   16  1403  24.0 bold #ffffff "1"
+   19  1433  box #00b0ff round 2 6x4
+   20  1434  box #00b0ff round 0 3x6
+   26  1424  box #00b0ff round 6 23x19
+   32  1430  hole round 2 4x5
+   32  1438  hole round 2 4x5
+   53  1323  22.0 bold #ece9f6 "Send"
+   53  1420  22.0 bold #ece9f6 "Yes"
+   53  1496  22.0 bold #ece9f6 "No"
+   54  1305  card #b070ff at 0.12, line #2a2340, round 18 90x36
+   54  1405  card #b070ff at 0.12, line #2a2340, round 18 67x36
+   54  1481  card #b070ff at 0.12, line #2a2340, round 18 59x36
+   97     0  box #2a2340 round 0 1600x2
+  123    68  28.0 bold #68de96 "Yes"
+  123   138  28.0 #ece9f6 "It moves to the window."
+  165    68  28.0 bold #ff5e87 "No"
+  165   138  28.0 #ece9f6 "It stays."
+ 1749     0  box #2a2340 round 0 1600x2
+ 1749    60  23.0 bold #00b0ff "C-a"
+ 1749   111  23.0 #8f8aa3 "answer"
+ 1749   219  23.0 bold #00b0ff "enter"
+ 1749   288  23.0 #8f8aa3 "comment"
+ 1749   418  23.0 bold #00b0ff "C"
+ 1749   446  23.0 #8f8aa3 "on all of it"
+ 1749   577  23.0 bold #00b0ff "tab"
+ 1749   624  23.0 #8f8aa3 "parts"
+the page in rows 7 to 52, 46 of them
+at line 1 of the page
+its foot:  READING  review.md       Enter comments   o send   O and next   Tab yes, no   Backspace back   1/5
+  | The old lamp stands in the way of the shop's door.
+  | 
+  | ---
+  | 
+  | On the whole entry: a comment here is about all of it.
+the page as the reader draws it: 15533ef47a926d3f
+the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
+  > entry a3b review, Review: Verification: Is the window done?
+  > at part 1 of 1, line 1
+  > score 1
+  > part 1: Question
+  > on the whole: 0 comments
+
+==== the card stop
+    4    28  48.0 #8f8aa3 "‹"
+    6    68  38.0 bold #ffffff "May the key be copied?"
+   14  1476  27.0 bold #00b0ff "#acb"
+   16  1135  24.0 #8f8aa3 "shop   ·   asked 13 h ago"
+   16  1405  24.0 bold #ffffff "1"
+   19  1435  box #00b0ff round 2 6x4
+   20  1437  box #00b0ff round 0 3x6
+   26  1427  box #00b0ff round 6 23x19
+   32  1432  hole round 2 4x5
+   32  1440  hole round 2 4x5
+   53  1323  22.0 bold #ece9f6 "Send"
+   53  1420  22.0 bold #ece9f6 "Yes"
+   53  1496  22.0 bold #ece9f6 "No"
+   54  1305  card #b070ff at 0.12, line #2a2340, round 18 90x36
+   54  1405  card #b070ff at 0.12, line #2a2340, round 18 67x36
+   54  1481  card #b070ff at 0.12, line #2a2340, round 18 59x36
+   97     0  box #2a2340 round 0 1600x2
+  123    68  28.0 bold #68de96 "Yes"
+  123   138  28.0 #ece9f6 "It moves to the window."
+  165    68  28.0 bold #ff5e87 "No"
+  165   138  28.0 #ece9f6 "It stays."
+ 1749     0  box #2a2340 round 0 1600x2
+ 1749    60  23.0 bold #00b0ff "C-a"
+ 1749   111  23.0 #8f8aa3 "answer"
+ 1749   219  23.0 bold #00b0ff "enter"
+ 1749   288  23.0 #8f8aa3 "comment"
+ 1749   418  23.0 bold #00b0ff "C"
+ 1749   446  23.0 #8f8aa3 "on all of it"
+ 1749   577  23.0 bold #00b0ff "tab"
+ 1749   624  23.0 #8f8aa3 "parts"
+the page in rows 7 to 52, 46 of them
+at line 1 of the page
+its foot:  READING  stop.md         Enter comments   o send   O and next   Tab yes, no   Backspace back   1/5
+  | The old lamp stands in the way of the shop's door.
+  | 
+  | ---
+  | 
+  | On the whole entry: a comment here is about all of it.
+the page as the reader draws it: 15533ef47a926d3f
+the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
+  > entry acb stop, Permission: May the key be copied?
+  > at part 1 of 1, line 1
+  > score 1
+  > part 1: Question
+  > on the whole: 0 comments
+
+==== the card two: a comment on the heading of its 2nd part
+    4    28  48.0 #8f8aa3 "‹"
+    6    68  38.0 bold #ffffff "Which of the lamps go?"
+   14  1474  27.0 bold #00b0ff "#a2b"
+   16  1145  24.0 #8f8aa3 "shop   ·   asked 3 h ago"
+   16  1403  24.0 bold #ffffff "1"
+   19  1434  box #00b0ff round 2 6x4
+   20  1435  box #00b0ff round 0 3x6
+   26  1425  box #00b0ff round 6 23x19
+   32  1430  hole round 2 4x5
+   32  1439  hole round 2 4x5
+   53  1323  22.0 bold #ece9f6 "Send"
+   53  1420  22.0 bold #ece9f6 "Yes"
+   53  1496  22.0 bold #ece9f6 "No"
+   54  1305  card #b070ff at 0.12, line #2a2340, round 18 90x36
+   54  1405  card #b070ff at 0.12, line #2a2340, round 18 67x36
+   54  1481  card #b070ff at 0.12, line #2a2340, round 18 59x36
+   56  1233  23.0 #8f8aa3 "1 of 2"
+   58    68  25.0 #8f8aa3 "1 Questions"
+   58   234  25.0 #8f8aa3 "2 Summary"
+   58   398  25.0 bold #ffffff "3 The question"
+   93   398  box #00b0ff round 2 173x4
+   97     0  box #2a2340 round 0 1600x2
+  123    68  28.0 bold #68de96 "Yes"
+  123   138  28.0 #ece9f6 "It moves to the window."
+  165    68  28.0 bold #ff5e87 "No"
+  165   138  28.0 #ece9f6 "It stays."
+  221    68  box #2a2340 round 0 1472x2
+  242  1418  22.0 bold #0b0912 "yes"
+  242  1497  22.0 bold #ece9f6 "no"
+  243    68  28.0 bold #00b0ff "1"
+  243   108  28.0 bold #ffffff "The red one"
+  243  1402  card #68de96 at 1.00, line #68de96, round 18 68x36
+  243  1480  card #b070ff at 0.12, line #2a2340, round 18 60x36
+  298  1418  22.0 bold #ece9f6 "yes"
+  298  1497  22.0 bold #ece9f6 "no"
+  299    68  28.0 bold #00b0ff "2"
+  299   108  28.0 bold #ffffff "The blue one"
+  299  1402  card #b070ff at 0.12, line #2a2340, round 18 68x36
+  299  1480  card #b070ff at 0.12, line #2a2340, round 18 60x36
+ 1716     0  card #b070ff at 0.08, line #2a2340, round 0 1600x33
+ 1716    68  24.0 #ece9f6 "1 of 2 answered"
+ 1716  1316  24.0 #8f8aa3 "C-a Enter sends them"
+ 1749     0  box #2a2340 round 0 1600x2
+ 1749    60  23.0 bold #00b0ff "C-a"
+ 1749   111  23.0 #8f8aa3 "answer"
+ 1749   219  23.0 bold #00b0ff "enter"
+ 1749   288  23.0 #8f8aa3 "comment"
+ 1749   418  23.0 bold #00b0ff "arrows"
+ 1749   503  23.0 #8f8aa3 "one by one"
+ 1749   648  23.0 bold #00b0ff "C"
+ 1749   677  23.0 #8f8aa3 "on all of it"
+ 1749   807  23.0 bold #00b0ff "tab"
+ 1749   854  23.0 #8f8aa3 "parts"
+the page in rows 11 to 51, 41 of them
+at line 7 of the page
+its foot:  READING  two.md                                                              kept in two.notes.txt
+  | ###### Summary
+  | 
+  | The old lamp stands in the way of the shop's door.
+  | 
+  | ###### The question
+  | 
+  | The lamps in the shop are old, and 2 of them are out.
+  | 
+  | - The red one stands at the door
+  | - The blue one is in the window
+  | 
+  | We buy new ones on Friday, and the old ones go to the cellar.
+  | 
+  | ---
+  | 
+  | On the whole entry: a comment here is about all of it.
+a comment on line 1 of two.md, not sent: "high"
+the page as the reader draws it: cb88ee574ef57ed0
+the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
+  > entry a2b two, Permission: Which of the lamps go?
+  > at part 3 of 3, line 1
+  > score 1
+  > part 1: Questions
+  > part 2: Summary
+  > part 3: The question
+  >   comment on line 1, not sent
+  > on the whole: 0 comments
+
+==== the card two: opened again with that comment
+    4    28  48.0 #8f8aa3 "‹"
+    6    68  38.0 bold #ffffff "Which of the lamps go?"
+   14  1474  27.0 bold #00b0ff "#a2b"
+   16  1145  24.0 #8f8aa3 "shop   ·   asked 3 h ago"
+   16  1403  24.0 bold #ffffff "1"
+   19  1434  box #00b0ff round 2 6x4
+   20  1435  box #00b0ff round 0 3x6
+   26  1425  box #00b0ff round 6 23x19
+   32  1430  hole round 2 4x5
+   32  1439  hole round 2 4x5
+   53  1323  22.0 bold #ece9f6 "Send"
+   53  1420  22.0 bold #ece9f6 "Yes"
+   53  1496  22.0 bold #ece9f6 "No"
+   54  1305  card #b070ff at 0.12, line #2a2340, round 18 90x36
+   54  1405  card #b070ff at 0.12, line #2a2340, round 18 67x36
+   54  1481  card #b070ff at 0.12, line #2a2340, round 18 59x36
+   56  1233  23.0 #8f8aa3 "1 of 2"
+   58    68  25.0 #8f8aa3 "1 Questions"
+   58   234  25.0 #8f8aa3 "2 Summary"
+   58   398  25.0 bold #ffffff "3 The question"
+   93   398  box #00b0ff round 2 173x4
+   97     0  box #2a2340 round 0 1600x2
+ 1716     0  card #b070ff at 0.08, line #2a2340, round 0 1600x33
+ 1716    68  24.0 #ece9f6 "1 of 2 answered"
+ 1716  1316  24.0 #8f8aa3 "C-a Enter sends them"
+ 1749     0  box #2a2340 round 0 1600x2
+ 1749    60  23.0 bold #00b0ff "C-a"
+ 1749   111  23.0 #8f8aa3 "answer"
+ 1749   219  23.0 bold #00b0ff "enter"
+ 1749   288  23.0 #8f8aa3 "comment"
+ 1749   418  23.0 bold #00b0ff "arrows"
+ 1749   503  23.0 #8f8aa3 "one by one"
+ 1749   648  23.0 bold #00b0ff "C"
+ 1749   677  23.0 #8f8aa3 "on all of it"
+ 1749   807  23.0 bold #00b0ff "tab"
+ 1749   854  23.0 #8f8aa3 "parts"
+the page in rows 3 to 51, 49 of them
+at line 7 of the page
+its foot:  READING  two.md         Enter comments   o send   O and next   Tab yes, no   Backspace back   7/16
+  | ###### Summary
+  | 
+  | The old lamp stands in the way of the shop's door.
+  | 
+  | ###### The question
+  | 
+  | The lamps in the shop are old, and 2 of them are out.
+  | 
+  | - The red one stands at the door
+  | - The blue one is in the window
+  | 
+  | We buy new ones on Friday, and the old ones go to the cellar.
+  | 
+  | ---
+  | 
+  | On the whole entry: a comment here is about all of it.
+a comment on line 1 of two.md, not sent: "high"
+the page as the reader draws it: 70bd18804391c0ab
+the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
+  > entry a2b two, Permission: Which of the lamps go?
+  > at part 3 of 3, line 1
+  > score 1
+  > part 1: Questions
+  > part 2: Summary
+  > part 3: The question
+  >   comment on line 1, not sent
+  > on the whole: 0 comments
+
+==== a command that ph holds, in the list
+   18    60  46.0 bold #ffffff "φactory Floor" in 3 colours
+   25  1436  24.0 #8f8aa3 "1 blocking"
+   96    60  21.0 bold #00b0ff "TOP 5"
+  112   143  box #2a2340 round 0 1397x2
+  135    28  mark 6x126 #b070ff
+  138    60  card #b070ff at 0.08, line #ff9e42, round 18 1480x120
+  144    84  23.0 bold #00b0ff "#b2b"
+  144   173  21.0 bold #0b0912 "Blocking"
+  144   290  23.0 bold #ff9e42 "Claude Code asks"
+  144  1461  23.0 #ff9e42 "0 min"
+  145   159  card #ff9e42 at 1.00, line #ff9e42, round 15 113x30
+  178    84  31.0 bold #ffffff "shop: make me/lamps public?"
+  215    84  23.0 #a08ed6 "the shop   New lamps"
+ 1749     0  box #2a2340 round 0 1600x2
+ 1749    60  23.0 bold #00b0ff "enter"
+ 1749   129  23.0 #8f8aa3 "open"
+ 1749   215  23.0 bold #00b0ff "t"
+ 1749   235  23.0 #8f8aa3 "its tab"
+ 1749   332  23.0 bold #00b0ff "v"
+ 1749   356  23.0 #8f8aa3 "lines"
+ 1749   438  23.0 bold #00b0ff "q"
+ 1749   464  23.0 #8f8aa3 "to the phantom"
+ 1749  1195  23.0 #ff5e87 "new: shop: make me/lamps public?"
+the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;0;176;255mw^[38;2;236;233;246m Work ^[0m   ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
+  > the list
+  > > b2b Top 5 blocking, Claude Code asks: shop: make me/lamps public? (0 comments, 0 not sent)
+
+==== a command that ph holds: open
+    4    28  48.0 #8f8aa3 "‹"
+    6    68  38.0 bold #ffffff "shop: make me/lamps public?"
+   14  1473  27.0 bold #00b0ff "#b2b"
+   16  1022  24.0 #8f8aa3 "the shop   New lamps   ·   asked 0 min ago"
+   53  1323  22.0 bold #ece9f6 "Send"
+   53  1420  22.0 bold #ece9f6 "Yes"
+   53  1496  22.0 bold #ece9f6 "No"
+   54  1305  card #b070ff at 0.12, line #2a2340, round 18 90x36
+   54  1405  card #b070ff at 0.12, line #2a2340, round 18 67x36
+   54  1481  card #b070ff at 0.12, line #2a2340, round 18 59x36
+   58    68  25.0 bold #ffffff "1 Question"
+   58   231  25.0 #8f8aa3 "2 The question"
+   93    68  box #00b0ff round 2 123x4
+   97     0  box #2a2340 round 0 1600x2
+  123    68  28.0 bold #68de96 "Yes"
+  123   138  28.0 #ece9f6 "it runs, this once. The next time it asks again."
+  165    68  28.0 bold #ff5e87 "No"
+  165   138  28.0 #ece9f6 "nothing of it runs."
+ 1749     0  box #2a2340 round 0 1600x2
+ 1749    60  23.0 bold #00b0ff "C-a"
+ 1749   111  23.0 #8f8aa3 "answer"
+ 1749   219  23.0 bold #00b0ff "enter"
+ 1749   288  23.0 #8f8aa3 "comment"
+ 1749   418  23.0 bold #00b0ff "t"
+ 1749   438  23.0 #8f8aa3 "its tab"
+ 1749   535  23.0 bold #00b0ff "C"
+ 1749   563  23.0 #8f8aa3 "on all of it"
+ 1749   694  23.0 bold #00b0ff "tab"
+ 1749   741  23.0 #8f8aa3 "parts"
+the page in rows 7 to 52, 46 of them
+at line 1 of the page
+its foot:  READING  ask-a1-SINCE.md            o send   O and next   Tab yes, no   Backspace back   1/28
+  | # shop: make me/lamps public?
+  | 
+  | `Permission` `Blocking` · the shop
+  | 
+  | Claude Code asks in the tab shop: "make me/lamps public?" Yes and No here answer it.
+  | 
+  | The session works on: New lamps
+  | 
+  | **Question: may it run?**
+  | 
+  | - **Yes:** it runs, this once. The next time it asks again.
+  | - **No:** nothing of it runs.
+  | 
+  | **What it does**
+  | 
+  | 1. Makes the repository me/lamps public. What is public can be copied, and that cannot be taken back.
+  | 
+  | **Why it asks:** this is one of the acts that always need your own yes.
+  | 
+  | **Command**, all of it.
+  | 
+  | ```sh
+  | gh repo edit me/lamps --visibility public
+  | ```
+  | 
+  | ---
+  | 
+  | On the whole entry: a comment here is about all of it.
+the page as the reader draws it: 580fca87cc8118c3
+the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
+  > entry b2b ask-a1-SINCE, Claude Code asks: shop: make me/lamps public?
+  > at part 1 of 2
+  > part 1: Question
+  > part 2: The question
+  > on the whole: 0 comments
+
+==== a command that is cut, in the list
+   18    60  46.0 bold #ffffff "φactory Floor" in 3 colours
+   25  1436  24.0 #8f8aa3 "1 blocking"
+   96    60  21.0 bold #00b0ff "TOP 5"
+  112   143  box #2a2340 round 0 1397x2
+  135    28  mark 6x126 #b070ff
+  138    60  card #b070ff at 0.08, line #ff9e42, round 18 1480x120
+  144    84  23.0 bold #00b0ff "#b3b"
+  144   174  21.0 bold #0b0912 "Blocking"
+  144   291  23.0 bold #ff9e42 "Claude Code asks"
+  144  1461  23.0 #ff9e42 "0 min"
+  145   160  card #ff9e42 at 1.00, line #ff9e42, round 15 113x30
+  178    84  31.0 bold #ffffff "shop: force push to origin?"
+  215    84  23.0 #a08ed6 "the shop   New lamps"
+ 1749     0  box #2a2340 round 0 1600x2
+ 1749    60  23.0 bold #00b0ff "enter"
+ 1749   129  23.0 #8f8aa3 "open"
+ 1749   215  23.0 bold #00b0ff "t"
+ 1749   235  23.0 #8f8aa3 "its tab"
+ 1749   332  23.0 bold #00b0ff "v"
+ 1749   356  23.0 #8f8aa3 "lines"
+ 1749   438  23.0 bold #00b0ff "q"
+ 1749   464  23.0 #8f8aa3 "to the phantom"
+ 1749  1227  23.0 #ff5e87 "new: shop: force push to origin?"
+the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;0;176;255mw^[38;2;236;233;246m Work ^[0m   ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
+  > the list
+  > > b3b Top 5 blocking, Claude Code asks: shop: force push to origin? (0 comments, 0 not sent)
+
+==== a command that is cut: open
+    4    28  48.0 #8f8aa3 "‹"
+    6    68  38.0 bold #ffffff "shop: force push to origin?"
+   14  1472  27.0 bold #00b0ff "#b3b"
+   16  1021  24.0 #8f8aa3 "the shop   New lamps   ·   asked 0 min ago"
+   53  1400  22.0 bold #ece9f6 "Send"
+   53  1496  22.0 bold #ece9f6 "No"
+   54  1382  card #b070ff at 0.12, line #2a2340, round 18 90x36
+   54  1481  card #b070ff at 0.12, line #2a2340, round 18 59x36
+   58    68  25.0 bold #ffffff "1 Question"
+   58   231  25.0 #8f8aa3 "2 The question"
+   93    68  box #00b0ff round 2 123x4
+   97     0  box #2a2340 round 0 1600x2
+  123    68  28.0 bold #ff5e87 "No"
+  123   138  28.0 #ece9f6 "nothing of it runs."
+ 1749     0  box #2a2340 round 0 1600x2
+ 1749    60  23.0 bold #00b0ff "C-a"
+ 1749   111  23.0 #8f8aa3 "answer"
+ 1749   219  23.0 bold #00b0ff "enter"
+ 1749   288  23.0 #8f8aa3 "comment"
+ 1749   418  23.0 bold #00b0ff "t"
+ 1749   438  23.0 #8f8aa3 "its tab"
+ 1749   535  23.0 bold #00b0ff "C"
+ 1749   563  23.0 #8f8aa3 "on all of it"
+ 1749   694  23.0 bold #00b0ff "tab"
+ 1749   741  23.0 #8f8aa3 "parts"
+the page in rows 6 to 52, 47 of them
+at line 1 of the page
+its foot:  READING  ask-a1-SINCE.md            o send   O and next   Tab yes, no   Backspace back   1/37
+  | # shop: force push to origin?
+  | 
+  | `Permission` `Blocking` · the shop
+  | 
+  | Claude Code asks in the tab shop: "force push to origin?" No here presses the key there. For Yes, t goes to it.
+  | 
+  | The session works on: New lamps
+  | 
+  | Its own words for this: "Say it"
+  | 
+  | **Question: may it run?**
+  | 
+  | - **Yes:** only in its own tab, where all of the command stands.
+  | - **No:** nothing of it runs.
+  | 
+  | **What it does**
+  | 
+  | 1. Pushes `main` to `origin`. It is a force push: what stands there now is overwritten.
+  | 
+  | **Why it asks:** this is one of the acts that always need your own yes.
+  | 
+  | **Claude Code itself has cut this,** so not all of it stands here. Here you can only say no. The yes is in its own tab, where you can read it whole: `t` goes there.
+  | 
+  | **Command**, as much of it as there is.
+  | 
+  | ```sh
+  |  Bash command
+  | 
+  |    git push --force origin main
+  |    Say it
+  | 
+  |  Do you want to proceed?
+  | ```
+  | 
+  | ---
+  | 
+  | On the whole entry: a comment here is about all of it.
+the page as the reader draws it: 2ae5a6b9f2b31281
+the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
+  > entry b3b ask-a1-SINCE, Claude Code asks: shop: force push to origin?
+  > at part 1 of 2
+  > part 1: Question
+  > part 2: The question
+  > on the whole: 0 comments
+
+==== a question with answers, in the list
+   18    60  46.0 bold #ffffff "φactory Floor" in 3 colours
+   25  1436  24.0 #8f8aa3 "1 blocking"
+   96    60  21.0 bold #00b0ff "TOP 5"
+  112   143  box #2a2340 round 0 1397x2
+  135    28  mark 6x126 #b070ff
+  138    60  card #b070ff at 0.08, line #ff9e42, round 18 1480x120
+  144    84  23.0 bold #00b0ff "#b4b"
+  144   174  21.0 bold #0b0912 "Blocking"
+  144   291  23.0 bold #ff9e42 "Claude Code asks"
+  144  1461  23.0 #ff9e42 "0 min"
+  145   160  card #ff9e42 at 1.00, line #ff9e42, round 15 113x30
+  178    84  31.0 bold #ffffff "shop: go on from a summary?"
+  215    84  23.0 #a08ed6 "the shop   New lamps"
+ 1749     0  box #2a2340 round 0 1600x2
+ 1749    60  23.0 bold #00b0ff "enter"
+ 1749   129  23.0 #8f8aa3 "open"
+ 1749   215  23.0 bold #00b0ff "t"
+ 1749   235  23.0 #8f8aa3 "its tab"
+ 1749   332  23.0 bold #00b0ff "v"
+ 1749   356  23.0 #8f8aa3 "lines"
+ 1749   438  23.0 bold #00b0ff "q"
+ 1749   464  23.0 #8f8aa3 "to the phantom"
+ 1749  1195  23.0 #ff5e87 "new: shop: go on from a summary?"
+the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;0;176;255mw^[38;2;236;233;246m Work ^[0m   ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
+  > the list
+  > > b4b Top 5 blocking, Claude Code asks: shop: go on from a summary? (0 comments, 0 not sent)
+
+==== a question with answers: open
+    4    28  48.0 #8f8aa3 "‹"
+    6    68  38.0 bold #ffffff "shop: go on from a summary?"
+   14  1472  27.0 bold #00b0ff "#b4b"
+   16  1021  24.0 #8f8aa3 "the shop   New lamps   ·   asked 0 min ago"
+   53  1323  22.0 bold #ece9f6 "Send"
+   53  1420  22.0 bold #ece9f6 "Yes"
+   53  1496  22.0 bold #ece9f6 "No"
+   54  1305  card #b070ff at 0.12, line #2a2340, round 18 90x36
+   54  1405  card #b070ff at 0.12, line #2a2340, round 18 67x36
+   54  1481  card #b070ff at 0.12, line #2a2340, round 18 59x36
+   58    68  25.0 bold #ffffff "1 Question"
+   58   231  25.0 #8f8aa3 "2 On the screen"
+   93    68  box #00b0ff round 2 123x4
+   97     0  box #2a2340 round 0 1600x2
+  123    68  28.0 bold #68de96 "Yes"
+  123   138  28.0 #ece9f6 "it goes on from a summary."
+  165    68  28.0 bold #ff5e87 "No"
+  165   138  28.0 #ece9f6 "it goes on with the whole session."
+ 1749     0  box #2a2340 round 0 1600x2
+ 1749    60  23.0 bold #00b0ff "C-a"
+ 1749   111  23.0 #8f8aa3 "answer"
+ 1749   219  23.0 bold #00b0ff "enter"
+ 1749   288  23.0 #8f8aa3 "comment"
+ 1749   418  23.0 bold #00b0ff "t"
+ 1749   438  23.0 #8f8aa3 "its tab"
+ 1749   535  23.0 bold #00b0ff "C"
+ 1749   563  23.0 #8f8aa3 "on all of it"
+ 1749   694  23.0 bold #00b0ff "tab"
+ 1749   741  23.0 #8f8aa3 "parts"
+the page in rows 7 to 52, 46 of them
+at line 1 of the page
+its foot:  READING  asks-resume-2.md                o send   O and next   Tab yes, no   Backspace back   1/16
+  | `Blocking` · the shop
+  | 
+  | Claude Code asks in the tab shop: "go on from a summary?" Yes and No here press the key there.
+  | 
+  | The session works on: New lamps
+  | 
+  | 
+  | **On the screen of the session**, all its words.
+  | 
+  | ```sh
+  | Go on?
+  | ```
+  | 
+  | ---
+  | 
+  | On the whole entry: a comment here is about all of it.
+the page as the reader draws it: 7da13f75a9521d8c
+the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
+  > entry b4b asks-resume-2, Claude Code asks: shop: go on from a summary?
+  > at part 1 of 2
+  > part 1: Question
+  > part 2: On the screen
+  > on the whole: 0 comments
+

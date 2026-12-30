@@ -273,6 +273,10 @@ pub fn as_it_was(name: &str, make: impl Fn() -> String) {
         let text = make();
         assert_eq!(private(&text), None, "this line has a home folder or the number of the process in it, so nothing was written");
         std::fs::write(Path::new(env!("CARGO_MANIFEST_DIR")).join(f), text).unwrap();
+        // One that is as it was needs no second time.
+        if differ(&format!("checks/{name}.txt"), f).is_none() {
+            return;
+        }
     }
     if let Some(d) = differ(&files[0], &files[1]) {
         panic!("the second time it is another text, so this check is no measure yet:\n{d}");

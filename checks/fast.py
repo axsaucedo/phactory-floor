@@ -88,18 +88,18 @@ def main():
     while not sock.exists(): time.sleep(.002)
     names = [l[:-6] for l in real_run([program, '--list'], capture_output=True, text=True).stdout.splitlines() if l.endswith(': test')]
     names = [n for n in names if not wanted or any(w in n for w in wanted)]; long = 'board::ground::any::whatever_is_done_nothing_is_lost_and_nothing_goes_out_unasked'
-    parts = [([long], {'ANY_FROM': str(n), 'ANY_RUNS': '4'}) for n in range(1, 41, 4)] if long in names else []
-    parts += [([n], {}) for n in names if n != long]
-    env = {**os.environ, 'FLOOR_FAST': str(sock)}; go, red, took, most = [], [], [], int(os.environ.get('JOBS') or os.cpu_count())
+    parts = sorted([([n], {}) for n in names if n != long], key=lambda p: not p[0][0].startswith(('board::screens', 'board::played')))
+    parts += [([long], {'ANY_FROM': str(n), 'ANY_RUNS': '2'}) for n in range(1, 41, 2)] if long in names else []
+    env = {**os.environ, 'FLOOR_FAST': str(sock)}; go, red, took, all_, most = [], [], [], [], int(os.environ.get('JOBS') or os.cpu_count())
     def end(p):
-        out = p[1].communicate()[0]; took.append((time.time() - p[2], p[0][0][0].split('::')[-1], p[0][1].get('ANY_FROM', '')))
+        out = p[1].communicate()[0]; took.append((time.time() - p[2], p[0][0][0].split('::')[-1], p[0][1].get('ANY_FROM', ''))); all_.append([*took[-1][1:], round(p[2] - built, 2), round(time.time() - built, 2), p[1].returncode])
         if p[1].returncode: red.append(f'== {" ".join(p[0][0])} {p[0][1] or ""}\n{out}')
     while parts or go:
         while parts and len(go) < most:
             part = parts.pop(0); go.append((part, real_popen([program, *part[0], '--exact', '--test-threads=1', '--nocapture'], cwd=ROOT, env={**env, **part[1]}, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True), time.time()))
         for p in [p for p in go if p[1].poll() is not None]: go.remove(p); end(p)
         time.sleep(.003)
-    sock.unlink(missing_ok=True); print(*red, sep='\n')
+    sock.unlink(missing_ok=True); print(*red, sep='\n'); (ROOT / 'tmp/fast.json').write_text(json.dumps({'build': built - began, 'checks': time.time() - built, 'parts': all_}))
     print('the longest:', ', '.join(f'{n}{f} {s:.2f} s' for s, n, f in sorted(took, reverse=True)[:6]))
     print(f'{len(took) - len(red)} parts green, {len(red)} red. Build {built - began:.1f} s, checks {time.time() - built:.2f} s'); sys.exit(bool(red))
 
