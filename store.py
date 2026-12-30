@@ -40,26 +40,49 @@ SIGNS = 'abcdefghjkmnpqrstuvwxyz23456789'   # without those that look alike: 0 a
 NAMES = {}   # the ID of what was sent, for the board
 def refuse(why): sys.exit(f'floor: refused, {why}')
 def put(p, text):
-    if p.exists() and p.read_text() == text: return
+    if p.exists() and p.read_bytes() == text.encode(): return
     p.parent.mkdir(parents=True, exist_ok=True); t = p.with_name(p.name + '.tmp'); t.write_text(text); t.replace(p)
 def dump(p, d): put(p, json.dumps(d, ensure_ascii=False, indent=1))
 def file(id, kind=''):
     if not re.fullmatch(r'[a-z0-9][a-z0-9-]{0,40}', id): refuse('an ID is small letters, digits and -')
     return DIR / f'{id}{kind}.json'
+BAD = {}
+def read(p, *needs):
+    """A card or an answer, or nothing where the file cannot be read: BAD says why. Such a file is never written, and never taken for one that is not there."""
+    try: d = json.loads(p.read_text())
+    except OSError as e: BAD[p.name] = e.strerror
+    except UnicodeDecodeError as e: BAD[p.name] = f'byte {e.start + 1} is no letter'
+    except json.JSONDecodeError as e: BAD[p.name] = f'it breaks off or is wrong in line {e.lineno}'
+    else:
+        if isinstance(d, dict) and all(k in d for k in needs): return d
+        BAD[p.name] = 'it holds something else'
+CARD = ('id', 'title', 'state', 'holds')
+def sound(id):
+    """Nothing is done to a card while its file or its answer cannot be read."""
+    for p, needs in ((file(id), CARD), (file(id, '.answer'), ())):
+        if p.exists() and read(p, *needs) is None: refuse(f'{p.name} cannot be read: {BAD[p.name]}. Nothing is written to {id}. Put {p} right by hand')
 def load(id):
     """An entry with what the owner wrote. A piece of work comes from ph work and has no file here."""
     f = file(id); a = file(id, '.answer')
-    e = json.loads(f.read_text()) if f.exists() else next((x for x in works() if x['id'] == id), None)
+    e = read(f, *CARD) if f.exists() else next((x for x in works() if x['id'] == id), None)
     if e is None: refuse(f'there is no {id}')
-    e['answer'] = w = json.loads(a.read_text()) if a.exists() else {'comments': [], 'whole': [], 'yes': None}
+    w = read(a) if a.exists() else {}
+    if w is None: e['unread'] = True
+    e['answer'] = w = {'comments': [], 'whole': [], 'yes': None, **(w or {})}
     # Comments that an older version put aside when an entry was asked anew stand with the others again.
     for c in [c for c in w.get('past', []) if 'text' in c]: w['past'].remove(c); w['comments' if c.get('part') else 'whole'].append(c)
     return e
-def all_of_them(): return [json.loads(p.read_text()) for p in sorted(DIR.glob('*.json')) if not p.name.endswith('.answer.json')]
+def all_of_them(): return [e for p in sorted(DIR.glob('*.json')) if not p.name.endswith('.answer.json') and (e := read(p, *CARD))]
+def bad_shorts():
+    """The three signs of cards that cannot be read, as far as they still stand in the file."""
+    return {m[1]: n[:-5] for n in BAD if not n.endswith('.answer.json') and (m := re.search(r'"short": *"(\w{3})"', words_of(DIR / n)))}
+def shown(e):
+    """As the floor gets it. One whose answer cannot be read says so, and a mark stays: the floor takes it for one without words (save, send). A yes from then counts no more."""
+    l = load(e['id']); l.get('unread') and put(DIR / '.unread' / e['id'], ''); return {**l, **e, 'answer': l['answer'], **({'asked_as': 'unread', 'title': f'Your marks and comments here cannot be read now: {e["title"]}'} if l.get('unread') else {})}
 
 def shorts():
     """Three signs for each entry that has none yet. Those of ended entries stay taken, since their files stay."""
-    es = all_of_them(); taken = {e.get('short') for e in es} | {f.stem for f in (DIR.parent / 'work').glob('???.md')}   # work has its own from the same pool
+    es = all_of_them(); taken = {e.get('short') for e in es} | {*bad_shorts()} | {f.stem for f in (DIR.parent / 'work').glob('???.md')}   # work has its own from the same pool
     for e in es:
         if e.get('short'): continue
         # With a digit in it, it is never a word.
@@ -68,7 +91,7 @@ def shorts():
 def whole(id):
     """The ID that belongs to three signs, or the one that was given."""
     if file(id).exists(): return id
-    return next((e['id'] for e in all_of_them() if e.get('short') == id), id)
+    return next((e['id'] for e in all_of_them() if e.get('short') == id), bad_shorts().get(id, id))
 
 def named(project, title):
     """The project first, once."""
@@ -85,9 +108,9 @@ def works():
     out = []
     for n, w in enumerate(rows):
         if w['is'] == 'dropped' or w['is'] == 'done' and w['ended'][:10] != time.strftime('%Y-%m-%d', time.gmtime()): continue
-        try: _, _, rest = (DIR.parent / 'work' / f"{w['id']}.md").read_text().partition('\n\n')
-        except OSError: continue
-        facts = [('Your words', f"\"{w['yes']}\", {w['yes at']}, {w['source']}"), ('It ends when', w['ends']), ('Now', w['step'] + (f", {w['checked']} checked" if w['checked'] else '')), ('Its page', f"[{w['page']}]({w['page']})" if w['page'].startswith(('/', 'http')) else w['page']), ('With', w['session']), ('Work', f"The guess is {w['guess']} min. Its begin was not seen, so its time is not measured" if w['imported'] else f"{w['took']} min, and {w['rest']} min of rest. The guess was {w['guess']} min" if w['started'] else f"The guess is {w['guess']} min"), ('After', w['after']), ('Found in', w['found in']), ('Proof', w['proof'] + (f", seen by {w['seen by']}" if w['proof'] else '')), ('Why it took so long, or so short', w['why'])]
+        if not (p := DIR.parent / 'work' / f"{w['id']}.md").exists(): continue
+        _, _, rest = words_of(p).partition('\n\n')
+        facts = [('Your words', f"\"{w['yes']}\", {w['yes at']}, {w['source']}" if w['yes'] else ''), ('It ends when', w['ends']), ('Now', w['step'] + (f", {w['checked']} checked" if w['checked'] else '')), ('Its page', f"[{w['page']}]({w['page']})" if w['page'].startswith(('/', 'http')) else w['page']), ('With', w['session']), ('Work', f"The guess is {w['guess']} min. Its begin was not seen, so its time is not measured" if w['imported'] else f"{w['took']} min, and {w['rest']} min of rest. The guess was {w['guess']} min" if w['started'] else f"The guess is {w['guess']} min"), ('After', w['after']), ('Found in', w['found in']), ('Proof', w['proof'] + (f", seen by {w['seen by']}" if w['proof'] else '')), ('Why it took so long, or so short', w['why'])]
         id = f"work-{w['id']}"; put(DIR / '.tasks' / f'{id}.md', f"# {w['title']}\n\n`{w['id']}` \u00b7 {w['project']}\n\n" + '\n'.join(f'- **{k}:** {v}' for k, v in facts if v) + '\n\n' + re.sub(r'## (?:Pieces, each with its check|Reports)\n\s*(?=##|\Z)', '', rest))
         out.append({'id': id, 'short': w['id'], 'project': w['project'], 'title': named(w['project'], w['title']), 'asked': n, 'holds': False, 'state': 'work', 'work': w, 'parts': [{'name': 'The piece', 'file': f'.tasks/{id}.md'}], 'yes': ''})
     return out
@@ -116,10 +139,10 @@ def waits(es):
              'answer': {'comments': [], 'whole': [], 'yes': None}} for w in new.values()]
 def unsent(id):
     """An answer that ph did not take yet, or a comment that was not sent, stays until the host user sends it or takes it back."""
-    a = load(id)['answer']; return any(c and not c.get('sent') for c in [a.get('yes'), *(a.get('each') or []), *a['comments'], *a['whole']])
+    e = load(id); a = e['answer']; return 'unread' in e or any(c and not c.get('sent') for c in [a.get('yes'), *(a.get('each') or []), *a['comments'], *a['whole']])
 def wrote(id):
     """Words on a card that are not sent. One that is ended stays in the list with them: only the host user sends them or takes them away."""
-    a = load(id)['answer']; return any(not c.get('sent') for c in a['comments'] + a['whole'])
+    e = load(id); a = e['answer']; return 'unread' in e or any(not c.get('sent') for c in a['comments'] + a['whole'])
 def settled(e): return {**e, 'state': 'open', 'holds': False, 'over': True} if e['state'] == 'done' else e
 def go_on(es):
     """A card that is answered in a session is over when its session waits no more, by what the floor wrote down after the card came."""
@@ -135,12 +158,12 @@ def order(rows=None):
     sections out of it (sorted in src/board.rs)."""
     f = DIR / '.order'; cards = {e['id']: e for e in sorted(all_of_them(), key=lambda e: e.get('asked', 0)) if e['state'] == 'open'}
     # The first time, by the places that the cards had, in the order in which they stood on the screen.
-    had = f.read_text().split() if f.exists() else sorted((i for i in cards if cards[i].get('top')), key=lambda i: (0 if cards[i]['top'] <= TOP else 1 if cards[i]['holds'] else 2, cards[i]['top']))
-    here = [i for i in had if i in cards or (not (DIR / f'{i}.json').exists() if rows is None else i in rows)]
+    had = f.read_text(errors='replace').split() if f.exists() else sorted((i for i in cards if cards[i].get('top')), key=lambda i: (0 if cards[i]['top'] <= TOP else 1 if cards[i]['holds'] else 2, cards[i]['top']))
+    here = [i for i in had if i in cards or f'{i}.json' in BAD or (not (DIR / f'{i}.json').exists() if rows is None else i in rows)]
     here[TOP:TOP] = [i for i in [*cards, *(rows or [])] if i not in here]; put(f, ''.join(i + '\n' for i in here)); return here
 def listed(rows=None):
     here = order(rows); es = sorted((settled(e) for e in go_on(all_of_them()) if e['state'] != 'done' or wrote(e['id'])), key=lambda e: (e['state'] != 'open', here.index(e['id']) if e['id'] in here else 0, e.get('asked', 0)))
-    return [{**load(e['id']), **e, 'asked_as': asked_as(e['id'])} for e in es] + waits([e for e in es if not e.get('over')]) + [{**f, 'answer': load(f['id'])['answer']} for f in works()]
+    return [{'asked_as': asked_as(e['id']), **shown(e)} for e in es] + waits([e for e in es if not e.get('over')]) + [shown(f) for f in works()]
 
 def stands_still(pane):
     """Whether a session waits, by what ph says and not by what anybody thinks."""
@@ -229,7 +252,7 @@ def top(id, n):
 def back(id, n=''):
     """What has their answer waits for them again: a card, or the row of a session by its pane."""
     if file(id).exists(): n = n and number(n); dump(file(id), {**json.loads(file(id).read_text()), 'state': 'open', 'asked': time.time()}); n and stand(id, n); return
-    f = DIR / '.wrote'; all = f.read_text().splitlines() if f.exists() else []; left = [l for l in all if l.split(' ')[0] not in (f'wait-{id}', id) and not l.startswith(f'ask-{id}-')]
+    f = DIR / '.wrote'; all = f.read_text(errors='replace').splitlines() if f.exists() else []; left = [l for l in all if l.split(' ')[0] not in (f'wait-{id}', id) and not l.startswith(f'ask-{id}-')]
     rows = {l.split(' ')[0] for l in all if l not in left and ' back ' not in l}
     if not rows: refuse(f'nothing of {id} has an answer here')
     put(f, ''.join(l + '\n' for l in left + [f'{r} back {time.time()} -' for r in sorted(rows)]))   # with that time the next answer has another ID: ph takes each only once
@@ -245,6 +268,14 @@ def save(id, new):
     fresh = lambda k: [{**c, 'at': c.get('at') or now, 'sent': None} for c in new.get(k, []) if not c.get('sent') and c['text'].strip() and (c.get('at'), c['text']) not in gone]
     yes = old['yes'] if old['yes'] and old['yes'].get('sent') else ({'at': now, 'sent': None, 'is': 'no' if new['yes'] == 'no' else 'yes'} if new.get('yes') else None)
     was = old.get('each') or []; each = [w if w and w.get('sent') else {'at': now, 'sent': None, 'is': 'no' if n == 'no' else 'yes'} if n else None for n, w in zip(new.get('each', []), was + [None] * 6)]
+    if (mark := DIR / '.unread' / id).exists():
+        # The floor had this card without what stands in the file. What it does not hand over it may not know, so the file is set aside whole before it is written.
+        has = [(c.get('at'), c['text']) for k in ('comments', 'whole') for c in new.get(k, [])]
+        if any(c and not c.get('sent') for c in [old['yes'], *was]) or any(not c.get('sent') and (c.get('at'), c['text']) not in has for c in old['comments'] + old['whole']):
+            n = 1
+            while (aside := DIR / f'{id}.answer.before-{n}').exists(): n += 1
+            aside.write_bytes(file(id, '.answer').read_bytes())
+        mark.unlink()
     dump(file(id, '.answer'), {**old, 'each': each, 'comments': keep('comments') + fresh('comments'), 'whole': keep('whole') + fresh('whole'), 'yes': yes})
     return file(id, '.answer').stat().st_mtime_ns
 def hand_over(text, id=''):
@@ -268,6 +299,8 @@ def hand_over(text, id=''):
 def send(id, keys):
     """What is new becomes one message. Its first line is not set in and the others are: so ph tells one from the next.
     KEYS is what was pressed in the floor for this card, and only such a yes or no goes out: one that is just in the file, anybody can have written."""
+    if aside := next(iter(sorted(DIR.glob(f'{id}.answer.before-*'))), None): refuse(f'older words on this card were not sent, and are in {aside}: look there, and move it away')
+    if (DIR / '.unread' / id).exists() and keys.get('asked_as') != asked_as(id): refuse('what was written here before can be read again: look at it, and send it once more')
     e = load(id); a = e['answer']; now = time.time(); names = {p['file']: p['name'] for p in e['parts']}; out = []
     left, found = False, a
     same = keys.get('asked_as') == asked_as(id)
@@ -317,9 +350,14 @@ def words(score):
 def show(open_only=False):
     here = order(); es = {e['id']: e for e in all_of_them()}
     for n, i in enumerate(here, 1):
-        e = es.get(i); print(f'{n} {e["short"]} {i:20} {"holds up work" if e["holds"] else "open":14} {e["project"]}: {e["title"]}{words(e.get("score"))}' if e else f'{n}     {i:20} a question of a session')
+        e = es.get(i)
+        if f'{i}.json' in BAD: print(f'{n}     {i:20} cannot be read, and keeps its place'); continue
+        print(f'{n} {e["short"]} {i:20} {"holds up work" if e["holds"] else "open":14} {e["project"]}: {e["title"]}{words(e.get("score"))}' if e else f'{n}     {i:20} a question of a session')
     for e in es.values():
         if not open_only and e['state'] not in ('open', 'done'): print(f'  {e["short"]} {e["id"]:20} {e["state"]:14} {e["project"]}: {e["title"]}{words(e.get("score"))}')
+    [read(p) for p in DIR.glob('*.answer.json')]
+    for n, why in sorted(BAD.items()): print(f'  {n} cannot be read: {why}. Put it right by hand, no command changes it')
+    for p in sorted(DIR.glob('*.answer.before-*')): print(f'  {p.name} has older words that were not sent. Nothing of that card goes out until somebody has looked there and moved it away')
 
 def main():
     cmd, *a = sys.argv[1:] or ['help']; DIR.mkdir(parents=True, exist_ok=True)
@@ -328,6 +366,7 @@ def main():
         fcntl.flock(lock, fcntl.LOCK_EX)
         shorts()
         if a and cmd in ('save', 'send', 'add', 'end', 'top', 'back'): a[0] = whole(a[0])
+        if a and cmd in ('save', 'send', 'again', 'add', 'end', 'top', 'back', 'score'): sound(whole(a[0]))
         if cmd == 'cards': print(json.dumps(listed(a[1:] if a[:1] == ['rows'] else None), ensure_ascii=False))
         elif cmd == 'save': print(save(a[0], json.load(sys.stdin)))
         elif cmd == 'tell': hand_over(sys.stdin.read(), *a[:1])
