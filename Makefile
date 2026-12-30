@@ -47,7 +47,10 @@ test-all: ## test, the shader of ph and speed: all that there is, and how many p
 	s=$$(date +%s); $(MAKE) --no-print-directory speed > tmp/checks/speed.log 2>&1 && ! grep 'no key gave a picture' tmp/checks/speed.log && r= || r=', RED'; cat tmp/checks/speed.log; echo "== speed $$(( $$(date +%s) - s )) s$$r"; } 2>&1 | tee tmp/checks/all.txt; \
 	awk -v all="$(sort $(SUITES) $(filter-out $(NO_SUITES),$(notdir $(basename $(wildcard $(HERE)/checks/*.py))))) shader speed" '/^== /{is[$$2] = /, RED$$/ ? 1 : 2} /^!! /{bad = 1} END{n = split(all, a, " "); for (i = 1; i <= n; i++) {k = is[a[i]] + 0; c[k]++; if (k < 2) w[k] = w[k] " " a[i]}; \
 	printf "test-all: %d passed, %d failed%s, %d did not run%s\n", c[2], c[1], w[1], c[0], w[0]; exit bad || c[2] < n}' tmp/checks/all.txt
-lint: ## clippy, no warning allowed
+lint: ## clippy, ruff for the Python and shellcheck for bin, no warning allowed
+	@for w in ruff shellcheck; do command -v $$w > /dev/null || { echo "make lint needs $$w, which is not on this Mac"; exit 1; }; done
+	@cd "$$HERE" && ruff check --quiet --isolated --no-cache --select F,E9 *.py checks docs
+	@cd "$$HERE" && shellcheck bin/*
 	@cargo clippy --release --quiet --manifest-path $(HERE)/Cargo.toml -- -D warnings
 speed: build ## from a key to the finished picture, on a calm Mac
 	@python3 $(HERE)/checks/measure.py --brief
