@@ -11,7 +11,7 @@ export CARGO_NET_OFFLINE ?= true
 
 .PHONY: help setup build run try test lint speed film plugin clean
 help: ## what there is
-	@grep -hE '^[a-z]+:.*##' $(MAKEFILE_LIST) | sed 's/:.*## /	/' | expand -t 10
+	@grep -hE '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed 's/:.*## /	/' | expand -t 10
 setup: ## once: fetch our reader, its engines and the crates
 	@cd "$$HERE" && { [ "$$(git -C deps/md-editor rev-parse HEAD 2>/dev/null)" = $(EDITOR_AT) ] && [ -e deps/md-editor/.git ] || { echo "fetching $(EDITOR_FROM)"; rm -rf deps/md-editor && git init -q deps/md-editor && git -C deps/md-editor fetch -q --depth 1 $(EDITOR_FROM) $(EDITOR_AT) && git -C deps/md-editor checkout -q FETCH_HEAD; }; }
 	@CARGO_NET_OFFLINE=$(SETUP_OFFLINE) $(MAKE) --no-print-directory -C "$$HERE/deps/md-editor" setup
