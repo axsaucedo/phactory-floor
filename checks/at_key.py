@@ -237,5 +237,5 @@ CASES = {'slow': slow, 'stood': stood, 'typed here': typed_here, 'while typing':
 if __name__ == '__main__':
     if len(sys.argv) > 1: sys.exit(bool(CASES[sys.argv[1]]()))
     def one(n): r = subprocess.run([sys.executable, __file__, n], capture_output=True, text=True); print(f'-- {n}\n{(r.stdout + r.stderr[-900:]).strip()}', flush=True); return n if r.returncode else None
-    with ThreadPoolExecutor(4) as pool: bad = [b for b in pool.map(one, CASES) if b]
+    with ThreadPoolExecutor(8) as pool: bad = [b for b in pool.map(one, [c for c in CASES if c != 'slow']) if b]   # nearly all of their time is waiting; key_time.py plays 'slow'
     print('failed:', ', '.join(bad) or 'none'); sys.exit(bool(bad))

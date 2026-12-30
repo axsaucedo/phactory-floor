@@ -24,7 +24,7 @@ run: build ## the floor with your own cards, those of ~/.ph/phantom/board
 try: build ## the floor with made-up cards, in this terminal. Nothing is sent anywhere
 	@cd "$$HERE" && rm -rf tmp/try/board && python3 checks/demo.py tmp/try/board && env -u PH_NOTES PH_BIN=/usr/bin/false BOARD_DIR="$$HERE/tmp/try/board" bin/board
 # The longest first. Each suite has a folder, sockets and programs of its own in tmp/checks/NAME, so they run side by side: most of their time is waiting.
-SUITES := questions starts entries words top seen states typed answers keys asks answered play guard pace work at_once at_key kept row panel ways where unread beside away again gives screen store days options scores mark links project deletes
+SUITES := at_key questions starts entries words top seen states typed answers keys asks answered play guard pace work at_once key_time kept row panel ways where unread beside away again gives screen store days options scores mark links project deletes
 JOBS ?= 11
 test: build ## all checks, side by side, in terminals and a ph of their own. ph has to be installed. What is red beside the others plays once more alone, and red there is red. ONLY="top keys" plays those
 	@mkdir -p $(HERE)/tmp/checks; s=$$(date +%s); (cd "$$HERE" && rm -f tmp/checks/*.red); $(MAKE) --no-print-directory -k -j$(JOBS) $(addprefix suite-,$(or $(ONLY),$(SUITES))); bad=$$?; \
@@ -35,11 +35,11 @@ suite-%:
 # Not in it: through.py and docs/film.py draw pictures for a person and cannot be red. hand, house, demo and day are what the checks use. reader.py plays one case that a person names, to look for a fault in the sending at the key, and at_key is the suite for that. A file in checks that is in no list counts as not run.
 # The numbers of speed are for a person too: it is red only if a key gives no picture. What is not run is as bad as what is red.
 .PHONY: test-all
-TIMED := at_once at_key
+TIMED := at_once key_time
 NO_SUITES := hand house demo day through measure shader reader
 test-all: ## test, the shader of ph and speed: all that there is, and how many passed
 	@cd "$$HERE" && mkdir -p tmp/checks && { for w in ph git; do command -v $$w > /dev/null || echo "!! $$w is not on this Mac"; done; python3 -c 'import PIL' || echo "!! python3 has no Pillow"; \
-	$(MAKE) --no-print-directory test JOBS=4 ONLY="$(filter-out $(TIMED),$(SUITES))" || echo "!! test is red"; \
+	$(MAKE) --no-print-directory test JOBS=8 ONLY="$(filter-out $(TIMED),$(SUITES))" || echo "!! test is red"; \
 	p="$$PH_SOURCE"; [ -n "$$p" ] || for f in "$$(dirname "$$(git rev-parse --path-format=absolute --git-common-dir)")"/../*/tools/shadercheck.py; do d="$${f%/tools/*}"; if grep -qs PH_NO_PHANTOM "$$f" && [ -x "$$d/tmp/venv/bin/python" ]; then p="$$d"; break; fi; done; s=$$(date +%s); \
 	if grep -qs PH_NO_PHANTOM "$$p/tools/shadercheck.py" && [ -x "$$p/tmp/venv/bin/python" ]; then echo "the shader is that of $$p"; PH_SOURCE="$$p" "$$p/tmp/venv/bin/python" checks/shader.py > tmp/checks/shader.log 2>&1 && r= || r=', RED'; echo "== shader $$(( $$(date +%s) - s )) s$$r"; [ -z "$$r" ] || grep -v '^ok' tmp/checks/shader.log; \
 	else echo "!! the shader did not run, since it needs a checkout of ph with tmp/venv and a tools/shadercheck.py that starts no real phantom, beside this project or named by PH_SOURCE=FOLDER"; fi; \
