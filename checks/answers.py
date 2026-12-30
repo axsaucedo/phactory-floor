@@ -151,6 +151,12 @@ def by_hand(name):
                 time.sleep(.6)
             return soon(lambda: said(d, 'lamp'), want[1])
         ok('a click on Yes in the list sends it', sweep(('list', ('yes', True)), 815, range(200, 260, 16))); anew('lamp'); ok('and one on No', sweep(('list', ('no', True)), 910, range(200, 260, 16)))
+        # With a comment on it that was not typed here, a click in the list opens the card: the row has only the number of comments.
+        anew('lamp'); hand.store(d, 'save', 'lamp', inp=json.dumps({'comments': [], 'whole': [{'text': 'from elsewhere', 'at': 7.5}]})); hand.until(h, lambda: any('What becomes' in l and '1 not sent' in l for l in (d / '.shown.txt').read_text().split('\n'))); had = note()
+        for y in range(200, 260, 16):
+            h.take(1100, until=b'never'); click(815, y); h.settle(700)
+            if h.state().get('screen') == 'entry': break
+        ok('a click on Yes in the list opens a card with a comment that was not typed here, and sends nothing', h.state().get('screen') == 'entry' and note() == had and said(d, 'lamp') != ('yes', True), (h.state(), note()[len(had):], said(d, 'lamp'))); h.does('\x7f', 700)
         anew('lamp'); h.does('\r', 700); ok('a click on Yes in the card', sweep(('card', ('yes', True)), 876, range(60, 90, 12))); anew('lamp'); h.does('\r', 700); ok('and on No there', sweep(('card', ('no', True)), 950, range(60, 90, 12)))
     if name == 'several':
         h.does('j'); h.does('\r', 700); h.does('\x01y', 900); ok('one yes for all goes out at once', soon(lambda: each(d), [('yes', True)] * 3) and 'Yes to all: All three go out.' in note() and 'Yes, ' not in note().split('Yes to all')[-1], (each(d), note()))

@@ -4151,10 +4151,12 @@ impl App {
                 match e {
                     In::Key(k) => self.key(&k),
                     In::Paste(t) => {
+                        self.hear();
+                        let typing = self.open.as_ref().is_some_and(|o| o.typing());
                         if let Some(o) = self.open.as_mut().filter(|_| self.entry) {
                             o.r.paste(&t);
                         }
-                        self.hear();
+                        self.hear_as(typing);
                     }
                     In::Mouse(b, x, y, press) => self.mouse(b, x, y, press),
                 }
