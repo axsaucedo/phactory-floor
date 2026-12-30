@@ -151,7 +151,7 @@ impl Ask {
         let all = self.command.as_deref().map_or(Vec::new(), commands);
         let what = match (acts(&all).first(), self.said()) {
             (Some(a), _) => a.short.clone(),
-            (None, Some(says)) => says.trim_end_matches(['.', '?']).into(),
+            (None, Some(says)) => format!("in its own words: {}", says.trim_end_matches(['.', '?'])),
             (None, None) if all.is_empty() => self.asks.trim_end_matches('?').into(),
             (None, None) => format!("run {}", all[0].name()),
         };
