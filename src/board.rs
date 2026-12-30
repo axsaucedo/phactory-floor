@@ -373,6 +373,10 @@ impl Entry {
     fn leaves(&self) -> bool {
         self.each.iter().all(|q| q.said.is_none()) || !self.asks()
     }
+    /// What is said on it once its question is over.
+    fn says_over(&self) -> &'static str {
+        if self.unsent() > 0 { OVER_WORDS } else { OVER }
+    }
     /// What a yes does, and before it the number that it takes where a card offers several. The button says only Yes.
     fn yes_does(&self) -> String {
         if self.ways.is_empty() { self.yes.clone() } else { format!("{}: {}", self.ways, self.yes) }
@@ -1132,6 +1136,8 @@ const ENDS: [char; 10] = ['\n', '\r', '\u{b}', '\u{c}', '\u{1c}', '\u{1d}', '\u{
 const LOOK: &str = "look again, then press once more";
 /// On a card that is read while its question goes.
 const OVER: &str = "This question is over. The card stays until you close it";
+/// The same where words on it are not sent: it stays in the list then.
+const OVER_WORDS: &str = "This question is over. The card stays until your words are sent or taken away";
 /// What a plain y, n or o says on a card. ph keeps the first C-a, and passes on the second.
 const GUARD: &str = "Nothing was answered: C-a C-a, and then y, n or Enter";
 
@@ -2228,7 +2234,7 @@ impl App {
             return Some((self.says.clone(), String::new(), pink));
         }
         if en.over && o.leads().is_none() {
-            return Some((OVER.into(), String::new(), ORANGE));
+            return Some((en.says_over().into(), String::new(), ORANGE));
         }
         match o.leads() {
             Some("Enter") if en.asks() => return Some(("Enter ends the comment, then C-a C-a answers".into(), String::new(), DIM)),
@@ -3086,7 +3092,7 @@ impl App {
     /// Yes or no to the whole entry. It goes out at once, with all comments.
     fn decide(&mut self, e: usize, yes: bool) {
         if self.entries[e].over {
-            return self.says = OVER.into();
+            return self.says = self.entries[e].says_over().into();
         }
         let en = &mut self.entries[e];
         self.says = if yes && en.in_tab {
@@ -3114,7 +3120,7 @@ impl App {
     /// Yes or no to one of several things.
     fn decide_one(&mut self, e: usize, i: usize, yes: bool) {
         if self.entries[e].over {
-            return self.says = OVER.into();
+            return self.says = self.entries[e].says_over().into();
         }
         let Ask { said, was, .. } = &mut self.entries[e].each[i];
         *was = None;

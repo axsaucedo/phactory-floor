@@ -94,7 +94,7 @@ keys "ought" enter
     card logo: open, yes: -
       not sent, line 1 of logo.summary.md, on "Summary": "half a thought"
 end logo "taken back"
-    state: screen=entry id=logo at=page home=1 part=1 line=1 editing=0 drafts=1 comments=1 pick=nothing lit=0 refused=0 leads=none up=4 bar=This_question_is_over._The_card_stays_until_you_close_it keys=C-a_answer|enter_comment|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
+    state: screen=entry id=logo at=page home=1 part=1 line=1 editing=0 drafts=1 comments=1 pick=nothing lit=0 refused=0 leads=none up=4 bar=This_question_is_over._The_card_stays_until_your_words_are_sent_or_taken_away keys=C-a_answer|enter_comment|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
     the list: lamp late logo
     card logo: settled, yes: -
       not sent, line 1 of logo.summary.md, on "Summary": "half a thought"
