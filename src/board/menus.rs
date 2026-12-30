@@ -22,13 +22,13 @@ pub(super) fn all() -> Read {
 }
 
 /// The sessions that stand at a menu, by what ph says: as store.py takes them (waits). Those whose question ph has given to the floor are not read.
-fn at(ls: &J, waiting: &J) -> Vec<(String, f64)> {
+fn at(ls: &[J], waiting: &[J]) -> Vec<(String, f64)> {
     let theirs = std::env::var_os("PH_ASKS").and_then(|f| std::fs::read_to_string(f).ok()).and_then(|t| crate::json::parse(&t));
     let one = |w: &J| (w.get("pane").str().to_string(), w.get("waiting_since").num().unwrap_or(0.0));
     let menu = |w: &&J| w.get("group").str() == "holds" && !["phantom", "needs", "page"].contains(&w.get("kind").str()) && !["working", "gone"].contains(&w.get("state").str());
     // The last one counts, as in store.py.
     let mut out: Vec<(String, f64)> = Vec::new();
-    for w in waiting.arr().iter().filter(menu).chain(ls.arr().iter().filter(|p| p.get("state").str() == "blocked" && p.get("kind").str() == "permission" && !waiting.arr().iter().any(|w| menu(&w) && w.get("pane").str() == p.get("pane").str()))).map(one) {
+    for w in waiting.iter().filter(menu).chain(ls.iter().filter(|p| p.get("state").str() == "blocked" && p.get("kind").str() == "permission" && !waiting.iter().any(|w| menu(&w) && w.get("pane").str() == p.get("pane").str()))).map(one) {
         out.retain(|o| o.0 != w.0);
         out.push(w);
     }
@@ -38,10 +38,10 @@ fn at(ls: &J, waiting: &J) -> Vec<(String, f64)> {
 
 /// Each time the floor hears ph. A menu counts only if two looks are the same and ph has the same one before and after: a key of the one before would be
 /// the worst thing to say.
-pub(super) fn look(ls: &J, waiting: &J, again: impl Fn() -> Option<(J, J)>, screen: impl Fn(&str) -> Option<String>) {
+pub(super) fn look(ls: &[J], waiting: &[J], again: impl Fn() -> Option<(Vec<J>, Vec<J>)>, screen: impl Fn(&str) -> Option<String>) {
     let who = |pane: &str| {
         // Its command is often the shell that it was started from.
-        match ls.arr().iter().find(|p| p.get("pane").str() == pane)?.get("program").str() {
+        match ls.iter().find(|p| p.get("pane").str() == pane)?.get("program").str() {
             "claude" => Some("Claude Code"),
             "codex" => Some("Codex"),
             "copilot" => Some("Copilot"),

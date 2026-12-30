@@ -481,7 +481,7 @@ impl Answers {
     }
 }
 
-fn request(json: &str, secs: u64) -> Result<String, String> {
+pub(super) fn request(json: &str, secs: u64) -> Result<String, String> {
     let sock = std::env::var_os("PH_SOCK").ok_or("ph has no socket here")?;
     let go = || -> std::io::Result<Vec<u8>> {
         let mut s = UnixStream::connect(sock)?;
