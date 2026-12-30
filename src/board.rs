@@ -5,6 +5,8 @@ mod acts;
 mod asks;
 mod bot;
 #[cfg(test)]
+mod decides;
+#[cfg(test)]
 mod ground;
 mod menus;
 mod pace;
