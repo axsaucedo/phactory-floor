@@ -45,7 +45,7 @@ def ways(name):
         for b in 'wmsf': h.does(b, 500); ok(f'on a card {b} is the key of the reader', h.state().get('screen') == 'entry' and len(log()) == n, (h.state(), log()[n:])); h.does('\x1b', 300)
         h.does('\x7f', 300); ok('Backspace leads to the list', there('f'), h.state()); h.does('w', 200); ok('and from there w to the work', there('w'), h.state())
     if name == 'row':
-        h.kill(); h, log, d = start(name, 65); raw = lambda: h.buf; h.pictures = True; h.does('w', 500); h.does('m', 400); there('m'); h.does('s', 400); there('s'); h.does('\x7f', 500); there('f'); a = {n: (r, k) for n, r, k, _ in log()}; plain = lambda r: re.sub(r'\x1b\[[0-9;]*m', '', r)
+        h.kill(); h, log, d = start(name, 65); h.pictures = True; h.does('w', 500); h.does('m', 400); there('m'); h.does('s', 400); there('s'); h.does('\x7f', 500); there('f'); a = {n: (r, k) for n, r, k, _ in log()}; plain = lambda r: re.sub(r'\x1b\[[0-9;]*m', '', r)
         ok('both have the same words in the same place', len(a) == 2 and plain(a['map'][0]) == plain(a['metrics'][0]) and [k[:3] for k in a['map'][1]] == [k[:3] for k in a['metrics'][1]], a); row = plain(a['map'][0]) if a else ''
         ok('it names every screen, the keys and the way back, in 65 columns', all(w in row for w in ('f Floor', 'w Work', 'm Map', 's Metrics', '? Keys', '\u232b back')) and len(row) <= 65, (len(row), row)); ok('the columns of each key are those of its words', all(row[k[1]:k[2] + 1].strip().startswith(k[0]) for k in a['map'][1]), (row, a['map'][1])); ok('only its own is lit', [k[0] for k in a['map'][1] if k[3]] == ['m'] and [k[0] for k in a['metrics'][1] if k[3]] == ['s'], a)
         # A click on the row, in the board itself: w stands in its columns, in the last row.

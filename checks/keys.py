@@ -53,7 +53,7 @@ def send(name):
     hand.until(h, lambda: out.exists() and words in out.read_text() and h.state().get('screen') == want, 9); h.settle(400)
     s = h.state(); h.kill(); sent = out.read_text() if out.exists() else ''; return name, s['screen'] == want and s['id'] not in ('', 'logo') and words in sent and sent.count('the owner says') == 1, (s, sent)
 def link(name):
-    d, h = board(name, 160 if LINKS[name] == 'foot' else 73 if LINKS[name] == 'narrow' else 100); at = lambda: h.state().get('at'); foot = lambda: h.state().get('foot', '')
+    d, h = board(name, 160 if LINKS[name] == 'foot' else 73 if LINKS[name] == 'narrow' else 100); at = lambda: h.state().get('at')
     kind = LINKS[name]; got = []
     if kind in ('tab', 'normal'):
         for _ in range(5): h.does(('e' if kind == 'normal' else '') + '\t', 250); got.append(at())
