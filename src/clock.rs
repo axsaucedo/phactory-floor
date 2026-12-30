@@ -11,7 +11,7 @@ pub use still::*;
 #[cfg(test)]
 mod still {
     use std::cell::Cell;
-    use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering::SeqCst};
+    use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering::SeqCst};
     use std::sync::{LazyLock, Mutex};
     use std::time::Duration;
 
@@ -19,6 +19,7 @@ mod still {
     static JUMPED: AtomicU64 = AtomicU64::new(0);
     /// The helpers that are at work and not asleep.
     static BUSY: AtomicUsize = AtomicUsize::new(0);
+    static FELL: AtomicBool = AtomicBool::new(false);
     /// Until when the others sleep: nobody jumps past that.
     static ASLEEP: Mutex<Vec<Instant>> = Mutex::new(Vec::new());
     thread_local!(static COUNTED: Cell<bool> = const { Cell::new(false) });
@@ -66,13 +67,30 @@ mod still {
         BUSY.fetch_sub(1, SeqCst);
     }
 
+    /// Says that a helper is done, also when it panics: else the time would stand still for a minute, and the check would name the clock.
+    struct AtWork;
+
+    impl Drop for AtWork {
+        fn drop(&mut self) {
+            if std::thread::panicking() {
+                FELL.store(true, SeqCst);
+            }
+            end();
+        }
+    }
+
+    /// Whether a helper has panicked since the last time that somebody asked. Nobody joins it, so a check would stay green.
+    pub fn fell() -> bool {
+        FELL.swap(false, SeqCst)
+    }
+
     /// A helper with one task. While it is at work the time stands still.
     pub fn spawn(f: impl FnOnce() + Send + 'static) -> std::thread::JoinHandle<()> {
         begin();
         std::thread::spawn(move || {
             COUNTED.set(true);
+            let _at_work = AtWork;
             f();
-            end();
         })
     }
 
@@ -110,5 +128,12 @@ mod still {
             return std::thread::sleep(Duration::from_millis(1));
         }
         JUMPED.fetch_add(far.as_micros() as u64 + 1, SeqCst);
+    }
+
+    #[test]
+    fn a_helper_that_panics_is_done_and_somebody_hears_of_it() {
+        let was = BUSY.load(SeqCst);
+        assert!(spawn(|| panic!("this one is part of the check")).join().is_err());
+        assert!(BUSY.load(SeqCst) == was && fell() && !fell());
     }
 }

@@ -52,6 +52,7 @@ impl Tty {
         if !self.keys.is_empty() {
             return true;
         }
+        assert!(!clock::fell(), "a helper of the board has panicked, its words stand above");
         // What is on its way to a file or to ph comes first, and 1 more turn takes in what came of it.
         // Who waits to try an answer again keeps `pending` up while it sleeps, and time must go on for it.
         let writes = self.pending.load(Relaxed) > clock::asleep();
@@ -217,6 +218,8 @@ impl Ground {
         }
         std::fs::create_dir_all(&dir).unwrap();
         p.told.lock().unwrap().clear();
+        // One that fell behind the last board is not the fault of this one.
+        clock::fell();
         cards();
         let tty = Tty { keys: VecDeque::new(), end: Instant::now(), size, pending: Default::default(), worked: false, slept: 0, out: String::new(), lent: Vec::new() };
         super::run(tty, store_py(), dir.clone(), size).unwrap_or_else(|e| panic!("{}", hide(&e)));
