@@ -118,9 +118,11 @@ fn a_comment_has_the_line_of_its_part() {
         let card = |answer: &str| entry(&format!("{{\"id\":\"a\",\"title\":\"A card\",\"state\":\"open\",\"yes\":\"{yes}\",\"parts\":[{}],\"answer\":{{{answer}}}}}", names.join(",")));
         let e = card("");
         let o = Open::new(0, &e, &d, size, None).unwrap();
+        let mut there = Vec::new();
         for (l, text) in o.text.lines().enumerate().filter(|l| l.1.ends_with("words") || l.1 == "# Its own head") {
             let (p, line) = o.place(l + 1).unwrap();
             let file = parts[p].1;
+            there.push((file, line));
             let part = std::fs::read_to_string(d.join(file)).unwrap();
             assert_eq!(part.lines().nth(line - 1), Some(text), "line {} of the page is line {line} of {file}, with {parts:?}", l + 1);
             // Written on this line, the card opened again, and another comment written: the first one is still on this line.
@@ -132,6 +134,9 @@ fn a_comment_has_the_line_of_its_part() {
             assert!(o.hear(&mut e) && e.whole.len() == 1 && e.whole[0].text == "go on.", "with {parts:?}");
             assert_eq!(e.notes.iter().map(|n| (n.part.as_str(), n.line, n.text.as_str())).collect::<Vec<_>>(), [(file, line, "why")], "opened again, {parts:?}");
         }
+        // The same words stand on several lines, so only the numbers in their order say that none is missing and none is told for another.
+        let all: Vec<(&str, usize)> = parts.iter().flat_map(|p| match p.1 { "one.md" => vec![1, 3, 5, 7], "two.md" => vec![1, 3, 5, 7, 9], _ => vec![] }.into_iter().map(|l| (p.1, l))).collect();
+        assert_eq!(there, all, "with {parts:?}");
         assert_eq!(o.place(o.whole), None);
     }
 }
