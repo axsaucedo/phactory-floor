@@ -866,7 +866,7 @@ impl App {
 
     /// Its three signs are in .shorts, where store.py writes them once it has the list: the last line for a question in it counts.
     pub(super) fn sign(&self, cards: &mut [Entry]) {
-        let all = std::fs::read_to_string(self.dir.join(".shorts")).unwrap_or_default();
+        let all = std::fs::read(self.dir.join(".shorts")).map_or(String::new(), |b| String::from_utf8_lossy(&b).into_owned());
         for e in cards.iter_mut().filter(|e| !e.of.is_empty()) {
             let its = all.lines().rev().find_map(|l| l.split_once(' ').filter(|(_, l)| l.split_once(' ').is_some_and(|(k, id)| id == e.id && e.of.iter().any(|o| o == k))));
             e.short = its.map_or(String::new(), |l| l.0.into());
@@ -878,8 +878,8 @@ impl App {
         if e.of.is_empty() {
             return e.id.clone();
         }
-        let panes: Vec<&str> = self.asks.iter().filter(|a| e.of.contains(&a.id())).map(|a| a.pane.as_str()).collect();
-        format!("{}={}={}", e.id, panes.join("+"), e.of.join("+"))
+        let list = |of: Vec<&String>| of.iter().map(|x| json::quote(x)).collect::<Vec<_>>().join(",");
+        format!("[{},[{}],[{}]]", json::quote(&e.id), list(self.asks.iter().filter(|a| e.of.contains(&a.id())).map(|a| &a.pane).collect()), list(e.of.iter().collect()))
     }
 
     /// a: all of what it asks, or the short form again.

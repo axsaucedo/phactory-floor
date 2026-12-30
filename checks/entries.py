@@ -75,6 +75,20 @@ def pool():
     ok('nor has a piece of work', r.stdout.strip() == 'a6b', (r.stdout, r.stderr)); f.end()
 def link(d): p = d.parent / 'ph-dir' / 'phantom'; p.mkdir(parents=True); (p / 'board').symlink_to(d); (p / 'work').symlink_to(d.parent / 'work'); return True
 
+def again():
+    """What store.py does with the signs when the floor names what is in its list."""
+    f = Floor('again'); d = f.d; one = f'ask-pa-{T0}'; two = f'ask-pb-{T0}'
+    def wait(*rows): (d / '.waiting').write_text(json.dumps(rows))
+    def cards(*rows): r = f.store('cards', 'rows', *rows); return {e['id']: e['short'] for e in json.loads(r.stdout or '[]')}.get('wait-docs') if not r.returncode else r.stderr[-300:]
+    q = lambda text, session='docs-1', **k: {**words('docs', text, **k), 'session': session}; get = lambda *rows: (wait(*rows), cards(*[f'wait-{r["pane"]}' for r in rows]))[1]; ls = lambda: next((l.split()[1] for l in f.store('ls').stdout.split('\n') if ' wait-docs ' in l), '')
+    a, b, c = get(q('May the lamp go?')), get(q('May the rope go?')), get(q('May the lamp go?')); ok('a question that comes again after another one is named with its own signs everywhere', a == c != b and ls() == a, (a, b, c, ls()))
+    (d / '.wrote').write_text(f'wait-docs lamp {T0} -\n'); no, yes = f.store('back', b), f.store('back', a); ok('and only those take its answer back', no.returncode and not yes.returncode, (no, yes))
+    a, b = get(q('Is it red?', '')), get(q('Is it red?')); ok('they stay when ph names the session later', a == b != '', (a, b)); c = get(q('Is it red?', 'docs-2')); ok('and another session in that tab has others', c not in (a, ''), (a, c))
+    wait(q('Is it red?')); r = f.store('cards', 'rows', 'wait-docs', json.dumps([one, ['a=b+c'], [one]]), json.dumps([two, ['x y'], [two]])); ok('a tab may have any name that ph allows', not r.returncode and len({l[:3] for l in (d / '.shorts').read_text().split('\n') if one in l or two in l}) == 2, r.stderr[-300:])
+    held = get(q('Is it red?')); all = [a + b + c for a in SIGNS for b in SIGNS for c in SIGNS if any(x.isdigit() for x in a + b + c) and a + b + c != held]; own = [l for l in (d / '.shorts').read_text().split('\n') if l[:3] == held]
+    (d / '.shorts').write_text('\n'.join(own + [f'{s} {"0" * 13}{s} wait-old' for s in all]) + '\n'); r = f.store('cards', 'rows', 'wait-docs', 'wait-shop'); wait(q('Is it red?'), words('shop', 'May the bell go?')); get2 = lambda: {e['id']: e['short'] for e in json.loads(f.store('cards', 'rows', 'wait-docs', 'wait-shop').stdout or '[]')}
+    get2(); got = get2(); left = (d / '.shorts').read_text().split(); ok('when all signs are taken those of old questions are free again, and never those of one that waits', got.get('wait-docs') == held and ID.fullmatch(got.get('wait-shop', '')) and got['wait-shop'] != held and all[-1] in left, (held, got, len(left))); f.end()
+
 def menus():
     f = Floor('menus'); f.says(menu('copilot'), copilot=MENU); f.start(); id = 'wait-copilot'
     ok('a menu has its question as the title, and says whose it is', f.until(lambda: f.rows('the session copilot asks at a menu')) and f.open(id) and f.until(lambda: f.page(id).startswith(f'# the session copilot: "{ASK}"\n')), f.page(id)); a = f.sign('the session copilot') or (f.list(), f.signed('the session copilot'))[1]; f.open(id)
@@ -126,7 +140,7 @@ def asked():
     o = [{'n': i + 1, 'words': w, 'marked': i == 0, 'recommended': False, 'lasting': False} for i, w in enumerate(('Yes', 'No'))]; f.says(menu('shop'), asks=[ask('shop', ' Is this the right wall?\n\n ❯ 1. Yes\n   2. No', options=o, same='')], shop=MENU); f.until(lambda: f.rows('Is this the right wall?')); f.open(f'ask-ps-{T0 - 50}')
     ok('one that ph cannot answer says what its lines are', 'Claude Code asks in the tab shop: "Is this the right wall?" 1 is Yes, 2 is No. Choose it there with the arrows and Enter. t goes to it.' in f.page(f'ask-ps-{T0 - 50}'), f.page(f'ask-ps-{T0 - 50}')); f.h.does('\x01y', 500); ok('and takes no yes here', len(f.went('answer')) == 1 and not f.went('enter'), f.srv.got); f.end()
 
-for case in (ids, pool, menus, looks, asked):
+for case in (ids, pool, again, menus, looks, asked):
     try: case()
     except Exception as e: ok(f'{case.__name__} plays to its end', False, repr(e))
     for f in FLOORS: f.end()

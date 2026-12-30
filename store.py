@@ -57,14 +57,15 @@ def load(id):
     return e
 def all_of_them(): return [json.loads(p.read_text()) for p in sorted(DIR.glob('*.json')) if not p.name.endswith('.answer.json')]
 
+KEPT = 10000
 def known():
     """The three signs that questions of sessions have had, the oldest first: a line in .shorts has the signs, what is asked as a number without its words, and
     the ID of the entry. Of several lines for the same the last one counts."""
-    return [l.split(' ') for l in words_of(DIR / '.shorts').splitlines() if l.count(' ') == 2]
+    return [l.split(' ', 2) for l in words_of(DIR / '.shorts').splitlines() if l.count(' ') > 1]
 def taken(): return {e.get('short') for e in all_of_them()} | {f.stem for f in (DIR.parent / 'work').glob('???.md')} | {k[0] for k in known()}   # one pool for cards, work and questions
 def a_new_one(taken):
-    """With a digit in it, it is never a word."""
-    s = random.choice([s for s in (a + b + c for a in SIGNS for b in SIGNS for c in SIGNS) if s not in taken and any(x.isdigit() for x in s)]); taken.add(s); return s
+    """With a digit in it, it is never a word. Empty if none is left, and then the next list looks again."""
+    s = random.choice([s for s in (a + b + c for a in SIGNS for b in SIGNS for c in SIGNS) if s not in taken and any(x.isdigit() for x in s)] or ['']); s and taken.add(s); return s
 def shorts():
     """Three signs for each entry that has none yet. Those of ended entries stay taken, since their files stay."""
     new = [e for e in all_of_them() if not e.get('short')]; all = taken() if new else set()
@@ -73,23 +74,33 @@ def signed(rows, asks, sure):
     """Three signs for each question of a session. An entry keeps those that it has while words come to its menu, and when the menu goes and the words stay.
     ASKS are the questions that the floor has from ph itself: the ID of the entry, its panes, and the questions in it. A row beside one of them is shown there.
     SURE is false for whoever does not know these: the entry of a row is not written down then."""
-    old = known(); at = {k: (n, s, id) for n, (s, k, id) in enumerate(old)}; all, used, new, its, among = None, set(), [], {r['go']: r for r in rows}, {}
-    def sign(id, keys):
+    old = known(); at = {k: (n, s, id) for n, (s, k, id) in enumerate(old)}; all, used, new, its, among, last = None, set(), [], {r['go']: r for r in rows}, {}, {id: (s, k) for s, k, id in old}
+    def sign(id, keys, early=()):
         nonlocal all
         s = next((at[k][1] for k in sorted((k for k in keys if k in at), key=lambda k: -at[k][0]) if at[k][1] not in used), '')
+        # Before ph had named the session it was known by its pane. Only the very last line of this entry can be that.
+        if not s and id in last and last[id][1] in early and last[id][0] not in used: s = last[id][0]
         if not s: all = all or taken(); s = a_new_one(all)
-        used.add(s)
+        if not s: return ''
+        used.add(s); had = len(new)
         for k in keys:
             if k not in at or at[k][1] != s or sure and at[k][2] != id: at[k] = (len(old) + len(new), s, id); new.append(f'{s} {k} {id}\n')
+        # An earlier question that comes again is the last one of its entry once more.
+        if sure and last.get(id, ('',))[0] != s and len(new) == had: new.append(f'{s} {keys[0]} {id}\n')
         return s
     for id, panes, of in asks:
-        of = of.split('+'); since = float(of[0].rsplit('-', 1)[1]); panes = panes.split('+')
+        since = float(of[0].rsplit('-', 1)[1])
         # What ph has waiting comes some seconds later. Only with a menu that is not older than this question it is about the same.
         s = sign(id, of + [k for p in panes if p in its and its[p]['menu_since'] > since - 5 for k in its[p]['keys']]); among.update({p: s for p in panes})
-    for r in rows: r['short'] = among.get(r['go']) or sign(r['id'], r['keys']); del r['keys']
+    for r in rows: r['short'] = among.get(r['go']) or sign(r['id'], r['keys'], r['early']); del r['keys'], r['early']
     if new:
         with open(DIR / '.shorts', 'a') as f: f.write(''.join(new))
-    return rows
+    free(used | {last[id][0] for id in last.keys() & {*(DIR / '.order').read_text().split()}}); return rows
+def free(waits):
+    """There are 17,624 signs, and each menu takes some. Those of the questions of sessions stay taken until KEPT newer ones have come, or as long as they wait."""
+    old = known(); signs = list(dict.fromkeys(s for s, _, _ in reversed(old)))
+    if len(signs) <= KEPT: return
+    stay = {*signs[:KEPT // 10 * 9], *waits}; t = DIR / '.shorts.tmp'; t.write_text(''.join(f'{s} {k} {id}\n' for s, k, id in old if s in stay)); t.replace(DIR / '.shorts')
 def named_by(short): return [id for id, s in {id: s for s, _, id in known()}.items() if s == short]
 def whole(id):
     """The ID that belongs to three signs, or the one that was given."""
@@ -147,6 +158,7 @@ def waits(es):
                     'by': words['kind'] if words else '', 'menu_since': menu['waiting_since'] if menu else 0,
                     # The words of a menu are always the same, so it is known by when it came.
                     'keys': ([key(who, 'menu', menu['waiting_since'])] if menu else []) + ([key(who, words['message'])] if words else []),
+                    'early': ([key(p, 'menu', menu['waiting_since'])] if menu else []) + ([key(p, words['message'])] if words else []),
                     # A menu takes a key and no words.
                     **({} if menu else {'enter': 'yes', 'enter_no': 'no'}), 'answer': {'comments': [], 'whole': [], 'yes': None}})
     return out
@@ -175,8 +187,8 @@ def order(rows=None):
     here = [i for i in had if i in cards or (not (DIR / f'{i}.json').exists() if rows is None else i in rows)]
     here[TOP:TOP] = [i for i in [*cards, *(rows or [])] if i not in here]; put(f, ''.join(i + '\n' for i in here)); return here
 def listed(rows=None):
-    """ROWS are the questions of sessions that the floor has in its list. One that it has from ph itself is ID=PANES=QUESTIONS."""
-    asks = [r.split('=') for r in rows or [] if '=' in r]; sure = rows is not None; rows = [r.split('=')[0] for r in rows] if sure else None
+    """ROWS are the questions of sessions that the floor has in its list. One that it has from ph itself is a list in JSON: its ID, its panes and its questions."""
+    asks = [json.loads(r) for r in rows or [] if r[:1] == '[']; sure = rows is not None; rows = [r if r[:1] != '[' else json.loads(r)[0] for r in rows] if sure else None
     here = order(rows); es = sorted((settled(e) for e in go_on(all_of_them()) if e['state'] != 'done' or wrote(e['id'])), key=lambda e: (e['state'] != 'open', here.index(e['id']) if e['id'] in here else 0, e.get('asked', 0)))
     return [{**load(e['id']), **e, 'asked_as': asked_as(e['id'])} for e in es] + signed(waits([e for e in es if not e.get('over')]), asks, sure) + [{**f, 'answer': load(f['id'])['answer']} for f in works()]
 
