@@ -29,6 +29,8 @@ pub struct Open {
     notes: PathBuf,
     /// The comments as we know them.
     known: String,
+    /// Those that are in the file still, and that another Floor has sent or taken away. The page is made anew without them when it is next opened.
+    pub gone: Vec<(String, String)>,
     /// When those were written that were on their way as the page was opened.
     away: Vec<f64>,
     /// Which file the page is and when it was last changed at all, as the disk has it. It is the file that is checked by that, and not what the reader has drawn.
@@ -201,7 +203,7 @@ impl Open {
         };
         let r = Reader::open(page.clone(), Some(notes.clone()), line.unwrap_or(1), size, with)?;
         let away = entry.notes.iter().chain(&entry.whole).filter(|n| n.sent.is_some()).map(|n| n.at).collect();
-        Ok(Open { e, id: entry.id.clone(), text, r, size, closed: false, starts, whole, asks: question(entry, dir), up: if line.unwrap_or(1) > 1 { i64::MAX } else { 0 }, page, notes, known, away, made })
+        Ok(Open { e, id: entry.id.clone(), text, r, size, closed: false, starts, whole, asks: question(entry, dir), up: if line.unwrap_or(1) > 1 { i64::MAX } else { 0 }, page, notes, known, gone: Vec::new(), away, made })
     }
 
     /// The words of the reader's last row, without its colours, which may change within a word.
@@ -299,9 +301,16 @@ impl Open {
         let (was, was_whole) = (std::mem::take(&mut entry.notes), std::mem::take(&mut entry.whole));
         // The same words typed once more are another comment than those that ph has refused.
         let time = |of: &[Note], part: &str, text: &str| of.iter().find(|n| n.sent.is_none() && !self.away.contains(&n.at) && n.part == part && n.text == text).map_or(now(), |n| n.at);
+        // What was gone is no new comment as long as it stands there. Once it is out of the file, the same words are one.
+        let mut gone = std::mem::take(&mut self.gone);
         for (page, line, text, quote) in read(&file) {
             // As the reader does it: the path may be a shorter one.
             let place = if self.page.ends_with(&page) { self.place(line).map(|(p, l)| (entry.parts[p].1.clone(), l)) } else { Some((page, line)) };
+            let word = (place.as_ref().map_or("", |p| p.0.as_str()).to_string(), crate::board::own_words(&text).to_string());
+            if let Some(i) = gone.iter().position(|g| *g == word) {
+                self.gone.push(gone.remove(i));
+                continue;
+            }
             match place {
                 Some((part, line)) => {
                     // What a tab shows goes nowhere, also not as the line that a comment is on.

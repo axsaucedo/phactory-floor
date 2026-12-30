@@ -8,6 +8,7 @@ mod menus;
 mod pace;
 mod row;
 mod work;
+pub use asks::own_words;
 
 use crate::draw::*;
 use crate::entry::Open;
@@ -2236,10 +2237,10 @@ impl App {
     /// Open an entry in the reader, without showing it. False when it was there already.
     fn prepare(&mut self, e: usize) -> bool {
         // One that was written to since is made anew, so that it can be read and answered again.
-        if self.open.as_ref().is_some_and(|o| o.id == self.entries[e].id && !o.closed && o.as_made()) {
+        if self.open.as_ref().is_some_and(|o| o.id == self.entries[e].id && !o.closed && o.gone.is_empty() && o.as_made()) {
             return false;
         }
-        self.take_row(e);
+        self.take_row(e, true);
         let size = self.room(e);
         let entry = &self.entries[e];
         match Open::new(e, entry, &self.dir, size, self.places.get(&entry.id).copied()) {
@@ -2629,8 +2630,9 @@ impl App {
     }
 
     /// A second Floor on the same cards writes the words on a session's question into the same file. What it wrote there since comes to this one, and what
-    /// it sent or took away goes here too. What they took away here stays away.
-    fn take_row(&mut self, e: usize) {
+    /// it sent or took away goes here too. What they took away here stays away. Without MORE nothing new comes: an answer that goes out takes nothing along
+    /// that they have not seen here.
+    fn take_row(&mut self, e: usize, more: bool) {
         let en = &mut self.entries[e];
         if !en.ask {
             return;
@@ -2645,16 +2647,30 @@ impl App {
         (there.id, there.title) = (en.id.clone(), en.title.clone());
         asks::about(&mut there, j.get("answer").get("title").str());
         let words = asks::row_words(&there);
-        let was = self.row_words.insert(en.id.clone(), words.clone()).unwrap_or_default();
+        let was = self.row_words.remove(&en.id).unwrap_or_default();
+        self.row_words.insert(en.id.clone(), words.iter().filter(|w| more || was.contains(w)).cloned().collect());
+        let mut gone = Vec::new();
         for (own, new) in [(&mut en.notes, there.notes), (&mut en.whole, there.whole)] {
-            own.retain(|n| n.sent.is_some() || !was.contains(&asks::word(n)) || words.contains(&asks::word(n)));
-            let more: Vec<Note> = new.into_iter().filter(|n| !was.contains(&asks::word(n)) && !own.iter().any(|o| asks::word(o) == asks::word(n))).collect();
-            own.extend(more);
+            own.retain(|n| {
+                let stays = n.sent.is_some() || !was.contains(&asks::word(n)) || words.contains(&asks::word(n));
+                if !stays {
+                    gone.push(asks::word(n));
+                }
+                stays
+            });
+            if more {
+                let new: Vec<Note> = new.into_iter().filter(|n| !was.contains(&asks::word(n)) && !own.iter().any(|o| o.sent.is_none() && asks::word(o) == asks::word(n))).collect();
+                own.extend(new);
+            }
+        }
+        // Its page may be open here, and has them still.
+        for o in self.open.iter_mut().chain(&mut self.spare.0).filter(|o| o.id == en.id) {
+            o.gone.extend(gone.iter().cloned());
         }
     }
 
     fn save(&mut self, e: usize) -> std::io::Result<()> {
-        self.take_row(e);
+        self.take_row(e, true);
         // They took away what came back without proof.
         if !self.entries[e].unproved.is_empty() && self.entries[e].no_proof().is_none() {
             self.goes_anew(e);
