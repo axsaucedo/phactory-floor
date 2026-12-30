@@ -40,6 +40,8 @@ try:
     if len(sys.argv) > 1: h = hand.Hand(d, 169, 51, **X); h.settle(6000); h.does('w', 900); until(lambda: C in words()); h.shot(sys.argv[1] + '-169.png'); h.kill()
     # A stranger has no work and no command ph work, which is a plugin of its own.
     new = d.parent / 'nobody/phantom/board'; new.mkdir(parents=True, exist_ok=True); h = hand.Hand(new, 100, 40, pictures=False); seen = lambda: (new / '.shown.txt').read_text() if (new / '.shown.txt').exists() else ''
-    until(lambda: seen()); h.does('w', 600); ok('without any work the page says how it gets there, and names no command', until(lambda: 'No work is accepted yet' in seen()) and 'ph work' not in seen(), seen()); h.kill()
+    until(lambda: seen()); h.does('w', 600); ok('without any work the page says how it gets there, and names no command', until(lambda: 'No work is accepted yet' in seen()) and 'ph work' not in seen(), seen())
+    r = hand.store(new, 'add', 'lamp', '--project', 'shop', '--title', 'Which lamp comes next?', '--kind', 'permission', '--summary', 'The shop has room for one more lamp. A yes costs an hour.', '--yes', 'It is bought.', '--no', 'The place stays empty.'); assert r.returncode == 0, r.stderr; until(lambda: h.state().get('entries') == '1'); h.settle(900); keys = h.state().get('keys', ''); h.does('\r', 900)
+    ok('on an empty Work Enter opens no card of the Floor, and is not offered', h.state().get('screen') == 'work' and 'enter_open' not in keys, (keys, h.state())); h.does('\x7f', 600); ok('on the Floor it is', until(lambda: h.state().get('screen') == 'overview' and 'enter_open' in h.state().get('keys', '')), h.state()); h.kill()
 except Exception: h.kill(); raise
 print('failed:', ', '.join(bad) or 'none'); sys.exit(bool(bad))

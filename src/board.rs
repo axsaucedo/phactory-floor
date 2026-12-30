@@ -1449,12 +1449,12 @@ impl App {
 
     /// The keys at the foot of the list. An entry has the foot of the reader.
     fn foot_row(&mut self) -> u32 {
-        let mut items: Vec<Key> = vec![("enter", "open".into(), "\r", 6)];
+        let mut items: Vec<Key> = if self.chosen().is_some() { vec![("enter", "open".into(), "\r", 6)] } else { Vec::new() };
         if let Some(wide) = self.folds() {
             let one = self.cards && self.entries[self.sel].group() == 1;
             items.insert(0, ("tab", if wide { if one { "as lines" } else { "only 5" } } else if one { "as cards" } else { "show all" }.into(), "\t", 4));
         }
-        if self.entries.get(self.sel).is_some_and(|e| !e.go.is_empty()) {
+        if self.chosen().is_some_and(|e| !e.go.is_empty()) {
             items.push(("t", "its tab".into(), "t", 2));
         }
         if !self.at_work {
@@ -2889,6 +2889,11 @@ impl App {
         (g > 0 && g < LIST && (g == 1 && self.cards || self.entries.iter().filter(|e| e.group() == g).count() > FEW)).then(|| self.wide[g])
     }
 
+    /// The entry that is chosen. None where the screen is empty, also when the other one, the Floor or the Work, has some.
+    fn chosen(&self) -> Option<&Entry> {
+        self.entries.get(self.sel).filter(|e| (e.group() == WORK) == self.at_work)
+    }
+
     fn over_key(&mut self, k: &str) {
         self.says.clear();
         let n = self.entries.len().max(1);
@@ -2944,13 +2949,13 @@ impl App {
             "g" | "\x1b[H" => self.sel = (0..n).find(|i| !self.hidden(*i)).unwrap_or(0),
             "G" | "\x1b[F" => self.sel = (0..n).rfind(|i| !self.hidden(*i)).unwrap_or(0),
             "t" | "\r" | "l" | "\x1b[C" if self.on.moved => self.says = LOOK.into(),
-            "t" if self.entries.get(self.sel).is_some_and(|e| !e.go.is_empty()) => {
+            "t" if self.chosen().is_some_and(|e| !e.go.is_empty()) => {
                 self.focus(&self.entries[self.sel].go);
                 self.says = "to its tab".into();
             }
-            "\r" | "l" | "\x1b[C" if !self.entries.is_empty() => return self.show(self.sel, 0),
+            "\r" | "l" | "\x1b[C" if self.chosen().is_some() => return self.show(self.sel, 0),
             // It is answered only where all of it stands.
-            "y" | "n" | "o" | "O" if !self.entries.is_empty() => self.says = "Enter opens the card, and there it is answered".into(),
+            "y" | "n" | "o" | "O" if self.chosen().is_some() => self.says = "Enter opens the card, and there it is answered".into(),
             _ => {}
         }
         self.settle();
