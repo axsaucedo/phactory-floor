@@ -106,6 +106,8 @@ impl Tty {
 struct Place {
     at: PathBuf,
     ph: Arc<Mutex<Ph>>,
+    /// Where store.py and work.py are played (checks/fast.py).
+    fast: PathBuf,
 }
 
 fn place_of_ours() -> &'static Place {
@@ -116,22 +118,30 @@ fn place_of_ours() -> &'static Place {
         for d in ["bin", "home", "t"] {
             std::fs::create_dir_all(at.join(d)).unwrap();
         }
-        // python3 may be a script that looks for Python, and it is asked while HOME is still the real one.
-        let py = std::process::Command::new("python3").args(["-c", "import sys; print(sys.executable)"]).output().unwrap();
-        std::os::unix::fs::symlink(String::from_utf8(py.stdout).unwrap().trim(), bin.join("python3")).unwrap();
+        // checks/fast.py has a server for all of them. Without it this process gets one of its own, while HOME is still the real one: python3 may be a script.
+        let fast = std::env::var_os("FLOOR_FAST").map_or_else(
+            || {
+                let s = at.join("py");
+                std::process::Command::new("python3").args(["checks/fast.py", "serve"]).arg(&s).current_dir(env!("CARGO_MANIFEST_DIR")).spawn().unwrap();
+                while !s.exists() {
+                    std::thread::sleep(Duration::from_millis(2));
+                }
+                s
+            },
+            PathBuf::from,
+        );
         // ph says which sessions there are, and keeps what they are told. All else it does not know.
         let ph = format!("#!/bin/sh\n[ \"$1\" = ls ] && exec cat '{0}/ls.json'\n[ \"$1\" = tell ] && {{ printf '%s|' \"$@\"; echo; }} >> '{0}/tells' && exit\nexit 1\n", at.display());
         for (f, does) in [("ph", ph.as_str()), ("open", "#!/bin/sh\nexit 1\n"), ("pbpaste", "#!/bin/sh\nexit 1\n")] {
             std::fs::write(bin.join(f), does).unwrap();
             std::fs::set_permissions(bin.join(f), std::fs::Permissions::from_mode(0o755)).unwrap();
         }
-        let python = std::fs::read_link(bin.join("python3")).unwrap();
         let path = format!("{}:/usr/bin:/bin", bin.display());
         let gone: Vec<_> = std::env::vars_os().map(|v| v.0).filter(|k| k.to_str().is_some_and(|k| ["PH_", "BOARD_", "WORK_", "XDG_"].iter().any(|p| k.starts_with(p)))).collect();
         // SAFETY: the first check does this before it starts anything, and the others wait for it.
         unsafe {
             gone.iter().for_each(|k| std::env::remove_var(k));
-            for (k, v) in [("PATH", OsStr::new(&path)), ("HOME", at.join("home").as_os_str()), ("TMPDIR", at.join("t").as_os_str()), ("BOARD_PYTHON", python.as_os_str()), ("BOARD_STATE", at.join("state").as_os_str())] {
+            for (k, v) in [("PATH", OsStr::new(&path)), ("HOME", at.join("home").as_os_str()), ("TMPDIR", at.join("t").as_os_str()), ("BOARD_STATE", at.join("state").as_os_str())] {
                 std::env::set_var(k, v);
             }
             for (k, v) in [("PH_BIN", bin.join("ph")), ("PH_VIEW_OPEN", bin.join("open")), ("PH_SOCK", at.join("s")), ("PH_ASKS", at.join("asks.json")), ("PH_NOTES", at.join("notes"))] {
@@ -153,7 +163,7 @@ fn place_of_ours() -> &'static Place {
                 }
             }
         });
-        Place { at, ph }
+        Place { at, ph, fast }
     })
 }
 
@@ -189,6 +199,20 @@ fn a_path_of_this_mac_is_seen_and_hidden() {
     let text = format!("a line\nIts page: {} .", work.display());
     assert!(private(&text) == Some(2) && private("/Users/somebody/x") == Some(1));
     assert!(hide(&text) == "a line\nIts page: GROUND/p/work/abc.md ." && private(&hide(&text)).is_none());
+}
+
+/// store.py or work.py with these words, as a program of its own would play it (checks/fast.py): what it says, or why not.
+pub fn python(script: &Path, args: &[&str], more: &[(&str, &str)], input: &str) -> Result<String, String> {
+    use std::io::Read;
+    let env: HashMap<String, String> = std::env::vars().chain(more.iter().map(|(k, v)| (k.to_string(), v.to_string()))).collect();
+    let env: Vec<String> = env.iter().map(|(k, v)| format!("{}:{}", json::quote(k), json::quote(v))).collect();
+    let args: Vec<String> = args.iter().map(|a| json::quote(a)).collect();
+    let mut c = std::os::unix::net::UnixStream::connect(&place_of_ours().fast).map_err(|e| format!("checks/fast.py: {e}"))?;
+    let mut said = String::new();
+    let all = format!("{{\"script\":{},\"args\":[{}],\"env\":{{{}}},\"in\":{}}}", json::quote(&script.to_string_lossy()), args.join(","), env.join(","), json::quote(input));
+    c.write_all(all.as_bytes()).and_then(|_| c.shutdown(std::net::Shutdown::Write)).and_then(|_| c.read_to_string(&mut said)).map_err(|e| e.to_string())?;
+    let j = json::parse(&said).ok_or("checks/fast.py: it ended without a word")?;
+    if j.get("code").num() == Some(0.0) { Ok(j.get("out").str().into()) } else { Err(j.get("err").str().trim().into()) }
 }
 
 /// A card as the phantom adds it. `more` is what else store.py takes, as `--ask`.
@@ -230,15 +254,10 @@ pub fn fix_ask(question: &str, id: &str, short: &str) {
 }
 /// After a yes or no store.py starts itself once more, for the work, and that takes the time of the Mac. This waits until it is through.
 pub fn ended() {
-    let (its, end) = (format!("{} goes-on ", store_py().display()), std::time::Instant::now() + Duration::from_secs(30));
-    loop {
-        let all = std::process::Command::new("/bin/ps").args(["-axww", "-o", "command="]).output().unwrap();
-        assert!(all.status.success(), "ps does not say what runs");
-        if !String::from_utf8_lossy(&all.stdout).contains(&its) {
-            return;
-        }
+    let end = std::time::Instant::now() + Duration::from_secs(30);
+    while std::fs::read_dir(&place_of_ours().at).unwrap().flatten().any(|f| f.file_name().to_string_lossy().starts_with("goes-on-")) {
         assert!(std::time::Instant::now() < end, "store.py goes-on is at work for half a minute");
-        std::thread::sleep(Duration::from_millis(20));
+        std::thread::sleep(Duration::from_millis(1));
     }
 }
 

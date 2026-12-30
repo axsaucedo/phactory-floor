@@ -4,7 +4,7 @@
 //!
 //! `cargo test played -- --test-threads=1` plays all of it twice. It writes what it saw into tmp/played.txt, so a change that is wanted is taken over by
 //! `cp tmp/played.txt checks/played.txt`, and git shows what became different. A new recording is new lines at the left edge.
-use super::ground::{Ground, How, as_it_was, card, ended, fix, hide, sessions, store, store_py, tells};
+use super::ground::{Ground, How, as_it_was, card, ended, fix, hide, python, sessions, store, store_py, tells};
 use super::*;
 
 /// A word of a line, and whether it stood in quotes.
@@ -69,9 +69,8 @@ fn phantom(w: &[Word], signs: usize) {
 /// The accepted work as `ph work ls` has it: a piece's state, its step and where it stands are in no file, they are looked up.
 fn work(g: &Ground) -> String {
     let py = store_py().with_file_name("work.py");
-    let out = std::process::Command::new("python3").arg(py).args(["ls", "--json"]).env("WORK_BOARD", &g.a.dir).output().unwrap();
-    assert!(out.status.success(), "work.py: {}", hide(&String::from_utf8_lossy(&out.stderr)));
-    let all = json::parse(&String::from_utf8_lossy(&out.stdout)).expect("work.py gave no JSON");
+    let out = python(&py, &["ls", "--json"], &[("WORK_BOARD", &g.a.dir.to_string_lossy())], "").unwrap_or_else(|e| panic!("work.py: {}", hide(&e)));
+    let all = json::parse(&out).expect("work.py gave no JSON");
     let piece = |w: &J| ["title", "state", "step", "is", "by", "session", "ends", "yes", "source"].iter().map(|k| (k, w.get(k).str())).filter(|x| !x.1.is_empty()).map(|(k, v)| format!("{k}: {v}")).collect::<Vec<_>>().join("\n");
     all.arr().iter().map(piece).collect::<Vec<_>>().join("\n--\n")
 }

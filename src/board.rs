@@ -727,6 +727,7 @@ enum Job {
 /// The Python that python3 leads to. It can be the script of a manager of versions, which takes a second and more to begin on a full Mac. It is looked up beside the start, so
 /// nothing waits for it, and until then and where that fails it is python3. BOARD_PYTHON names another one.
 static PYTHON: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+#[cfg_attr(test, allow(dead_code))]
 fn find_python() {
     let named = std::env::var("BOARD_PYTHON").ok().filter(|p| !p.is_empty());
     let looked = || {
@@ -742,6 +743,11 @@ fn python() -> &'static str {
     PYTHON.get().map(String::as_str).filter(|p| !p.starts_with('/') || Path::new(p).is_file()).unwrap_or("python3")
 }
 
+#[cfg(test)]
+fn store_run(store: &Path, dir: &Path, args: &[&str], input: &str) -> Result<String, String> {
+    ground::python(store, args, &[("BOARD_DIR", &dir.to_string_lossy()), ("BOARD_KEY", "1")], input)
+}
+#[cfg(not(test))]
 fn store_run(store: &Path, dir: &Path, args: &[&str], input: &str) -> Result<String, String> {
     use std::process::{Command, Stdio};
     let mut c = Command::new(python()).arg(store).args(args).env("BOARD_DIR", dir).env("BOARD_KEY", "1").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(|e| format!("python3: {e}"))?;
@@ -1382,6 +1388,7 @@ pub fn run(mut tty: Tty, store: PathBuf, dir: PathBuf, size: Size) -> Result<(),
         let (pending, dir, store, replies) = (pending.clone(), dir.clone(), store.clone(), rep_tx.clone());
         std::thread::spawn(move || worker(rx, store, dir, pending, err_tx, list_tx, replies))
     };
+    #[cfg(not(test))]
     clock::spawn(find_python);
     let (press_tx, presses) = mpsc::channel();
     let p = {
@@ -1469,14 +1476,17 @@ impl App {
         }
         let (wide, high) = (self.size.cols * self.size.cell.0, self.size.cell.1);
         let refs: Vec<(&Sheet, f64, f64, f64)> = parts.iter().map(|p| (&p.0.md, p.1, p.2, p.3)).collect();
-        let mut px = compose(wide, high, &refs);
-        for t in tints {
-            tint(&mut px, wide, &t.0, t.1);
+        // A check reads what a picture shows in words (screens.rs), so none is painted there.
+        let mut px = if cfg!(test) { Vec::new() } else { compose(wide, high, &refs) };
+        if !cfg!(test) {
+            for t in tints {
+                tint(&mut px, wide, &t.0, t.1);
+            }
+            if let (Some(t), Some(b)) = (title, &self.bare) {
+                b.2.over(&mut px, wide, (t.0, t.1), t.2);
+            }
+            straight(&mut px);
         }
-        if let (Some(t), Some(b)) = (title, &self.bare) {
-            b.2.over(&mut px, wide, (t.0, t.1), t.2);
-        }
-        straight(&mut px);
         let id = self.store(key, px);
         #[cfg(test)]
         self.seen.insert(id, screens::shown(parts, tints, title, high as f64));
@@ -2294,7 +2304,7 @@ impl App {
             p.1 = self.stamp;
             return p.0;
         }
-        let (px, picked) = (o.r.picture(y as usize, 1), o.r.picked(y as usize, 1));
+        let (px, picked) = (if cfg!(test) { Vec::new() } else { o.r.picture(y as usize, 1) }, o.r.picked(y as usize, 1));
         let id = self.store(key, px);
         if picked {
             self.picked.insert(id);

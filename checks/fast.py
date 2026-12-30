@@ -1,0 +1,109 @@
+#!/usr/bin/env python3
+"""python3 checks/fast.py: the checks that decide a merge. It builds the test program once and plays all its checks side by side, a process for each part.
+
+Each request of the board to store.py, and of a check to work.py, is played by a fork of this very process, which has both compiled. So no program starts for it,
+and it's the same store.py with the same words, files and lock. What these scripts start themselves, each other and ph, is played here too: ph is the stand-in
+of src/board/ground.rs, which knows ls and tell.
+
+NAME... plays only checks with that in their name. serve SOCKET is for a test program that nobody gave a server (cargo test)."""
+import io, json, os, pathlib, random, socket, subprocess, sys, time, traceback
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+CODE = {}
+real_run, real_popen = subprocess.run, subprocess.Popen
+
+
+def code(script):
+    if script not in CODE: CODE[script] = compile(pathlib.Path(script).read_text(), script, 'exec')
+    return CODE[script]
+
+
+def play(script, args, env, text):
+    """The script as a program of its own, in this process, which is a fork: its exit code, and what it said on both ways."""
+    os.environ.clear(); os.environ.update(env); random.seed(); sys.argv = [script, *args]; sys.path[0] = str(ROOT)
+    sys.stdin, sys.stdout, sys.stderr = io.StringIO(text), io.StringIO(), io.StringIO(); subprocess.run, subprocess.Popen = run, popen
+    try: exec(code(script), {'__name__': '__main__', '__file__': script}); n = 0
+    except SystemExit as e:
+        n = e.code if isinstance(e.code, int) else 0 if e.code is None else 1
+        if isinstance(e.code, str): print(e.code, file=sys.stderr)
+    except BaseException: traceback.print_exc(); n = 1
+    return n, sys.stdout.getvalue(), sys.stderr.getvalue()
+
+
+def ours(a): return len(a) > 1 and a[0] == sys.executable and str(a[1]).startswith(str(ROOT))
+
+
+def run(a, **k):
+    """subprocess.run as store.py and work.py call it."""
+    a = [str(x) for x in a]; env = {**(k.get('env') or os.environ)}; text = k.get('input') or ''
+    if ours(a):
+        r, w = os.pipe(); pid = os.fork()
+        if not pid: os.close(r); os.write(w, b''.join(json.dumps(play(a[1], a[2:], env, text)).encode().splitlines())) ; os._exit(0)
+        os.close(w)
+        with os.fdopen(r) as f: n, out, err = json.loads(f.read() or '[1, "", "it ended without a word"]')
+        os.waitpid(pid, 0); return subprocess.CompletedProcess(a, n, out, err)
+    at = pathlib.Path(env.get('PH_BIN', '/')).parent.parent
+    if a[0] == env.get('PH_BIN') and (at / 'bin/ph').is_file():
+        if a[1:2] == ['ls'] and (at / 'ls.json').is_file(): return subprocess.CompletedProcess(a, 0, (at / 'ls.json').read_text(), '')
+        if a[1:2] == ['tell']:
+            with open(at / 'tells', 'a') as f: f.write(''.join(x + '|' for x in a[1:]) + '\n')
+            return subprocess.CompletedProcess(a, 0, '', '')
+        return subprocess.CompletedProcess(a, 1, '', '')
+    return real_run(a, **k)
+
+
+def popen(a, **k):
+    """store.py starts itself once more behind an answer, and nobody waits for that. Its mark is there until it is through: ended() in ground.rs looks for it."""
+    a = [str(x) for x in a]
+    if not ours(a): return real_popen(a, **k)
+    env = {**(k.get('env') or os.environ)}; mark = pathlib.Path(env['BOARD_DIR']).parent.parent / f'goes-on-{os.getpid()}'; mark.touch()
+    if not os.fork():
+        try: play(a[1], a[2:], env, '')
+        finally: mark.unlink(missing_ok=True); os._exit(0)
+
+
+def serve(path, parent):
+    """Ends with the process that wanted it."""
+    import signal
+    signal.signal(signal.SIGCHLD, signal.SIG_IGN)
+    s = socket.socket(socket.AF_UNIX); s.bind(path); s.listen(128); s.settimeout(.5); [code(str(ROOT / n)) for n in ('store.py', 'work.py')]
+    while os.getppid() == parent:
+        try: c, _ = s.accept()
+        except TimeoutError: continue
+        if os.fork(): c.close(); continue
+        signal.signal(signal.SIGCHLD, signal.SIG_DFL); s.close(); c.settimeout(30)
+        try:
+            with c.makefile('rb') as f: j = json.loads(f.read())
+            c.sendall(json.dumps(dict(zip(('code', 'out', 'err'), play(j['script'], j['args'], j['env'], j['in']))), ensure_ascii=False).encode())
+        finally: os._exit(0)
+    os._exit(0)
+
+
+def main():
+    began = time.time(); wanted = sys.argv[1:]
+    b = real_run(['cargo', 'test', '--no-run', '--locked', '--offline', '--quiet', '--message-format=json', '--bin', 'board'], cwd=ROOT, stdout=subprocess.PIPE, text=True)
+    if b.returncode: sys.exit(b.returncode)
+    program = [json.loads(l)['executable'] for l in b.stdout.splitlines() if '"executable":"' in l][-1]; built = time.time()
+    (ROOT / 'tmp/ground').mkdir(parents=True, exist_ok=True); sock = ROOT / f'tmp/ground/{os.getpid()}.s'; me = os.getpid()
+    if not os.fork(): serve(str(sock), me)
+    while not sock.exists(): time.sleep(.002)
+    names = [l[:-6] for l in real_run([program, '--list'], capture_output=True, text=True).stdout.splitlines() if l.endswith(': test')]
+    names = [n for n in names if not wanted or any(w in n for w in wanted)]; long = 'board::ground::any::whatever_is_done_nothing_is_lost_and_nothing_goes_out_unasked'
+    parts = [([long], {'ANY_FROM': str(n), 'ANY_RUNS': '4'}) for n in range(1, 41, 4)] if long in names else []
+    parts += [([n], {}) for n in names if n != long]
+    env = {**os.environ, 'FLOOR_FAST': str(sock)}; go, red, took, most = [], [], [], int(os.environ.get('JOBS') or os.cpu_count())
+    def end(p):
+        out = p[1].communicate()[0]; took.append((time.time() - p[2], p[0][0][0].split('::')[-1], p[0][1].get('ANY_FROM', '')))
+        if p[1].returncode: red.append(f'== {" ".join(p[0][0])} {p[0][1] or ""}\n{out}')
+    while parts or go:
+        while parts and len(go) < most:
+            part = parts.pop(0); go.append((part, real_popen([program, *part[0], '--exact', '--test-threads=1', '--nocapture'], cwd=ROOT, env={**env, **part[1]}, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True), time.time()))
+        for p in [p for p in go if p[1].poll() is not None]: go.remove(p); end(p)
+        time.sleep(.003)
+    sock.unlink(missing_ok=True); print(*red, sep='\n')
+    print('the longest:', ', '.join(f'{n}{f} {s:.2f} s' for s, n, f in sorted(took, reverse=True)[:6]))
+    print(f'{len(took) - len(red)} parts green, {len(red)} red. Build {built - began:.1f} s, checks {time.time() - built:.2f} s'); sys.exit(bool(red))
+
+
+if __name__ == '__main__':
+    if sys.argv[1:2] == ['serve']: serve(sys.argv[2], os.getppid())
+    main()
