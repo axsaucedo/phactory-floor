@@ -9,6 +9,7 @@
 //!   are gone the one it had, at most the last of its part.
 //! - unasked: nothing goes out without C-a and a letter, or Enter or a click on a button.
 //! - answer: what was pressed goes out, once, for the card that is open, with its own yes or no, with all of its comments and with nobody else's.
+//! - doubt: what ph loses, delays or doubts arrives once in the end, and until then its card says so. Not here: the question of a session.
 //! - kept: what is marked stays marked, and what ph refuses waits again with its words.
 //! - order: what waits stands in the order that the phantom gave.
 //! - calm: what the sessions do, and another size, takes nobody from their card or their half written comment, and moves no mark.
@@ -29,6 +30,8 @@ enum Do {
     Types(usize),
     /// C-a and this key.
     Answer(&'static str),
+    /// The same, while ph is silent (0), loses it (1), has it late (2, and 3 where nobody presses once more) or has seen no key (4).
+    Falters(usize, &'static str),
     /// In hundredths of the window.
     Click(usize, usize),
     Wheel(u32),
@@ -74,7 +77,7 @@ fn word(n: usize) -> String {
 fn made_up(seed: u64, steps: usize) -> Vec<Do> {
     let mut d = Dice(seed.wrapping_mul(0x9e37_79b9_7f4a_7c15) | 1);
     let sizes = [(100, 55), (60, 30), (44, 20), (140, 40), (80, 14)];
-    (0..steps)
+    let mut all: Vec<Do> = (0..steps)
         .map(|word| match d.of(100) {
             0..30 => Do::Key(KEYS[d.of(KEYS.len())]),
             30..42 => Do::Enter,
@@ -97,7 +100,17 @@ fn made_up(seed: u64, steps: usize) -> Vec<Do> {
             96..98 => Do::Takes(d.of(2) == 0),
             _ => Do::NewStart,
         })
-        .collect()
+        .collect();
+    // By dice of its own, so that all else in a sequence is as it was without this.
+    let mut ph = Dice(seed.wrapping_mul(0x2545_f491_4f6c_dd1d) | 1);
+    for a in &mut all {
+        if let Do::Answer(k) = *a
+            && ph.of(3) == 0
+        {
+            *a = Do::Falters(ph.of(5), k);
+        }
+    }
+    all
 }
 
 #[derive(Default, Clone)]
@@ -135,6 +148,8 @@ struct Word {
     place: Option<(String, String)>,
     /// The line that it was on last, or 0 before it was seen on one.
     line: usize,
+    /// So often the phantom has it as words that may be anybody's.
+    unproved: usize,
 }
 
 /// The line of a comment whose words are gone from the page: the one it had, and at most the last of its part.
@@ -295,6 +310,7 @@ impl World {
             }
             Do::Types(w) => self.types(*w),
             Do::Answer(k) => want = self.answer(&was, k)?,
+            Do::Falters(how, k) => want = self.falters(d, &was, *how, k)?,
             Do::Click(x, y) => {
                 let s = self.g.a.tty.size;
                 // Into a comment that is typed it would put the next words between the letters of others. There it goes to the way back.
@@ -327,7 +343,7 @@ impl World {
         if at.typing {
             *self.did.entry("words").or_default() += 1;
             self.typed.push(self.words.len());
-            self.words.push(Word { word, card: at.id, is: Is::Here, place: None, line: 0 });
+            self.words.push(Word { word, card: at.id, is: Is::Here, place: None, line: 0, unproved: 0 });
         }
     }
 
@@ -451,11 +467,96 @@ impl World {
         true
     }
 
+    /// An answer or words that ph loses, delays or doubts, and what somebody does then. What it gives back is still to be looked at.
+    fn falters(&mut self, d: &Do, was: &Where, n: usize, k: &str) -> Result<Want, String> {
+        let here = self.takes && was.screen == "card" && !was.typing && !self.busy();
+        let Some(i) = self.card(&was.id).filter(|i| here && self.cards[*i].asks.is_none()) else { return self.answer(was, k) };
+        let how = [How::Silent, How::Lost, How::Late, How::Late, How::NoProof][n].clone();
+        self.g.ph(how.clone(), usize::MAX);
+        let want = self.answer(was, k);
+        // The board asks 3 times, and what is entered in a session goes to the phantom after that.
+        self.g.rest(9000);
+        self.g.ph(How::Takes, usize::MAX);
+        let went = |op: &str| self.g.told()[self.out.1..].iter().filter_map(|t| json::parse(t)).any(|j| j.get("op").str() == op && j.get("text").str() != "ready");
+        let entered = went("enter");
+        if want.is_err() || !entered && !went("floor") {
+            return want;
+        }
+        let want = want?;
+        *self.did.entry("ph falters").or_default() += 1;
+        let says = |w: &World| w.g.a.entries.iter().find(|e| e.id == was.id).and_then(|e| e.mine()).unwrap_or_default();
+        match how {
+            How::Lost | How::Late => {
+                if self.g.sent().len() != self.out.0 {
+                    return Err("the check itself: ph has what it lost".into());
+                }
+                if !says(self).contains("may have gone out already") {
+                    return Err(format!("doubt: {how:?}, and {} says {:?}. {d:?} at {was:?}", was.id, says(self)));
+                }
+                if n != 3 {
+                    self.reopens(&was.id)?;
+                    let now = self.at();
+                    self.answer(&now, "\r")?;
+                }
+                if how == How::Late {
+                    self.g.ph_goes_on();
+                }
+                self.g.rest(3000);
+                self.went_out(d, was, want)?;
+            }
+            // Without a key nothing goes into a session, and what is picked stays.
+            How::NoProof if entered => {
+                self.takes = false;
+                let red = self.went_out(d, was, want);
+                self.takes = true;
+                red?;
+            }
+            How::NoProof => {
+                let (card, words) = (self.cards[i].clone(), self.unsent(&was.id));
+                self.went_out(d, was, want)?;
+                self.g.becomes("read", ph::NO_PROOF);
+                self.g.rest(3000);
+                // The phantom has the words, and as nobody's. The card waits again with them, and what was picked wants its key.
+                for w in words {
+                    self.words[w].is = Is::Here;
+                    self.words[w].unproved += 1;
+                }
+                let mut top: Vec<&Entry> = self.g.a.entries.iter().filter(|e| e.top > 0 && !e.ask && !e.over).collect();
+                top.sort_by_key(|e| e.top);
+                // It has left the order of the phantom meanwhile, so where it comes back is the board's to say.
+                let place = top.iter().position(|e| e.id == was.id);
+                self.order.retain(|o| *o != was.id);
+                if let Some(p) = place {
+                    self.order.insert(p.min(self.order.len()), was.id.clone());
+                }
+                self.cards[i] = Card { kept: None, waits: place.is_some(), ..card };
+                self.cards[i].each.iter_mut().filter(|e| !e.2).for_each(|e| e.1 = None);
+            }
+            _ => self.went_out(d, was, want)?,
+        }
+        if how == How::NoProof && !says(self).contains("didn't arrive as yours") {
+            return Err(format!("doubt: ph has seen no key, and {} says {:?}. {d:?} at {was:?}", was.id, says(self)));
+        }
+        Ok(Want::Nothing)
+    }
+
+    /// Back to a card, as by a click on its ID in ph.
+    fn reopens(&mut self, id: &str) -> Red {
+        let short = self.g.a.entries.iter().find(|e| e.id == id).map(|e| e.short.clone()).unwrap_or_default();
+        std::fs::write(cards_dir().join(".open"), short).unwrap();
+        self.g.rest(1500);
+        let now = self.at();
+        if (now.screen, now.id.as_str()) == ("card", id) { Ok(()) } else { Err(format!("the check itself: {id} does not open again, it is {now:?}")) }
+    }
+
     /// What has gone out by the last step, against what was wanted.
     fn went_out(&mut self, d: &Do, was: &Where, mut want: Want) -> Red {
         let (sent, told) = (self.g.sent(), self.g.told());
         let messages = |t: &str| t.split("On the Phactory Floor, ").skip(1).map(|b| b.lines().map(str::trim).collect::<Vec<_>>().join("\n")).collect::<Vec<String>>();
-        let requests: Vec<J> = told[self.out.1..].iter().filter_map(|t| json::parse(t)).collect();
+        // The board asks again where ph is silent, and by its ID that is the same answer.
+        let mut ids = std::collections::HashSet::new();
+        let first = |j: &J| j.get("id").str().is_empty() || ids.insert(format!("{} {}", j.get("op").str(), j.get("id").str()));
+        let requests: Vec<J> = told[self.out.1..].iter().filter_map(|t| json::parse(t)).filter(first).collect();
         // What the phantom has now, and what the board gave to ph for it. ph can refuse that.
         let came = messages(&sent[self.out.0..]);
         let new: Vec<String> = requests.iter().filter(|j| j.get("op").str() == "floor").flat_map(|j| messages(j.get("text").str().trim_end())).collect();
@@ -602,7 +703,7 @@ impl World {
         // not by what the board thinks of it.
         let half = a.entry && (self.half || a.open.as_ref().is_some_and(|o| o.leads().is_some()));
         for w in &mut self.words {
-            let out = sent.matches(&w.word).count();
+            let out = sent.matches(&w.word).count() - w.unproved;
             let asks = w.card.starts_with("ask");
             match w.is {
                 Is::Gone => continue,
@@ -757,7 +858,7 @@ fn whatever_is_done_nothing_is_lost_and_nothing_goes_out_unasked() {
     assert!(said.is_empty(), "{many} rules broke{said}");
     // A run in which nobody wrote or answered shows nothing. The rarest are the comments sent alone: 20 sequences had 7, so 40 have about 14, and fewer
     // than 5 would come by chance once in some hundred runs.
-    assert!(runs < 40 || ["words", "answers", "comments sent", "new starts"].iter().all(|k| did.get(k).is_some_and(|n| *n > 4)), "too little happened: {did:?}");
+    assert!(runs < 40 || ["words", "answers", "comments sent", "new starts", "ph falters"].iter().all(|k| did.get(k).is_some_and(|n| *n > 4)), "too little happened: {did:?}");
 }
 
 #[test]
