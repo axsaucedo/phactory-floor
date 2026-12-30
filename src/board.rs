@@ -140,7 +140,7 @@ pub struct Entry {
     pub parts: Vec<(String, String)>,
     yes: String,
     no: String,
-    each: Vec<Ask>,
+    pub each: Vec<Ask>,
     pub notes: Vec<Note>,
     pub whole: Vec<Note>,
     /// They said yes (or no), and when it was sent. Not sent, it is a key or a click in this program.
@@ -490,7 +490,7 @@ impl Entry {
         out.iter_mut().for_each(|o| *o = one(o));
         out.extend(self.notes.iter().filter(new).map(|n| format!("{}, line {}, on \"{}\": {}", one(self.parts.iter().rfind(|p| p.1 == n.part).map_or(&n.part, |p| &p.0)), n.line, one(&n.quote), n.text)));
         out.extend(self.whole.iter().filter(new).map(|n| format!("On the whole: {}", n.text)));
-        let short = if self.short.is_empty() { String::new() } else { format!("{} ", self.short) };
+        let short = if self.short.is_empty() { String::new() } else { format!("{} ", one(&self.short)) };
         let mut text = format!("On the Phactory Floor, {short}\"{}\" ({}, entry {}), the owner says:", one(&self.title), one(&self.project), self.id);
         for o in out {
             let o = o.replace("\r\n", "\n");
@@ -1079,6 +1079,8 @@ struct Away {
     /// Its session has it, and only the phantom has not. And ph has all of it, so it never goes out again.
     entered: bool,
     has: bool,
+    /// All that is known of it comes from files, so its yes or no wants its own key again.
+    filed: bool,
 }
 
 /// Letters that follow each other this quickly are a word and no keys.
@@ -2227,7 +2229,8 @@ impl App {
 
     /// Open an entry in the reader, without showing it. False when it was there already.
     fn prepare(&mut self, e: usize) -> bool {
-        if self.open.as_ref().is_some_and(|o| o.id == self.entries[e].id && !o.closed) {
+        // One that was written to since is made anew, so that it can be read and answered again.
+        if self.open.as_ref().is_some_and(|o| o.id == self.entries[e].id && !o.closed && o.as_made()) {
             return false;
         }
         let size = self.room(e);
@@ -2356,6 +2359,8 @@ impl App {
     /// everywhere but where one types or has selected something. Only Backspace goes back, one step.
     fn entry_key(&mut self, k: &str) {
         let (was, at_home) = self.open.as_ref().map_or((Vec::new(), false), |o| (o.signs(), o.at_home()));
+        // What is there before the key was not typed by it.
+        self.hear();
         let typing = self.open.as_ref().is_some_and(|o| o.typing());
         self.on_page(k);
         self.hear_as(typing);
@@ -3569,6 +3574,7 @@ impl App {
             }
             // The page has the mouse whole: moves with the button down, letting go, the wheel both ways.
             if row >= over || b != 0 || !press {
+                self.hear();
                 let (all, up) = self.above(e);
                 let Some(o) = &mut self.open else { return };
                 // The wheel takes the questions away before the page moves, and brings them back when it is at its top.
@@ -3628,7 +3634,8 @@ impl App {
             self.sel = i;
             return match k {
                 // It is answered only where all of it stands.
-                "y" | "n" if answers => self.pick(i, k),
+                // Beside an answer goes what is not sent on it, and the row has only the number of that: what was not typed here is read first.
+                "y" | "n" if answers && !self.entries[i].unsent_words().into_iter().any(|w| !self.own.contains(&(self.entries[i].id.clone(), w))) => self.pick(i, k),
                 "y" | "n" => self.show(i, 0),
                 _ => self.over_key(k),
             };

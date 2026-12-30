@@ -1165,16 +1165,8 @@ impl App {
             let at = e.notes.iter().chain(&e.whole).filter_map(|n| n.sent).chain(said).fold(0.0, f64::max);
             let _ = strike(&self.dir, &m);
             let (id, ask) = (self.entries[i].id.clone(), self.entries[i].ask);
-            self.away.insert(id.clone(), Away { at, was: ("open".into(), false), mark: m, ..Away::default() });
+            self.away.insert(id.clone(), Away { at, was: ("open".into(), false), mark: m, filed: true, ..Away::default() });
             self.not_sent(&id, why);
-            // All this comes from files, so the yes or no in it wants its key again.
-            if let Some(e) = self.entries.iter_mut().find(|e| e.id == id) {
-                for (said, was) in std::iter::once((&mut e.said, &mut e.was)).chain(e.each.iter_mut().map(|q| (&mut q.said, &mut q.was))) {
-                    if let Some((yes, None)) = *said {
-                        (*said, *was) = (None, Some(yes));
-                    }
-                }
-            }
             if !ask {
                 self.job(Job::Again(id));
             }
@@ -1267,11 +1259,21 @@ impl App {
             e.said.iter_mut().chain(e.each.iter_mut().filter_map(|q| q.said.as_mut())).for_each(|s| back(&mut s.1));
             (e.wrote, e.away, e.failed) = (0.0, false, (!silent).then(|| again(&self.says)));
             let mark = was.as_ref().map_or_else(|| mark(e), |w| w.mark.clone());
+            let filed = was.as_ref().is_some_and(|w| w.filed);
             if let Some(w) = was {
                 (e.state, e.holds) = w.was;
             }
             if unproved(&why) {
                 e.came_unproved();
+            }
+            if filed {
+                for (said, was) in std::iter::once((&mut e.said, &mut e.was)).chain(e.each.iter_mut().map(|q| (&mut q.said, &mut q.was))) {
+                    if let Some((yes, None)) = *said {
+                        (*said, *was) = (None, Some(yes));
+                    }
+                }
+            }
+            if unproved(&why) {
                 let _ = super::write_typed(&self.dir, id, "unproved", &e.unproved);
                 self.unproved.insert(id.into(), e.unproved.clone());
                 self.says = e.no_proof().unwrap_or(std::mem::take(&mut self.says));

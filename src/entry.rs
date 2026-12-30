@@ -31,7 +31,7 @@ pub struct Open {
     known: String,
     /// When those were written that were on their way as the page was opened.
     away: Vec<f64>,
-    /// Which file the page is and when it was last changed at all, as the disk has it: no program can set that time back.
+    /// Which file the page is and when it was last changed at all, as the disk has it. It is the file that is checked by that, and not what the reader has drawn.
     made: Option<(u64, i64, i64)>,
 }
 
