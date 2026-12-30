@@ -30,7 +30,8 @@ enum Do {
     Types(usize),
     /// C-a and this key.
     Answer(&'static str),
-    /// The same, while ph is silent (0), loses it (1), has it late (2, and 3 where nobody presses once more) or has seen no key (4).
+    /// The same, while ph is silent (0), loses it (1), has it late (2, and 3 where nobody presses once more) or has seen no key (4). From 5 on it is lost,
+    /// and before the next try comes a comment (5), a change of the card (6), a new start (7) or the other answer (8).
     Falters(usize, &'static str),
     /// In hundredths of the window.
     Click(usize, usize),
@@ -107,7 +108,7 @@ fn made_up(seed: u64, steps: usize) -> Vec<Do> {
         if let Do::Answer(k) = *a
             && ph.of(3) == 0
         {
-            *a = Do::Falters(ph.of(5), k);
+            *a = Do::Falters(ph.of(9), k);
         }
     }
     all
@@ -471,7 +472,12 @@ impl World {
     fn falters(&mut self, d: &Do, was: &Where, n: usize, k: &str) -> Result<Want, String> {
         let here = self.takes && was.screen == "card" && !was.typing && !self.busy();
         let Some(i) = self.card(&was.id).filter(|i| here && self.cards[*i].asks.is_none()) else { return self.answer(was, k) };
-        let how = [How::Silent, How::Lost, How::Late, How::Late, How::NoProof][n].clone();
+        let how = match n {
+            0 => How::Silent,
+            2 | 3 => How::Late,
+            4 => How::NoProof,
+            _ => How::Lost,
+        };
         self.g.ph(how.clone(), usize::MAX);
         let want = self.answer(was, k);
         // The board asks 3 times, and what is entered in a session goes to the phantom after that.
@@ -493,16 +499,34 @@ impl World {
                 if !says(self).contains("may have gone out already") {
                     return Err(format!("doubt: {how:?}, and {} says {:?}. {d:?} at {was:?}", was.id, says(self)));
                 }
-                if n != 3 {
+                // An answer from before a start wants its own key now, and then it is another message. The late one would come beside it.
+                if n == 3 || how == How::Late && self.early(&was.id) {
+                    self.g.ph_goes_on();
+                    self.g.rest(3000);
+                    self.went_out(d, was, want)?;
+                    return Ok(Want::Nothing);
+                }
+                // Until it goes out again all is as if ph had refused it.
+                self.takes = false;
+                let red = self.went_out(d, was, want);
+                self.takes = true;
+                red?;
+                self.meanwhile(i, n)?;
+                let left = self.cards[i].marks() || !self.unsent(&was.id).is_empty() || self.early(&was.id);
+                if left && !says(self).contains("may have gone out already") {
+                    return Err(format!("doubt: after {d:?} {} says {:?}", was.id, says(self)));
+                }
+                if left {
                     self.reopens(&was.id)?;
-                    let now = self.at();
-                    self.answer(&now, "\r")?;
+                    let k = if self.early(&was.id) { "y" } else { "\r" };
+                    self.step(&Do::Answer(k))?;
                 }
                 if how == How::Late {
                     self.g.ph_goes_on();
+                    if self.g.sent().len() != self.out.0 {
+                        return Err(format!("doubt: the late one came beside the one that was sent again. {d:?} at {was:?}"));
+                    }
                 }
-                self.g.rest(3000);
-                self.went_out(d, was, want)?;
             }
             // Without a key nothing goes into a session, and what is picked stays.
             How::NoProof if entered => {
@@ -538,6 +562,35 @@ impl World {
             return Err(format!("doubt: ph has seen no key, and {} says {:?}. {d:?} at {was:?}", was.id, says(self)));
         }
         Ok(Want::Nothing)
+    }
+
+    /// What comes between a lost answer on this card and the next try.
+    fn meanwhile(&mut self, i: usize, n: usize) -> Red {
+        let id = self.cards[i].id.clone();
+        match n {
+            5 => {
+                self.reopens(&id)?;
+                // Far from the numbers of the steps, so that no word is there twice.
+                let word = 100 + self.words.len();
+                self.step(&Do::Comment { whole: true, word, ends: true })
+            }
+            6 => {
+                let all = (0..self.cards.len()).filter(|j| self.cards[*j].asks.is_none() && !self.cards[*j].over);
+                let n = all.take_while(|j| *j != i).count();
+                self.step(&Do::Changes(n))
+            }
+            7 => self.step(&Do::NewStart),
+            8 => {
+                self.reopens(&id)?;
+                let k = if self.cards[i].kept == Some(true) { "n" } else { "y" };
+                self.step(&Do::Answer(k))
+            }
+            _ => Ok(()),
+        }
+    }
+    /// Whether an answer from before still wants its key. Only which key comes next goes by this.
+    fn early(&self, id: &str) -> bool {
+        self.g.a.entries.iter().any(|e| e.id == id && e.early().is_some())
     }
 
     /// Back to a card, as by a click on its ID in ph.
@@ -658,7 +711,9 @@ impl World {
                 None => marks.iter().map(|(name, yes)| format!("{}, {name}", word(*yes))).collect(),
             };
             let answers = b.lines().filter(|l| ["Yes, ", "No, ", "Yes to all", "No to all"].iter().any(|s| l.starts_with(s))).count();
-            if lines.iter().any(|l| !has(l)) || answers != lines.len() {
+            // One in place of a lost answer names that for each thing too.
+            let more = if same.is_some() && b.contains(", if that one came") { marks.len() } else { 0 };
+            if !c.each.is_empty() && (lines.iter().any(|l| !has(l)) || !(lines.len()..=lines.len() + more).contains(&answers)) {
                 return wrong("other answers to several things than were marked");
             }
             for w in words.iter().map(|w| &self.words[*w]) {
