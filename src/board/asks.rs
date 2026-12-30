@@ -288,7 +288,7 @@ fn card(asks: &[&Ask], words: Option<&Words>, beside: &[(String, String, String)
             page += "\n";
         }
         if first.options.is_empty() {
-            page += &format!("**Question: {}**\n\n- **Yes:** {}\n- **No:** {}\n\n", if first.command.is_some() { "may it run?" } else { "shall it go on?" }, e.yes, e.no);
+            page += &format!("**Question: {}**\n\n- **Yes:** {}\n- **No:** {}\n\n", if first.command.is_some() { "may it run?" } else { "shall it go on?" }, if e.in_tab { "only in its own tab, where all of the command stands." } else { &e.yes }, e.no);
         }
         let steps = steps(&all);
         if !steps.is_empty() {
@@ -333,11 +333,12 @@ fn card(asks: &[&Ask], words: Option<&Words>, beside: &[(String, String, String)
     // The rows of a screen cannot be told from lines, and where a text after << ends only the shell knows. Neither is taken apart.
     let act = act || first.command.as_deref().is_some_and(|c| first.on_screen() || c.contains("<<"));
     let whole = whole || act;
+    let all = if first.cut { "as much of it as there is" } else { "all of it" };
     match (whole, first.command.is_some()) {
-        (true, true) if act => page += &format!("**Command**, all of it.{keys}\n\n"),
+        (true, true) if act => page += &format!("**Command**, {all}.{keys}\n\n"),
         (false, true) => page += &format!("**Command** (shortened, `a` shows all of it)\n\n{}\n", fence(&plain(&short(&all)))),
-        (true, true) => page += &format!("**Command**, all of it (`a` shortens it).{keys}\n\n"),
-        _ => page += &format!("**On the screen of {}**, all its words.{keys}\n\n", if asks.len() > 1 { "each session" } else { "the session" }),
+        (true, true) => page += &format!("**Command**, {all} (`a` shortens it).{keys}\n\n"),
+        _ => page += &format!("**On the screen of {}**, {}.{keys}\n\n", if asks.len() > 1 { "each session" } else { "the session" }, if first.cut { "as many of its words as there are" } else { "all its words" }),
     }
     if whole || first.command.is_none() {
         for a in asks {

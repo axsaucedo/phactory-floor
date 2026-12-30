@@ -463,12 +463,11 @@ impl Entry {
             Some((false, None)) => out.push(format!("No{}: {}", back(self.instead), or(&or(no, &self.enter.1), &format!("not this, {yes}")))),
             _ => {}
         }
-        match self.all_said() {
-            Some((true, None)) if !self.each.is_empty() => out.push(format!("Yes to all: {yes}")),
-            Some((false, None)) if !self.each.is_empty() => out.push(format!("No to all: {no}")),
-            _ => {}
-        }
-        out.extend(self.each.iter().filter_map(|q| q.said.filter(|s| s.1.is_none()).map(|s| format!("{}, {}{}", if s.0 { "Yes" } else { "No" }, q.name, back(q.instead)))));
+        let all = self.all_said().filter(|s| s.1.is_none() && !self.each.is_empty()).map(|s| s.0);
+        out.extend(all.map(|y| if y { format!("Yes to all: {yes}") } else { format!("No to all: {no}") }));
+        // Each by its name only where that says more than the line for all.
+        let says_all = all.is_some_and(|y| !(if y { yes } else { no }).is_empty());
+        out.extend(self.each.iter().filter(|q| !says_all || q.instead.is_some()).filter_map(|q| q.said.filter(|s| s.1.is_none()).map(|s| format!("{}, {}{}", if s.0 { "Yes" } else { "No" }, q.name, back(q.instead)))));
         out.extend(self.notes.iter().filter(new).map(|n| format!("{}, line {}, on \"{}\": {}", self.parts.iter().rfind(|p| p.1 == n.part).map_or(&n.part, |p| &p.0), n.line, n.quote, n.text)));
         out.extend(self.whole.iter().filter(new).map(|n| format!("On the whole: {}", n.text)));
         let short = if self.short.is_empty() { String::new() } else { format!("{} ", self.short) };

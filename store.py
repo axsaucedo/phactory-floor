@@ -399,9 +399,9 @@ def send(id, keys):
     left = not same and any(k in ('yes', 'no') for k in [keys.get('yes'), *keys.get('each', [])])
     if a['yes'] and not a['yes']['sent']: out.append(f'No: {e.get("no") or e.get("enter_no") or "not this, " + e["yes"]}' if a['yes'].get('is') == 'no' else f'Yes{", " + e["ways"] if e.get("ways") else ""}: {e["yes"] or e.get("enter")}' + (' (the comment beside it counts where it says something else)' if e.get('ways') and any(not c['sent'] for c in a['comments'] + a['whole']) else '')); a['yes']['sent'] = now
     each = a.get('each') or []; new = [x for x in each if x and not x['sent']]
-    if new and len(new) == len(each) and len({x['is'] for x in new}) == 1: out.append(f'No to all: {e["no"]}' if new[0]['is'] == 'no' else f'Yes to all: {e["yes"]}')
+    if all_one := new and len(new) == len(each) and len({x['is'] for x in new}) == 1: out.append(f'No to all: {e["no"]}' if new[0]['is'] == 'no' else f'Yes to all: {e["yes"]}')
     for name, x in zip(e.get('asks', []), each):
-        if x and not x['sent']: out.append(f'{"No" if x["is"] == "no" else "Yes"}, {name}'); x['sent'] = now
+        if x and not x['sent']: all_one and e['no' if x['is'] == 'no' else 'yes'] or out.append(f'{"No" if x["is"] == "no" else "Yes"}, {name}'); x['sent'] = now
     for c in a['comments']:
         if not c['sent']: out.append(f'{names.get(c["part"], c["part"])}, line {c["line"]}, on "{c["quote"]}": {c["text"]}'); c['sent'] = now
     for c in a['whole']:
