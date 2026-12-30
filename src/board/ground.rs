@@ -609,7 +609,7 @@ fn a_card_that_comes_back_is_not_taken_for_the_open_one() {
 /// On the card itself the foot says at once what became of its answer, in place of what stood there before.
 #[test]
 fn the_open_card_says_what_became_of_its_own_answer() {
-    let mut g = Ground::new(100, 55, || card("lamp", &["--enter", "shop", "yes, hang it", "no, wait"], ""));
+    let mut g = Ground::new(100, 55, || card("lamp", &["--blocks", "--enter", "shop", "yes, hang it", "no, wait"], ""));
     ["g", "\r", "\x01", "y"].iter().for_each(|k| g.key(k));
     g.rest(3000);
     ["g", "\r"].iter().for_each(|k| g.key(k));
@@ -653,7 +653,7 @@ fn a_card_whose_answer_does_not_get_in_is_not_taken_for_the_open_one() {
 #[test]
 fn an_answer_that_ph_is_not_sure_of_names_its_card() {
     let mut g = Ground::new(100, 55, || {
-        card("lamp", &["--title", "May the lamp move?", "--enter", "shop", "yes, hang it", "no, wait", "--place", "1"], "");
+        card("lamp", &["--title", "May the lamp move?", "--blocks", "--enter", "shop", "yes, hang it", "no, wait", "--place", "1"], "");
         card("door", &["--title", "May the door be green?", "--place", "2"], "");
     });
     g.ph(How::Lost, usize::MAX);
