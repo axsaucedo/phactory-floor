@@ -209,7 +209,8 @@ fn where_tab_and_the_arrows_lead() {
         let e = &mut g.a.entries[0];
         e.said = Some((true, Some(1.0)));
         e.each.iter_mut().for_each(|q| q.said = Some((true, Some(1.0))));
-        assert!(!round(&mut g, true).iter().any(|a| answers.contains(a)));
+        let there = round(&mut g, true);
+        assert!(!there.iter().any(|a| answers.contains(a)) && there.last() == Some(&Send), "{there:?}");
     }
     let mut g = Ground::new(100, 55, || card("lamp", &two, ""));
     let (up, down, right, left) = ("\x1b[A", "\x1b[B", "\x1b[C", "\x1b[D");
