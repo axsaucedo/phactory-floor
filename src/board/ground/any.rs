@@ -5,8 +5,9 @@
 //!
 //! The rules, each from what somebody would lose or be told wrongly:
 //! - words: what was typed is on its card, once, and in its file, until it is sent or taken back with two Escapes. Also after a new start.
+//!   Not here: that words on the question of a session are in a file, and that they went out only once.
 //! - place: a comment stands on the words where it was made, and stays there. When its card changes it gets the line where they stand now, and if they
-//!   are gone the one it had, at most the last of its part.
+//!   are gone the one it had, at most the last of its part. Where it was made is what the board says at the first look.
 //! - unasked: nothing goes out without C-a and a letter, or Enter or a click on a button.
 //! - answer: what was pressed goes out, once, for the card that is open, with its own yes or no, with all of its comments and with nobody else's.
 //! - doubt: what ph loses, delays or doubts arrives once in the end, and until then its card says so. Not here: the question of a session.
@@ -776,6 +777,7 @@ impl World {
             let out = sent.matches(&w.word).count() - w.unproved;
             let asks = w.card.starts_with("ask");
             match w.is {
+                Is::Gone if a.entries.iter().filter(|e| e.id == w.card).flat_map(|e| e.notes.iter().chain(&e.whole)).any(|n| n.text.contains(&w.word)) => return Err(format!("words: {} was taken back, and is on {}", w.word, w.card)),
                 Is::Gone => continue,
                 Is::Sent if out != 1 && !asks => return Err(format!("words: {} was sent, and went out {out} times", w.word)),
                 Is::Sent => continue,
