@@ -108,6 +108,8 @@ impl App {
         let quote = |s: &str| format!("'{}'", s.replace('\'', "'\\''"));
         let keys: Vec<_> = row.keys.iter().filter(|k| k.0 != "\x7f").collect();
         let list = keys.iter().map(|k| format!("[{},{},{},{}]", json::quote(k.0), k.1, k.2 - 1, k.0 == here)).collect::<Vec<_>>().join(",");
+        // Nothing of ours is drawn until it ends, and then the board's own words come back with its screen.
+        self.tell(format!("{}{} in place of the screen, and backspace leads back\n", self.program(), if here == "m" { "the map is shown," } else { "the metrics are shown," }));
         self.tty.write(END);
         let done = self.tty.lend(&format!("export FLOOR_ROW={} FLOOR_KEYS={}; {}", quote(&row.text), quote(&format!("[{list}]")), command.unwrap_or_default()));
         self.tty.write(BEGIN);
