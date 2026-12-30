@@ -726,12 +726,14 @@ fn the_foot_names_the_next_key_alone() {
     assert_eq!(bar(&g).1, "y or n answers");
 }
 
-/// NOT COVERED: C-a right after this Tab. With a ph that takes our letters the sentence still stands there then, though Enter sends what is marked by now.
+/// Tab says what Enter does there. Once C-a is pressed Enter sends, so the foot says that and no longer the other.
 #[test]
 fn tab_to_a_marked_answer_says_that_enter_takes_it_away() {
     let mut g = Ground::new(100, 55, || card("three", &["--ask", "The shop opens", "--ask", "The page is pushed", "--ask", "The sign is hung"], ""));
     ["\r", "\x1b[A", "\x1b[B", "\x1b[B", "\x01", "y", "\t", "\x1b[Z"].iter().for_each(|k| g.key(k));
     assert_eq!((g.state("at").as_str(), g.a.says.as_str()), ("yes0", "Enter unmarks yes"));
+    g.key("\x01");
+    assert_eq!((g.a.lit.is_some(), g.a.bar(0).map(|b| (b.0, b.1))), (true, Some(("1 of 3 answered".into(), "Enter sends them".into()))), "{}", g.words());
 }
 
 /// On a page that a link led to, Tab leads to the answers, and only to Send once the card takes none any more.

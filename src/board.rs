@@ -2593,6 +2593,14 @@ impl App {
         self.entry && !self.helping && self.open.as_ref().is_some_and(|o| o.leads().is_none() && (self.entries[o.e].asks() || self.entries[o.e].drafts() > 0))
     }
 
+    /// C-a is pressed. What the last key said is of a key without it: Enter marks there, and sends now.
+    fn light(&mut self) {
+        if self.lights() {
+            self.lit = Some(Instant::now());
+            self.says.clear();
+        }
+    }
+
     /// What comes after C-a.
     fn answers(&mut self, k: &str) {
         match k {
@@ -3597,7 +3605,9 @@ impl App {
         // A ph that takes our letters says by signs of its own when C-a is on, and which letter came after it. Then nothing else answers.
         if let Some(n) = k.strip_prefix("\x1b[9").and_then(|k| k.strip_suffix('~')).filter(|n| n.len() == 3).and_then(|n| n.parse::<u32>().ok()).filter(|_| asks::one()) {
             let led = self.lit.take().is_some();
-            self.lit = (n == 1 && self.lights()).then(Instant::now);
+            if n == 1 {
+                self.light();
+            }
             if let Some(c) = char::from_u32(n).filter(|c| led && self.lights() && self.letters().contains(*c)) {
                 self.says.clear();
                 self.answers(&c.to_string());
@@ -3734,7 +3744,7 @@ impl App {
             if row == self.size.rows as i64 - 1 && b == 0 && press && self.reads(e) {
                 let key = self.card_foot.as_ref().and_then(|f| f.2.iter().find(|h| x >= h.0 && x < h.1)).map(|h| h.2);
                 return match key {
-                    Some("\x01") => self.lit = self.lights().then(Instant::now),
+                    Some("\x01") => self.light(),
                     Some(k) if lit => self.answers(k),
                     Some(k) => self.act(k),
                     None => (),
