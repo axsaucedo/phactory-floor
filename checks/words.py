@@ -40,7 +40,7 @@ ask = lambda text: rows.write_text(json.dumps([{'n': 1, 'pane': 'docs', 'who': '
 def begin(): h = hand.Hand(d, 100, 40, pictures=False, PH_NOTES=str(d.parent / 'notes.txt'), PH_BIN=str(ph)); hand.until(h, lambda: 'old sign' in (d / '.shown.txt').read_text() or 'new sign' in (d / '.shown.txt').read_text()); h.settle(1500); to(h, 'wait-docs'); h.does('\r', 1500); return h
 h = begin(); write(h, 'not before noon'); h.settle(800); drafts = h.state().get('drafts'); h.kill(); (d / '.shown.txt').unlink(); h = begin()
 ok('a comment on the question of a session is there after a new start', (drafts, h.state().get('drafts')) == ('1', '1'), h.state()); h.kill(); (d / '.shown.txt').unlink(); ask('Is the new sign to go?'); h = begin()
-ok('but not on its next question', h.state().get('id') == 'wait-docs' and h.state().get('drafts') == '0', h.state()); h.kill()
+page = (d / '.pages' / 'wait-docs.notes.txt').read_text(); ok('and on its next question it says which one it was written on', h.state().get('id') == 'wait-docs' and 'On your earlier question "Is the old sign to go?": not before noon' in page, (h.state(), page)); h.kill()
 # Each letter is a draft that is written down. A stand-in for Python notes what the floor asks of store.py.
 d = floor('letters', 'lamp', 'bell'); b = d.parent / 'bin'; b.mkdir(); log = d.parent / 'asked'; log.write_text(''); (b / 'python3').write_text(f'#!/bin/sh\necho "$2" >> {log}\nexec {sys.executable} "$@"\n'); (b / 'python3').chmod(0o755)
 asked = lambda what: log.read_text().split('\n').count(what)
