@@ -515,7 +515,8 @@ impl Entry {
     fn leave_out(&mut self, record: &J, t: f64) {
         for (k, list) in [("comments", &mut self.notes), ("whole", &mut self.whole)] {
             for c in record.get(k).arr().iter().map(Note::read) {
-                if let Some(n) = list.iter_mut().find(|n| n.sent.is_none() && n.same(&c)) {
+                // Of 2 that say the same on the same words it is the one on this line, or the nearest.
+                if let Some(n) = list.iter_mut().filter(|n| n.sent.is_none() && n.same(&c)).min_by_key(|n| n.line.abs_diff(c.line)) {
                     n.sent = Some(t);
                 }
             }
@@ -2255,34 +2256,47 @@ impl App {
 
     /// The comments of a card that has changed have the line where their words stand on its new page. One that was typed here stays one.
     fn place_words(&mut self, e: usize) {
-        let (Some(o), en) = (self.open.as_mut(), &mut self.entries[e]) else { return };
-        let was: Vec<String> = en.notes.iter().map(Note::words).collect();
-        o.place_words(en);
-        let mut moved = false;
-        for (n, was) in en.notes.iter().zip(was).filter(|(n, was)| n.words() != *was) {
-            moved = true;
-            if self.own.contains(&(en.id.clone(), was)) {
-                self.own.insert((en.id.clone(), n.words()));
+        if let Some(mut o) = self.open.take() {
+            let moved = self.take_lines(&mut o, e);
+            self.open = Some(o);
+            if moved {
+                let _ = self.save(e);
             }
         }
-        if moved {
-            let _ = self.save(e);
+    }
+    fn take_lines(&mut self, o: &mut Open, e: usize) -> bool {
+        let en = &mut self.entries[e];
+        // Each as it was, and whether it was typed here. All of them are asked before 1 is changed: one can get the line that another had.
+        let was: Vec<_> = en.notes.iter().filter(|n| n.sent.is_none()).map(|n| (en.id.clone(), n.words())).map(|w| (self.own.contains(&w), w)).collect();
+        o.place_words(en);
+        let now: Vec<_> = en.notes.iter().filter(|n| n.sent.is_none()).map(|n| (en.id.clone(), n.words())).collect();
+        if was.iter().map(|w| &w.1).eq(&now) {
+            return false;
         }
+        for w in &was {
+            self.own.remove(&w.1);
+        }
+        // Where one from elsewhere says the same on the same line now, neither counts as typed here.
+        let other = |w: &(String, String)| was.iter().zip(&now).any(|(was, now)| !was.0 && now == w);
+        self.own.extend(was.iter().zip(&now).filter(|(was, now)| was.0 && !other(now)).map(|(_, now)| now.clone()));
+        true
     }
 
-    /// Before the comments go out: a card can have changed since the last look, or was never opened here.
+    /// Before the comments go out: a card can have changed since the last look, or was never opened here. The lines are found on a page of its own
+    /// that nobody sees, since an answer counts only for the page that is open. If it cannot be made, the old lines go out.
     fn place_words_now(&mut self, e: usize) {
         let en = &self.entries[e];
         let there = self.open.as_ref().filter(|o| o.id == en.id);
         if !en.notes.iter().any(|n| n.sent.is_none()) || there.is_some_and(|o| !o.as_made() || !o.stale(en, &self.dir)) {
             return;
         }
-        if let Some(line) = there.map(|o| o.r.line()) {
-            self.places.insert(en.id.clone(), line);
+        let own = self.tmp.join("lines");
+        if let Ok(mut o) = Open::made_in(&own, e, en, &self.dir, self.room(e), None)
+            && self.take_lines(&mut o, e)
+        {
+            let _ = self.save(e);
         }
-        self.open = None;
-        self.prepare(e);
-        self.entry &= self.open.is_some();
+        let _ = std::fs::remove_dir_all(own);
     }
 
     /// A row of the reader, from the first one in view on. Those above and below are for later. It says with a number what a
@@ -3086,10 +3100,10 @@ impl App {
             self.says = "that is on its way".into();
             return;
         }
-        self.place_words_now(was);
         if self.entries[was].ask {
             return self.ask_send(was);
         }
+        self.place_words_now(was);
         let mut enters = None;
         // Only they can say what counts in place of an answer that may be with ph and that they took away.
         let record = self.doubts.get(&self.entries[was].id).and_then(|d| json::parse(&d.record));

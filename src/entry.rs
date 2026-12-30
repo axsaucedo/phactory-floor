@@ -159,8 +159,11 @@ fn read(file: &str) -> Vec<(String, usize, String, String)> {
 
 impl Open {
     pub fn new(e: usize, entry: &Entry, dir: &Path, size: Size, line: Option<usize>) -> Result<Open, String> {
-        let pages = dir.join(".pages");
-        std::fs::create_dir_all(&pages).map_err(|e| format!("{}: {e}", pages.display()))?;
+        Open::made_in(&dir.join(".pages"), e, entry, dir, size, line)
+    }
+    /// The same with its files in another folder, so that the page that is open stays the one they have read.
+    pub fn made_in(pages: &Path, e: usize, entry: &Entry, dir: &Path, size: Size, line: Option<usize>) -> Result<Open, String> {
+        std::fs::create_dir_all(pages).map_err(|e| format!("{}: {e}", pages.display()))?;
         let (text, starts, whole) = page(entry, dir);
         let page = pages.join(format!("{}.md", entry.id));
         let (notes, sent) = (page.with_extension("notes.txt"), page.with_extension("sent.txt"));
