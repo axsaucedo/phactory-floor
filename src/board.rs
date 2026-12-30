@@ -337,7 +337,10 @@ impl Entry {
         if n > 0 {
             return Some((format!("{n} of {} answered{}", self.each.len(), if self.picks() > 0 { ", not sent" } else { "" }), self.picks() > 0));
         }
-        self.early().map(|yes| (format!("{} from before: answer it again", word(yes)), true))
+        self.before().map(|says| (says, true))
+    }
+    fn before(&self) -> Option<String> {
+        self.early().map(|yes| format!("{} from before: answer it again", if yes { "Yes" } else { "No" }))
     }
     /// An answer that is only in the file.
     fn early(&self) -> Option<bool> {
@@ -1843,7 +1846,7 @@ impl App {
         }
         let new = en.drafts();
         if new > 0 {
-            return Some((format!("{new} not sent yet"), "C-a C-a Enter sends".into(), pink));
+            return Some((format!("{new} not sent yet{}", en.before().map_or(String::new(), |b| format!(". {b}"))), "C-a C-a Enter sends".into(), pink));
         }
         en.answered().map(|(says, new)| (says, String::new(), if new { pink } else { GREEN }))
     }
@@ -3365,7 +3368,7 @@ impl App {
                 }
                 // As the pill on its card says it, also in the Top 5.
                 let tag = if e.group() == 0 { format!(" {}", e.tag().to_lowercase()) } else { String::new() };
-                let group = format!("{}{tag}{}", ["Top 5", "blocking", "open", "in progress", "to read"][e.group()], e.mine().map_or(String::new(), |m| format!(", {m}")));
+                let group = format!("{}{tag}{}", ["Top 5", "blocking", "open", "in progress", "to read"][e.group()], e.mine().into_iter().chain(e.before()).map(|m| format!(", {m}")).collect::<String>());
                 out += &format!("{} {:3} {group}, {}: {} ({} comments, {} not sent{}{})\n", if i == self.sel { ">" } else { " " }, e.short, e.label(), e.told(), e.notes.len() + e.whole.len(), e.drafts(), if e.unsaved { ", only in memory" } else { "" }, e.score_says().map_or(String::new(), |s| format!(", {s}")));
             }
             for g in 1..LIST {

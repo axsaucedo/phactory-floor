@@ -25,6 +25,10 @@ r = hand.store(d, 'add', 'c07', '--project', 'shop', '--title', 'What becomes of
 part = next(p['file'] for p in hand.entry(d, 'c07')['parts'] if p['name'] == 'Summary'); hand.store(d, 'save', 'c07', inp=json.dumps({'comments': [{'part': part, 'line': 5, 'quote': 'Take it away.', 'text': 'not this one'}], 'whole': []}))
 h.settle(2500); click(short['c07']); until(h, lambda: is_open('c07')); h.does('C'); h.does('go on.'); h.does('\r', 700); c07 = lambda: hand.entry(d, 'c07')['answer']
 ok('a comment on the last line before the question keeps its line once the card was opened and another was written', until(h, lambda: [c['text'] for c in c07()['whole']] == ['go on.']) and [(c['line'], c['text']) for c in c07()['comments']] == [(5, 'not this one')], c07()); h.does('\x7f', 700)
+# A yes that is only in the file, with a comment that is not sent: the card says both, and still says the yes once the comment is out.
+hand.store(d, 'save', 'c06', inp=json.dumps({'comments': [], 'whole': [{'text': 'is it dark there?', 'at': 1}], 'yes': True})); h.settle(2500); click(short['c06']); until(h, lambda: is_open('c06')); bar = st().get('bar', '')
+ok('a yes from before is said beside a comment that is not sent', '1_not_sent_yet' in bar and 'Yes_from_before' in bar, bar); h.does('\x01\r', 900); row = lambda: next((l for l in (d / '.shown.txt').read_text().split('\n') if 'c06?' in l), '')
+ok('and in the list once the comment is out, which takes no yes along', until(h, lambda: 'in progress' in row() and 'Yes from before' in row()) and not hand.entry(d, 'c06')['answer']['yes']['sent'] and 'is it dark there?' in (t := (d / 'sent-to-the-phantom.txt').read_text()).split('c06?')[1] and 'Yes' not in t.split('c06?')[1], row())
 ok('.ids has all of them, each in a line', until(h, lambda: sorted(listed()) == sorted(short.values())), listed()); hand.store(d, 'end', 'c04'); ok('and not one that is ended', until(h, lambda: short['c04'] not in listed() and len(listed()) == 13), listed())
 # A picture that is given as a file is shown as the picture: its red is on the screen, and it is no part that cannot be read.
 from PIL import Image
