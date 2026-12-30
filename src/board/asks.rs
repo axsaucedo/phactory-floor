@@ -436,7 +436,7 @@ impl Answers {
         let (state, why, ..) = self.all.get(id)?;
         match state.as_str() {
             "not entered" | "no effect" => Some(why.clone()),
-            "read" if !why.is_empty() => Some("ph has no proof that it was your key".into()),
+            "read" if !why.is_empty() => Some(NO_PROOF.into()),
             _ => None,
         }
     }
@@ -596,6 +596,12 @@ const MINUTE: f64 = 55.0;
 pub(super) fn fault(why: &str) -> &'static str {
     let went_in = ["the keys were pressed", "Claude Code has it", "ph stopped", "ph has not said", "r was pressed", "its session has ended since"];
     if went_in.iter().any(|w| why.starts_with(w)) { "may have had no effect" } else { "did not get in" }
+}
+
+const NO_PROOF: &str = "ph has no proof that it was your key";
+/// ph says that of an answer to the phantom once it is read, and of one to a session at once. Where some of several sessions have it, the reason is said as it is.
+pub(super) fn unproved(why: &str) -> bool {
+    [NO_PROOF, "ph has seen no key of the host user"].iter().any(|w| why.contains(w)) && !why.contains(" have it. ")
 }
 
 /// The same as a sentence for its row. Where the same words still stand on the screen it can be the next question, or a program that has read
@@ -882,6 +888,7 @@ impl App {
 
     /// An answer is on its way: its card leaves what waits for them, and the list is there. Nobody stands still for ph.
     pub(super) fn leave(&mut self, was: usize, at: f64, what: String) {
+        self.goes_anew(was);
         let e = &mut self.entries[was];
         self.away.insert(e.id.clone(), Away { at, was: (e.state.clone(), e.holds), what: what.clone(), mark: mark(e), ..Away::default() });
         (e.state, e.holds, e.wrote, e.away) = ("progress".into(), false, at, true);
@@ -1064,12 +1071,19 @@ impl App {
             let id = m.split(' ').next().unwrap_or("");
             let Some(why) = self.states.wrong(&w.1).filter(|_| !is_row(id) && !self.entries.iter().any(|e| e.id == id)) else { continue };
             let Some(j) = std::fs::read_to_string(self.dir.join(format!("{id}.answer.json"))).ok().and_then(|t| json::parse(&format!("{{\"answer\":{t}}}"))) else { continue };
-            let e = Entry::read(&j);
+            let mut e = Entry::read(&j);
             let last = e.notes.iter().chain(&e.whole).filter_map(|n| n.sent).fold(0.0, f64::max);
             let _ = strike(&self.dir, m);
             if last > 0.0 && last >= e.said.and_then(|s| s.1).unwrap_or(0.0) {
                 self.says = format!("not sent: {why}. Your words are kept, send it again");
                 self.refused = Some((id.into(), self.says.clone()));
+                if unproved(&why) {
+                    e.notes.iter_mut().chain(&mut e.whole).filter(|n| n.sent == Some(last)).for_each(|n| n.sent = None);
+                    e.came_unproved();
+                    let _ = super::write_typed(&self.dir, id, "unproved", &e.unproved);
+                    self.unproved.insert(id.into(), e.unproved.clone());
+                    self.says = e.no_proof().unwrap_or(std::mem::take(&mut self.says));
+                }
                 self.job(Job::Again(id.into()));
             }
         }
@@ -1135,6 +1149,12 @@ impl App {
             let mark = was.as_ref().map_or_else(|| mark(e), |w| w.mark.clone());
             if let Some(w) = was {
                 (e.state, e.holds) = w.was;
+            }
+            if unproved(&why) {
+                e.came_unproved();
+                let _ = super::write_typed(&self.dir, id, "unproved", &e.unproved);
+                self.unproved.insert(id.into(), e.unproved.clone());
+                self.says = e.no_proof().unwrap_or(std::mem::take(&mut self.says));
             }
             if e.ask {
                 let _ = strike(&self.dir, &mark);

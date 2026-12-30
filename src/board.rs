@@ -164,6 +164,8 @@ pub struct Entry {
     away: bool,
     /// It did not go out.
     failed: bool,
+    /// What went out on it without proof of a key, as it stands in ID.unproved: yes, no, answers or words, and the question that it was for.
+    unproved: String,
     /// Its question is over, and it is only here for the words on it, or for what became of the answer.
     over: bool,
     /// It was refused, and its session went on. And why their answer to it did not get in.
@@ -208,6 +210,7 @@ impl Entry {
             stuck: false,
             away: false,
             failed: false,
+            unproved: String::new(),
             over: j.get("over").yes(),
             past: false,
             in_tab: false,
@@ -245,6 +248,9 @@ impl Entry {
         if self.doubt {
             return Some(DOUBT.into());
         }
+        if let Some(says) = self.no_proof() {
+            return Some(says);
+        }
         if self.failed {
             return Some("not sent, send it again".into());
         }
@@ -252,6 +258,33 @@ impl Entry {
             return Some(format!("{}, {}", if now() - self.wrote > 3.0 { "ph has not confirmed yet, it is tried again" } else { "sending" }, clock(self.wrote)));
         }
         (self.state == "progress" && self.wrote > 0.0).then(|| if self.given { format!("answered {}, {}", clock(self.wrote), self.how) } else if self.how.is_empty() { format!("you answered {}{on}", clock(self.wrote)) } else { format!("you answered {}, {}", clock(self.wrote), self.how) })
+    }
+    /// ph had no proof that this was their key, and it still stands here to be sent. Its key, too.
+    fn no_proof(&self) -> Option<String> {
+        let (what, mark) = self.unproved.split_once(' ')?;
+        let open = self.asks() && !self.away && mark == asks::mark(self);
+        let pick = self.said.map(|s| s.0).or(self.was);
+        let enter = if asks::one() { "press C-a Enter" } else { "press C-a C-a Enter" };
+        let key = match what {
+            // The pick on the question of a session is on no disk, so after a start only this says it.
+            "yes" if open && pick.map_or(self.ask, |p| p) => "press y",
+            "no" if open && pick.map_or(self.ask, |p| !p) => "press n",
+            "answers" if open && self.picks() > 0 => enter,
+            "answers" if open && self.early().is_some() => "answer them",
+            "words" if self.unsent() > 0 => enter,
+            _ => return None,
+        };
+        Some(format!("your {what} didn't arrive as yours, {key} once more"))
+    }
+    /// The same for what has just come back to it, and what is to be kept of that.
+    fn came_unproved(&mut self) {
+        let what = match self.said {
+            _ if self.picks() == 0 => "words",
+            _ if !self.each.is_empty() => "answers",
+            Some((true, _)) => "yes",
+            _ => "no",
+        };
+        self.unproved = format!("{what} {}", asks::mark(self));
     }
     fn label(&self) -> String {
         match self.kind.as_str() {
@@ -784,6 +817,20 @@ fn cut_off(store: &Path, dir: &Path) -> (HashMap<String, J>, HashMap<String, Dou
     (rows, doubts)
 }
 
+/// What came back without proof of a key and was not sent since, also before this start. That of a card that is gone goes too.
+fn no_proofs(dir: &Path) -> HashMap<String, String> {
+    let all = std::fs::read_dir(dir.join(".typed")).into_iter().flatten().flatten().map(|f| f.path()).filter(|f| f.extension().is_some_and(|e| e == "unproved"));
+    all.filter_map(|f| {
+        let id = f.file_stem()?.to_str()?.to_string();
+        if !asks::is_row(&id) && !dir.join(format!("{id}.json")).exists() {
+            let _ = std::fs::remove_file(&f);
+            return None;
+        }
+        Some((id, std::fs::read_to_string(&f).ok()?))
+    })
+    .collect()
+}
+
 /// Which one is next. What they send goes before all drafts, since ph looks for their key and only for some seconds. But first comes what they
 /// wrote on that same card, which goes out with it. The drafts go before a new reading of the list.
 fn next(queue: &VecDeque<Job>) -> usize {
@@ -1029,6 +1076,8 @@ struct App {
     /// The answers that are on their way, and since when. What comes back of them, and what is written once a session has its words.
     away: HashMap<String, Away>,
     doubts: HashMap<String, Doubt>,
+    /// What came back without proof of a key, by its card.
+    unproved: HashMap<String, String>,
     replies: (mpsc::Sender<asks::Reply>, mpsc::Receiver<asks::Reply>),
     later: HashMap<String, Job>,
     /// What ph says of the answers, and how often one was refused.
@@ -1129,6 +1178,7 @@ pub fn run(mut tty: Tty, store: PathBuf, dir: PathBuf, size: Size) -> Result<(),
     // What an earlier start wrote down there is old by now, and a card may end by it.
     let _ = std::fs::remove_file(dir.join(".waiting"));
     let (cut_rows, doubts) = cut_off(&store, &dir);
+    let unproved = no_proofs(&dir);
     let all = json::parse(&store_run(&store, &dir, &["cards"], "")?).ok_or("store.py gave no JSON")?;
     let entries = in_order(&all, &dir);
     // The pictures of a board that was killed are still there.
@@ -1170,7 +1220,7 @@ pub fn run(mut tty: Tty, store: PathBuf, dir: PathBuf, size: Size) -> Result<(),
     let mut a = App {
         pace, tty, size, left: 0, theme, dir, entries, pics: HashMap::new(), picked: Default::default(), next: 1, stamp: 0, tmp, old: Vec::new(), out: String::new(), after: String::new(), last: Vec::new(), made: false, uid: Cell::new(1),
         at_work: false, other: String::new(), lit: None, named: (String::new(), asks::letters()), one: false, ids: String::new(), card_foot: None, linked: false, over: None, over_hits: Vec::new(), sel: 0, cards, wide: std::array::from_fn(|g| kept.contains(&g.to_string())), otop: 0.0, otop_to: 0, list_top: 0, osel: 0.0, foot: None, typed: Typed::default(), line: (String::new(), None), head: None, yes: HashMap::new(), bare: None, open: None, at: At::Page, spare: (None, None), entry: false, trans: None, places: HashMap::new(), says: String::new(), moved: Instant::now(),
-        jobs: Some(jobs), cut_rows, pending, errs, unsaved: HashMap::new(), lists, away: HashMap::new(), doubts, replies: (rep_tx, rep_rx), later: HashMap::new(), states: asks::Answers::default(), given: HashMap::new(), tries: HashMap::new(), written: 0, files: 0, news: None, read_at: 0, asks: Vec::new(), asks_due: false, answered: Vec::new(), words: Vec::new(), asked: String::new(), rows: None, wholes: Default::default(), enters, refused: None,
+        jobs: Some(jobs), cut_rows, pending, errs, unsaved: HashMap::new(), lists, away: HashMap::new(), doubts, unproved, replies: (rep_tx, rep_rx), later: HashMap::new(), states: asks::Answers::default(), given: HashMap::new(), tries: HashMap::new(), written: 0, files: 0, news: None, read_at: 0, asks: Vec::new(), asks_due: false, answered: Vec::new(), words: Vec::new(), asked: String::new(), rows: None, wholes: Default::default(), enters, refused: None,
         graph: std::env::var("PH_GRAPH").ok().filter(|g| !g.trim().is_empty()), metrics: None, can: can(), row_was: String::new(), helping: false, asked_from: String::new(), beside: std::env::var_os("PH_NOTES").is_some(), state_file: std::env::var_os("BOARD_STATE").map(PathBuf::from), shown: String::new(),
         on: OnScreen { place: String::new(), cards: Vec::new(), since: Instant::now(), up: 0, pointer: None, quiet: Instant::now(), moved: false }, pointer: None, pressed: Some(press_tx),
     };
@@ -1324,8 +1374,8 @@ impl App {
                     }
                     let (x, end) = (left + 12.0 * u, right - 12.0 * u);
                     let long = self.aged(&mut m, e, 11.5, ORANGE, (end, y + 1.0 * u), ch) + 10.0 * u;
-                    let loud = e.drafts() > 0;
-                    let says = if loud { e.answered().map_or(format!("{} to send", e.drafts()), |a| a.0) } else { String::new() };
+                    let loud = e.drafts() > 0 || e.no_proof().is_some();
+                    let says = if let Some(says) = e.no_proof() { says.split(", ").next().unwrap_or("").into() } else if loud { e.answered().map_or(format!("{} to send", e.drafts()), |a| a.0) } else { String::new() };
                     let long = if loud { long + m.one(&says, 11.5, self.theme.lead[2], true, (end - long, y + 1.0 * u), 200.0 * u, ch, true) + 10.0 * u } else { long };
                     let sign = if !e.of.is_empty() { String::new() } else if e.short.is_empty() { e.project.clone() } else { format!("#{}", e.short) };
                     let at = if sign.is_empty() { x } else { x + m.one(&sign, 11.5, self.theme.lead[1], true, (x, y + 1.0 * u), 120.0 * u, ch, false) + 9.0 * u };
@@ -1343,7 +1393,7 @@ impl App {
                 m.one("\u{25cf}", 8.0, *colour, true, (left + 6.0 * u, y), 40.0 * u, ch * 2.0, false);
                 let soft = (160, 142, 214);
                 let (n, new) = (e.notes.len() + e.whole.len(), e.drafts());
-                let says = if new > 0 && !e.doubt { format!("{new} to send") } else if let Some(mine) = e.mine() { self.brief(mine) } else if n == 1 { "1 comment".into() } else if n > 1 { format!("{n} comments") } else { String::new() };
+                let says = if new > 0 && !e.doubt && e.no_proof().is_none() { format!("{new} to send") } else if let Some(mine) = e.mine() { self.brief(mine) } else if n == 1 { "1 comment".into() } else if n > 1 { format!("{n} comments") } else { String::new() };
                 let loud = if new > 0 { self.theme.lead[2] } else { DIM };
                 // From the right: how long, whose, and what he wrote or his yes or no. The title has all that is left.
                 let mut end = right - 6.0 * u;
@@ -1488,7 +1538,7 @@ impl App {
         let (n, own) = (e.notes.len() + e.whole.len(), e.drafts() - e.picks());
         let many = |n: usize| if n == 1 { "1 comment".to_string() } else { format!("{n} comments") };
         let picked = e.picks() > 0;
-        for (says, ink) in [(if own > 0 && !e.doubt { format!("{} to send", many(own)) } else if let Some(mine) = e.mine() { self.brief(mine) } else if n > 0 { many(n) } else { String::new() }, if own > 0 { pink } else { DIM }), (if picked { "C-a C-a Enter sends it".into() } else if e.each.is_empty() { String::new() } else { format!("{} things", e.each.len()) }, if picked { pink } else { DIM })] {
+        for (says, ink) in [(if own > 0 && !e.doubt && e.no_proof().is_none() { format!("{} to send", many(own)) } else if let Some(mine) = e.mine() { self.brief(mine) } else if n > 0 { many(n) } else { String::new() }, if own > 0 || e.no_proof().is_some() { pink } else { DIM }), (if picked { "C-a C-a Enter sends it".into() } else if e.each.is_empty() { String::new() } else { format!("{} things", e.each.len()) }, if picked { pink } else { DIM })] {
             if !says.is_empty() && at < end {
                 at += m.one(&says, 11.5, ink, ink == pink, (at, title), end - at, one, false) + 12.0 * u;
             }
@@ -1927,7 +1977,8 @@ impl App {
         let (en, o) = (&self.entries[e], self.open.as_ref().filter(|o| self.entry && o.e == e)?);
         let pink = self.theme.lead[2];
         let word = |yes| if yes { "Yes" } else { "No" };
-        if let Some((_, why)) = self.refused.as_ref().filter(|r| r.0 == en.id) {
+        let none = en.no_proof();
+        if let Some((_, why)) = self.refused.as_ref().filter(|r| r.0 == en.id && !(none.is_some() && asks::unproved(&r.1))) {
             return Some((why.clone(), String::new(), pink));
         }
         if !self.says.is_empty() {
@@ -1943,6 +1994,9 @@ impl App {
         }
         if !en.go.is_empty() && !self.enters && en.asks() && en.of.is_empty() {
             return Some((asks::NOT_YET.into(), String::new(), ORANGE));
+        }
+        if let (Some(says), false) = (none, en.doubt) {
+            return Some((says, String::new(), pink));
         }
         if en.picks() > 0 {
             let all = en.all_said().filter(|s| s.1.is_none()).map(|s| s.0);
@@ -2362,6 +2416,10 @@ impl App {
     }
 
     fn save(&mut self, e: usize) -> std::io::Result<()> {
+        // They took away what came back without proof.
+        if !self.entries[e].unproved.is_empty() && self.entries[e].no_proof().is_none() {
+            self.goes_anew(e);
+        }
         let e = &self.entries[e];
         // While an answer is on its way store.py has what goes out, and nothing comes over it. What they write meanwhile is only in this file.
         let away = self.away.get(&e.id).map(|a| a.at);
@@ -2382,6 +2440,15 @@ impl App {
             (true, Err(_)) => drop(self.unsaved.insert(id, Instant::now())),
         }
         wrote
+    }
+
+    /// What came back without proof goes out once more, or not at all, so nothing is said of it any more.
+    fn goes_anew(&mut self, e: usize) {
+        let e = &mut self.entries[e];
+        e.unproved.clear();
+        if self.unproved.remove(&e.id).is_some() {
+            let _ = std::fs::remove_file(typed(&self.dir, &e.id, "unproved"));
+        }
     }
 
     /// A number for how the files are now: the entries, their parts and the list of tasks.
@@ -2607,6 +2674,7 @@ impl App {
     /// Which cards are in doubt: only as long as there is something on them that a key would send, or something that ph may have and they took away.
     fn doubted(&mut self) {
         for e in &mut self.entries {
+            e.unproved = self.unproved.get(&e.id).cloned().unwrap_or_default();
             e.doubt = self.doubts.get(&e.id).is_some_and(|d| e.drafts() > 0 || e.early().is_some() || d.unlike(e));
         }
     }
@@ -2809,6 +2877,7 @@ impl App {
         away.what = what.clone();
         self.away.insert(id.clone(), away);
         self.entries[was].away = true;
+        self.goes_anew(was);
         let job = tell.unwrap_or(Job::Send(id.clone(), keys));
         match enters {
             // Into the session first, beside the screen, and what it took is written down then.
