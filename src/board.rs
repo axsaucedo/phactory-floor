@@ -168,6 +168,10 @@ pub struct Entry {
     tab_only: bool,
 }
 
+fn many(comments: usize) -> String {
+    if comments == 1 { "1 comment".into() } else { format!("{comments} comments") }
+}
+
 impl Entry {
     fn read(j: &J) -> Entry {
         let s = |k: &str| j.get(k).str().to_string();
@@ -302,7 +306,7 @@ impl Entry {
             (_, Some(_)) => format!("{} of {} answers", new.len(), self.each.len()),
             _ => String::new(),
         };
-        let words = match self.unsent() { 0 => String::new(), 1 => "1 comment".into(), n => format!("{n} comments") };
+        let words = match self.unsent() { 0 => String::new(), n => many(n) };
         [said, words].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", with ")
     }
     fn drafts(&self) -> usize {
@@ -1220,7 +1224,7 @@ impl App {
                 m.one("\u{25cf}", 8.0, *colour, true, (left + 6.0 * u, y), 40.0 * u, ch * 2.0, false);
                 let soft = (160, 142, 214);
                 let (n, new) = (e.notes.len() + e.whole.len(), e.drafts());
-                let says = if new > 0 { format!("{new} {}", e.to_send()) } else if let Some(mine) = e.mine() { self.brief(mine) } else if n == 1 { "1 comment".into() } else if n > 1 { format!("{n} comments") } else { String::new() };
+                let says = if new > 0 { format!("{new} {}", e.to_send()) } else if let Some(mine) = e.mine() { self.brief(mine) } else if n > 0 { many(n) } else { String::new() };
                 let loud = if new > 0 { self.theme.lead[2] } else { DIM };
                 // From the right: how long, whose, and what he wrote or his yes or no. The title has all that is left.
                 let mut end = right - 6.0 * u;
@@ -1363,7 +1367,6 @@ impl App {
         let whose = if e.work_id.is_empty() { e.project.clone() } else { format!("{}, work #{}", e.project, e.work_id) };
         let mut at = x + m.one(&whose, 11.5, (160, 142, 214), false, (x, title), end - x, one, false) + 12.0 * u;
         let (n, own) = (e.notes.len() + e.whole.len(), e.drafts() - e.picks());
-        let many = |n: usize| if n == 1 { "1 comment".to_string() } else { format!("{n} comments") };
         let picked = e.picks() > 0;
         for (says, ink) in [(if own > 0 { format!("{} {}", many(own), e.to_send()) } else if let Some(mine) = e.mine() { self.brief(mine) } else if n > 0 { many(n) } else { String::new() }, if own > 0 { pink } else { DIM }), (if picked { "C-a C-a Enter sends it".into() } else if e.each.is_empty() { String::new() } else { format!("{} things", e.each.len()) }, if picked { pink } else { DIM })] {
             if !says.is_empty() && at < end {
@@ -3374,7 +3377,7 @@ impl App {
                 // As the pill on its card says it, also in the Top 5.
                 let tag = if e.group() == 0 { format!(" {}", e.tag().to_lowercase()) } else { String::new() };
                 let group = format!("{}{tag}{}", ["Top 5", "blocking", "open", "in progress", "to read"][e.group()], e.mine().into_iter().chain(e.before()).map(|m| format!(", {m}")).collect::<String>());
-                out += &format!("{} {:3} {group}, {}: {} ({} comments, {} not sent{}{})\n", if i == self.sel { ">" } else { " " }, e.short, e.label(), e.told(), e.notes.len() + e.whole.len(), e.drafts(), if e.unsaved { ", only in memory" } else { "" }, e.score_says().map_or(String::new(), |s| format!(", {s}")));
+                out += &format!("{} {:3} {group}, {}: {} ({}, {} not sent{}{})\n", if i == self.sel { ">" } else { " " }, e.short, e.label(), e.told(), many(e.notes.len() + e.whole.len()), e.drafts(), if e.unsaved { ", only in memory" } else { "" }, e.score_says().map_or(String::new(), |s| format!(", {s}")));
             }
             for g in 1..LIST {
                 let more = (0..self.entries.len()).filter(|i| self.entries[*i].group() == g && self.hidden(*i)).count();
@@ -3401,7 +3404,7 @@ impl App {
                 out += &format!("  comment on line {}, {}\n", n.line, if n.sent.is_some() { "sent" } else { "not sent" });
             }
         }
-        out + &format!("on the whole: {} comments\n", e.whole.len())
+        out + &format!("on the whole: {}\n", many(e.whole.len()))
     }
 
     /// The files of pictures that are not shown any more.
