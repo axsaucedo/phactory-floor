@@ -695,6 +695,8 @@ pub(super) enum Reply {
     Entered(String, String, Result<String, String>),
     /// What store.py sends or writes down, and what ph has with the ID that it is given back.
     Job(String, Result<String, String>),
+    /// The card has the words of an answer that came back: its line in .wrote and the ID there.
+    Again(String, String),
     /// Why ph did not go to a tab.
     Focus(String),
     /// Which card, what ph took and what not, and for a yes or no the words that go along. At the end what was answered.
@@ -1052,6 +1054,13 @@ impl App {
                 self.not_sent(&id, why);
                 self.has(&id);
             }
+            Reply::Again(line, name) => {
+                self.returns.remove(&line);
+                // Unless they have answered once more since.
+                if wrote(&self.dir).get(&line).is_some_and(|w| w.1 == name) {
+                    let _ = strike(&self.dir, &line);
+                }
+            }
             // No answer: it is for no question and touches no row, only the line.
             Reply::Focus(why) => {
                 self.says = why;
@@ -1166,17 +1175,20 @@ impl App {
             if self.away.contains_key(&self.entries[i].id) {
                 continue;
             }
-            let Some(why) = wrote.get(&m).and_then(|w| self.states.wrong(&w.1)) else { continue };
+            let Some((name, why)) = wrote.get(&m).filter(|_| !self.returns.contains(&m)).and_then(|w| Some((w.1.clone(), self.states.wrong(&w.1)?))) else { continue };
             // What was sent last on it, by the card itself: ph and store.py have times of their own.
             let e = &self.entries[i];
             let said = e.each.iter().map(|q| q.said).chain([e.said]).filter_map(|s| s?.1);
             let at = e.notes.iter().chain(&e.whole).filter_map(|n| n.sent).chain(said).fold(0.0, f64::max);
-            let _ = strike(&self.dir, &m);
             let (id, ask) = (self.entries[i].id.clone(), self.entries[i].ask);
-            self.away.insert(id.clone(), Away { at, was: ("open".into(), false), mark: m, filed: true, ..Away::default() });
+            self.away.insert(id.clone(), Away { at, was: ("open".into(), false), mark: m.clone(), filed: true, ..Away::default() });
             self.not_sent(&id, why);
-            if !ask {
-                self.job(Job::Again(id));
+            if ask {
+                let _ = strike(&self.dir, &m);
+            } else {
+                // It is struck once the card has its words back as not sent. A Floor that ends before that does it anew.
+                self.returns.insert(m.clone());
+                self.job(Job::Again(id, m, name));
             }
         }
         // One that was settled has left the list with its words, and is there again with them.
@@ -1186,7 +1198,9 @@ impl App {
             let Some(j) = std::fs::read_to_string(self.dir.join(format!("{id}.answer.json"))).ok().and_then(|t| json::parse(&format!("{{\"answer\":{t}}}"))) else { continue };
             let mut e = Entry::read(&j);
             let last = e.notes.iter().chain(&e.whole).filter_map(|n| n.sent).fold(0.0, f64::max);
-            let _ = strike(&self.dir, m);
+            if self.returns.contains(m) {
+                continue;
+            }
             if last > 0.0 && last >= e.said.and_then(|s| s.1).unwrap_or(0.0) {
                 self.says = format!("not sent: {why}. Your words are kept, send it again");
                 self.refused = Some((id.into(), self.says.clone()));
@@ -1197,7 +1211,10 @@ impl App {
                     self.unproved.insert(id.into(), e.unproved.clone());
                     self.says = e.no_proof().unwrap_or(std::mem::take(&mut self.says));
                 }
-                self.job(Job::Again(id.into()));
+                self.returns.insert(m.clone());
+                self.job(Job::Again(id.into(), m.clone(), w.1.clone()));
+            } else {
+                let _ = strike(&self.dir, m);
             }
         }
     }

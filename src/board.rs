@@ -704,7 +704,8 @@ enum Job {
     /// ph does not have it: its comments are drafts again.
     Back(String, String),
     /// What was sent last on a card is a draft again.
-    Again(String),
+    /// The words of an answer that came back are not sent any more: its card, and its line and its ID in .wrote, which goes after that.
+    Again(String, String, String),
     /// All entries as they are now. The number is how much had been written when it was asked for.
     /// And which questions of sessions wait, once that is known.
     List(u64, Option<Vec<String>>),
@@ -971,7 +972,7 @@ fn next(queue: &VecDeque<Job>) -> usize {
     let Some(sent) = queue.iter().position(|j| !matches!(j, Job::Save(..) | Job::List(..))) else {
         return queue.iter().position(|j| matches!(j, Job::Save(..))).unwrap_or(0);
     };
-    queue.iter().take(sent).position(|j| matches!((j, &queue[sent]), (Job::Save(a, _), Job::Send(b, _) | Job::Back(b, _) | Job::Again(b)) if a == b)).unwrap_or(sent)
+    queue.iter().take(sent).position(|j| matches!((j, &queue[sent]), (Job::Save(a, _), Job::Send(b, _) | Job::Back(b, _) | Job::Again(b, ..)) if a == b)).unwrap_or(sent)
 }
 
 /// What is written goes through store.py, beside the board: no key waits for Python.
@@ -990,7 +991,7 @@ fn worker(rx: mpsc::Receiver<Job>, store: PathBuf, dir: PathBuf, pending: Arc<At
         let Some(job) = queue.remove(next(&queue)) else { continue };
         // There is a draft for each letter, and one with a newer draft behind it is old. So is a reading of the list with anything behind it.
         let stale = match &job {
-            Job::Save(a, _) => queue.iter().find(|j| matches!(j, Job::Save(b, _) | Job::Send(b, _) | Job::Back(b, _) | Job::Again(b) if a == b)).is_some_and(|j| matches!(j, Job::Save(..))),
+            Job::Save(a, _) => queue.iter().find(|j| matches!(j, Job::Save(b, _) | Job::Send(b, _) | Job::Back(b, _) | Job::Again(b, ..) if a == b)).is_some_and(|j| matches!(j, Job::Save(..))),
             Job::List(..) => !queue.is_empty(),
             _ => false,
         };
@@ -1007,7 +1008,7 @@ fn worker(rx: mpsc::Receiver<Job>, store: PathBuf, dir: PathBuf, pending: Arc<At
             Job::Send(id, keys) => store_run(&store, &dir, &["send", id], keys).map(|_| String::new()).inspect(|_| has_typed(&dir, id, "sent", keys)),
             Job::Tell(_, name, text) => store_run(&store, &dir, &["tell"], text).map(|_| name.clone()),
             Job::Back(id, record) => store_run(&store, &dir, &["unsent", id], record).inspect(|_| has_typed(&dir, id, "sent", record)),
-            Job::Again(id) => store_run(&store, &dir, &["again", id], ""),
+            Job::Again(id, ..) => store_run(&store, &dir, &["again", id], ""),
             Job::List(n, rows) => store_run(&store, &dir, &[&["cards"][..], &rows.iter().flat_map(|r| std::iter::once("rows").chain(r.iter().map(String::as_str))).collect::<Vec<_>>()].concat(), "").inspect(|all| {
                 drop(lists.send((*n, all.clone())));
                 FRESH.store(true, Relaxed);
@@ -1019,6 +1020,7 @@ fn worker(rx: mpsc::Receiver<Job>, store: PathBuf, dir: PathBuf, pending: Arc<At
         match (&job, done) {
             (Job::Save(id, _), done) if !stale => drop(errs.send((id.clone(), done.map(drop)))),
             (Job::Send(id, _) | Job::Tell(id, _, _), done) if !id.is_empty() => drop(replies.send(asks::Reply::Job(id.clone(), done))),
+            (Job::Again(_, line, name), Ok(_)) => drop(replies.send(asks::Reply::Again(line.clone(), name.clone()))),
             (_, Err(e)) => drop(errs.send((String::new(), Err(e)))),
             _ => {}
         }
@@ -1228,6 +1230,8 @@ struct App {
     /// The answers that are on their way, and since when. What comes back of them, and what is written once a session has its words.
     away: HashMap<String, Away>,
     doubts: HashMap<String, Doubt>,
+    /// The lines in .wrote of answers that came back, until their cards have the words again.
+    returns: std::collections::HashSet<String>,
     /// What came back without proof of a key, by its card.
     unproved: HashMap<String, String>,
     replies: (mpsc::Sender<asks::Reply>, mpsc::Receiver<asks::Reply>),
@@ -1379,7 +1383,7 @@ pub fn run(mut tty: Tty, store: PathBuf, dir: PathBuf, size: Size) -> Result<(),
     let mut a = App {
         pace, tty, size, left: 0, theme, dir, entries, pics: HashMap::new(), picked: Default::default(), next: 1, stamp: 0, tmp, old: Vec::new(), out: String::new(), after: String::new(), last: Vec::new(), made: false, uid: Cell::new(1),
         at_work: false, other: String::new(), lit: None, named: (String::new(), asks::letters()), one: false, ids: String::new(), card_foot: None, more: None, linked: false, over: None, over_hits: Vec::new(), sel: 0, cards, wide: std::array::from_fn(|g| kept.contains(&g.to_string())), otop: 0.0, otop_to: 0, list_top: 0, osel: 0.0, foot: None, typed: Typed::default(), line: (String::new(), None), head: None, yes: HashMap::new(), bare: None, open: None, at: At::Page, spare: (None, None), entry: false, trans: None, places: HashMap::new(), says: String::new(), moved: Instant::now(),
-        jobs: Some(jobs), cut_rows, pending, errs, unsaved: HashMap::new(), own: Default::default(), theirs: HashMap::new(), lists, away: HashMap::new(), doubts, unproved, replies: (rep_tx, rep_rx), later: HashMap::new(), states: asks::Answers::default(), given: HashMap::new(), tries: HashMap::new(), whose: HashMap::new(), written: 0, files: 0, news: None, read_at: 0, asks: Vec::new(), asks_due: false, menus: Vec::new(), said_there: Vec::new(), answered: Vec::new(), words: Vec::new(), asked: String::new(), rows: None, wholes: Default::default(), enters, refused: None,
+        jobs: Some(jobs), cut_rows, pending, errs, unsaved: HashMap::new(), own: Default::default(), theirs: HashMap::new(), lists, away: HashMap::new(), doubts, unproved, returns: Default::default(), replies: (rep_tx, rep_rx), later: HashMap::new(), states: asks::Answers::default(), given: HashMap::new(), tries: HashMap::new(), whose: HashMap::new(), written: 0, files: 0, news: None, read_at: 0, asks: Vec::new(), asks_due: false, menus: Vec::new(), said_there: Vec::new(), answered: Vec::new(), words: Vec::new(), asked: String::new(), rows: None, wholes: Default::default(), enters, refused: None,
         graph: std::env::var("PH_GRAPH").ok().filter(|g| !g.trim().is_empty()), metrics: None, can: can(), slow: (0, None), row_was: String::new(), helping: false, asked_from: String::new(), beside: std::env::var_os("PH_NOTES").is_some(), state_file: std::env::var_os("BOARD_STATE").map(PathBuf::from), shown: String::new(),
         on: OnScreen { place: String::new(), cards: Vec::new(), since: Instant::now(), up: 0, pointer: None, quiet: Instant::now(), moved: false }, pointer: None, pressed: Some(press_tx),
     };

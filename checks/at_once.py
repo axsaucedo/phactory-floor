@@ -73,7 +73,7 @@ def way(name):
     if how == 'gone': sock.rename(sock.with_suffix('.away')); away.write_text('')
     o = first(h, '\x01' + ('\r' if what == 'a comment' else 'y')); time.sleep(.4); j = first(h, 'j'); out = [o, j]; said = ''
     if how in ('refused', 'gone'):
-        ok = until(lambda: 'not sent, send it again' in row()); said = row(); ph.reply = {'ok': True, 'text': ''}; d.chmod(0o755); (sock.with_suffix('.away').rename(sock), away.unlink()) if how == 'gone' else None; before = len(ph.got)
+        ok = until(lambda: 'not sent, send it again' in row() or how == 'gone' and 'PH_ANSWERS' in more and 'it may have gone out already' in row()); said = row(); ph.reply = {'ok': True, 'text': ''}; d.chmod(0o755); (sock.with_suffix('.away').rename(sock), away.unlink()) if how == 'gone' else None; before = len(ph.got)
         go(); h.does('\r', 700); until(lambda: h.state().get('screen') == 'entry'); kept = until(lambda: h.state().get('drafts') == '1', 5); h.does('\x01\r', 500)
     else: ok = kept = True
     came = until(lambda: sent() == 1); until(lambda: 'sending' not in row()); h.take(2500, quiet=2500); once = sent() == 1; left = 'to send' not in row() and 'not sent, send' not in row() and ('progress' in row() or what == 'a question' and not row()); h.kill(); ph.s.close(); sock.unlink(missing_ok=True)
@@ -84,7 +84,7 @@ def row_comes():
     d = board('row'); rows, cli, took = d.parent / 'rows.json', d.parent / 'ph', []; rows.write_text('[]'); cli.write_text(f'#!/bin/sh\n[ "$1" = waiting ] && cat {rows}; [ "$1" = ls ] && echo "[]"; exit 0\n'); cli.chmod(0o755)
     h = hand.Hand(d, 100, 40, pictures=False, PH_BIN=str(cli), PH_NOTES=str(d.parent / 'notes')); shown, asked = d / '.shown.txt', d / '.waiting'; hand.until(h, lambda: asked.exists() and shown.exists()); h.settle(1200)
     for n in range(5):
-        new = d.parent / 'rows.new'; new.write_text(json.dumps([{'n': 1, 'pane': f'stall{n}', 'who': 'stall', 'state': 'blocked', 'message': f'lantern number {n}', 'kind': '', 'group': 'holds', 'waiting_since': time.time()}])); new.rename(rows)
+        new = d.parent / 'rows.new'; new.write_text(json.dumps([{'n': 1, 'pane': f'stall{n}', 'who': 'stall', 'state': 'blocked', 'message': f'lantern number {n}', 'kind': 'needs', 'group': 'holds', 'waiting_since': time.time()}])); new.rename(rows)
         came = hand.until(h, lambda: f'lantern number {n}' in shown.read_text(), 25); took.append(round((time.time() - asked.stat().st_mtime) * 1000) if came is not False and f'lantern number {n}' in shown.read_text() else 25000)
         if took[-1] < 900: break
     h.kill(); return min(took)

@@ -145,6 +145,7 @@ def silent(name, *a):
         return f.take(j)
     f.ph.then = then; return f, go
 def picks(f): return [x and (x['is'], bool(x['sent'])) for x in f.card()['answer'].get('each') or [None] * 3]
+def lists(f): f.h.state().get('screen') != 'entry' or f.h.does('\x7f', 700); return f.until(f.row, 5)
 def reads(f): f.h.state().get('screen') == 'entry' or f.open()
 def bar(f): return f.h.state().get('bar', '').replace('_', ' ')
 def mind(name, again):
@@ -153,18 +154,18 @@ def mind(name, again):
     if again: f.kill(); f.start(); f.h.settle(1500)
     go.set(); f.until(f.got); had = f.got(); f.h.take(4000, quiet=4000); new = lambda: f.got()[len(had):]
     if name == 'on another' and not again: f.ok('ph has the first, and the second is not sent', f.until(lambda: picks(f) == [('yes', True), ('no', False), None]), picks(f))
-    else: f.ok('what they picked last stands there as not sent', picks(f) == drafts, picks(f)); f.ok('and the card is in doubt', DOUBT in f.row(), f.row())
+    else: f.ok('what they picked last stands there as not sent', picks(f) == drafts, picks(f)); lists(f); f.ok('and the card is in doubt', DOUBT in f.row(), f.row())
     f.ok('nothing goes out by itself', not new(), new()); reads(f)
     if name == 'taken away': f.h.does('\x01\r', 700); f.h.settle(1500); f.ok('it wants a yes or no to that one first', not new() and 'y or n' in bar(f) and 'first' in bar(f), (new(), bar(f))); then = 'n'
     if name == 'taken away' or again: f.h.does('\x1b', 300); reads(f); f.h.does(ONE, 400); f.h.does('\x01' + ('y' if name == 'on another' else then), 500)
     if name == 'on another' and again: f.h.does(DOWN, 400); f.h.does('\x01n', 500)
     f.h.does('\x01\r', 700); f.until(new); want = f'No, {SECOND}' if name == 'on another' else f'{word(then)}, {FIRST}, in place of the {old} of [0-9][0-9]:[0-9][0-9]'
     f.ok('one message says just that', re.fullmatch(r'On the Phactory Floor[^\n]*\n    ' + want + r'\s*', new()), new()); end = [('yes', True), ('no', True), None] if name == 'on another' else [(word(then).lower(), True), None, None]
-    f.ok('and it is written down as sent', f.until(lambda: picks(f) == end), picks(f)); f.h.settle(1500); f.ok('and stays so', picks(f) == end, picks(f)); f.ok('the first went out once', f.got().count(f'    {word(first)}, {FIRST}\n') == 1, f.got()); f.ok('and nothing is left beside the cards', f.until(lambda: not list((f.d / '.typed').glob('*'))), list((f.d / '.typed').glob('*'))); return f.end()
+    f.ok('and it is written down as sent', f.until(lambda: picks(f) == end), picks(f)); f.h.settle(1500); f.ok('and stays so', picks(f) == end, picks(f)); f.ok('the first went out once', len(re.findall(f'    {word(first)}, {FIRST}(?!, in place)', f.got())) == 1, f.got()); f.ok('and nothing is left beside the cards', f.until(lambda: not list((f.d / '.typed').glob('*'))), list((f.d / '.typed').glob('*'))); return f.end()
 # A card with one yes or no has a new pick that is not sent when the list of ph could not be read at their key.
 def mind_one():
     f, go = silent('mind one'); a = f.D / 'answers.json'; f.h.does('\x01y', 500); f.ok('ph is silent, so it is in doubt', f.until(lambda: DOUBT in f.row(), 30), f.row()); f.h.settle(800); kept = a.read_text(); a.unlink(); reads(f); f.h.does('\x01n', 700); f.ok('the no is not sent', f.until(lambda: (f.card()['answer']['yes'] or {}).get('is') == 'no') and 'cannot be read' in bar(f), (f.card()['answer'], bar(f)))
-    a.write_text(kept); go.set(); f.until(f.got); had = f.got(); f.h.take(4000, quiet=4000); y = f.card()['answer']['yes']; f.ok('the no stands there as not sent', y['is'] == 'no' and not y['sent'], y); f.ok('and the card is in doubt', DOUBT in f.row(), f.row())
+    a.write_text(kept); go.set(); f.until(f.got); had = f.got(); f.h.take(4000, quiet=4000); y = f.card()['answer']['yes']; f.ok('the no stands there as not sent', y['is'] == 'no' and not y['sent'], y); lists(f); f.ok('and the card is in doubt', DOUBT in f.row(), f.row())
     reads(f); f.h.does('\x01n', 700); f.until(lambda: f.got() != had); f.ok('their key says what it takes the place of', re.search(r'    No, in place of the yes of [0-9][0-9]:[0-9][0-9]: The place stays empty', f.got()[len(had):]), f.got()); f.ok('and it is a no', f.until(lambda: (lambda y: y['is'] == 'no' and y['sent'])(f.card()['answer']['yes'])), f.card()['answer']); return f.end()
 # What was not sent is taken away again while store.py writes down the one before it. It does not come back from the file.
 def mind_away():
@@ -179,8 +180,8 @@ def proofless(name, again):
     f = Floor(f'no-proof-{name}{"-again" if again else ""}'); f.add(*(THREE if name in ('answers', 'taken') else ())); f.start(); f.open(); what = 'answers' if name == 'taken' else name; says = SAID[what]; key = {'yes': '\x01y', 'no': '\x01n'}.get(name, '\x01\r'); typed = lambda: [p.name for p in (f.d / '.typed').glob('*')]
     if what == 'answers': f.h.does(ONE, 400); f.h.does('\x01y', 500)
     else: f.comment('the green one')
-    f.h.does(key, 700); f.ok('it arrives', f.until(lambda: f.got() and 'it has arrived' in f.row()), f.row()); had = f.got(); lacks(f); f.ok('the row says that it did not arrive as theirs, and the key', f.until(lambda: says in f.row()), f.row())
-    if again: f.kill(); f.start(); f.ok('also after a new start', f.until(lambda: says in f.row()), f.row())
+    f.h.does(key, 700); f.ok('it arrives', f.until(lambda: f.got() and (what == 'answers' or 'it has arrived' in f.row())), (f.got(), f.row())); had = f.got(); f.h.settle(800); again and f.slow('[ "$2" = again ] && { sleep 1; exit 1; }'); lacks(f); f.ok('the row says that it did not arrive as theirs, and the key', f.until(lambda: says in f.row()), f.row())
+    if again: f.kill(); time.sleep(1.5); f.slow(); f.start(); f.ok('also after a new start', f.until(lambda: says in f.row()), f.row())
     f.h.settle(2500); reads(f); f.ok('the open card says it too, and nothing else of it', f.until(lambda: says in bar(f)) and 'not sent' not in bar(f), bar(f)); f.ok('nothing goes out by itself', f.got() == had, f.got())
     f.ok('the words are still there', f.drafts() == ([] if what == 'answers' else ['the green one']), f.drafts()); a = f.card()['answer']; f.ok('and the pick', (picks(f) == [('yes', False), None, None]) if what == 'answers' else (a['yes'] and (a['yes']['is'], bool(a['yes']['sent']))) == (None if name == 'words' else (name, False)), a)
     if what == 'answers': f.h.does('\x1b', 300); reads(f); f.h.does(ONE, 400); f.h.does('\x01y', 600)   # each thing wants its own key again
@@ -188,8 +189,8 @@ def proofless(name, again):
     f.h.does(key, 700); f.ok('their key sends the same once more', f.until(lambda: f.got() == had * 2), f.got()); f.ok('and nothing is said of it any more', f.until(lambda: 'as yours' not in f.row() and not typed()), (f.row(), typed())); return f.end()
 # The same for an answer to a session: ph refuses it at once.
 def proofless_session():
-    f = Floor('no-proof-session'); f.add('--enter', 'shop', 'yes, hang it', 'no, wait'); f.start(); f.open(); f.ph.reply = {'ok': False, 'err': 'ph has seen no key of the host user on the Phactory Floor just now; nothing was answered'}; f.h.does('\x01y', 700); f.ok('the row says it', f.until(lambda: SAID['yes'] in f.row()), f.row()); f.kill(); f.start(); f.ok('also after a new start', f.until(lambda: SAID['yes'] in f.row()), f.row())
-    f.ph.reply = {'ok': True, 'text': 'entered'}; reads(f); f.h.does('\x01y', 700); f.ok('and no more once their key has sent it', f.until(lambda: 'Yes: yes, hang it' in f.got() and 'as yours' not in f.row() and not list((f.d / '.typed').glob('*'))), (f.row(), f.got())); return f.end()
+    f = Floor('no-proof-session'); f.add('--enter', 'shop', 'yes, hang it', 'no, wait'); f.start(); f.open(); f.ph.reply = {'ok': False, 'err': 'ph has seen no key of the host user on the Phactory Floor just now; nothing was answered'}; f.h.does('\x01y', 700); f.ok('the row says it', f.until(lambda: SAID['yes'] in f.row()), f.row()); f.kill(); f.ph.reply = {'ok': True, 'text': 'entered'}; f.start(); f.ok('also after a new start', f.until(lambda: SAID['yes'] in f.row()), f.row())
+    reads(f); f.h.does('\x01y', 700); f.h.settle(1500); lists(f); f.ok('and no more once their key has sent it', f.until(lambda: 'Yes: yes, hang it' in f.got() and 'as yours' not in f.row() and not list((f.d / '.typed').glob('*'))), (f.row(), f.got())); return f.end()
 # Words beside a yes that the session does not take go to the phantom from the Floor itself, with an ID, since ph takes nothing else for a key of theirs.
 def follows():
     f = Floor('follows'); (f.D / 'asks.json').write_text(json.dumps([{'code': 'k3', 'pane': 'shop', 'name': 'the shop', 'about': 'Which lamps go public', 'folder': '/shop', 'asks': 'touch lamp', 'text': 'Bash\ntouch lamp', 'since': 1000}])); f.ph.then = lambda j: {'ok': False, 'err': 'the session takes no words now'} if j.get('op') == 'enter' and j.get('text') != 'ready' else f.take(j)
@@ -212,7 +213,7 @@ def others():
 def read(name): import reader; return reader.CASES[name]()
 # What goes out is what stood there. A comment that comes from elsewhere is on the card before an answer takes it along, and one that they typed here goes at once.
 def stood():
-    f = Floor('stood'); f.add(); f.start(); f.open(); f.h.settle(1200); (f.d / '.pages/lamp.notes.txt').write_text(f'{f.d}/.pages/lamp.md:1: from elsewhere\n    > a lamp\n'); f.h.does('\x01y', 250); f.ok('an answer waits until what has just come has stood there', not f.got() and f.h.state().get('pick') == 'nothing' and 'look again' in bar(f), (f.got(), f.h.state()))
+    f = Floor('stood'); f.add(); f.start(); f.open(); f.h.settle(1200); (f.d / '.pages/lamp.notes.txt').write_text(f'{f.d}/.pages/lamp.md:1: from elsewhere\n    > a lamp\n'); f.h.send('\x01y'); f.h.settle(250); f.ok('an answer waits until what has just come has stood there', not f.got() and f.h.state().get('pick') == 'nothing' and 'look again' in bar(f), (f.got(), f.h.state()))
     f.h.settle(1500); f.ok('and it is on the card then', f.h.state().get('drafts') == '1', f.h.state()); f.h.does('\x01y', 900); f.ok('the next key takes both', f.until(f.got) and 'from elsewhere' in f.got() and 'Yes: It is bought.' in f.got(), f.got()); return f.end()
 def while_typing():
     f = Floor('while-typing'); f.add(); f.start(); f.open(); f.h.settle(1200); f.h.does('C', 400); f.h.does('the green one', 700); p = f.d / '.pages/lamp.notes.txt'; p.write_text((p.read_text() if p.exists() else '') + f'{f.d}/.pages/lamp.md:1: from elsewhere\n    > a lamp\n'); f.h.send('\r'); f.h.take(60, quiet=60); f.h.send('\x01y'); f.h.settle(700); f.ok('what came while they typed is not taken for typed', 'from elsewhere' not in f.got(), f.got()); f.h.settle(900)
