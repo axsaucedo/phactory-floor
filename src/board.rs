@@ -2224,7 +2224,15 @@ impl App {
 
     /// The line at the foot of an entry: what is picked and what sends it, or what the board has to say. None while there is nothing.
     fn bar(&self, e: usize) -> Option<(String, String, Rgb)> {
-        self.bar_says(e).map(|b| (asks::keys(&b.0), asks::keys(&b.1), b.2))
+        self.bar_says(e).map(|(says, keys, ink)| {
+            // C-a is pressed, and a second one would only end that.
+            let keys = match keys.strip_prefix("C-a C-a ").filter(|_| self.lit.is_some()) {
+                Some("answers") => "y or n answers".into(),
+                Some(next) => next.into(),
+                None => asks::keys(&keys),
+            };
+            (asks::keys(&says), keys, ink)
+        })
     }
 
     fn bar_says(&self, e: usize) -> Option<(String, String, Rgb)> {
