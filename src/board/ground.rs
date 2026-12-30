@@ -164,7 +164,7 @@ pub struct Ground {
     _one: MutexGuard<'static, ()>,
 }
 
-fn store_py() -> PathBuf {
+pub fn store_py() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("store.py")
 }
 
