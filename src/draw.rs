@@ -39,6 +39,9 @@ struct Line {
     wide: f64,
     up: f64,
     down: f64,
+    /// What it says, for screens.rs.
+    #[cfg(test)]
+    what: String,
 }
 
 enum Draw {
@@ -59,11 +62,24 @@ pub struct Sheet {
     theme: Theme,
     fonts: Vec<((u32, bool), CFRetained<CTFont>)>,
     space: CFRetained<CGColorSpace>,
+    /// The same in words, for screens.rs: from the top, how high, from the left, and what.
+    #[cfg(test)]
+    pub said: Vec<(f64, f64, f64, String)>,
+}
+
+#[cfg(test)]
+pub fn colour(c: Rgb) -> String {
+    format!("#{:02x}{:02x}{:02x}", c.0, c.1, c.2)
 }
 
 impl Sheet {
     pub fn new(u: f64, theme: Theme) -> Sheet {
-        Sheet { draws: Vec::new(), u, theme, fonts: Vec::new(), space: CGColorSpace::new_device_rgb().expect("colours") }
+        Sheet { draws: Vec::new(), u, theme, fonts: Vec::new(), space: CGColorSpace::new_device_rgb().expect("colours"), #[cfg(test)] said: Vec::new() }
+    }
+
+    #[cfg(test)]
+    fn say(&mut self, r: Rect, what: String) {
+        self.said.push((r.y, r.h, r.x, format!("{what} {:.0}x{:.0}", r.w, r.h)));
     }
 
     fn font(&mut self, size: f64, bold: bool) -> CFRetained<CTFont> {
@@ -86,6 +102,8 @@ impl Sheet {
         let Some(s) = CFMutableAttributedString::new(None, 0).filter(|_| !text.is_empty()) else { return Vec::new() };
         let n = text.encode_utf16().count() as isize;
         let (font, mut out) = (self.font(size, bold), Vec::new());
+        #[cfg(test)]
+        let (letters, how) = (text.encode_utf16().collect::<Vec<_>>(), format!("{size:.1}{} {}", if bold { " bold" } else { "" }, colour(ink)));
         let ink = CGColor::new_generic_rgb(ink.0 as f64 / 255.0, ink.1 as f64 / 255.0, ink.2 as f64 / 255.0, 1.0);
         // SAFETY: every range is inside the string, and each attribute has the type its name asks for.
         unsafe {
@@ -100,7 +118,7 @@ impl Sheet {
                 let ct = setter.line(CFRange { location: at, length: len });
                 let (mut up, mut down, mut lead) = (0.0, 0.0, 0.0);
                 let wide = ct.typographic_bounds(&mut up, &mut down, &mut lead);
-                out.push(Line { ct, letters: len as usize, wide, up, down });
+                out.push(Line { ct, letters: len as usize, wide, up, down, #[cfg(test)] what: format!("{how} \"{}\"", String::from_utf16_lossy(&letters[at as usize..(at + len) as usize])) });
                 at += len;
             }
         }
@@ -108,6 +126,8 @@ impl Sheet {
     }
 
     fn set(&mut self, l: Line, x: f64, y: f64, height: f64, rainbow: bool) {
+        #[cfg(test)]
+        self.said.push((y, height, x, format!("{}{}", l.what, if rainbow { " in 3 colours" } else { "" })));
         self.draws.push((y - height, y + height * 2.0, Draw::Text(l.ct, x, y + (height + l.up - l.down) / 2.0, l.wide, rainbow)));
     }
 
@@ -137,22 +157,30 @@ impl Sheet {
     }
 
     pub fn fill(&mut self, r: Rect, c: Rgb, round: f64) {
+        #[cfg(test)]
+        self.say(r, format!("box {} round {round:.0}", colour(c)));
         self.draws.push((r.y, r.y + r.h, Draw::Fill(r, c, round, 1.0)));
     }
 
     pub fn cut(&mut self, r: Rect, round: f64) {
+        #[cfg(test)]
+        self.say(r, format!("hole round {round:.0}"));
         self.draws.push((r.y, r.y + r.h, Draw::Cut(r, round)));
     }
 
     /// A box under all that is on the page already. Its tone covers only a little, so that the wallpaper of the terminal
     /// shows through it nearly as beside it.
     pub fn ground(&mut self, r: Rect, fill: (Rgb, f64), line: Rgb, round: f64) {
+        #[cfg(test)]
+        self.say(r, format!("card {} at {:.2}, line {}, round {round:.0}", colour(fill.0), fill.1, colour(line)));
         self.draws.insert(0, (r.y, r.y + r.h, Draw::Frame(r, line, round)));
         self.draws.insert(0, (r.y, r.y + r.h, Draw::Fill(r, fill.0, round, fill.1)));
     }
 
     /// A light around a box, under all that is on the page already.
     pub fn glow(&mut self, r: Rect, c: Rgb, far: f64) {
+        #[cfg(test)]
+        self.say(r, format!("light {} far {far:.0}", colour(c)));
         for i in 1..=8 {
             let d = far * i as f64 / 8.0;
             self.draws.insert(0, (r.y - d, r.y + r.h + d, Draw::Fill(Rect { x: r.x - d, y: r.y - d, w: r.w + 2.0 * d, h: r.h + 2.0 * d }, c, r.h / 2.0 + d, 0.11)));
