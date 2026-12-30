@@ -27,6 +27,8 @@ try:
     put(same('c3', 'oven', '/x/bakery'), same('d4', 'till', '/x/bakery')); ok('two sessions of one project: it stands first', sees('bakery, 2 sessions: go on from a summary?'), shows())
     put(same('e5', 'oven', '/x/bakery'), same('f6', 'till', '/x/shop')); ok('of two projects: none does', sees(': 2 sessions: go on from a summary?') and 'bakery, 2' not in shows(), shows())
     h.does('w', 700); ok('a piece of work begins with its project, and names its session', sees('harbour: Paint the red boat (phone)'), shows()); ok('and says it once', sees(' Harbour: count the ships (radio)') and 'harbour: Harbour' not in shows(), shows())
+    whole = (P / 'phantom/work' / f'{A}.md').read_bytes(); (P / 'phantom/work' / f'{A}.md').write_bytes(whole.replace(b'steps: V\n', b'')); ok('a piece whose page cannot be read says so, under unknown, and the others stay', hand.until(h, lambda: f'{A} Its page cannot be read' in shows() and 'does not say its steps' in shows(), 30) and 'Harbour: count the ships (radio)' in shows(), shows())
+    h.does('f', 700); ok('and the cards are all there', sees(': 2 sessions: go on from a summary?') and sees('Which song is first?'), shows()); h.does('w', 700); (P / 'phantom/work' / f'{A}.md').write_bytes(whole); ok('put right by hand, it is back', hand.until(h, lambda: 'harbour: Paint the red boat (phone)' in shows(), 30), shows())
     if len(sys.argv) > 1:
         h.settle(500); h.shot(sys.argv[1] + '-work.png'); w = hand.Hand(d, 169, 51, **X); w.settle(4000); w.does('w', 900); w.shot(sys.argv[1] + '-wide.png'); w.kill()
 finally: h.kill(); s.unlink(missing_ok=True)

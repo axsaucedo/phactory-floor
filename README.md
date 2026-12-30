@@ -17,7 +17,7 @@ You need [Rust](https://rustup.rs), `git`, Python 3 and a Mac with [Ghostty](htt
 - **A card is a question with a yes and a no,** and both say what happens then. First comes a summary that is enough to decide, then the pages behind it: Markdown, pictures, tables and diagrams.
 - **You comment on any line,** as in a review, and send it all at once.
 - **A permission that a coding agent asks for is a card too.** It says in words what the command does, and your key on the card answers it. Only that key does.
-- **The accepted work is one key away.** `w` shows what waits for you, what stands still, what is at work and what comes next.
+- **The accepted work is one key away.** `w` shows what waits for you, for a merge or for its end, what stands still, what is at work and what comes next. Nobody types that: it is looked up from the cards, the sessions and git.
 
 | Key | What it does |
 |---|---|

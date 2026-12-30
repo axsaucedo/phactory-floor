@@ -74,10 +74,10 @@ def named(project, title):
     """The project first, once."""
     return title if not project or title.lower().startswith(project.lower() + ':') else f'{project}: {title}'
 def project_of(pane):
-    """The project of the piece that a session is at."""
+    """The project of the piece that a session is at. The list can be of an older ph work, which had no at, by and branch: the floor writes it anew only once it runs."""
     try: rows = json.loads((DIR / '.work').read_text())
     except (OSError, ValueError): return ''
-    return next((w['project'] for w in rows if w['session'] == pane and w['is'] not in ('done', 'dropped', 'next')), '')
+    return next((w['project'] for w in rows if w['session'] == pane and w.get('at')), '')
 def works():
     """The accepted work as ph work has it (the floor writes it down), each piece as a page to read and comment on. It stands on a screen of its own."""
     try: rows = json.loads((DIR / '.work').read_text())
@@ -87,7 +87,7 @@ def works():
         if w['is'] == 'dropped' or w['is'] == 'done' and w['ended'][:10] != time.strftime('%Y-%m-%d', time.gmtime()): continue
         try: _, _, rest = (DIR.parent / 'work' / f"{w['id']}.md").read_text().partition('\n\n')
         except OSError: continue
-        facts = [('Your words', f"\"{w['yes']}\", {w['yes at']}, {w['source']}"), ('It ends when', w['ends']), ('Now', w['step'] + (f", {w['checked']} checked" if w['checked'] else '')), ('Its page', f"[{w['page']}]({w['page']})" if w['page'].startswith(('/', 'http')) else w['page']), ('With', w['session']), ('Work', f"The guess is {w['guess']} min. Its begin was not seen, so its time is not measured" if w['imported'] else f"{w['took']} min, and {w['rest']} min of rest. The guess was {w['guess']} min" if w['started'] else f"The guess is {w['guess']} min"), ('After', w['after']), ('Found in', w['found in']), ('Proof', w['proof'] + (f", seen by {w['seen by']}" if w['proof'] else '')), ('Why it took so long, or so short', w['why'])]
+        facts = [('Your words', f"\"{w['yes']}\", {w['yes at']}, {w['source']}"), ('It ends when', w['ends']), ('Now', w['is'] + (f": {w['by']}" if w.get('by') else '')), ('Step', w['step'] + (f", {w['checked']} checked" if w['checked'] else '')), ('Its branch', w.get('branch')), ('Its page', f"[{w['page']}]({w['page']})" if w['page'].startswith(('/', 'http')) else w['page']), ('With', w['session']), ('Work', f"{w['took']} min, and {w['rest']} min of rest" if w['started'] and not w['imported'] else ''), ('After', w['after']), ('Found in', w['found in']), ('Proof', w['proof'] + (f", seen by {w['seen by']}" if w['proof'] else '')), ('Why it took so long, or so short', w['why'])]
         id = f"work-{w['id']}"; put(DIR / '.tasks' / f'{id}.md', f"# {w['title']}\n\n`{w['id']}` \u00b7 {w['project']}\n\n" + '\n'.join(f'- **{k}:** {v}' for k, v in facts if v) + '\n\n' + re.sub(r'## (?:Pieces, each with its check|Reports)\n\s*(?=##|\Z)', '', rest))
         out.append({'id': id, 'short': w['id'], 'project': w['project'], 'title': named(w['project'], w['title']), 'asked': n, 'holds': False, 'state': 'work', 'work': w, 'parts': [{'name': 'The piece', 'file': f'.tasks/{id}.md'}], 'yes': ''})
     return out
