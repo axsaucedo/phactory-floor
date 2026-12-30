@@ -5,8 +5,9 @@ Each request of the board to store.py, and of a check to work.py, is played in a
 script begins anew in it for each request, with nothing left of the last one. So no program starts for it, and it's the same store.py with the same words, files and lock. What these scripts start themselves, each other and ph, is played here too: ph is the stand-in
 of src/board/ground.rs, which knows ls and tell.
 
+A check that takes longer than LIMIT seconds (30) is ended and red. A red chance sequence is not cut down here, since that takes up to half a minute: ANY_CUT=30 does it.
 NAME... plays only checks with that in their name. serve SOCKET is for a test program that nobody gave a server (cargo test)."""
-import io, json, os, pathlib, random, socket, subprocess, sys, time, traceback
+import io, json, os, pathlib, random, socket, subprocess, sys, tempfile, time, traceback
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CODE = {}
 real_run, real_popen = subprocess.run, subprocess.Popen
@@ -94,13 +95,16 @@ def main():
     parts = [([n], {}) for n in names if n.startswith(('board::played::', 'board::screens::'))] if whole else [([n], {'PART': f'{k}/{of}'}) for n in names for w, of in (('board::played::', 7), ('board::screens::', 6)) if n.startswith(w) for k in range(of)]
     parts += [([n], {}) for n in names if n != long and not n.startswith(('board::played::', 'board::screens::'))]
     parts += [([long], {'ANY_FROM': str(n), 'ANY_RUNS': '2'}) for n in range(1, 41, 2)] if long in names else []
-    env = {**os.environ, 'FLOOR_FAST': str(sock)}; go, red, took, all_, most = [], [], [], [], int(os.environ.get('JOBS') or os.cpu_count())
+    env = {'ANY_CUT': '0', **os.environ, 'FLOOR_FAST': str(sock)}; limit = float(os.environ.get('LIMIT') or 30); go, red, took, all_, most = [], [], [], [], int(os.environ.get('JOBS') or os.cpu_count())
     def end(p):
-        out = p[1].communicate()[0]; took.append((time.time() - p[2], p[0][0][0].split('::')[-1], p[0][1].get('ANY_FROM') or p[0][1].get('PART', ''))); all_.append([*took[-1][1:], round(p[2] - built, 2), round(time.time() - built, 2), p[1].returncode])
-        if p[1].returncode: red.append(f'== {" ".join(p[0][0])} {p[0][1] or ""}\n{out}')
+        p[3].seek(0); out = p[3].read().decode(errors='replace'); p[3].close(); took.append((time.time() - p[2], p[0][0][0].split('::')[-1], p[0][1].get('ANY_FROM') or p[0][1].get('PART', ''))); all_.append([*took[-1][1:], round(p[2] - built, 2), round(time.time() - built, 2), p[1].returncode, p[4]])
+        if p[1].returncode: red.append(f'== {" ".join(p[0][0])} {p[0][1] or ""}{" OVER THE LIMIT" if p[4] else ""}\n{out}')
     while parts or go:
         while parts and len(go) < most:
-            part = parts.pop(0); go.append((part, real_popen([program, *part[0], '--exact', '--test-threads=1', '--nocapture'], cwd=ROOT, env={**env, **part[1]}, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True), time.time()))
+            # Into a file: a pipe is full after 64 KB, and a red check of the screens says more than that.
+            part = parts.pop(0); said = tempfile.TemporaryFile(); go.append([part, real_popen([program, *part[0], '--exact', '--test-threads=1', '--nocapture'], cwd=ROOT, env={**env, **part[1]}, stdout=said, stderr=subprocess.STDOUT), time.time(), said, False])
+        for p in go:
+            if time.time() - p[2] > limit and p[1].poll() is None: p[4] = True; p[1].kill(); p[1].wait()
         for p in [p for p in go if p[1].poll() is not None]: go.remove(p); end(p)
         time.sleep(.003)
     sock.unlink(missing_ok=True); print(*red, sep='\n'); (ROOT / 'tmp/fast.json').write_text(json.dumps({'build': built - began, 'checks': time.time() - built, 'parts': all_}))

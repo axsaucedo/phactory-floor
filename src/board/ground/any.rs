@@ -857,6 +857,10 @@ fn rule(why: &str) -> String {
 
 /// The shortest that is still red by the same rule: ever smaller pieces are left out, until the time is over. Then also whether that was enough.
 fn shortest(mut all: Vec<Do>, why: &mut String, until: std::time::Instant) -> (Vec<Do>, bool) {
+    // It can fall before its first step, and then nothing is left to cut.
+    if all.is_empty() {
+        return (all, true);
+    }
     let was = rule(why);
     let mut piece = all.len().div_ceil(2);
     loop {
@@ -900,8 +904,8 @@ fn whatever_is_done_nothing_is_lost_and_nothing_goes_out_unasked() {
             },
         }
     }
-    // Cutting down has half a minute in all, and each rule its share of what is left.
-    let end = std::time::Instant::now() + Duration::from_secs(30);
+    // Cutting down has half a minute in all (ANY_CUT), and each rule its share of what is left.
+    let end = std::time::Instant::now() + Duration::from_secs(n("ANY_CUT", 30));
     let (mut said, many) = (String::new(), red.len());
     for (i, (name, mut why, all, seeds)) in red.into_iter().enumerate() {
         let now = std::time::Instant::now();
