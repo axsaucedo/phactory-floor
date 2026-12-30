@@ -2139,7 +2139,8 @@ impl App {
         let mut h = std::collections::hash_map::DefaultHasher::new();
         let mut one = |p: &Path| (p, p.metadata().ok().and_then(|m| Some((m.modified().ok()?, m.len())))).hash(&mut h);
         let mut all: Vec<PathBuf> = std::fs::read_dir(&self.dir).into_iter().flatten().flatten().map(|f| f.path()).collect();
-        all.retain(|p| p.to_str().is_some_and(|p| p.ends_with(".json") && !p.ends_with(".answer.json")));
+        // The answers too: a second floor may have written there, and what this one did not know of it would write over.
+        all.retain(|p| p.to_str().is_some_and(|p| p.ends_with(".json")));
         all.sort();
         all.iter().for_each(|p| one(p));
         self.entries.iter().filter(|e| e.group() < LIST).flat_map(|e| &e.parts).for_each(|p| one(&self.dir.join(&p.1)));
