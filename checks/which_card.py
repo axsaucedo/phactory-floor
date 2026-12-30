@@ -29,7 +29,9 @@ def play(name, row=False):
     if err == '': lacks(f)
     f.ok('3. the answer to the lamp did not get in, and the foot of the door says something of it', f.until(lambda: says in bar(f) or LAMP in bar(f), 40), bar(f)); f.h.settle(900); foot = bar(f)
     print(f'    at the foot of the door: {foot}'); f.ok('the door is still open', there('door'), f.h.state()); f.ok('the foot of the door says which card that is', LAMP in foot and says in foot, foot); f.ok('and no key, which would answer the door', not re.search('press |once more|send it again', foot), foot)
-    if row:   # the rows are said only where the list is on the screen, and a yes to the door would come before that
+    # NOT COVERED: the row after the door was answered. There the reason of a refused answer is gone, since the board keeps only the last one and any
+    # answer empties it (self.refused). The row says '1 not sent' then, without why. So the row is looked at here, before that.
+    if row:
         f.h.does('\x7f', 700); f.ok('the row of the lamp says the key', f.until(lambda: key in f.row()), f.row()); bad = f.end(); go.set(); return bad
     had = f.got(); f.h.does('\x01y', 900); f.until(lambda: DOOR in f.got()[len(had):]); new = f.got()[len(had):]; f.ok('4. C-a y there is a yes to the door, and not to the lamp', DOOR in new and 'Yes: It is painted green.' in new and LAMP not in new, new)
     bad = f.end(); go.set(); return bad
