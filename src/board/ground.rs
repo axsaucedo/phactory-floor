@@ -708,6 +708,8 @@ fn the_foot_names_the_next_key_alone() {
     ["\r", "\x1b[A", "\x1b[B", "\x1b[B", "\x01", "y"].iter().for_each(|k| g.key(k));
     assert!(g.state("at") == "yes0" && keys(&g).contains("enter unmark yes"), "{} {}", g.state("at"), keys(&g));
     assert_eq!(bar(&g), ("1 of 3 answered".into(), asks::keys("C-a C-a Enter sends them")), "before C-a it names both keys");
+    ["\t", "\x1b[Z"].iter().for_each(|k| g.key(k));
+    assert_eq!((g.state("at").as_str(), g.a.says.as_str()), ("yes0", "Enter unmarks yes"));
     g.key("\x01");
     assert!(g.a.lit.is_some() && keys(&g).contains("y unmark yes to 1, n no to 1"), "{}", keys(&g));
     assert_eq!(bar(&g).1, "Enter sends them");
