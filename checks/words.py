@@ -41,4 +41,11 @@ def begin(): h = hand.Hand(d, 100, 40, pictures=False, PH_NOTES=str(d.parent / '
 h = begin(); write(h, 'not before noon'); h.settle(800); drafts = h.state().get('drafts'); h.kill(); (d / '.shown.txt').unlink(); h = begin()
 ok('a comment on the question of a session is there after a new start', (drafts, h.state().get('drafts')) == ('1', '1'), h.state()); h.kill(); (d / '.shown.txt').unlink(); ask('Is the new sign to go?'); h = begin()
 ok('but not on its next question', h.state().get('id') == 'wait-docs' and h.state().get('drafts') == '0', h.state()); h.kill()
+# Each letter is a draft that is written down. A stand-in for Python notes what the floor asks of store.py.
+d = floor('letters', 'lamp', 'bell'); b = d.parent / 'bin'; b.mkdir(); log = d.parent / 'asked'; log.write_text(''); (b / 'python3').write_text(f'#!/bin/sh\necho "$2" >> {log}\nexec {sys.executable} "$@"\n'); (b / 'python3').chmod(0o755)
+asked = lambda what: log.read_text().split('\n').count(what)
+h = hand.Hand(d, 100, 40, pictures=False, PATH=f'{b}:{hand.TMP}/bin:{os.environ["PATH"]}'); h.does('\r', 900); h.does('C', 300); h.settle(3000); lists = asked('cards')
+for c in 'a lamp that is seen from across the street': h.does(c, 150)
+h.settle(2500); lists, saves = asked('cards') - lists, asked('save'); print(f'     {lists} readings of the list, {saves} savings'); h.does('\r', 300); h.kill()
+ok('what is typed here brings no new reading of the list', lists == 0 and saves > 2, (lists, saves))
 print('failed:', ', '.join(bad) or 'none'); sys.exit(bool(bad))
