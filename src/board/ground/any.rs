@@ -837,6 +837,10 @@ impl World {
             if is != was {
                 return Err(format!("kept: of the things of {} {was:?} is marked, and it shows {is:?}", c.id));
             }
+            let is = e.said.filter(|s| s.1.is_none()).map(|s| s.0);
+            if c.each.is_empty() && is != c.kept {
+                return Err(format!("kept: {} has {:?} that ph refused, and it shows {is:?}", c.id, c.kept));
+            }
         }
         if !a.entries.is_empty() && !a.entry && !a.helping && !a.at_work {
             let marks = self.g.words().lines().filter(|l| l.starts_with('>')).count();
