@@ -45,7 +45,7 @@ fn what_is_written_first() {
         match &s[..1] {
             "d" => Job::Save(id, "".into()),
             "s" => Job::Send(id, "".into()),
-            "a" => Job::Again(id),
+            "a" => Job::Again(id, String::new(), String::new()),
             "t" => Job::Tell("".into(), "".into(), id),
             _ => Job::List(0, None),
         }
