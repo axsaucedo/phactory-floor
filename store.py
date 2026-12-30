@@ -24,11 +24,11 @@
                  saw it, with one link to all the rest. The comments that were sent are put aside, and none is lost.
   board top ID PLACE      move an open card to this place, 1 or more. The others move down
   board end ID "WHY"      it is settled: it goes from the list, and stands under Done
-  board back ID PLACE     they answered with words, and it needs them again, at that place. For the row of a session that waits: board back PANE
+  board back ID PLACE     they answered with words, and it needs them again, at that place. For the question of a session: its short ID, or board back PANE
   board ls                what is open, in its order. What the host user has written and not sent is not shown
 
-Each entry also has a short ID of three signs, which the host user sees. It never changes and is not used again, and each
-command takes it in place of the ID.
+Each entry also has a short ID of three signs, which the host user sees, the question of a session too. It never changes and is
+not used for another, and each command takes it in place of the ID. The same question of the same session has the same one again.
 
 How to write a card: docs/cards.md beside this file.
 The floor itself uses cards, save ID and send ID. Entries are files in $BOARD_DIR, and what is sent is added to $PH_NOTES."""
@@ -57,18 +57,44 @@ def load(id):
     return e
 def all_of_them(): return [json.loads(p.read_text()) for p in sorted(DIR.glob('*.json')) if not p.name.endswith('.answer.json')]
 
+def known():
+    """The three signs that questions of sessions have had, the oldest first: a line in .shorts has the signs, what is asked as a number without its words, and
+    the ID of the entry. Of several lines for the same the last one counts."""
+    return [l.split(' ') for l in words_of(DIR / '.shorts').splitlines() if l.count(' ') == 2]
+def taken(): return {e.get('short') for e in all_of_them()} | {f.stem for f in (DIR.parent / 'work').glob('???.md')} | {k[0] for k in known()}   # one pool for cards, work and questions
+def a_new_one(taken):
+    """With a digit in it, it is never a word."""
+    s = random.choice([s for s in (a + b + c for a in SIGNS for b in SIGNS for c in SIGNS) if s not in taken and any(x.isdigit() for x in s)]); taken.add(s); return s
 def shorts():
     """Three signs for each entry that has none yet. Those of ended entries stay taken, since their files stay."""
-    es = all_of_them(); taken = {e.get('short') for e in es} | {f.stem for f in (DIR.parent / 'work').glob('???.md')}   # work has its own from the same pool
-    for e in es:
-        if e.get('short'): continue
-        # With a digit in it, it is never a word.
-        free = [s for s in (a + b + c for a in SIGNS for b in SIGNS for c in SIGNS) if s not in taken and any(x.isdigit() for x in s)]
-        e['short'] = random.choice(free); taken.add(e['short']); dump(file(e['id']), e)
+    new = [e for e in all_of_them() if not e.get('short')]; all = taken() if new else set()
+    for e in new: e['short'] = a_new_one(all); dump(file(e['id']), e)
+def signed(rows, asks, sure):
+    """Three signs for each question of a session. An entry keeps those that it has while words come to its menu, and when the menu goes and the words stay.
+    ASKS are the questions that the floor has from ph itself: the ID of the entry, its panes, and the questions in it. A row beside one of them is shown there.
+    SURE is false for whoever does not know these: the entry of a row is not written down then."""
+    old = known(); at = {k: (n, s, id) for n, (s, k, id) in enumerate(old)}; all, used, new, its, among = None, set(), [], {r['go']: r for r in rows}, {}
+    def sign(id, keys):
+        nonlocal all
+        s = next((at[k][1] for k in sorted((k for k in keys if k in at), key=lambda k: -at[k][0]) if at[k][1] not in used), '')
+        if not s: all = all or taken(); s = a_new_one(all)
+        used.add(s)
+        for k in keys:
+            if k not in at or at[k][1] != s or sure and at[k][2] != id: at[k] = (len(old) + len(new), s, id); new.append(f'{s} {k} {id}\n')
+        return s
+    for id, panes, of in asks:
+        of = of.split('+'); since = float(of[0].rsplit('-', 1)[1]); panes = panes.split('+')
+        # What ph has waiting comes some seconds later. Only with a menu that is not older than this question it is about the same.
+        s = sign(id, of + [k for p in panes if p in its and its[p]['menu_since'] > since - 5 for k in its[p]['keys']]); among.update({p: s for p in panes})
+    for r in rows: r['short'] = among.get(r['go']) or sign(r['id'], r['keys']); del r['keys']
+    if new:
+        with open(DIR / '.shorts', 'a') as f: f.write(''.join(new))
+    return rows
+def named_by(short): return [id for id, s in {id: s for s, _, id in known()}.items() if s == short]
 def whole(id):
     """The ID that belongs to three signs, or the one that was given."""
     if file(id).exists(): return id
-    return next((e['id'] for e in all_of_them() if e.get('short') == id), id)
+    return next((e['id'] for e in all_of_them() if e.get('short') == id), (named_by(id) or [id])[-1])
 
 def named(project, title):
     """The project first, once."""
@@ -103,17 +129,27 @@ def asked_as(id):
     return hashlib.sha256(json.dumps([e['title'], e.get('yes'), e.get('no'), e.get('asks'), *[e.get(k) for k in ('go', 'enter', 'enter_no', 'ways', 'gives', 'ends', 'guess', 'work', 'step', 'project', 'parts')], *words]).encode()).hexdigest()[:16]
 def waits(es):
     """The sessions that stand still until the host user comes, from what ph says (the floor writes it down). None of one that goes on or is closed, no page that is open for reading, and none twice:
-    what a session needs stands on its card if it has one. A dialog in its tab is another thing, unless the card is about just that."""
+    what a session needs stands on its card if it has one. A menu in its tab is another thing, unless the card is about just that, and is one entry with what is asked beside it."""
     try: rows = json.loads((DIR / '.waiting').read_text())
     except (OSError, ValueError): return []
-    holds, own = {e.get('pane') for e in es if e['holds']}, {e.get('pane') for e in es}; new = {}
+    holds, own = {e.get('pane') for e in es if e['holds']}, {e.get('pane') for e in es}; got = {}
     for w in sorted(rows, key=lambda w: w['n']):
-        if w['group'] == 'holds' and w['kind'] != 'page' and w['pane'] and w['state'] not in ('working', 'gone') and w['pane'] not in holds and not (w['pane'] in own and w['kind'] in ('phantom', 'needs')): new[w['pane']] = w
-    said = lambda w: ' '.join(w['message'].split()) or 'It waits for you'
-    return [{'id': f'wait-{w["pane"]}', 'project': w['who'], 'title': named(project_of(w['pane']), said(w) if len(said(w)) <= 180 else said(w)[:177] + '...'), 'asked': w['waiting_since'], 'holds': w['kind'] not in ('phantom', 'needs'), 'state': 'open', 'kind': 'waits', 'go': w['pane'], 'parts': [], 'yes': '', **{k: w.get(k, '') for k in ('about', 'message', 'does', 'does_no')},
-             # A dialog takes a key and no words.
-             **({'enter': 'yes', 'enter_no': 'no'} if w['kind'] in ('phantom', 'needs') else {}),
-             'answer': {'comments': [], 'whole': [], 'yes': None}} for w in new.values()]
+        p, asks = w['pane'], w['kind'] in ('phantom', 'needs')
+        if not p or w['kind'] == 'page' or w['state'] in ('working', 'gone') or p in holds or p in own and asks: continue
+        if w['group'] == 'holds': got.setdefault(p, {})['words' if asks else 'menu'] = w
+        elif w['kind'] == 'permission' and w['state'] == 'blocked': got.setdefault(p, {})['still'] = w   # ph names a session once, so with words its menu is only here
+    out = []; key = lambda *k: hashlib.sha256(json.dumps(k).encode()).hexdigest()[:16]; said = lambda w: ' '.join(w['message'].split()) or 'It waits for you'
+    for p, g in got.items():
+        words = g.get('words'); menu = g.get('menu') or words and g.get('still'); w = words or menu
+        if not w: continue
+        who = w.get('session') or p
+        out.append({'id': f'wait-{p}', 'project': w['who'], 'title': named(project_of(p), said(w) if len(said(w)) <= 180 else said(w)[:177] + '...'), 'asked': w['waiting_since'], 'holds': bool(menu), 'state': 'open', 'kind': 'waits', 'go': p, 'parts': [], 'yes': '', **{k: w.get(k, '') for k in ('about', 'message', 'does', 'does_no')},
+                    'by': words['kind'] if words else '', 'menu_since': menu['waiting_since'] if menu else 0,
+                    # The words of a menu are always the same, so it is known by when it came.
+                    'keys': ([key(who, 'menu', menu['waiting_since'])] if menu else []) + ([key(who, words['message'])] if words else []),
+                    # A menu takes a key and no words.
+                    **({} if menu else {'enter': 'yes', 'enter_no': 'no'}), 'answer': {'comments': [], 'whole': [], 'yes': None}})
+    return out
 def unsent(id):
     """An answer that ph did not take yet, or a comment that was not sent, stays until the host user sends it or takes it back."""
     a = load(id)['answer']; return any(c and not c.get('sent') for c in [a.get('yes'), *(a.get('each') or []), *a['comments'], *a['whole']])
@@ -139,8 +175,10 @@ def order(rows=None):
     here = [i for i in had if i in cards or (not (DIR / f'{i}.json').exists() if rows is None else i in rows)]
     here[TOP:TOP] = [i for i in [*cards, *(rows or [])] if i not in here]; put(f, ''.join(i + '\n' for i in here)); return here
 def listed(rows=None):
+    """ROWS are the questions of sessions that the floor has in its list. One that it has from ph itself is ID=PANES=QUESTIONS."""
+    asks = [r.split('=') for r in rows or [] if '=' in r]; sure = rows is not None; rows = [r.split('=')[0] for r in rows] if sure else None
     here = order(rows); es = sorted((settled(e) for e in go_on(all_of_them()) if e['state'] != 'done' or wrote(e['id'])), key=lambda e: (e['state'] != 'open', here.index(e['id']) if e['id'] in here else 0, e.get('asked', 0)))
-    return [{**load(e['id']), **e, 'asked_as': asked_as(e['id'])} for e in es] + waits([e for e in es if not e.get('over')]) + [{**f, 'answer': load(f['id'])['answer']} for f in works()]
+    return [{**load(e['id']), **e, 'asked_as': asked_as(e['id'])} for e in es] + signed(waits([e for e in es if not e.get('over')]), asks, sure) + [{**f, 'answer': load(f['id'])['answer']} for f in works()]
 
 def stands_still(pane):
     """Whether a session waits, by what ph says and not by what anybody thinks."""
@@ -227,9 +265,10 @@ def top(id, n):
     if id not in order(): refuse(f'{id} is not open')
     stand(id, number(n)); show(open_only=True)
 def back(id, n=''):
-    """What has their answer waits for them again: a card, or the row of a session by its pane."""
+    """What has their answer waits for them again: a card, or the question of a session by its three signs or its pane."""
+    its = named_by(id); id = whole(id)
     if file(id).exists(): n = n and number(n); dump(file(id), {**json.loads(file(id).read_text()), 'state': 'open', 'asked': time.time()}); n and stand(id, n); return
-    f = DIR / '.wrote'; all = f.read_text().splitlines() if f.exists() else []; left = [l for l in all if l.split(' ')[0] not in (f'wait-{id}', id) and not l.startswith(f'ask-{id}-')]
+    f = DIR / '.wrote'; all = f.read_text().splitlines() if f.exists() else []; left = [l for l in all if l.split(' ')[0] not in (f'wait-{id}', id, *its) and not l.startswith(f'ask-{id}-')]
     rows = {l.split(' ')[0] for l in all if l not in left and ' back ' not in l}
     if not rows: refuse(f'nothing of {id} has an answer here')
     put(f, ''.join(l + '\n' for l in left + [f'{r} back {time.time()} -' for r in sorted(rows)]))   # with that time the next answer has another ID: ph takes each only once
@@ -315,9 +354,9 @@ def words(score):
     n = lambda x: f'{x:.0f}' if x >= 9.95 else f'{max(x, .1):.1f}'.removesuffix('.0') if x > 0 else '0'
     return f' (score {n(score[0])}' + (f', later {n(score[1])}' if score[1] >= 1 else '') + ')' if score else ''
 def show(open_only=False):
-    here = order(); es = {e['id']: e for e in all_of_them()}
+    here = order(); es = {e['id']: e for e in all_of_them()}; signs = {id: s for s, _, id in known()}
     for n, i in enumerate(here, 1):
-        e = es.get(i); print(f'{n} {e["short"]} {i:20} {"holds up work" if e["holds"] else "open":14} {e["project"]}: {e["title"]}{words(e.get("score"))}' if e else f'{n}     {i:20} a question of a session')
+        e = es.get(i); print(f'{n} {e["short"]} {i:20} {"holds up work" if e["holds"] else "open":14} {e["project"]}: {e["title"]}{words(e.get("score"))}' if e else f'{n} {signs.get(i, ""):3} {i:20} a question of a session')
     for e in es.values():
         if not open_only and e['state'] not in ('open', 'done'): print(f'  {e["short"]} {e["id"]:20} {e["state"]:14} {e["project"]}: {e["title"]}{words(e.get("score"))}')
 
@@ -327,7 +366,7 @@ def main():
     with open(DIR / '.lock', 'w') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         shorts()
-        if a and cmd in ('save', 'send', 'add', 'end', 'top', 'back'): a[0] = whole(a[0])
+        if a and cmd in ('save', 'send', 'add', 'end', 'top'): a[0] = whole(a[0])
         if cmd == 'cards': print(json.dumps(listed(a[1:] if a[:1] == ['rows'] else None), ensure_ascii=False))
         elif cmd == 'save': print(save(a[0], json.load(sys.stdin)))
         elif cmd == 'tell': hand_over(sys.stdin.read(), *a[:1])

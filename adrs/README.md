@@ -76,7 +76,8 @@ The Phactory Floor stands in ph beside the phantom. It shows what needs the host
 
 **The card**
 
-- The title is the question, then a summary that is enough to decide, then the pages. Three signs such as `6w2` name it. Nothing is said twice: the title comes again below the head only where the head cuts it. `checks/questions.py`.
+- **The three signs of an entry are never those of another one,** also not of one that is over. Cards, work and the questions of sessions take them from one pool. The same question of the same session has the same ones, also after a start. A question is known by its session and its words, a menu by its session and when it came. An entry keeps its signs when words come to its menu, or when the menu goes and the words stay. What questions have had is in `.shorts` beside the cards, as a number for the question and not its words. `board back` takes the signs. `checks/entries.py`.
+- The title is the question, then a summary that is enough to decide, then the pages. Three signs such as `6w2` name it, and also the question of a session. Nothing is said twice: the title comes again below the head only where the head cuts it. `checks/questions.py`.
 - **Only the head stays, and it is as high on every card:** the title, cut if it is long, the signs, the sections, and a small yes and no with how many are answered. What the title leaves out, what a yes and a no do, and each thing with its own yes and no are the first section, and it scrolls out with the text.
   - It is a picture of ours above the page of the reader. The reader has all rows below the head, so its lower ones may not be seen: the rows that look different after a key say where one is, and so much goes out at the top.
   - The last row of a card has the keys that work where one is, and no others. In a narrow window the least needed go first, never what answers. `checks/keys.py`.

@@ -81,6 +81,7 @@ def report(w, word, text): w['reports'].append(f'{stamp()} {word}: {one_line(tex
 def cards(): return [json.loads(f.read_text()) for f in BOARD.glob('*.json') if not f.name.endswith('.answer.json')]
 def new_id(more=()):
     taken = {c.get('short') for c in cards()} | {*more} | {f.stem for f in WORK.glob('???.md')}
+    if (f := BOARD / '.shorts').exists(): taken |= {l[:3] for l in f.read_text().splitlines()}   # the questions of sessions have theirs from the same pool
     while True:
         s = ''.join(random.choice(SIGNS) for _ in range(3))
         if s not in taken and any(c.isdigit() for c in s): return s

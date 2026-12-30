@@ -90,7 +90,7 @@ impl Ask {
 
 pub struct Entry {
     pub id: String,
-    /// Three signs to name it by. What only waits has none.
+    /// Three signs to name it by.
     short: String,
     kind: String,
     /// Where its research stands: one of STEPS, or nothing.
@@ -497,7 +497,8 @@ fn waiting(dir: PathBuf, store: PathBuf) {
             *SESSIONS.lock().unwrap() = ls.arr().iter().map(|p| (p.get("pane").str().into(), p.get("session").str().into())).collect();
             let row = |w: &J, group: &str| {
                 let words: Vec<String> = ["pane", "who", "state", "kind", "message", "about", "yes", "no"].iter().zip(["pane", "who", "state", "kind", "message", "about", "does", "does_no"]).map(|(k, to)| format!("\"{to}\":{}", json::quote(w.get(k).str()))).collect();
-                format!("{{{},\"group\":{},\"n\":{},\"waiting_since\":{}}}", words.join(","), json::quote(group), w.get("n").num().unwrap_or(0.0), w.get("waiting_since").num().unwrap_or(0.0))
+                let session = SESSIONS.lock().unwrap().iter().find(|p| p.0 == w.get("pane").str()).map_or(String::new(), |p| p.1.clone());
+                format!("{{{},\"session\":{},\"group\":{},\"n\":{},\"waiting_since\":{}}}", words.join(","), json::quote(&session), json::quote(group), w.get("n").num().unwrap_or(0.0), w.get("waiting_since").num().unwrap_or(0.0))
             };
             // ph has a session in its list only after a while. For a card that leads to its tab it counts at once.
             let still = ls.arr().iter().filter(|p| p.get("state").str() == "blocked" || !p.get("needs").str().is_empty());
@@ -1092,7 +1093,7 @@ impl App {
                     let loud = e.drafts() > 0;
                     let says = if loud { e.answered().map_or(format!("{} to send", e.drafts()), |a| a.0) } else { String::new() };
                     let long = if loud { long + m.one(&says, 11.5, self.theme.lead[2], true, (end - long, y + 1.0 * u), 200.0 * u, ch, true) + 10.0 * u } else { long };
-                    let sign = if !e.of.is_empty() { String::new() } else if e.short.is_empty() { e.project.clone() } else { format!("#{}", e.short) };
+                    let sign = if e.short.is_empty() { e.project.clone() } else { format!("#{}", e.short) };
                     let at = if sign.is_empty() { x } else { x + m.one(&sign, 11.5, self.theme.lead[1], true, (x, y + 1.0 * u), 120.0 * u, ch, false) + 9.0 * u };
                     m.one(&e.title, 13.0, WHITE, true, (at, y + 1.0 * u), end - long - at, ch, false);
                     rows.push(Listed { e: i, y, high: ch, title: (at, y + ch / 2.0, 13.0) });
@@ -2294,6 +2295,7 @@ impl App {
                 (o.said, o.was) = (None, None);
                 (o.yes, o.no, o.enter) = (String::new(), String::new(), Default::default());
                 o.of.clear();
+        self.sign(&mut cards);
             }
             (o.over, o.away) = (true, false);
             cards.push(o);
@@ -2323,7 +2325,7 @@ impl App {
         sorted(&mut cards, &self.dir);
         self.entries = cards;
         // The questions of sessions are in no file, so store.py hears here which of them wait.
-        let rows: Vec<String> = self.entries.iter().filter(|e| e.top > 0 && !e.past_asking() && (e.ask || e.parts.is_empty())).map(|e| e.id.clone()).collect();
+        let rows: Vec<String> = self.entries.iter().filter(|e| e.top > 0 && !e.past_asking() && (e.ask || e.parts.is_empty())).map(|e| self.for_store(e)).collect();
         if self.rows.as_ref() != Some(&rows) {
             self.rows = Some(rows);
             self.list();
@@ -2639,7 +2641,7 @@ impl App {
         }
         let _ = std::fs::remove_file(&file);
         self.help(false);
-        let Some(i) = self.entries.iter().position(|e| e.short == id) else {
+        let Some(i) = self.entries.iter().position(|e| e.short == id && !e.over).or_else(|| self.entries.iter().position(|e| e.short == id)) else {
             self.says = format!("#{} is settled", id.chars().take(8).collect::<String>());
             return true;
         };
