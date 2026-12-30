@@ -21,7 +21,7 @@ def moves(name, at, keys, word):
     if at: h.does(at, 600)
     for c in keys: h.send(c); h.take(30, quiet=30)
     h.settle(800); s = h.state(); shown = (d / '.shown.txt').read_text(); h.does('v', 500); h.does('e', 500); h.does('\r', 600); h.does('here', 300); h.does('\r', 700)
-    a = hand.entry(d, 'logo')['answer']; got = [c['quote'] for c in a['comments'] if c['text'] == 'here']; h.kill()
+    hand.until(h, lambda: any(c['text'] == 'here' for c in hand.entry(d, 'logo')['answer']['comments']), 15); a = hand.entry(d, 'logo')['answer']; got = [c['quote'] for c in a['comments'] if c['text'] == 'here']; h.kill()   # it is written down a little later
     good = got == [word] and s.get('screen') == 'entry' and 'had ended' not in shown + str(s)
     print('ok  ' if good else 'FAIL', name, '' if good else (got, s, a), flush=True); return None if good else name
 MOVES = [('w three times', '0', 'www', 'the'), ('w b w', '0', 'wbw', 'sign'), ('w right after the comment', '', 'www', 'the')]

@@ -89,7 +89,7 @@ def fails(name):
 def outside(name):
     """In ph the first C-a is its own, so there the words name 2. Without ph 1 is enough, and they say so, in the bar and on the page of all keys."""
     board(name)[1].kill(); d = hand.TMP / 'keys' / str(zlib.crc32(name.encode())) / 'board'; h = hand.Hand(d, 100, 40, pictures=False, PH_PANE=''); h.does('\r', 700)
-    keys = h.state().get('keys', ''); h.does('?', 0); page = more(h); h.does('q', 400); h.does('\x01y', 900); s = h.state(); h.kill()
+    keys = h.state().get('keys', ''); h.send('?'); page = more(h); h.does('q', 400); h.does('\x01y', 900); s = h.state(); h.kill()
     return name, 'C-a_answer' in keys and 'C-a_C-a' not in keys and 'C-a' in page and 'C-a C-a' not in page and s['screen'] == 'overview', (keys, page[:300], s)
 
 if __name__ == '__main__':
