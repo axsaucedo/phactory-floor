@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """What the phantom does with the board: put up, change, end, and what is refused. A stand-in ph says which session waits."""
-import json, os, shutil, sys, time
+import json, os, shutil, subprocess, sys, time
 import hand
 d = hand.TMP / 'store' / 'board'; shutil.rmtree(d.parent, ignore_errors=True); d.parent.mkdir(parents=True); bad = []
 def ok(what, good, more=''):
@@ -133,4 +133,7 @@ four(); row = {k: '' for k in ('id', 'title', 'project', 'session', 'steps', 'st
 (d / '.tasks').mkdir(exist_ok=True); (d / '.tasks/work-k3k.md').write_bytes(b'\xff'); ok('nor does the page that was made of it', {'apple', 'work-k3k'} <= {*rows()}, last(run('cards'))); (d / 'work-k3k.answer.json').write_text('{'); ok('a piece whose comments cannot be read says so', 'cannot be read' in rows().get('work-k3k', {}).get('title', ''), last(run('cards'))); [x.unlink() for x in (d / 'work-k3k.answer.json', d / '.work', W / 'k3k.md')]
 (d / '.order').write_bytes(b'apple\nb\xffrry\ncherry\nelder\n'); ok('nor does the order', {'apple', 'berry', 'cherry', 'elder'} <= {*rows()} and [i for i in places() if i in ('apple', 'cherry', 'elder')] == ['apple', 'cherry', 'elder'], (places() if b'\xff' not in (d / '.order').read_bytes() else last(run('cards'))))
 (d / '.wrote').write_bytes(b'wait-shop 5.0 -\nwait-\xff 6.0 -\n'); r = run('back', 'shop'); ok('nor what was answered in the sessions', r.returncode == 0, last(r))
+# Each piece of the work is read once for a list, however many there are. Counted, since the time says nothing on a busy Mac.
+many = [f'{a}{b}2' for a in 'abcdef' for b in 'abcde']; (d / '.work').write_text(json.dumps([{**row, 'id': i} for i in many])); [(W / f'{i}.md').write_text(f'id: {i}\n\nThe bell rings.\n') for i in many]
+r = subprocess.run([sys.executable, '-c', f"import contextlib, io, sys; sys.path.insert(0, {str(hand.ROOT)!r}); sys.argv = ['store.py', 'cards']; import store; n = []; was = store.words_of; store.words_of = lambda p: (n.append(p) if p.parent.name == 'work' else None, was(p))[1]\nwith contextlib.redirect_stdout(io.StringIO()): store.main()\nprint(len(n))"], capture_output=True, text=True, env=hand.env(d, X)); ok('30 pieces of the work are 30 readings', r.stdout.strip() == '30', (r.stdout, r.stderr[-300:]))
 print('failed:', ', '.join(bad) or 'none'); sys.exit(bool(bad))

@@ -36,7 +36,7 @@ not used for another, nobody chooses it, and each command takes it in place of t
 
 How to write a card: docs/cards.md beside this file.
 The floor itself uses cards, save ID and send ID. Entries are files in $BOARD_DIR, and what is sent is added to $PH_NOTES."""
-import argparse, hashlib, fcntl, json, os, pathlib, random, re, subprocess, sys, time
+import argparse, functools, hashlib, fcntl, json, os, pathlib, random, re, subprocess, sys, time
 DIR = pathlib.Path(os.environ.get('BOARD_DIR', '.')).absolute()
 KINDS = ('review', 'decision', 'permission'); STEPS = ('Research', 'ADRs', 'Verification'); TOP = 5
 SIGNS = 'abcdefghjkmnpqrstuvwxyz23456789'   # without those that look alike: 0 and o, 1 and l and i
@@ -143,6 +143,7 @@ def project_of(pane):
     try: rows = json.loads((DIR / '.work').read_text())
     except (OSError, ValueError): return ''
     return next((w['project'] for w in rows if w['session'] == pane and w.get('at')), '')
+@functools.cache   # each piece looks itself up here: without it each page was read once for each piece
 def works():
     """The accepted work as ph work has it (the floor writes it down), each piece as a page to read and comment on. It stands on a screen of its own."""
     try: rows = json.loads((DIR / '.work').read_text())
