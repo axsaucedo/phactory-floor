@@ -32,7 +32,7 @@ The first line that fits says where a piece is.
 8. **next:** no session has it.
 9. **stands still:** its session rests for more than 10 minutes, was closed, or is at another piece.
 
-A source that is needed for a line and cannot be read gives **unknown**, with the reason, and no later line is looked at. A card that cannot be read is named at the top of the list, since any piece may be on it. A page that cannot be read hides no other piece: the list names it, `ph work check` says why, no command changes it, its ID stays taken, and what comes after it isn't ready. `checks/unread.py` plays each kind.
+A source that is needed for a line and cannot be read gives **unknown**, with the reason, and no later line is looked at. A card that cannot be read is named at the top of the list, since any piece may be on it. A page that cannot be read hides no other piece: the list names it, `ph work check` says why, no command changes it, its ID stays taken, and what comes after it isn't ready. An answer that cannot be read is never taken for none: the step is unknown, its card stays when the piece ends, and a yes there makes no piece before the file is put right. `checks/unread.py` plays each kind.
 
 A branch without a commit of its own says nothing. Main is the local one or the one of origin, whichever has the commit.
 

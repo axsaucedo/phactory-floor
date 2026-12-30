@@ -111,27 +111,33 @@ def cards():
     out = []
     for f in BOARD.glob('*.json'):
         if f.name.endswith('.answer.json'): continue
-        try: out.append(json.loads(f.read_text()))
-        except (OSError, ValueError): BROKEN.add(f.name)
+        try: c = json.loads(f.read_text())
+        except (OSError, ValueError): c = None
+        out.append(c) if isinstance(c, dict) else BROKEN.add(f.name)
     return out
 def answer(c):
+    """What was answered on a card. {} is a card without an answer, and None is one that cannot be read: then nobody knows what they said or wrote there."""
     f = BOARD / f"{c['id']}.answer.json"
-    try: return json.loads(f.read_text()) if f.exists() else {}
-    except (OSError, ValueError): BROKEN.add(f.name); return {}
+    try: a = json.loads(f.read_text()) if f.exists() else {}
+    except (OSError, ValueError): a = None
+    if not isinstance(a, dict): BROKEN.add(f.name); return None
+    return a
 def names(c, w): return w['id'] in str(c.get('work') or '').split() or c.get('short') in w['cards'].split()
 def cards_of(w, floor):
     """All its cards, the newest last: those that name it, that were put to it by hand, or that a yes of it comes from."""
     from_it = set(re.findall(r'\bcard (\w{3})\b', ' '.join([w['source'], *re.findall(r'\((card \w{3})\)', '\n'.join(w['reports']))]))); return sorted((c for c in floor if names(c, w) or c.get('short') in from_it), key=lambda c: c.get('asked') or 0)
 def yes_on(c):
     """When they said yes on a card as it is asked now, or nothing. One that asks several things has it once each is answered."""
-    a = answer(c); all = (a.get('each') or [])[:len(c['asks'])] if c.get('asks') else [a.get('yes')]
+    a = answer(c) or {}; all = (a.get('each') or [])[:len(c['asks'])] if c.get('asks') else [a.get('yes')]
     return max(x['sent'] for x in all) if all and len(all) >= len(c.get('asks') or [1]) and all_sent(all) and any(x.get('is') != 'no' for x in all) else None
 def all_sent(xs): return all(x and x.get('sent') for x in xs)
 def step_of(w, floor):
     """The step by the newest word on one: a card that names the piece, or a yes that was written down. After a yes comes the next."""
     mine, seen = w['steps'].split(), []
     for c in cards_of(w, floor):
-        if names(c, w) and c.get('step') in STEPS.values(): t = yes_on(c); seen.append((stamp(t or c.get('asked') or 0), c['step'], bool(t)))
+        if names(c, w) and c.get('step') in STEPS.values():
+            if answer(c) is None: return 'unknown'
+            t = yes_on(c); seen.append((stamp(t or c.get('asked') or 0), c['step'], bool(t)))
     seen += [(m[1], m[3], m[4] != ',') for r in w['reports'] if (m := re.match(r'(.{16}) (step: )?(Research|ADRs|Verification)( approved:|,)', r))]
     seen = sorted((s for s in seen if s[1][0] in mine), key=lambda s: (s[0], mine.index(s[1][0]), s[2]))   # in the same minute the later step is the newer word
     return STEPS[mine[min(mine.index(seen[-1][1][0]) + seen[-1][2], len(mine) - 1)] if seen else mine[0]]
@@ -144,19 +150,19 @@ def new_id(more=()):
 # ---- what can be looked up again
 def source(s):
     """Why this source of a yes does not hold, or nothing."""
-    if m := re.fullmatch(r'ledger (\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)', s): return None if LEDGER.exists() and f'- {m[1]} UTC' in LEDGER.read_text() else f'{s} is not there'
-    if m := re.fullmatch(r'card (\w{3})', s): return None if any(c.get('short') == m[1] for c in cards()) else f'{s} is not there'
-    if m := re.fullmatch(r'log (?:\d{4}-\d\d-)?(\d\d \d\d:\d\d)', s): return None if LOG.exists() and re.search(rf'^- \d{{4}}-\d\d-{m[1]} UTC', LOG.read_text(), re.M) else f'{s} is not there'
+    if m := re.fullmatch(r'ledger (\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)', s): return None if LEDGER.exists() and f'- {m[1]} UTC' in LEDGER.read_text(errors='replace') else f'{s} is not there'
+    if m := re.fullmatch(r'card (\w{3})', s): c = next((c for c in cards() if c.get('short') == m[1]), None); return f'{s} is not there' if not c else f'the answer on {s} cannot be read' if answer(c) is None else None
+    if m := re.fullmatch(r'log (?:\d{4}-\d\d-)?(\d\d \d\d:\d\d)', s): return None if LOG.exists() and re.search(rf'^- \d{{4}}-\d\d-{m[1]} UTC', LOG.read_text(errors='replace'), re.M) else f'{s} is not there'
     if m := re.fullmatch(r'note (.+):(\d+)', s):
-        f = PH / 'notes' / os.path.expanduser(m[1]); return None if f.is_file() and len(f.read_text().split('\n')) >= int(m[2]) else f'{s} is not there'
+        f = PH / 'notes' / os.path.expanduser(m[1]); return None if f.is_file() and len(f.read_text(errors='replace').split('\n')) >= int(m[2]) else f'{s} is not there'
     return 'a source is as: ledger 2026-12-28 14:08:09, card dm7, log 28 14:08, or note FILE:LINE'
 flat = lambda s: ' '.join(re.sub(r'\\+n|\\+(?=")', ' ', s).lower().split())
 def words_at(s):
     """All that they said at that place."""
-    if m := re.fullmatch(r'ledger (.*)', s): return re.search(rf'^- {m[1]} UTC.*(?:\n(?!- ).*)*', LEDGER.read_text(), re.M)[0]
-    if m := re.fullmatch(r'log (?:\d{4}-\d\d-)?(.*)', s): return '\n'.join(x[0] for x in re.finditer(rf'^- \d{{4}}-\d\d-{m[1]} UTC.*(?:\n(?!- ).*)*', LOG.read_text(), re.M))
-    if m := re.fullmatch(r'note (.+):(\d+)', s): l = (PH / 'notes' / os.path.expanduser(m[1])).read_text().split('\n'); n = int(m[2]); return '\n'.join(l[n - 1:n + 12])
-    c = next(c for c in cards() if c.get('short') == s[5:]); f = BOARD / f"{c['id']}.answer.json"; a = json.loads(f.read_text()) if f.exists() else {}; said = [a.get('yes'), *(a.get('each') or []), *(a.get('past') or [])]
+    if m := re.fullmatch(r'ledger (.*)', s): return re.search(rf'^- {m[1]} UTC.*(?:\n(?!- ).*)*', LEDGER.read_text(errors='replace'), re.M)[0]
+    if m := re.fullmatch(r'log (?:\d{4}-\d\d-)?(.*)', s): return '\n'.join(x[0] for x in re.finditer(rf'^- \d{{4}}-\d\d-{m[1]} UTC.*(?:\n(?!- ).*)*', LOG.read_text(errors='replace'), re.M))
+    if m := re.fullmatch(r'note (.+):(\d+)', s): l = (PH / 'notes' / os.path.expanduser(m[1])).read_text(errors='replace').split('\n'); n = int(m[2]); return '\n'.join(l[n - 1:n + 12])
+    c = next(c for c in cards() if c.get('short') == s[5:]); a = answer(c); said = [a.get('yes'), *(a.get('each') or []), *(a.get('past') or [])]
     return '\n'.join([x['text'] for k in ('comments', 'whole', 'before') for x in a.get(k) or [] if x.get('sent')] + ['Yes: ' + c.get('yes', '') + ' ' + c.get('enter', '') + ' ' + ' '.join(c.get('asks') or []) for x in said if x and x.get('sent') and x.get('is') != 'no'])
 def says(words, s):
     """Why these are not their words there. Parts of them with ... between are all looked for."""
@@ -166,9 +172,9 @@ def says(words, s):
 def said_at(s):
     """When they said it, by the source and not by when somebody wrote it down here."""
     if m := re.fullmatch(r'ledger (.{16}):\d\d', s): return m[1]
-    if m := re.fullmatch(r'log (?:\d{4}-\d\d-)?(.*)', s): return re.search(rf'^- (\d{{4}}-\d\d-{m[1]}) UTC', LOG.read_text(), re.M)[1]
+    if m := re.fullmatch(r'log (?:\d{4}-\d\d-)?(.*)', s): return re.search(rf'^- (\d{{4}}-\d\d-{m[1]}) UTC', LOG.read_text(errors='replace'), re.M)[1]
     if m := re.fullmatch(r'card (.*)', s):
-        c = next(c for c in cards() if c.get('short') == m[1]); f = BOARD / f"{c['id']}.answer.json"; a = json.loads(f.read_text()) if f.exists() else {}
+        c = next(c for c in cards() if c.get('short') == m[1]); a = answer(c)
         all = [x['sent'] for x in [a.get('yes'), *(a.get('each') or []), *(a.get('past') or []), *a.get('comments', []), *a.get('whole', [])] if x and x.get('sent')]; return stamp(max(all)) if all else ''
     return stamp((PH / 'notes' / os.path.expanduser(re.fullmatch(r'note (.+):\d+', s)[1])).stat().st_mtime)
 def in_main(repo, sha):
@@ -304,6 +310,7 @@ def add(v): w, _ = made(v); save(w); print(f"{w['id']} is accepted: {w['title']}
 def bring(file):
     try: lines = pathlib.Path(os.path.expanduser(file)).read_text().split('\n')
     except OSError as e: refuse(f'{file}: {e.strerror}')
+    except UnicodeDecodeError as e: refuse(f'{file}: byte {e.start + 1} is no letter')
     new, names, skips, bad = [], {}, [], []
     for n, l in enumerate(lines, 1):
         if not l.strip() or l.lstrip().startswith('#'): continue
@@ -342,6 +349,7 @@ def give(id, pane, comment=''):
 def from_card(short):
     """The yes that was sent on a card: a new piece for the session that the card names, or the next step of the piece it is about."""
     c = next((c for c in cards() if c.get('short') == short), None) or refuse(f'there is no card {short}'); a = answer(c)
+    if a is None: refuse(f"the answer on card {short} cannot be read, so no piece is made and nobody has the yes. Put {BOARD / c['id']}.answer.json right by hand, and then: ph work card {short}")
     sent = lambda x: x and x.get('sent'); each = (a.get('each') or [])[:len(c.get('asks') or [])]
     if c.get('asks') and not (len(each) == len(c['asks']) and all(map(sent, each))): return   # it goes on once each has its answer
     yes = [n for n, x in zip(c['asks'], each) if x.get('is') != 'no'] if c.get('asks') else [c.get('yes') or c.get('enter')] if sent(a.get('yes')) and a['yes'].get('is') != 'no' else []
@@ -378,7 +386,8 @@ def leave(w, why):
         if c.get('state') != 'progress' or not is_of(c, w) or any(x['state'] in OPEN and is_of(c, x) for x in all_work() if x['id'] != w['id']): continue
         if at := [i for i in UNREAD if i in str(c.get('work') or '').split() or says_unread(i, c.get('short') or c['id'])]: print(f"card {c['short']} stays: {at[0]} may need it, and its page cannot be read"); continue
         a = answer(c)
-        if any(not x.get('sent') for k in ('comments', 'whole') for x in a.get(k) or []): print(f"card {c['short']} stays: something is written on it and not sent"); continue
+        if a is None: print(f"card {c['short']} stays: its answer cannot be read"); continue
+        if any(x and not x.get('sent') for x in [a.get('yes'), *(a.get('each') or []), *(a.get('comments') or []), *(a.get('whole') or [])]): print(f"card {c['short']} stays: something is written or picked on it and not sent"); continue
         r = subprocess.run([sys.executable, str(pathlib.Path(__file__).with_name('store.py')), 'end', c['short'], one_line(why)], capture_output=True, text=True, env={**os.environ, 'BOARD_DIR': str(BOARD)}); print(f"card {c['short']} " + ('has gone too' if r.returncode == 0 else 'stays: ' + r.stderr.strip()))
 def end(id, what='', who=''):
     w = load(id); n = sum(p[0] for p in w['pieces'])
@@ -441,7 +450,7 @@ def rows():
     out = list(looked_up(all_work(), cards())); ended = {r['id'] for r in out if r['state'] not in OPEN}
     for r in out: r['ready'] = r['is'] == 'next' and (not r['after'] or r['after'] in ended)
     return sorted(out, key=lambda r: (PLACES.index(r['is']), int(r['order'] or 0)))
-def broken(): return [f'card {n} cannot be read, so whether a piece waits on it is unknown' for n in sorted(BROKEN)]
+def broken(): return [f'card {n} cannot be read, so ' + ('what was answered there' if n.endswith('.answer.json') else 'whether a piece waits on it') + ' is unknown' for n in sorted(BROKEN)]
 def unread():
     """A line for each page that cannot be read, as the floor takes them: it shows them under unknown."""
     return [{**dict.fromkeys(HEAD, ''), 'id': id, 'title': 'Its page cannot be read', 'state': '', 'step': '', 'checked': '', 'is': 'unknown', 'by': why, 'at': False, 'card': '', 'end': '', 'took': 0, 'rest': 0, 'last': '', 'ready': False} for id, why in sorted(UNREAD.items()) if re.fullmatch(f'[{SIGNS}]{{3}}', id)]
@@ -454,7 +463,7 @@ def show(as_json=False):
     for r in rs:
         if r['is'] == 'dropped' or r['is'] == 'done' and not r['ended'].startswith(stamp()[:10]): continue
         if r['is'] != was: was = r['is']; print(f'\n{was}')
-        steps = ' '.join(s.lower() if STEPS[s] != r['step'] else s for s in r['steps'].split()); print(f"  {r['id']}  {steps:<6}{', ' + r['checked'] + ' checked' if r['checked'] else ''}  {r['project']}: {r['title']}{' (' + r['by'] + ')' if r['by'] else ''}  {r['last'][:93]}")
+        steps = ' '.join(s.lower() if STEPS[s] != r['step'] else s for s in r['steps'].split()) + (', step unknown' if r['step'] == 'unknown' else ''); print(f"  {r['id']}  {steps:<6}{', ' + r['checked'] + ' checked' if r['checked'] else ''}  {r['project']}: {r['title']}{' (' + r['by'] + ')' if r['by'] else ''}  {r['last'][:93]}")
         if r['end']: print(f"       {r['end']}")
 def page(id):
     """The file as it is, and then what is looked up: where it stands, and its cards with all that was answered on them."""
@@ -463,31 +472,31 @@ def page(id):
     for l in broken(): print(f'- {l}')
     mine = cards_of(w, floor); print('\n## Its cards\n' if mine else '\nIt has no cards.')
     for c in mine:
-        a = answer(c); print(one_line(f"- {c.get('short')} {c['title']} ({c.get('step') or c.get('kind') or 'card'}, {'in progress' if c['state'] == 'progress' else 'over' if c['state'] == 'done' else c['state']}, asked {stamp(c.get('asked') or 0)})"))
+        a = answer(c) or {}; print(one_line(f"- {c.get('short')} {c['title']} ({c.get('step') or c.get('kind') or 'card'}, {'in progress' if c['state'] == 'progress' else 'over' if c['state'] == 'done' else c['state']}, asked {stamp(c.get('asked') or 0)})" + ('' if answer(c) is not None else ': its answer cannot be read')))
         said = [(x['sent'], x['text']) for k in ('comments', 'whole', 'before', 'past') for x in a.get(k) or [] if x.get('sent') and x.get('text')]
         said += [(x['sent'], ('no' if x.get('is') == 'no' else 'yes') + (f": {c['asks'][n]}" if n is not None and n < len(c.get('asks') or []) else '')) for n, x in [(None, a.get('yes')), *enumerate(a.get('each') or []), *((None, x) for x in a.get('past') or [])] if x and x.get('sent') and x.get('is')]
         for t, text in sorted(said, key=lambda s: s[0]): print(f'  - {stamp(t)} {one_line(text)}')
 def check(whole=False):
-    bad, perhaps, all = [], [], all_work(); skips = WORK / 'skipped.txt'; skipped = skips.read_text() if skips.exists() else ''; known = {w['source'] for w in all} | {m for w in all for r in w['reports'] for m in re.findall(r'\(((?:ledger|card|log|note) [^)]*)\)', r)}
+    bad, perhaps, all = [], [], all_work(); skips = WORK / 'skipped.txt'; skipped = skips.read_text(errors='replace') if skips.exists() else ''; known = {w['source'] for w in all} | {m for w in all for r in w['reports'] for m in re.findall(r'\(((?:ledger|card|log|note) [^)]*)\)', r)}
     bad += [f"{id}: its page cannot be read: {why}. Put {WORK / id}.md right by hand" for id, why in sorted(UNREAD.items())]
     for w in all:
         if why := source(w['source']) or says(w['yes'], w['source']): bad.append(f"{w['id']}: {why}")
         if w['state'] == 'done' and (why := proof(w['proof'])): bad.append(f"{w['id']}: {why}")
     first_day = min([w['yes at'] for w in all] or [stamp()])[:10]
-    for m in re.finditer(r'^- (\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) UTC: the host user answered (.*(?:\n(?!- ).*)*)', LEDGER.read_text() if LEDGER.exists() else '', re.M):
+    for m in re.finditer(r'^- (\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) UTC: the host user answered (.*(?:\n(?!- ).*)*)', LEDGER.read_text(errors='replace') if LEDGER.exists() else '', re.M):
         card = re.search(r'Phactory Floor, (\w{3}) ', m[2])
         if m[1][:10] < first_day or not re.search(r'(?:\\n|\n)\s*Yes\b', m[2]): continue
         if f'ledger {m[1]}' not in known and f'ledger {m[1]}' not in skipped and not (card and f'card {card[1]}' in known) and not any(says_unread(i, f'ledger {m[1]}', *([f'card {card[1]}'] if card else [])) for i in UNREAD): bad.append(f"ledger {m[1]}: a yes{' on card ' + card[1] if card else ''} without a piece of work, and no line why not")
     # An ok in their own words, on a card, on a page or in the chat. Which of them are a yes only somebody who reads them can say.
     OK = r'\b(yes|ye?p|yeah|ok|okay|approved?|agreed?|lgtm|do it|go ahead|looks? good|sounds good|let\'?s (?:do|go))\b'; mark = lambda s, text: s not in known and s not in skipped and perhaps.append(f'{s}: perhaps a yes, "{one_line(text)[:90]}"')
-    for m in re.finditer(r'^- (\d{4}-\d\d-)(\d\d \d\d:\d\d) UTC, (?:the host user|he) said: (.*)', LOG.read_text() if LOG.exists() else '', re.M):
+    for m in re.finditer(r'^- (\d{4}-\d\d-)(\d\d \d\d:\d\d) UTC, (?:the host user|he) said: (.*)', LOG.read_text(errors='replace') if LOG.exists() else '', re.M):
         if (m[1] + m[2])[:10] >= first_day and re.search(OK, m[3], re.I) and not re.match(r'On ("|the (Phactory )?[Ff]loor)', m[3]): mark(f'log {m[2]}', m[3])
     for f in sorted((PH / 'notes').glob('*.txt')):
         if stamp(f.stat().st_mtime)[:10] < first_day: continue
         for n, l in enumerate(f.read_text(errors='replace').split('\n'), 1):
             if re.match(r'\S+:\d+: ', l) and re.search(OK, l.split(': ', 1)[1], re.I): mark(f'note {f.name}:{n}', l.split(': ', 1)[1])
     for c in cards():
-        a = answer(c); hit = next((x['text'] for k in ('comments', 'whole', 'before') for x in a.get(k) or [] if x.get('sent') and stamp(x['sent'])[:10] >= first_day and re.search(OK, x['text'], re.I)), None)
+        a = answer(c) or {}; hit = next((x['text'] for k in ('comments', 'whole', 'before') for x in a.get(k) or [] if x.get('sent') and stamp(x['sent'])[:10] >= first_day and re.search(OK, x['text'], re.I)), None)
         if hit and c.get('short'): mark(f"card {c['short']}", hit)
     bad += [f"{r['id']}: {r['is']}, {r['title']} ({r['by']})" + (f". {r['end']}" if r['end'] else '') for r in rows() if r['is'] in ('to be ended', 'stands still', 'unknown')] + broken()
     for w in all:
@@ -511,4 +520,5 @@ if __name__ == '__main__':
             alone(); mine[a[0]](*a[1:])
         elif len(a) == 1: page(a[0])
         else: alone(); hear(*a)
+    except OSError as e: refuse(f'{e.strerror}: {e.filename}')
     except TypeError: refuse(f'that is not how it goes. ph work help tells: {shlex.join(a)[:80]}')
