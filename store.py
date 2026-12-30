@@ -238,7 +238,7 @@ def end(id, why=''):
     dump(file(id), {**e, 'state': 'done', 'why': why, 'ended': time.time()})
 
 def save(id, new):
-    """What was sent stays as it was sent; only what is still a draft is replaced."""
+    """What was sent stays as it was sent; only what is still a draft is replaced. Gives when it was written, by which a floor knows its own drafts."""
     old = load(id)['answer']; now = time.time()
     keep = lambda k: [c for c in old[k] if c.get('sent')]
     gone = {(c.get('at'), c['text']) for k in ('comments', 'whole') for c in keep(k)}   # a floor that ended while an answer was on its way does not know that it arrived
@@ -246,6 +246,7 @@ def save(id, new):
     yes = old['yes'] if old['yes'] and old['yes'].get('sent') else ({'at': now, 'sent': None, 'is': 'no' if new['yes'] == 'no' else 'yes'} if new.get('yes') else None)
     was = old.get('each') or []; each = [w if w and w.get('sent') else {'at': now, 'sent': None, 'is': 'no' if n == 'no' else 'yes'} if n else None for n, w in zip(new.get('each', []), was + [None] * 6)]
     dump(file(id, '.answer'), {**old, 'each': each, 'comments': keep('comments') + fresh('comments'), 'whole': keep('whole') + fresh('whole'), 'yes': yes})
+    return file(id, '.answer').stat().st_mtime_ns
 def hand_over(text, id=''):
     """To ph, which knows whether a key of the host user was seen on our pane. With an ID it takes the same answer only once, so what it does not confirm is
     tried again, and what it does not take was not sent. A ph that knows no IDs gets it as before: if it cannot take it, it goes into the file."""
@@ -328,7 +329,7 @@ def main():
         shorts()
         if a and cmd in ('save', 'send', 'add', 'end', 'top', 'back'): a[0] = whole(a[0])
         if cmd == 'cards': print(json.dumps(listed(a[1:] if a[:1] == ['rows'] else None), ensure_ascii=False))
-        elif cmd == 'save': save(a[0], json.load(sys.stdin))
+        elif cmd == 'save': print(save(a[0], json.load(sys.stdin)))
         elif cmd == 'tell': hand_over(sys.stdin.read(), *a[:1])
         elif cmd == 'again' and a: again(a[0])
         elif cmd == 'send': before = load(a[0])['answer']; given = '' if sys.stdin.isatty() else sys.stdin.read().strip(); send(a[0], json.loads(given or '{}')); print(NAMES.get(a[0], ''))

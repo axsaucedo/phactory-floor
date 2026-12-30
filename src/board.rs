@@ -540,6 +540,9 @@ fn drop_typed(dir: &Path, id: &str) {
     let _one = TYPED.lock();
     let _ = std::fs::remove_file(typed(dir, id));
 }
+/// When store.py wrote down the last draft of this Floor, for each card.
+static OURS: std::sync::Mutex<std::collections::BTreeMap<String, u128>> = std::sync::Mutex::new(std::collections::BTreeMap::new());
+
 /// What the last Floor could not hand over any more.
 fn cut_off(store: &Path, dir: &Path) -> HashMap<String, J> {
     let mut rows = HashMap::new();
@@ -587,7 +590,12 @@ fn worker(rx: mpsc::Receiver<Job>, store: PathBuf, dir: PathBuf, pending: Arc<At
         };
         let done = match &job {
             _ if stale => Ok(String::new()),
-            Job::Save(id, answer) => store_run(&store, &dir, &["save", id], answer).inspect(|_| has_typed(&dir, id, answer)),
+            Job::Save(id, answer) => store_run(&store, &dir, &["save", id], answer).inspect(|at| {
+                if let (Ok(mut ours), Ok(at)) = (OURS.lock(), at.trim().parse()) {
+                    ours.insert(id.clone(), at);
+                }
+                has_typed(&dir, id, answer);
+            }),
             Job::Send(id, _) if lacks.contains(id) => Err("the disk did not take your words".into()),
             Job::Send(id, keys) => store_run(&store, &dir, &["send", id], keys),
             Job::Tell(_, name, text) => store_run(&store, &dir, &["tell", name], text).map(|_| name.clone()),
@@ -774,6 +782,8 @@ struct App {
     written: u64,
     files: u64,
     news: Option<J>,
+    /// When somebody else wrote the answer of each card last.
+    theirs: HashMap<String, u128>,
     /// How much had been written when it was read.
     read_at: u64,
     /// What Claude Code asks now, whether the list has it yet, and the one that is open.
@@ -932,7 +942,7 @@ pub fn run(mut tty: Tty, store: PathBuf, dir: PathBuf, size: Size) -> Result<(),
     let mut a = App {
         pace, tty, size, left: 0, theme, dir, entries, pics: HashMap::new(), picked: Default::default(), next: 1, stamp: 0, tmp, old: Vec::new(), out: String::new(), after: String::new(), last: Vec::new(), made: false, uid: Cell::new(1),
         at_work: false, other: String::new(), lit: None, named: (String::new(), asks::letters()), one: false, ids: String::new(), card_foot: None, linked: false, over: None, over_hits: Vec::new(), sel: 0, cards, wide: std::array::from_fn(|g| kept.contains(&g.to_string())), otop: 0.0, otop_to: 0, list_top: 0, osel: 0.0, foot: None, typed: Typed::default(), line: (String::new(), None), head: None, yes: HashMap::new(), bare: None, open: None, at: At::Page, spare: (None, None), entry: false, trans: None, places: HashMap::new(), says: String::new(), moved: Instant::now(),
-        jobs: Some(jobs), cut_rows, pending, errs, unsaved: HashMap::new(), lists, away: HashMap::new(), replies: (rep_tx, rep_rx), later: HashMap::new(), states: asks::Answers::default(), given: HashMap::new(), tries: HashMap::new(), written: 0, files: 0, news: None, read_at: 0, asks: Vec::new(), asks_due: false, answered: Vec::new(), words: Vec::new(), asked: String::new(), rows: None, wholes: Default::default(), enters, refused: None,
+        jobs: Some(jobs), cut_rows, pending, errs, unsaved: HashMap::new(), theirs: HashMap::new(), lists, away: HashMap::new(), replies: (rep_tx, rep_rx), later: HashMap::new(), states: asks::Answers::default(), given: HashMap::new(), tries: HashMap::new(), written: 0, files: 0, news: None, read_at: 0, asks: Vec::new(), asks_due: false, answered: Vec::new(), words: Vec::new(), asked: String::new(), rows: None, wholes: Default::default(), enters, refused: None,
         graph: std::env::var("PH_GRAPH").ok().filter(|g| !g.trim().is_empty()), metrics: None, can: can(), row_was: String::new(), helping: false, asked_from: String::new(), beside: std::env::var_os("PH_NOTES").is_some(), state_file: std::env::var_os("BOARD_STATE").map(PathBuf::from), shown: String::new(),
         on: OnScreen { place: String::new(), cards: Vec::new(), since: Instant::now(), up: 0, pointer: None, quiet: Instant::now(), moved: false }, pointer: None, pressed: Some(press_tx),
     };
@@ -2135,14 +2145,30 @@ impl App {
     }
 
     /// A number for how the files are now: the entries, their parts and the list of tasks.
-    fn look(&self) -> u64 {
+    fn look(&mut self) -> u64 {
+        // While something is on its way to store.py, nobody can say yet whose an answer is.
+        let quiet = self.files == 0 || self.pending.load(Relaxed) == 0;
         let mut h = std::collections::hash_map::DefaultHasher::new();
         let mut one = |p: &Path| (p, p.metadata().ok().and_then(|m| Some((m.modified().ok()?, m.len())))).hash(&mut h);
         let mut all: Vec<PathBuf> = std::fs::read_dir(&self.dir).into_iter().flatten().flatten().map(|f| f.path()).collect();
-        // The answers too: a second floor may have written there, and what this one did not know of it would write over.
         all.retain(|p| p.to_str().is_some_and(|p| p.ends_with(".json")));
         all.sort();
-        all.iter().for_each(|p| one(p));
+        for p in &all {
+            let Some(id) = p.file_name().and_then(|n| n.to_str()).and_then(|n| n.strip_suffix(".answer.json")) else {
+                one(p);
+                continue;
+            };
+            // The answers too: a second floor may have written there, and what this one did not know of it would write over. Its own drafts,
+            // one for each letter, are no news.
+            let at = p.metadata().and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |t| t.as_nanos());
+            if quiet && !OURS.lock().is_ok_and(|o| o.get(id) == Some(&at)) {
+                self.theirs.insert(id.into(), at);
+            }
+            // One that only this floor has written is not even new.
+            if let Some(at) = self.theirs.get(id) {
+                one(Path::new(&format!("{id} {at}")));
+            }
+        }
         self.entries.iter().filter(|e| e.group() < LIST).flat_map(|e| &e.parts).for_each(|p| one(&self.dir.join(&p.1)));
         one(&self.dir.with_file_name("tasks.md"));
         one(&self.dir.join(".waiting"));
