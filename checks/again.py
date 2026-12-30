@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """What one wrote is there when one comes back: after leaving, after sending, when the entry is put up again and when its page has changed.
-The entry has four parts, and the comment is on "The lamp is green." in the third. It is looked for in the picture: a sent one is green."""
+The entry has three sections, and the comment is on "The lamp is green." in the second. It is looked for in the picture: a sent one is green."""
 import json, shutil, sys, time
 from multiprocessing import get_context
 import hand
@@ -33,10 +33,10 @@ def case(name):
     h.kill(); h = hand.Hand(d, 100, 40); h.does('g\r', 900); s = h.state(); words = (d / '.shown.txt').read_text(); c = hand.entry(d, 'lamp')['answer']['comments']
     at = rows(h, (140, 152), SENT) if was_sent else True
     if line: b = bar(h, 'lamp is green'); at = rows(h, (140, 152), SENT, b[0]) if was_sent else at; shown = bool(at) and (at is True or 0 < at[0] - b[0] < 100)
-    else:   # below the third part, and not below the fourth: the view may move between the two
+    else:   # below the second section, and not below the third: the view may move between the two
         a = bar(h, 'Lamps'); at = rows(h, (140, 152), SENT, a[0]) if was_sent else at; z = bar(h, 'Again'); shown = bool(at) and (not was_sent or rows(h, (140, 152), SENT, z[0]) is None)
-    if not was_sent: h.does('gg'); h.does(']c'); w = h.state(); shown = w['part'] == '3' and (not line or int(w['line']) == line)
-    good = len(first) == 1 and shown and ', Review: ADRs: Which' in words and not any(w in (d / '.pages/lamp.md').read_text() for w in ('step 2', ' of 4', 'Which of the lamps')) and f', {"sent" if was_sent else "not sent"}\n' in words.split('part 3')[1].split('part 4')[0] and 'why green' not in words and len(c) == 1 and c[0]['text'] == 'why green?' and bool(c[0]['sent']) == bool(was_sent)
+    if not was_sent: h.does('gg'); h.does(']c'); w = h.state(); shown = w['part'] == '2' and (not line or int(w['line']) == line)
+    good = len(first) == 1 and shown and ', Review: ADRs: Which' in words and not any(w in (d / '.pages/lamp.md').read_text() for w in ('step 2', ' of 4', 'Which of the lamps')) and f', {"sent" if was_sent else "not sent"}\n' in words.split('\npart 2: Lamps')[1].split('\npart 3: Again')[0] and 'why green' not in words and len(c) == 1 and c[0]['text'] == 'why green?' and bool(c[0]['sent']) == bool(was_sent)
     if good and was_sent and 'add' in does:   # Another comment goes out alone, and the first is not sent again.
         h.does('C'); h.does('and soon'); h.does('\r'); h.does('\x01\r', 700); gone('and soon'); time.sleep(.5); t = out.read_text(); good = t.count('why green?') == 1 and t.count('and soon') == 1
     h.shot(hand.TMP / 'again' / f'case{list(CASES).index(name)}.png'); h.kill(); return name, good, (len(first), at, s, c)

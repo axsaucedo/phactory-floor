@@ -343,6 +343,10 @@ impl Entry {
     pub fn can_say(&self) -> bool {
         !self.yes.is_empty()
     }
+    /// What is asked is a section of its own. Where it is one question, the summary belongs to it.
+    pub fn apart(&self) -> bool {
+        !self.each.is_empty() || self.parts.first().is_none_or(|p| p.0 != "Summary")
+    }
     /// It asks for a yes or no, and has not got it.
     pub fn asks(&self) -> bool {
         !self.over && !self.yes.is_empty() && if self.each.is_empty() { !matches!(self.said, Some((_, Some(_)))) } else { self.each.iter().any(|q| !matches!(q.said, Some((_, Some(_))))) }
@@ -1894,21 +1898,24 @@ impl App {
         if self.size.cols < 75 { 16.0 } else { 19.0 }
     }
 
+    /// The number of the section one is at, as the head shows it. 0 on the line for the whole card.
+    fn section(&self, o: &Open) -> usize {
+        let (e, line) = (&self.entries[o.e], o.r.line());
+        let chosen = self.entry && matches!(self.at, At::Yes | At::No | At::Each(..));
+        if e.can_say() && (chosen || o.up == 0 && line == 1) { 1 } else { o.place(line).map_or(0, |p| o.section(e, p.0)) }
+    }
+
     /// A row of the head. With `title` the head is on its way: how far from the left its title is, how many pixels under the row the head begins, and how large the title is.
     fn head_row(&mut self, y: i64, title: Option<(f64, f64, f64)>) -> u32 {
         let (u, w, ch) = self.dims();
         let Some(o) = &self.open else { return 0 };
         let e = &self.entries[o.e];
-        let line = o.r.line();
-        let part = o.place(line).map_or(e.parts.len(), |p| p.0);
+        let (sections, here) = (o.sections(e), self.section(o));
         let at = if self.entry { self.at } else { At::Page };
         let chosen = matches!(at, At::Yes | At::No | At::Each(..));
-        // The first section is what is asked. Where it is one question, the summary belongs to it.
-        let first = !e.each.is_empty() || e.parts.first().is_none_or(|p| p.0 != "Summary");
-        let asked = e.can_say() && (chosen || o.up == 0 && line == 1 || !first && part == 0);
         let (said_all, glows) = (e.all_said().map(|s| s.0), self.lit.is_some());
         let said = e.each.iter().filter(|q| q.said.is_some()).count();
-        let key = format!("{}|{}|{part}|{}|{asked}{first}{said_all:?}{said}{glows}{}|{:?}|{}{:?}", e.id, e.short, e.state, e.drafts() > 0, if chosen { at } else { At::Page }, e.holds, e.score) + &e.there;
+        let key = format!("{}|{}|{here}|{}|{}{said_all:?}{said}{glows}{}|{:?}|{}{:?}", e.id, e.short, e.state, e.drafts() > 0, e.apart(), if chosen { at } else { At::Page }, e.holds, e.score) + &e.there;
         if let Some(t) = title {
             if let Some((k, c, _)) = &self.bare && *k == key {
                 let c = c.clone();
@@ -1968,15 +1975,13 @@ impl App {
         }
         let room = from - 14.0 * u;
         // Names that do not fit: only the section one is in has its name, and the others their number.
-        let mut names: Vec<(String, At)> = if e.can_say() { vec![(if e.each.is_empty() { "Question" } else { "Questions" }.into(), At::Page)] } else { Vec::new() };
-        names.extend(e.parts.iter().enumerate().filter(|(i, _)| !(e.can_say() && *i == 0 && !first) && o.asks.as_ref().is_none_or(|a| a.0 != *i)).map(|(i, p)| (p.0.clone(), At::Part(i))));
         let mut scratch = self.blank();
         let mut wide = |t: &str| scratch.one(t, 12.5, DIM, true, (0.0, 0.0), 1e6, 16.0 * u, false) + 20.0 * u;
-        let short = left + names.iter().enumerate().map(|(i, p)| wide(&format!("{} {}", i + 1, p.0))).sum::<f64>() > room;
+        let short = left + sections.iter().enumerate().map(|(i, p)| wide(&format!("{} {}", i + 1, p.0))).sum::<f64>() > room;
         let mut x = left + 4.0 * u;
-        let many = names.len() > 1;
-        for (i, (name, to)) in names.into_iter().enumerate().filter(|_| many) {
-            let here = if asked { to == At::Page } else { to == At::Part(part) };
+        let many = sections.len() > 1;
+        for (i, (name, part)) in sections.into_iter().enumerate().filter(|_| many) {
+            let (here, to) = (here == i + 1, part.map_or(At::Page, At::Part));
             let t = if short && !here { format!("{}", i + 1) } else { format!("{} {name}", i + 1) };
             if x + 12.0 * u > room {
                 break;
@@ -3804,9 +3809,10 @@ impl App {
         if let Some(f) = &self.state_file {
             let s = match self.open.as_ref().filter(|_| self.entry) {
                 Some(o) => {
-                    let (e, (p, line)) = (&self.entries[o.e], o.place(o.r.line()).unwrap_or((o.starts.len(), 0)));
-                    let at = match self.at { At::Page => "page".into(), At::Yes => "yes".into(), At::No => "no".into(), At::Each(i, yes) => format!("{}{i}", if yes { "yes" } else { "no" }), At::Part(p) => format!("part{p}"), At::Whole => "whole".into(), At::Send => "send".to_string() };
-                    format!("screen=entry id={} at={at} home={} part={} line={line} editing={} drafts={} comments={} pick={} lit={} refused={} leads={} pics={} up={} bar={} keys={}\n", e.id, o.at_home() as u8, p + 1, o.foot().contains(" COMMENT") as u8, e.drafts(), e.notes.len() + e.whole.len(), e.all_said().map_or("nothing", |s| if s.0 { "yes" } else { "no" }), self.lit.is_some() as u8, self.refused.as_ref().is_some_and(|r| r.0 == e.id) as u8, o.leads().unwrap_or("none"), self.pics.len(), up, self.bar(o.e).map_or(String::new(), |b| b.0.replace(' ', "_")), self.card_foot.as_ref().filter(|_| self.reads(o.e)).map_or("", |f| &f.3))
+                    let (e, line) = (&self.entries[o.e], o.place(o.r.line()).map_or(0, |p| p.1));
+                    let part = match self.section(o) { 0 => o.sections(e).len() + 1, n => n };
+                    let at = match self.at { At::Page => "page".into(), At::Yes => "yes".into(), At::No => "no".into(), At::Each(i, yes) => format!("{}{i}", if yes { "yes" } else { "no" }), At::Part(p) => format!("part{}", o.section(e, p)), At::Whole => "whole".into(), At::Send => "send".to_string() };
+                    format!("screen=entry id={} at={at} home={} part={part} line={line} editing={} drafts={} comments={} pick={} lit={} refused={} leads={} pics={} up={} bar={} keys={}\n", e.id, o.at_home() as u8, o.foot().contains(" COMMENT") as u8, e.drafts(), e.notes.len() + e.whole.len(), e.all_said().map_or("nothing", |s| if s.0 { "yes" } else { "no" }), self.lit.is_some() as u8, self.refused.as_ref().is_some_and(|r| r.0 == e.id) as u8, o.leads().unwrap_or("none"), self.pics.len(), up, self.bar(o.e).map_or(String::new(), |b| b.0.replace(' ', "_")), self.card_foot.as_ref().filter(|_| self.reads(o.e)).map_or("", |f| &f.3))
                 }
                 None => format!("screen={} id={} row={} entries={} list={} bar={} keys={}\n", if self.at_work { "work" } else { "overview" }, self.entries.get(self.sel).map_or("", |e| &e.id), self.sel, self.entries.len(), self.otop_to, self.says.replace(' ', "_"), self.foot.as_ref().map_or("", |f| &f.3)),
             };
@@ -3844,16 +3850,20 @@ impl App {
             return out;
         };
         let e = &self.entries[o.e];
-        let at = o.place(o.r.line()).map_or("at the line for the whole card".into(), |(p, line)| format!("at part {} of {}, line {line}", p + 1, e.parts.len()));
+        // The parts as the head counts them, so that a number that somebody says is the one that a session finds.
+        let (sections, here) = (o.sections(e), self.section(o));
+        // At what is asked no line of the page is meant, unless the summary belongs to it.
+        let line = o.place(o.r.line()).filter(|p| o.section(e, p.0) == here).map_or(String::new(), |p| format!(", line {}", p.1));
+        let at = if here == 0 { "at the line for the whole card".into() } else { format!("at part {here} of {}{line}", sections.len()) };
         // Whoever wants to start ph anew looks here first.
         if o.foot().contains(" COMMENT") {
             out += "a comment is open for typing\n";
         }
         out += &format!("entry {} {}, {}: {}\n{at}\n", e.short, e.id, e.label(), e.told());
         out += &e.score_says().map_or(String::new(), |s| s + "\n");
-        for (i, (name, file)) in e.parts.iter().enumerate() {
+        for (i, (name, _)) in sections.iter().enumerate() {
             out += &format!("part {}: {name}\n", i + 1);
-            for n in e.notes.iter().filter(|n| n.part == *file) {
+            for n in e.notes.iter().filter(|n| e.parts.iter().position(|p| p.1 == n.part).is_some_and(|p| o.section(e, p) == i + 1)) {
                 out += &format!("  comment on line {}, {}\n", n.line, if n.sent.is_some() { "sent" } else { "not sent" });
             }
         }

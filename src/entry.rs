@@ -275,6 +275,20 @@ impl Open {
         Some((p, (line + 1).saturating_sub(self.starts[p]).max(1)))
     }
 
+    /// The sections of the entry as its head counts them, each with its part. What is asked is the first one and has none. Where it is one
+    /// question the summary belongs to it, and what stands above the page is no section of its own.
+    pub fn sections(&self, entry: &Entry) -> Vec<(String, Option<usize>)> {
+        let asked = entry.can_say().then(|| (if entry.each.is_empty() { "Question" } else { "Questions" }.to_string(), None));
+        let with = asked.is_some() && !entry.apart();
+        let own = |i: usize| !(with && i == 0) && self.asks.as_ref().is_none_or(|a| a.0 != i);
+        asked.into_iter().chain(entry.parts.iter().enumerate().filter(|(i, _)| own(*i)).map(|(i, p)| (p.0.clone(), Some(i)))).collect()
+    }
+
+    /// The number of the section that a part is in.
+    pub fn section(&self, entry: &Entry, part: usize) -> usize {
+        self.sections(entry).iter().position(|s| s.1 == Some(part)).map_or(1, |i| i + 1)
+    }
+
     /// Take over what was written since. Says whether there was something.
     pub fn hear(&mut self, entry: &mut Entry) -> bool {
         let file = std::fs::read_to_string(&self.notes).unwrap_or_default();
