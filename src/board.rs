@@ -329,6 +329,10 @@ impl Entry {
         };
         Some(format!("your {what} didn't arrive as yours, {key} once more"))
     }
+    /// Whether this answer to one of several things is marked, so that the same key takes it away.
+    fn marked(&self, i: usize, yes: bool) -> bool {
+        self.each.get(i).is_some_and(|q| q.said == Some((yes, None)))
+    }
     /// The answers that ph had no proof of and that are only in the file. The sentence above says what to do with them, and they are not sent.
     fn unproved_picks(&self) -> usize {
         let there = self.no_proof().is_some() && !self.unproved.starts_with("words");
@@ -1924,7 +1928,7 @@ impl App {
             items.push((if asks::keys("C-a C-a") == "C-a" { "C-a" } else { "C-a C-a" }, if en.asks() { "answer" } else { "send" }.into(), "\x01", 9));
         }
         if en.asks() && self.lit.is_some() {
-            let (yes, no) = if let At::Each(i, _) = self.at { (format!("yes to {}", i + 1), format!("no to {}", i + 1)) } else { ("send yes".into(), "send no".into()) };
+            let (yes, no) = if let At::Each(i, _) = self.at { (format!("{}yes to {}", if en.marked(i, true) { "unmark " } else { "" }, i + 1), format!("{}no to {}", if en.marked(i, false) { "unmark " } else { "" }, i + 1)) } else { ("send yes".into(), "send no".into()) };
             items.extend([("y", yes, "y", 9), ("n", no, "n", 9)].into_iter().filter(|x| !(x.0 == "y" && en.in_tab)));
         }
         if en.drafts() > 0 && self.lit.is_some() {
@@ -1933,7 +1937,7 @@ impl App {
         if self.lit.is_some() {
             return items;
         }
-        items.push(("enter", match self.at { At::Yes => "send yes", At::No => "send no", At::Each(i, yes) if en.each.get(i).is_some_and(|q| q.said == Some((yes, None))) => if yes { "unmark yes" } else { "unmark no" }, At::Each(_, true) => "mark yes", At::Each(_, false) => "mark no", At::Send => "send", _ if opens => "open the link", _ => "comment" }.into(), "\r", 7));
+        items.push(("enter", match self.at { At::Yes => "send yes", At::No => "send no", At::Each(i, yes) if en.marked(i, yes) => if yes { "unmark yes" } else { "unmark no" }, At::Each(_, true) => "mark yes", At::Each(_, false) => "mark no", At::Send => "send", _ if opens => "open the link", _ => "comment" }.into(), "\r", 7));
         if !en.go.is_empty() {
             items.push(("t", "its tab".into(), "t", 4));
         }
@@ -2711,6 +2715,7 @@ impl App {
                 ""
             }
             At::Yes => "Enter sends yes",
+            At::Each(i, yes) if e.marked(i, yes) => if yes { "Enter unmarks yes" } else { "Enter unmarks no" },
             At::Each(_, true) => "Enter marks yes",
             At::No => "Enter sends no",
             At::Each(_, false) => "Enter marks no",
