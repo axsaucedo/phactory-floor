@@ -414,6 +414,8 @@ impl Ground {
             }
             fell |= w.join().is_err();
         }
+        // Also one that nobody waits for by name.
+        fell |= clock::fell();
         // A check that is falling already says why by itself.
         assert!(!fell || std::thread::panicking(), "a helper of the board fell at its end");
         let _ = std::fs::remove_dir_all(&self.a.tmp);
