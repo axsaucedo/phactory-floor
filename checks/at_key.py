@@ -72,7 +72,7 @@ def ready(name, *a):
 # What their key does on a card in doubt, by what ph has and by what they do now.
 def doubt(name):
     f = ready(name); cut(f); in_doubt(f); had = f.got(); a = f.D / 'answers.json'; new = lambda: f.got()[len(had):]
-    if name == 'doubt, once more': f.open(); f.h.does('\x01y', 700); all_sent(f, ('the green one',)); f.ok('ph has it once', f.got() == had, f.got())
+    if name == 'doubt, once more': f.open(); f.ok('the open card says which answer it is', f.until(lambda: 'Yes, ' + DOUBT in f.h.state().get('bar', '').replace('_', ' '), 5), f.h.state()); f.h.does('\x01y', 700); all_sent(f, ('the green one',)); f.ok('ph has it once', f.got() == had, f.got())
     if name == 'doubt, now no': f.open(); f.h.does('\x01n', 700); f.until(new); f.ok('the no says what it takes back, and has the words with it', re.fullmatch(r'On the Phactory Floor[^\n]*\n    No, in place of the yes of \d\d:\d\d: The place stays empty\.\n    On the whole: the green one\s*', new()), new()); all_sent(f, ('the green one',)); f.ok('it is a no', f.card()['answer']['yes']['is'] == 'no', f.card()['answer'])
     if name == 'doubt, only words': f.open(); f.comment('and a shade'); f.until(lambda: len(f.drafts()) == 2); f.h.does('\x01\r', 700); f.h.settle(1500); f.ok('it wants the yes or no first', not new() and 'y or n' in f.h.state().get('bar', '').replace('_', ' '), (new(), f.h.state()))
     if name == 'doubt, no list':

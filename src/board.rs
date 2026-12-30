@@ -334,7 +334,11 @@ impl Entry {
         if n > 0 {
             return Some((format!("{n} of {} answered{}", self.each.len(), if self.picks() > 0 { ", not sent" } else { "" }), self.picks() > 0));
         }
-        self.early().map(|yes| (format!("{}{}", word(yes), if self.doubt { format!(", {DOUBT}") } else { " from before: answer it again".into() }), true))
+        self.early().map(|yes| (if self.doubt { format!("{}not confirmed", self.unsure()) } else { format!("{} from before: answer it again", word(yes)) }, true))
+    }
+    /// The answer that is in doubt, if it is one for all.
+    fn unsure(&self) -> &str {
+        self.was.map_or("", |yes| if yes { "Yes, " } else { "No, " })
     }
     /// An answer that is only in the file.
     fn early(&self) -> Option<bool> {
@@ -1931,9 +1935,12 @@ impl App {
                 None => (format!("{} of {} answered", en.each.iter().filter(|q| q.said.is_some()).count(), en.each.len()), "C-a C-a Enter sends them".into(), SOFT),
             });
         }
+        if en.doubt {
+            return Some((format!("{}{DOUBT}", en.unsure()), if en.early().is_some() { "C-a C-a answers" } else { "C-a C-a Enter sends" }.into(), pink));
+        }
         let new = en.drafts();
         if new > 0 {
-            return Some((if en.doubt { DOUBT.into() } else { format!("{new} not sent yet") }, "C-a C-a Enter sends".into(), pink));
+            return Some((format!("{new} not sent yet"), "C-a C-a Enter sends".into(), pink));
         }
         en.answered().map(|(says, new)| (says, String::new(), if new { pink } else { GREEN }))
     }
