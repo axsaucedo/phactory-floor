@@ -498,7 +498,9 @@ fn waiting(dir: PathBuf, store: PathBuf) {
         }
         turn += 1;
         let ask = |a: &[&str]| ph().args(a).stdout(std::process::Stdio::piped()).output().ok().filter(|o| o.status.success()).and_then(|o| json::parse(&String::from_utf8_lossy(&o.stdout)));
-        if let Some((all, ls)) = ask(&["waiting", "--json"]).zip(ask(&["ls", "--json"])) {
+        // The sessions first: a question that came between the two is not given to one that came after it.
+        if let Some((ls, all)) = ask(&["ls", "--json"]).zip(ask(&["waiting", "--json"])) {
+            *SESSIONS.lock().unwrap() = ls.arr().iter().map(|p| (p.get("pane").str().into(), p.get("session").str().into())).collect();
             let row = |w: &J, group: &str| {
                 let words: Vec<String> = ["pane", "who", "state", "kind", "message", "about", "yes", "no"].iter().zip(["pane", "who", "state", "kind", "message", "about", "does", "does_no"]).map(|(k, to)| format!("\"{to}\":{}", json::quote(w.get(k).str()))).collect();
                 format!("{{{},\"group\":{},\"n\":{},\"waiting_since\":{}}}", words.join(","), json::quote(group), w.get("n").num().unwrap_or(0.0), w.get("waiting_since").num().unwrap_or(0.0))
@@ -798,6 +800,8 @@ struct App {
     /// Answers to questions of agents that ph has pressed, until something has come of them.
     given: HashMap<String, asks::Given>,
     tries: HashMap<String, u32>,
+    /// Which session each card and row is for: what it asked, the mark of that question, and the ID of the session that was in its pane then.
+    whose: HashMap<String, (String, String, String)>,
     /// The program behind the key m, and whether ph has us beside the phantom, where nobody closes us.
     graph: Option<String>,
     /// The screen that says how the sessions do now, a program of its own. bin/board looks where it is.
@@ -846,6 +850,8 @@ struct Drawn {
 static RESIZED: AtomicBool = AtomicBool::new(false);
 /// A helper has something new for the list: it is looked at now, and not at the next full second.
 static FRESH: AtomicBool = AtomicBool::new(false);
+/// The panes and the IDs of the sessions in them, as ph said last.
+static SESSIONS: std::sync::Mutex<Vec<(String, String)>> = std::sync::Mutex::new(Vec::new());
 static STOP: AtomicBool = AtomicBool::new(false);
 
 extern "C" fn on_signal(s: libc::c_int) {
@@ -932,7 +938,7 @@ pub fn run(mut tty: Tty, store: PathBuf, dir: PathBuf, size: Size) -> Result<(),
     let mut a = App {
         pace, tty, size, left: 0, theme, dir, entries, pics: HashMap::new(), picked: Default::default(), next: 1, stamp: 0, tmp, old: Vec::new(), out: String::new(), after: String::new(), last: Vec::new(), made: false, uid: Cell::new(1),
         at_work: false, other: String::new(), lit: None, named: (String::new(), asks::letters()), one: false, ids: String::new(), card_foot: None, linked: false, over: None, over_hits: Vec::new(), sel: 0, cards, wide: std::array::from_fn(|g| kept.contains(&g.to_string())), otop: 0.0, otop_to: 0, list_top: 0, osel: 0.0, foot: None, typed: Typed::default(), line: (String::new(), None), head: None, yes: HashMap::new(), bare: None, open: None, at: At::Page, spare: (None, None), entry: false, trans: None, places: HashMap::new(), says: String::new(), moved: Instant::now(),
-        jobs: Some(jobs), cut_rows, pending, errs, unsaved: HashMap::new(), lists, away: HashMap::new(), replies: (rep_tx, rep_rx), later: HashMap::new(), states: asks::Answers::default(), given: HashMap::new(), tries: HashMap::new(), written: 0, files: 0, news: None, read_at: 0, asks: Vec::new(), asks_due: false, answered: Vec::new(), words: Vec::new(), asked: String::new(), rows: None, wholes: Default::default(), enters, refused: None,
+        jobs: Some(jobs), cut_rows, pending, errs, unsaved: HashMap::new(), lists, away: HashMap::new(), replies: (rep_tx, rep_rx), later: HashMap::new(), states: asks::Answers::default(), given: HashMap::new(), tries: HashMap::new(), whose: HashMap::new(), written: 0, files: 0, news: None, read_at: 0, asks: Vec::new(), asks_due: false, answered: Vec::new(), words: Vec::new(), asked: String::new(), rows: None, wholes: Default::default(), enters, refused: None,
         graph: std::env::var("PH_GRAPH").ok().filter(|g| !g.trim().is_empty()), metrics: None, can: can(), row_was: String::new(), helping: false, asked_from: String::new(), beside: std::env::var_os("PH_NOTES").is_some(), state_file: std::env::var_os("BOARD_STATE").map(PathBuf::from), shown: String::new(),
         on: OnScreen { place: String::new(), cards: Vec::new(), since: Instant::now(), up: 0, pointer: None, quiet: Instant::now(), moved: false }, pointer: None, pressed: Some(press_tx),
     };
@@ -2295,6 +2301,7 @@ impl App {
         self.show_given(&mut cards);
         sorted(&mut cards, &self.dir);
         self.entries = cards;
+        self.know_whose(reads.as_deref());
         // The questions of sessions are in no file, so store.py hears here which of them wait.
         let rows: Vec<String> = self.entries.iter().filter(|e| e.top > 0 && !e.past_asking() && (e.ask || e.parts.is_empty())).map(|e| e.id.clone()).collect();
         if self.rows.as_ref() != Some(&rows) {
@@ -2348,6 +2355,26 @@ impl App {
         if seen { self.settle() } else { self.keep_in() }
         (self.otop, self.osel) = (self.otop_to as f64, self.osel_to());
         true
+    }
+
+    /// An answer is for the session that was in the pane when its card or row came here, and never for one that came since. Only what is
+    /// asked anew is for the one that is there now, and what they read (READS) only with other words, since then its page is a new one.
+    fn know_whose(&mut self, reads: Option<&str>) {
+        let now = SESSIONS.lock().unwrap();
+        for e in self.entries.iter().filter(|e| !e.go.is_empty() && !e.over) {
+            let mark = asks::mark(e);
+            if self.whose.get(&e.id).is_some_and(|w| w.0 == e.asked_as && (w.1 == mark || reads == Some(&e.id))) {
+                continue;
+            }
+            match now.iter().find(|p| p.0 == e.go) {
+                Some(p) => self.whose.insert(e.id.clone(), (e.asked_as.clone(), mark, p.1.clone())),
+                None => self.whose.remove(&e.id),
+            };
+        }
+    }
+    /// The ID of that session, or nothing if ph named none.
+    fn whose(&self, id: &str) -> String {
+        self.whose.get(id).map_or(String::new(), |w| w.2.clone())
     }
 
     fn list(&mut self) {
@@ -2491,8 +2518,8 @@ impl App {
             // Into the session first, beside the screen, and what it took is written down then.
             Some((pane, short, yes, title, words, name)) => {
                 self.later.insert(id.clone(), Job::Send(id.clone(), keys));
-                let (to, id) = (self.replies.0.clone(), id.clone());
-                std::thread::spawn(move || drop(to.send(asks::Reply::Entered(id, name.clone(), asks::enter(&pane, &short, yes, &title, &words, &name)))));
+                let (to, id, session) = (self.replies.0.clone(), id.clone(), self.whose(&id));
+                std::thread::spawn(move || drop(to.send(asks::Reply::Entered(id, name.clone(), asks::enter(&pane, &session, &short, yes, &title, &words, &name)))));
             }
             None => self.job(Job::Send(id.clone(), keys)),
         }
