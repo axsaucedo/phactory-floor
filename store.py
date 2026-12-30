@@ -275,9 +275,9 @@ def add(v):
     if len(lines) > 20 or len(seen) > 1900: refuse(f'the summary has {len(lines)} lines and {len(seen)} letters. It has at most 20 and 1,900, so that whoever reads only that can answer')
     if a.holds and not stands_still(a.holds): refuse(f'{a.holds} does not wait: by ph it works or is done. Leave --holds out')
     parts = ([{'name': 'Summary', 'file': f'{a.id}.summary.md'}] if brief else []) + ([{'name': 'The question' if brief else 'Summary', 'file': f'{a.id}.md'}] if text else [])
-    for one in a.file:
-        name, _, path = one.partition('=')
-        if not name or not os.path.isabs(path) or not os.path.isfile(path): refuse(f'--file takes NAME=/WHOLE/PATH of a file that is there, and not {one}')
+    for named_file in a.file:
+        name, _, path = named_file.partition('=')
+        if not name or not os.path.isabs(path) or not os.path.isfile(path): refuse(f'--file takes NAME=/WHOLE/PATH of a file that is there, and not {named_file}')
         if not path.lower().endswith(PICTURES):
             try: open(path, encoding='utf-8').read()
             except (OSError, ValueError): refuse(f'--file {path} is no text and no picture that the floor shows ({", ".join(p[1:] for p in PICTURES)}). Give a page of Markdown with a link to it')
@@ -412,7 +412,7 @@ def send(id, keys):
     if not out: refuse('the card has changed since: press y or n once more' if left else 'nothing new to send')
     # If this cannot be written down as sent, it is not sent: else it would go out twice.
     probe = DIR / '.can-write'; probe.write_text(''); probe.unlink()
-    lines = [f'On the Phactory Floor, {e["short"] + " " if e.get("short") else ""}"{one(e["title"])}" ({one(e["project"])}, entry {id}), the owner says:'] + [l for o in out for l in o.splitlines()]
+    lines = [f'On the Phactory Floor, {one(e["short"]) + " " if e.get("short") else ""}"{one(e["title"])}" ({one(e["project"])}, entry {id}), the owner says:'] + [l for o in out for l in o.splitlines()]
     hand_over('\n    '.join(lines) + '\n')
     # What was not pressed stays as it was found: the floor shows it, and wants the key.
     dump(file(id, '.answer'), {**a, 'yes': a['yes'] or found['yes'], 'each': [x or y for x, y in zip(each, (found.get('each') or []) + [None] * 6)]})
