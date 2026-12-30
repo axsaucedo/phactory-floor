@@ -698,6 +698,45 @@ fn an_answer_without_effect_names_its_question() {
     }
 }
 
+/// Once C-a is pressed the line above the last row and the last row itself name the next key alone, and that a second yes takes the first one away.
+/// Where no key leads quickly, what the card has is put there by the check itself.
+#[test]
+fn the_foot_names_the_next_key_alone() {
+    let keys = |g: &Ground| g.a.card_keys(0).iter().map(|k| format!("{} {}", k.0, k.1)).collect::<Vec<_>>().join(", ");
+    let bar = |g: &Ground| g.a.bar(0).map(|b| (b.0, b.1)).unwrap_or_default();
+    let mut g = Ground::new(100, 55, || card("three", &["--ask", "The shop opens", "--ask", "The page is pushed", "--ask", "The sign is hung"], ""));
+    ["\r", "\x1b[A", "\x1b[B", "\x1b[B", "\x01", "y"].iter().for_each(|k| g.key(k));
+    assert!(g.state("at") == "yes0" && keys(&g).contains("enter unmark yes"), "{} {}", g.state("at"), keys(&g));
+    assert_eq!(bar(&g), ("1 of 3 answered".into(), asks::keys("C-a C-a Enter sends them")), "before C-a it names both keys");
+    g.key("\x01");
+    assert!(g.a.lit.is_some() && keys(&g).contains("y unmark yes to 1, n no to 1"), "{}", keys(&g));
+    assert_eq!(bar(&g).1, "Enter sends them");
+    let all = |g: &mut Ground, said| g.a.entries[0].each.iter_mut().for_each(|q| q.said = said);
+    all(&mut g, Some((true, None)));
+    assert_eq!(bar(&g).1, "Enter sends it");
+    g.a.entries[0].unproved = format!("answers {}", asks::mark(&g.a.entries[0]));
+    assert_eq!(bar(&g).0, "your answers didn't arrive as yours, press Enter once more");
+    all(&mut g, None);
+    g.a.entries[0].unproved.clear();
+    g.a.entries[0].doubt = true;
+    assert_eq!(bar(&g).1, "y or n answers");
+}
+
+/// On a page that a link led to, Tab leads to the answers, and only to Send once the card takes none any more.
+#[test]
+fn behind_a_link_the_last_row_says_where_tab_leads() {
+    let mut g = Ground::new(100, 55, || card("logo", &[], "Take [the one](other.md).\n"));
+    std::fs::write(g.a.dir.join("other.md"), "# The one\n\nIt is here.\n").unwrap();
+    let keys = |g: &Ground| g.a.card_keys(0).iter().map(|k| format!("{} {}", k.0, k.1)).collect::<Vec<_>>().join(", ");
+    ["\r", "C"].iter().for_each(|k| g.key(k));
+    g.types("only on Sunday");
+    ["\r", "g", "g", "\x1b[B", "\r"].iter().for_each(|k| g.key(k));
+    assert!(g.state("home") == "0" && g.a.entries[0].unsent() == 1, "the check itself: {}", g.words());
+    assert!(keys(&g).contains("C-a answer") && keys(&g).contains("tab yes, no"), "{}", keys(&g));
+    g.a.entries[0].over = true;
+    assert!(keys(&g).contains("C-a send") && keys(&g).contains("tab send"), "{}", keys(&g));
+}
+
 /// The list is read while 1 of 3 answers is on its way, as when anything else changes just then.
 #[test]
 fn a_card_with_a_question_left_is_no_new_one() {
