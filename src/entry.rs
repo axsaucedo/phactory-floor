@@ -256,7 +256,11 @@ impl Open {
             // As the reader does it: the path may be a shorter one.
             let place = if self.page.ends_with(&page) { self.place(line).map(|(p, l)| (entry.parts[p].1.clone(), l)) } else { Some((page, line)) };
             match place {
-                Some((part, line)) => entry.notes.push(Note { at: time(&was, &part, &text), part, line, quote, text, sent: None }),
+                Some((part, line)) => {
+                    // What a tab shows goes nowhere, also not as the line that a comment is on.
+                    let quote = if entry.menu_since > 0.0 && !entry.message.contains(quote.trim_start_matches("> ").trim()) { String::new() } else { quote };
+                    entry.notes.push(Note { at: time(&was, &part, &text), part, line, quote, text, sent: None })
+                }
                 None => entry.whole.push(Note { at: time(&was_whole, "", &text), part: String::new(), line: 0, quote: String::new(), text, sent: None }),
             }
         }

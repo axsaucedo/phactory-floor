@@ -4,6 +4,7 @@
 mod acts;
 mod asks;
 mod bot;
+mod menus;
 mod pace;
 mod row;
 mod work;
@@ -109,7 +110,12 @@ pub struct Entry {
     enter: (String, String),
     /// Of a session that waits: what it works on, its question in full, and what it says that a yes and a no change.
     about: String,
-    message: String,
+    pub message: String,
+    /// Whose words that is, if they are somebody's: phantom, or needs for the session itself. And since when its tab stands at a menu, or 0.
+    by: String,
+    pub menu_since: f64,
+    /// What that menu asks, as it stands in the tab. It is shown, and goes nowhere else.
+    there: String,
     does: (String, String),
     asked: f64,
     /// How much work a yes starts (bot.rs). An older card has none.
@@ -172,7 +178,7 @@ impl Entry {
         // The card shows the words that are sent, and not what a file says about them.
         let enters = |k: &str| (!j.get("parts").arr().is_empty() && !s(k).is_empty()).then(|| format!("enters in {}: {}", s("go"), asks::plain(&s(k))));
         Entry {
-            id: s("id"), short: s("short"), kind: s("kind"), step: s("step"), checked: s("checked"), ways: s("ways"), project: s("project"), title: s("title"), go: s("go"), ask: false, enter: (s("enter"), s("enter_no")), about: s("about"), message: s("message"), does: (s("does"), s("does_no")), asked: j.get("asked").num().unwrap_or(0.0), score: match j.get("score").arr() { [now, later] => now.num().zip(later.num()), _ => None }, holds: j.get("holds").yes(), top: 0, state: s("state"), yes: enters("enter").unwrap_or(s("yes")), no: enters("enter_no").unwrap_or(s("no")),
+            id: s("id"), short: s("short"), kind: s("kind"), step: s("step"), checked: s("checked"), ways: s("ways"), project: s("project"), title: s("title"), go: s("go"), ask: false, enter: (s("enter"), s("enter_no")), about: s("about"), message: s("message"), by: s("by"), menu_since: j.get("menu_since").num().unwrap_or(0.0), there: String::new(), does: (s("does"), s("does_no")), asked: j.get("asked").num().unwrap_or(0.0), score: match j.get("score").arr() { [now, later] => now.num().zip(later.num()), _ => None }, holds: j.get("holds").yes(), top: 0, state: s("state"), yes: enters("enter").unwrap_or(s("yes")), no: enters("enter_no").unwrap_or(s("no")),
             each: j.get("asks").arr().iter().enumerate().map(|(i, name)| { let s = a.get("each").arr().get(i).and_then(said); Ask { name: name.str().into(), said: sent(s), was: was(s) } }).collect(),
             parts: j.get("parts").arr().iter().map(|p| (p.get("name").str().into(), p.get("file").str().into())).collect(),
             notes: a.get("comments").arr().iter().map(note).collect(),
@@ -203,6 +209,18 @@ impl Entry {
         let said = self.each.iter().map(|q| q.said).chain([self.said]).filter_map(|s| s?.1);
         self.wrote = self.notes.iter().chain(&self.whole).filter_map(|n| n.sent).chain(said).filter(|t| *t >= self.asked).fold(0.0, f64::max);
         self
+    }
+    /// The title as it is shown: of the question of a session with whose it is.
+    fn headline(&self) -> String {
+        match self.id.starts_with("wait-") {
+            false => self.title.clone(),
+            true if self.there.is_empty() => format!("the session {}: {}", self.project, self.title),
+            true => format!("the session {}: \"{}\"", self.project, self.there),
+        }
+    }
+    /// The same for a file or a message: what a tab shows is in none.
+    fn told(&self) -> String {
+        if self.menu_since > 0.0 { format!("the session {} asks at a menu", self.project) } else { self.headline() }
     }
     /// It asks nothing any more and is only here for the words on it, so it stands behind all that waits.
     fn past_asking(&self) -> bool {
@@ -495,6 +513,10 @@ fn waiting(dir: PathBuf, store: PathBuf) {
         // The sessions first: a question that came between the two is not given to one that came after it.
         if let Some((ls, all)) = ask(&["ls", "--json"]).zip(ask(&["waiting", "--json"])) {
             *SESSIONS.lock().unwrap() = ls.arr().iter().map(|p| (p.get("pane").str().into(), p.get("session").str().into())).collect();
+            menus::look(&ls, &all, || ask(&["ls", "--json"]).zip(ask(&["waiting", "--json"])), |pane| {
+                let o = ph().args(["read", pane]).stdout(std::process::Stdio::piped()).output().ok()?;
+                o.status.success().then(|| String::from_utf8_lossy(&o.stdout).into_owned())
+            });
             let row = |w: &J, group: &str| {
                 let words: Vec<String> = ["pane", "who", "state", "kind", "message", "about", "yes", "no"].iter().zip(["pane", "who", "state", "kind", "message", "about", "does", "does_no"]).map(|(k, to)| format!("\"{to}\":{}", json::quote(w.get(k).str()))).collect();
                 let session = SESSIONS.lock().unwrap().iter().find(|p| p.0 == w.get("pane").str()).map_or(String::new(), |p| p.1.clone());
@@ -786,6 +808,9 @@ struct App {
     /// What Claude Code asks now, whether the list has it yet, and the one that is open.
     asks: Vec<asks::Ask>,
     asks_due: bool,
+    /// What the menus in the tabs ask, and the words of a session that ph asks about too: its pane, whose they are, and they.
+    menus: menus::Read,
+    said_there: Vec<(String, String, String)>,
     answered: Vec<String>,
     /// The words of the phantom for them, what of both was seen last, and the cards that show all of their question.
     words: Vec<asks::Words>,
@@ -943,7 +968,7 @@ pub fn run(mut tty: Tty, store: PathBuf, dir: PathBuf, size: Size) -> Result<(),
     let mut a = App {
         pace, tty, size, left: 0, theme, dir, entries, pics: HashMap::new(), picked: Default::default(), next: 1, stamp: 0, tmp, old: Vec::new(), out: String::new(), after: String::new(), last: Vec::new(), made: false, uid: Cell::new(1),
         at_work: false, other: String::new(), lit: None, named: (String::new(), asks::letters()), one: false, ids: String::new(), card_foot: None, linked: false, over: None, over_hits: Vec::new(), sel: 0, cards, wide: std::array::from_fn(|g| kept.contains(&g.to_string())), otop: 0.0, otop_to: 0, list_top: 0, osel: 0.0, foot: None, typed: Typed::default(), line: (String::new(), None), head: None, yes: HashMap::new(), bare: None, open: None, at: At::Page, spare: (None, None), entry: false, trans: None, places: HashMap::new(), says: String::new(), moved: Instant::now(),
-        jobs: Some(jobs), cut_rows, pending, errs, unsaved: HashMap::new(), theirs: HashMap::new(), lists, away: HashMap::new(), replies: (rep_tx, rep_rx), later: HashMap::new(), states: asks::Answers::default(), given: HashMap::new(), tries: HashMap::new(), whose: HashMap::new(), written: 0, files: 0, news: None, read_at: 0, asks: Vec::new(), asks_due: false, answered: Vec::new(), words: Vec::new(), asked: String::new(), rows: None, wholes: Default::default(), enters, refused: None,
+        jobs: Some(jobs), cut_rows, pending, errs, unsaved: HashMap::new(), theirs: HashMap::new(), lists, away: HashMap::new(), replies: (rep_tx, rep_rx), later: HashMap::new(), states: asks::Answers::default(), given: HashMap::new(), tries: HashMap::new(), whose: HashMap::new(), written: 0, files: 0, news: None, read_at: 0, asks: Vec::new(), asks_due: false, menus: Vec::new(), said_there: Vec::new(), answered: Vec::new(), words: Vec::new(), asked: String::new(), rows: None, wholes: Default::default(), enters, refused: None,
         graph: std::env::var("PH_GRAPH").ok().filter(|g| !g.trim().is_empty()), metrics: None, can: can(), row_was: String::new(), helping: false, asked_from: String::new(), beside: std::env::var_os("PH_NOTES").is_some(), state_file: std::env::var_os("BOARD_STATE").map(PathBuf::from), shown: String::new(),
         on: OnScreen { place: String::new(), cards: Vec::new(), since: Instant::now(), up: 0, pointer: None, quiet: Instant::now(), moved: false }, pointer: None, pressed: Some(press_tx),
     };
@@ -1450,7 +1475,7 @@ impl App {
         let asked = e.can_say() && (chosen || o.up == 0 && line == 1 || !first && part == 0);
         let (said_all, glows) = (e.all_said().map(|s| s.0), self.lit.is_some());
         let said = e.each.iter().filter(|q| q.said.is_some()).count();
-        let key = format!("{}|{}|{part}|{}|{asked}{first}{said_all:?}{said}{glows}{}|{:?}|{}{:?}", e.id, e.short, e.state, e.drafts() > 0, if chosen { at } else { At::Page }, e.holds, e.score);
+        let key = format!("{}|{}|{part}|{}|{asked}{first}{said_all:?}{said}{glows}{}|{:?}|{}{:?}", e.id, e.short, e.state, e.drafts() > 0, if chosen { at } else { At::Page }, e.holds, e.score) + &e.there;
         if let Some(t) = title {
             if let Some((k, c, _)) = &self.bare && *k == key {
                 let c = c.clone();
@@ -2205,6 +2230,10 @@ impl App {
             self.list();
         }
         while let Ok((written, all)) = self.lists.try_recv() {
+        let menus = menus::all();
+        if menus != self.menus {
+            (self.menus, self.asks_due) = (menus, true);
+        }
             // One wrote meanwhile: this list does not have it.
             if written == self.written { (self.news, self.read_at) = (json::parse(&all), written) } else { self.list() }
         }
@@ -2236,6 +2265,7 @@ impl App {
             Some(all) => {
                 let mut new = in_order(&all, &self.dir);
                 for e in &mut new {
+                self.said_there = new.iter().filter(|e| !e.by.is_empty()).map(|e| (e.go.clone(), e.by.clone(), e.message.clone())).collect();
                     if let Some(old) = before.iter().find(|o| o.id == e.id && !o.ask) {
                         e.keep(old);
                         if self.unsaved.contains_key(&e.id) || self.away.contains_key(&e.id) {
@@ -2259,9 +2289,13 @@ impl App {
         let (mut new, gone): (Vec<Entry>, Vec<Entry>) = new.into_iter().partition(|e| e.of.is_empty() && !((e.ask || e.parts.is_empty()) && (self.asks.iter().any(|a| a.pane == e.go) || self.given.iter().any(|(id, g)| *id != e.id && g.panes.contains(&e.go) && !self.all_done(g)))));
         // One that was kept may have words in it.
         old.extend(gone.into_iter().filter(|e| e.ask));
-        new.iter_mut().filter(|e| !e.ask && !e.go.is_empty() && e.parts.is_empty()).for_each(asks::wait_card);
+        for e in new.iter_mut().filter(|e| !e.go.is_empty() && (e.ask || e.parts.is_empty())) {
+            let menu = self.menus.iter().find(|m| m.0 == e.go && m.1 == e.menu_since).and_then(|m| m.2.as_ref());
+            asks::wait_card(e, menu);
+        }
         let mut cards = self.ask_cards();
         cards.extend(new);
+        self.sign(&mut cards);
         for e in cards.iter_mut().filter(|e| e.ask) {
             if let Some(old) = old.iter_mut().find(|o| o.id == e.id) {
                 // A yes that was sent is to that question only: when the same is asked once more, it takes another.
@@ -2295,7 +2329,6 @@ impl App {
                 (o.said, o.was) = (None, None);
                 (o.yes, o.no, o.enter) = (String::new(), String::new(), Default::default());
                 o.of.clear();
-        self.sign(&mut cards);
             }
             (o.over, o.away) = (true, false);
             cards.push(o);
