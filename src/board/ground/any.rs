@@ -6,7 +6,7 @@
 //! The rules, each from what somebody would lose or be told wrongly:
 //! - words: what was typed is on its card, once, and in its file, until it is sent or taken back with two Escapes. Also after a new start.
 //! - place: a comment stands on the words where it was made, and stays there. When its card changes it gets the line where they stand now, and if they
-//!   are gone the first of its part.
+//!   are gone the one it had, at most the last of its part.
 //! - unasked: nothing goes out without C-a and a letter, or Enter or a click on a button.
 //! - answer: what was pressed goes out, once, for the card that is open, with its own yes or no, with all of its comments and with nobody else's.
 //! - kept: what is marked stays marked, and what ph refuses waits again with its words.
@@ -133,6 +133,13 @@ struct Word {
     is: Is,
     /// The part of the card and the words of it that it stands on. Both are empty for all of the card.
     place: Option<(String, String)>,
+    /// The line that it was on last, or 0 before it was seen on one.
+    line: usize,
+}
+
+/// The line of a comment whose words are gone from the page: the one it had, and at most the last of its part.
+fn line_without_words(old: usize, page: &str) -> usize {
+    old.min(page.lines().count())
 }
 
 /// What somebody wants with an Enter or an answer.
@@ -319,7 +326,7 @@ impl World {
         if at.typing {
             *self.did.entry("words").or_default() += 1;
             self.typed.push(self.words.len());
-            self.words.push(Word { word, card: at.id, is: Is::Here, place: None });
+            self.words.push(Word { word, card: at.id, is: Is::Here, place: None, line: 0 });
         }
     }
 
@@ -609,12 +616,13 @@ impl World {
                 let heading = e.is_some_and(|e| e.parts.iter().any(|p| p.1 == n.part && p.0 == n.quote)) && (1..=text.lines().count()).contains(&n.line);
                 let q = n.quote.lines().next().unwrap_or("");
                 let changed = self.cards.iter().any(|c| c.id == w.card && c.yes.contains(" at try "));
-                let gone = changed && n.line == 1 && !text.lines().any(|l| l.contains(q));
+                let old = if w.line > 0 { w.line } else { n.line };
+                let gone = changed && n.line == line_without_words(old, &text) && !text.lines().any(|l| l.contains(q));
                 if !heading && !gone && (q.is_empty() || !row.contains(q)) {
                     return Err(format!("place: {} is on line {} of {}, {row:?}, and says that it is on {:?}", w.word, n.line, n.part, n.quote));
                 }
             }
-            w.place = Some(place);
+            (w.place, w.line) = (Some(place), n.line);
         }
         // While somebody types, the list waits.
         if typing {
@@ -756,8 +764,9 @@ fn a_comment_on_the_heading_of_the_second_part_is_on_that_part() {
 #[test]
 fn a_comment_goes_out_with_the_line_that_its_words_have_by_now() {
     let mut red = String::new();
-    // The second row of amber stands 2 lines lower after the change. Cedar had 6 rows and has 4 then, so its fifth is gone.
-    for (card, row, line) in [(0, 2, 5), (2, 5, 1)] {
+    // The second row of amber stands 2 lines lower after the change. Cedar had 6 rows, and then it has 1 line above 4 of them, so its sixth is gone and
+    // the page ends above the line where that was.
+    for (card, row, moved) in [(0, 2, Some(5)), (2, 6, None)] {
         for ends in [true, false] {
             let mut w = World::new();
             for _ in 0..NAMES.len() {
@@ -784,7 +793,9 @@ fn a_comment_goes_out_with_the_line_that_its_words_have_by_now() {
             let _ = w.step(&Do::Answer("\r"));
             let page = std::fs::read_to_string(cards_dir().join(format!("{}.summary.md", NAMES[card]))).unwrap();
             let quote = format!("Row {row} of the {} lamp", NAMES[card]);
-            assert_eq!(page.lines().position(|l| l.contains(&quote)).map_or(1, |i| i + 1), line, "the check itself: the page is another one: {page}");
+            assert_eq!(page.lines().position(|l| l.contains(&quote)).map(|i| i + 1), moved, "the check itself: the page is another one: {page}");
+            let line = moved.unwrap_or_else(|| line_without_words(2 * row - 1, &page));
+            assert_ne!(line, 2 * row - 1, "the check itself: the old line would do");
             let sent = w.g.sent();
             if !sent.contains(&format!("line {line}, on \"{quote}")) {
                 red += &format!("\n{quote}, {}: it is line {line} by now, and the phantom is told: {sent}", if ends { "written before the change" } else { "half written at the change" });
