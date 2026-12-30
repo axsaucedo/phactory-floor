@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """What the phantom does with the board: put up, change, end, and what is refused. A stand-in ph says which session waits."""
-import json, shutil, subprocess, sys, time
+import json, os, shutil, subprocess, sys, time
 import hand
 d = hand.TMP / 'store' / 'board'; shutil.rmtree(d.parent, ignore_errors=True); d.parent.mkdir(parents=True); bad = []
 def ok(what, good, more=''):
@@ -28,6 +28,10 @@ ok('the title is the question: a text is not needed, and one of a word is refuse
 for f in d.glob('bare.*'): f.unlink()
 ok('refused with a title of one word, or with a bad ID', 'title' in add('nope', '--title', 'Read').stderr and 'ID' in add('../x', '--title', 'Is this an entry?').stderr)
 ok('refused with a file that is not there', '--file' in add('nope', '--title', 'Is this an entry?', '--file', 'Plan=/not/there.md').stderr and not any(e['id'] == 'nope' for e in hand.entries(d)))
+# A command whose input never ends, as one in the background has it, holds up nobody and says what is wrong.
+r, w = os.pipe(); began = time.time(); hung = subprocess.Popen([str(hand.BOARD), 'add', 'hangs', '--project', 'shop', '--title', 'Which hook holds the lamp?', '--kind', 'permission', '--yes', 'It is hung.', '--no', 'It is not.', '--summary', 'The hook in the window is loose, and a new one is there.'], stdin=r, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=hand.env(d))
+time.sleep(2); t = time.time(); r2 = subprocess.run([str(hand.BOARD), 'ls'], capture_output=True, text=True, env=hand.env(d), timeout=30); ok('while the input of a command never ends the others go on', r2.returncode == 0 and hung.poll() is None and time.time() - t < 6, (r2.stderr, time.time() - t))
+out = hung.communicate(timeout=30)[0]; ok('and it ends by itself and says why', hung.returncode and 'refused' in out and '/dev/null' in out and not (d / 'hangs.json').exists(), (out, time.time() - began)); os.close(r); os.close(w)
 real = json.loads((d / 'lantern.json').read_text()); twin = d / 'zz.json'; twin.write_text(json.dumps({**real, 'title': 'Is the shop sold?', 'yes': 'It is sold.', 'short': 'zz9'})); its = [e for e in hand.entries(d) if e['id'] == 'lantern']
 ok('a second file with the ID of a card is no card, and no row has its words', [e['title'] for e in its] == [real['title']] and all('sold' not in json.dumps(e) for e in hand.entries(d)), its); r = hand.store(d, 'ls'); ok('and board ls names that file', 'zz.json' in r.stdout and 'ID of another card' in r.stdout, r.stdout[-300:]); twin.unlink()
 odd, sketch = d.parent / 'odd.bin', d.parent / 'sketch.PNG'; odd.write_bytes(b'\x89\xff\x00'); sketch.write_bytes(b'\x89PNG\xff')

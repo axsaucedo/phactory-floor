@@ -36,7 +36,7 @@ not used for another, nobody chooses it, and each command takes it in place of t
 
 How to write a card: docs/cards.md beside this file.
 The floor itself uses cards, save ID and send ID. Entries are files in $BOARD_DIR, and what is sent is added to $PH_NOTES."""
-import argparse, functools, hashlib, fcntl, json, os, pathlib, random, re, subprocess, sys, time
+import argparse, fcntl, functools, hashlib, json, os, pathlib, random, re, signal, subprocess, sys, time
 DIR = pathlib.Path(os.environ.get('BOARD_DIR', '.')).absolute()
 KINDS = ('review', 'decision', 'permission'); STEPS = ('Research', 'ADRs', 'Verification'); TOP = 5
 SIGNS = 'abcdefghjkmnpqrstuvwxyz23456789'   # without those that look alike: 0 and o, 1 and l and i
@@ -239,10 +239,10 @@ def is_there(pane):
     try: return any(p.get('pane') == pane for p in json.loads(subprocess.run([os.environ.get('PH_BIN', 'ph'), 'ls', '--json'], capture_output=True, text=True, timeout=20).stdout))
     except (OSError, ValueError, AttributeError, subprocess.TimeoutExpired): return False
 
-def add(v):
+def add(v, given=''):
     p = argparse.ArgumentParser(prog='board add'); p.add_argument('id'); p.add_argument('--title', required=True); p.add_argument('--project', required=True); p.add_argument('--summary', default=''); p.add_argument('--kind', default=''); p.add_argument('--step', default='')
     p.add_argument('--yes', default=''); p.add_argument('--ways', default=''); p.add_argument('--no', default=''); p.add_argument('--ask', action='append', default=[]); p.add_argument('--holds', metavar='PANE'); p.add_argument('--blocks', action='store_true'); p.add_argument('--checked', default=''); p.add_argument('--work', default=''); p.add_argument('--from', metavar='PANE', dest='of', default=''); p.add_argument('--gives', metavar='PANE', default=''); p.add_argument('--ends', default=''); p.add_argument('--guess', type=int); p.add_argument('--later', type=int); p.add_argument('--enter', nargs=3, metavar=('PANE', 'YES', 'NO'), default=('', '', '')); p.add_argument('--before', default=''); p.add_argument('--after', default=''); p.add_argument('--place', type=int, default=0); p.add_argument('--new', metavar='PATH', default=''); p.add_argument('--file', action='append', default=[], metavar='NAME=PATH')
-    a = p.parse_args(v); f = file(a.id); text = '' if sys.stdin.isatty() else sys.stdin.read().strip()
+    a = p.parse_args(v); f = file(a.id); text = given.strip()
     if not f.exists() and re.fullmatch(rf'[{SIGNS}]{{3}}', a.id) and re.search(r'\d', a.id): refuse(f'there is no entry {a.id}. A new one gets its three signs by itself')
     if a.id.startswith('tasks-'): refuse('IDs that begin with tasks- are for the list of tasks')
     if a.new and (not f.exists() or a.file or a.summary or text): refuse('--new is for a card that comes back, and its page is all there is: no --summary, no --file and no text')
@@ -452,21 +452,29 @@ def show(open_only=False):
     for n, why in sorted(BAD.items()): print(f'  {n} cannot be read: {why}. Put it right by hand, no command changes it')
     for p in sorted(DIR.glob('*.answer.before-*')): print(f'  {p.name} has older words that were not sent. Nothing of that card goes out until somebody has looked there and moved it away')
 
+def given():
+    """What stands on stdin. It is read before the lock is taken: one that never ends, as in a program that runs in the background, would hold up the floor and all others."""
+    if sys.stdin is None or sys.stdin.isatty(): return ''
+    signal.signal(signal.SIGALRM, lambda *_: refuse('nothing came on stdin for 10 seconds, and it is not closed. Without a text for the page, put < /dev/null behind the command')); signal.alarm(10)
+    try: return sys.stdin.read()
+    finally: signal.alarm(0)
+
 def main():
     cmd, *a = sys.argv[1:] or ['help']; DIR.mkdir(parents=True, exist_ok=True)
     if cmd == 'goes-on' and a: return goes_on(a[0])
+    text = given() if cmd in ('save', 'tell', 'send', 'unsent', 'add') else ''
     with open(DIR / '.lock', 'w') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         shorts()
         if a and cmd in ('save', 'send', 'unsent', 'add', 'end', 'top'): a[0] = whole(a[0])
         if a and cmd in ('save', 'send', 'unsent', 'again', 'add', 'end', 'top', 'back', 'score'): sound(whole(a[0]))
         if cmd == 'cards': print(json.dumps(listed(a[1:] if a[:1] == ['rows'] else None), ensure_ascii=False))
-        elif cmd == 'save': print(save(a[0], json.load(sys.stdin)))
-        elif cmd == 'tell': hand_over(sys.stdin.read())
+        elif cmd == 'save': print(save(a[0], json.loads(text)))
+        elif cmd == 'tell': hand_over(text)
         elif cmd == 'again' and a: again(a[0])
-        elif cmd == 'send': before = answer_of(a[0]); keys = json.loads(('' if sys.stdin.isatty() else sys.stdin.read().strip()) or '{}'); (book if keys.get('id') and os.environ.get('BOARD_KEY') else send)(a[0], keys)
-        elif cmd == 'unsent' and a: unbook(a[0], json.load(sys.stdin))
-        elif cmd == 'add': add(a)
+        elif cmd == 'send': before = answer_of(a[0]); keys = json.loads(text.strip() or '{}'); (book if keys.get('id') and os.environ.get('BOARD_KEY') else send)(a[0], keys)
+        elif cmd == 'unsent' and a: unbook(a[0], json.loads(text))
+        elif cmd == 'add': add(a, text)
         elif cmd == 'end' and a: end(*a[:2]); print(f'{a[0]} is settled')
         elif cmd == 'top' and len(a) > 1: top(*a[:2])
         elif cmd == 'back' and a: back(*a[:2]); print(f'{a[0]} waits for them again')
