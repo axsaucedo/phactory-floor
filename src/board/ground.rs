@@ -307,7 +307,6 @@ impl Ground {
         }
         std::fs::create_dir_all(&dir).unwrap();
         p.ph.lock().unwrap().begins(new);
-        asks::ONE.store(false, Relaxed);
         // SAFETY: the last board has gone with its helpers, so nobody else reads the environment now.
         unsafe {
             if new { std::env::set_var("PH_ANSWERS", p.at.join("answers.json")) } else { std::env::remove_var("PH_ANSWERS") }
@@ -315,8 +314,15 @@ impl Ground {
         // One that fell behind the last board is not the fault of this one.
         clock::fell();
         cards();
+        let (a, writes) = Ground::starts(&dir, size);
+        Ground { a, dir, writes, _one: one }
+    }
+    fn starts(dir: &Path, size: Size) -> Made {
+        // The board learns anew what ph knows, and has named no letters yet.
+        asks::ONE.store(false, Relaxed);
+        place_of_ours().ph.lock().unwrap().letters.clear();
         let tty = Tty { keys: VecDeque::new(), end: Instant::now(), size, prefix: None, pending: Default::default(), worked: false, slept: 0, out: String::new(), lent: Vec::new() };
-        super::run(tty, store_py(), dir.clone(), size).unwrap_or_else(|e| panic!("{}", hide(&e)));
+        super::run(tty, store_py(), dir.into(), size).unwrap_or_else(|e| panic!("{}", hide(&e)));
         let (mut a, writes) = MADE.take().unwrap();
         a.tty.pending = a.pending.clone();
         // The first picture, and all that the board does at its start.
@@ -324,7 +330,29 @@ impl Ground {
         a.settle();
         a.draw();
         let _ = a.run();
-        Ground { a, dir, writes, _one: one }
+        (a, writes)
+    }
+    /// The board ends, and another one starts on the same files.
+    pub fn starts_anew(&mut self) {
+        self.ends();
+        (self.a, self.writes) = Ground::starts(&self.dir, self.a.tty.size);
+    }
+    fn ends(&mut self) {
+        (self.a.jobs, self.a.pressed) = (None, None);
+        // One that still tries would else do so beside the next board.
+        for _ in (0..30_000).take_while(|_| clock::waits()) {
+            std::thread::sleep(Duration::from_millis(1));
+            clock::over(40, false);
+        }
+        for w in self.writes.drain(..) {
+            // A helper may still sleep before it tries again, and the board that let time go on is gone.
+            while !w.is_finished() {
+                std::thread::sleep(Duration::from_millis(1));
+                clock::over(40, false);
+            }
+            let _ = w.join();
+        }
+        let _ = std::fs::remove_dir_all(&self.a.tmp);
     }
 
     /// The board goes on for so many of its own milliseconds, and until nothing of it is at work any more.
@@ -416,21 +444,7 @@ impl Ground {
 
 impl Drop for Ground {
     fn drop(&mut self) {
-        (self.a.jobs, self.a.pressed) = (None, None);
-        // One that still tries would else do so beside the next board.
-        for _ in (0..30_000).take_while(|_| clock::waits()) {
-            std::thread::sleep(Duration::from_millis(1));
-            clock::over(40, false);
-        }
-        for w in self.writes.drain(..) {
-            // A helper may still sleep before it tries again, and the board that let time go on is gone.
-            while !w.is_finished() {
-                std::thread::sleep(Duration::from_millis(1));
-                clock::over(40, false);
-            }
-            let _ = w.join();
-        }
-        let _ = std::fs::remove_dir_all(&self.a.tmp);
+        self.ends();
     }
 }
 
