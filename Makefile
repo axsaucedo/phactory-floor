@@ -32,11 +32,11 @@ test: build ## all checks, side by side, in terminals and a ph of their own. ph 
 suite-%:
 	@s=$$(date +%s); python3 $(HERE)/checks/$*.py > $(HERE)/tmp/checks/$*.log 2>&1; bad=$$?; echo "== $* $$(( $$(date +%s) - s )) s$$([ $$bad = 0 ] || { touch $(HERE)/tmp/checks/$*.red; echo ', RED'; })"; [ $$bad = 0 ] || grep -v '^ok' $(HERE)/tmp/checks/$*.log; exit $$bad
 # test-all is test and the rest: the selection through ph's real shader, for which PH_SOURCE names a checkout of ph with its tmp/venv, and speed. An older ph, whose own check could start a real phantom, is refused. What measures time comes last and alone.
-# Not in it: through.py and docs/film.py draw pictures for a person and cannot be red. hand, house, demo and day are what the checks use. A file in checks that is in no list counts as not run.
+# Not in it: through.py and docs/film.py draw pictures for a person and cannot be red. hand, house, demo and day are what the checks use. reader.py plays one case that a person names, to look for a fault in the sending at the key, and at_key is the suite for that. A file in checks that is in no list counts as not run.
 # The numbers of speed are for a person too: it is red only if a key gives no picture. What is not run is as bad as what is red.
 .PHONY: test-all
-TIMED := at_once
-NO_SUITES := hand house demo day through measure shader
+TIMED := at_once at_key
+NO_SUITES := hand house demo day through measure shader reader
 test-all: ## test, the shader of ph and speed: all that there is, and how many passed
 	@cd "$$HERE" && mkdir -p tmp/checks && { for w in ph git; do command -v $$w > /dev/null || echo "!! $$w is not on this Mac"; done; python3 -c 'import PIL' || echo "!! python3 has no Pillow"; \
 	$(MAKE) --no-print-directory test JOBS=4 ONLY="$(filter-out $(TIMED),$(SUITES))" || echo "!! test is red"; \
