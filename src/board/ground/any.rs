@@ -342,13 +342,13 @@ impl World {
         self.holds()
     }
 
-    /// Whether a button that answers is drawn here: Yes, No and Send in the head, a yes and a no for each of several things, and the keys at the foot.
+    /// Whether a button that answers is drawn here: Yes, No and Send in the head, Yes and No on each card of the list, a yes and a no for each of several things, and the keys at the foot.
     fn button(&self, x: f64, y: f64) -> bool {
         let (a, high) = (&self.g.a, self.g.a.size.cell.1 as f64);
         let at = |id: &u32, row: usize| a.seen.get(id).into_iter().flatten().any(|(top, left, what)| {
-            let head = row < HEAD as usize && ["\"Yes\"", "\"No\"", "\"Send\""].iter().any(|w| what.ends_with(w));
+            let head = (!a.entry || row < HEAD as usize) && ["\"Yes\"", "\"No\"", "\"Send\""].iter().any(|w| what.ends_with(w));
             let one = ["\"yes\"", "\"no\""].iter().any(|w| what.ends_with(w));
-            (head || one) && (y - row as f64 * high - top - 12.0).abs() < 40.0 && (left - 50.0..left + 100.0).contains(&x)
+            (head || one) && (y - row as f64 * high - top - 12.0).abs() < if a.entry { 40.0 } else { 70.0 } && (left - 50.0..left + 100.0).contains(&x)
         });
         y >= (a.size.rows - 1) as f64 * high || a.last.iter().enumerate().any(|(row, r)| at(&r.0, row))
     }
