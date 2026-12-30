@@ -54,6 +54,11 @@ def several(s):
     s.ok('while one of several things has no answer nothing begins', 'Yes, The lamps' in s.floor.read_text() and not s.pieces(), s.floor.read_text())
     hand.store(s.B, 'send', 'card', inp=json.dumps({'yes': None, 'each': [None, 'no', 'yes'], 'asked_as': hand.entry(s.B, 'card')['asked_as']}), **s.more); [time.sleep(.2) for _ in range(75) if not s.heard('painter')]
     s.ok('then those with a yes are in one piece', len(s.pieces()) == 1 and 'yes: The lamps ... The bell\n' in s.pieces()[0] and len(s.heard('painter')) == 1, (s.pieces(), s.told.read_text()))
+def asked_anew(s):
+    """The card is asked anew after the yes is written down and before the work has it."""
+    s.add('Paint the lanterns blue?', *GIVES); f = s.B / 'card.answer.json'; yes = lambda k: f.write_text(json.dumps({'comments': [], 'whole': [], 'yes': None, 'past': [{'at': 5.5, 'sent': 1798622800.25, 'is': k}]})); on = lambda at: hand.store(s.B, 'goes-on', 'card', at, **s.more)
+    yes('yes'); on('1798622800.25'); s.ok('nothing begins, and the phantom hears of it once', not s.pieces() and len(s.heard('phantom')) == 1 and f'card {s.short()} was asked anew' in s.heard('phantom')[0] and not s.heard('painter'), (s.pieces(), s.told.read_text())); s.told.write_text('')
+    on('1798622900.5'); yes('no'); on('1798622800.25'); s.ok('and not of one from before, or of a no', not s.told.read_text(), s.told.read_text())
 def the_next_step(s):
     s.add('The plan for the shop: shall it be built?', *GIVES, '--step', 'Research', kind='review'); s.ok('a yes to the Research begins with the ADRs', s.play(lambda: s.mine('is with painter'), 'y') and s.step() == ['ADRs'] and 'steps: R A V' in s.pieces()[0], s.pieces()); w = s.pieces()[0][4:7]
     hand.store(s.B, 'end', 'card', **s.more); s.told.write_text(''); s.add('The three decisions: like this?', '--work', w, '--step', 'ADRs', id='second', kind='review')
@@ -62,7 +67,7 @@ def kept(s):
     s.add('Paint the lanterns blue?', *GIVES); r = s.add('Paint the lanterns blue?', *GIVES[:4]); s.ok('a card that is changed gives its work with the guess that it had', not r.returncode and json.loads((s.B / 'card.json').read_text())['guess'] == 40, r.stderr)
 def gone(s): s.add('Hang the lanterns up again?', *GIVES); s.there('phantom'); s.ok('if the session has gone the piece is there under next, and the phantom hears it', s.play(lambda: s.mine('is not there'), 'y') and not s.heard('painter') and 'session: ' not in ''.join(s.pieces()), s.told.read_text())
 def plain(s): r = s.add('Is the shop open on Sunday?', '--guess', '40'); s.ok('a guess may stand alone', not r.returncode, r.stderr); s.ok('a card without these words does what it did', s.play(lambda: 'Yes:' in s.floor.read_text(), 'y') and not s.pieces() and not s.told.read_text(), s.told.read_text())
-CASES = {f.__name__: f for f in (a_yes, the_next_step, with_a_comment, a_permission, only_a_comment, a_no, a_plain_permission, gone, plain, several, refusals, kept)}
+CASES = {f.__name__: f for f in (a_yes, the_next_step, with_a_comment, a_permission, only_a_comment, a_no, a_plain_permission, gone, plain, several, asked_anew, refusals, kept)}
 if __name__ == '__main__':
     # A process for each, since the state file of a program is named by the process that began it.
     if len(sys.argv) > 1: s = Shop(sys.argv[1]); CASES[sys.argv[1]](s); sys.exit(not s.good)
