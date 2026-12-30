@@ -572,6 +572,26 @@ fn an_answer_that_ph_does_not_take_at_once() {
     }
 }
 
+/// The list is read while 1 of 3 answers is on its way, as when anything else changes just then.
+#[test]
+fn a_card_with_a_question_left_is_no_new_one() {
+    let mut g = Ground::new(100, 55, || card("three", &["--ask", "The shop opens", "--ask", "The page is pushed", "--ask", "The sign is hung"], ""));
+    ["\r", "\x1b[A", "\x1b[B", "\x1b[B", "\x01", "y", "\x01"].iter().for_each(|k| g.key(k));
+    // ph takes it and says nothing, so the board asks for a second what became of it.
+    g.ph(How::Silent, usize::MAX);
+    g.press("\r", 50);
+    let state = |g: &Ground| g.a.entries.iter().find(|e| e.id == "three").map(|e| e.state.clone()).unwrap();
+    g.a.list();
+    g.rest(100);
+    assert!(g.a.away.contains_key("three"), "the check itself: the answer is not on its way any more. {}", g.words());
+    assert_eq!(state(&g), "open", "2 questions are left. {}", g.words());
+    g.rest(3000);
+    g.a.list();
+    g.rest(1300);
+    assert!(g.a.away.is_empty() && g.sent().matches("Yes, The shop opens").count() == 1, "the check itself: {}", g.sent());
+    assert_eq!((state(&g).as_str(), g.a.says.as_str()), ("open", "sent: 1 of 3 answers"), "{}", g.words());
+}
+
 #[test]
 fn an_answer_beside_an_old_ph() {
     let mut g = Ground::beside_an_old_ph(100, 55, || card("lamp", &[], ""));

@@ -368,6 +368,11 @@ impl Entry {
     pub fn asks(&self) -> bool {
         !self.over && !self.yes.is_empty() && if self.each.is_empty() { !matches!(self.said, Some((_, Some(_)))) } else { self.each.iter().any(|q| !matches!(q.said, Some((_, Some(_))))) }
     }
+    /// With what is sent now it waits no more. What asks for several things stays until each has its answer. One that is answered in a session leaves the
+    /// open ones too, and its yes counts there as before.
+    fn leaves(&self) -> bool {
+        self.each.iter().all(|q| q.said.is_none()) || !self.asks()
+    }
     /// What a yes does, and before it the number that it takes where a card offers several. The button says only Yes.
     fn yes_does(&self) -> String {
         if self.ways.is_empty() { self.yes.clone() } else { format!("{}: {}", self.ways, self.yes) }
@@ -2927,7 +2932,11 @@ impl App {
         for e in &mut cards {
             e.failed = self.refused.as_ref().filter(|r| !e.over && r.0 == e.id && r.1.starts_with("not sent")).map(|r| asks::again(&r.1));
             if let Some(at) = self.away.get(&e.id) {
-                (e.state, e.holds, e.wrote, e.away) = ("progress".into(), false, at.at, !at.has);
+                // Else one with a question left would go and come back as a new one.
+                if e.leaves() {
+                    (e.state, e.holds, e.wrote) = ("progress".into(), false, at.at);
+                }
+                e.away = !at.has;
                 e.how = if at.has { "it has arrived".into() } else { String::new() };
             }
         }
@@ -3250,9 +3259,7 @@ impl App {
                 *sent = Some(t);
             }
         }
-        // What asks for several things stays until each has its answer.
-        // One that is answered in a session leaves the open ones too, and its yes counts there as before.
-        if e.state == "open" && (e.each.is_empty() || e.each.iter().all(|q| q.said.is_none()) || !e.asks()) {
+        if e.state == "open" && e.leaves() {
             (e.state, e.holds, e.wrote) = ("progress".into(), false, t);
         }
         away.what = what.clone();
