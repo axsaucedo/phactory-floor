@@ -114,6 +114,8 @@ fn place_of_ours() -> &'static Place {
     static P: OnceLock<Place> = OnceLock::new();
     P.get_or_init(|| {
         let at = Path::new(env!("CARGO_MANIFEST_DIR")).join("tmp/ground").join(std::process::id().to_string());
+        // One that was cut off left its folder, and after a restart of the Mac the same numbers come again.
+        let _ = std::fs::remove_dir_all(&at);
         let bin = at.join("bin");
         for d in ["bin", "home", "t"] {
             std::fs::create_dir_all(at.join(d)).unwrap();
