@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """What the phantom does with the board: put up, change, end, and what is refused. A stand-in ph says which session waits."""
-import json, os, shutil, subprocess, sys, time
+import json, shutil, subprocess, sys, time
 import hand
 d = hand.TMP / 'store' / 'board'; shutil.rmtree(d.parent, ignore_errors=True); d.parent.mkdir(parents=True); bad = []
 def ok(what, good, more=''):
@@ -48,7 +48,7 @@ ok('which stand in the message and in ls', f'On the Phactory Floor, {short} "Whi
 r = add(short, '--title', 'Red, but how very large?'); ok('they change the entry in place of its ID, and stay the same', r.returncode == 0 and hand.entry(d, 'lantern')['short'] == short and hand.entry(d, 'lantern')['title'].endswith('very large?'), r.stderr)
 a = json.loads((d / 'lantern.json').read_text()); del a['short']; (d / 'lantern.json').write_text(json.dumps(a)); hand.entries(d); short = hand.entry(d, 'lantern')['short']; ok('one from before gets its own, once', len(short) == 3 and hand.entry(d, 'lantern')['short'] == short)
 hand.store(d, 'end', short, 'bought'); add('lantern', '--title', 'And one for the garden?'); ok('it is ended by them, and has the same when it comes back', hand.entry(d, 'lantern')['short'] == short and hand.entry(d, 'lantern')['state'] == 'open')
-(d.parent / 'work').mkdir(exist_ok=True); import random; signs = 'abcdefghjkmnpqrstuvwxyz23456789'; few = [(d.parent / 'work' / f'{x}{y}{z}.md').touch() for x in signs for y in signs for z in signs if any(c.isdigit() for c in x + y + z) and x + y + z != 'zz9']; add('pool', '--title', 'And one more in the shop?'); ok('no card gets an ID that a piece of work has', hand.entry(d, 'pool')['short'] == 'zz9' or hand.entry(d, 'pool')['short'] not in {f.stem for f in (d.parent / 'work').glob('*.md')}, hand.entry(d, 'pool')['short']); shutil.rmtree(d.parent / 'work'); [f.unlink() for f in d.glob('pool.*')]
+(d.parent / 'work').mkdir(exist_ok=True); signs = 'abcdefghjkmnpqrstuvwxyz23456789'; few = [(d.parent / 'work' / f'{x}{y}{z}.md').touch() for x in signs for y in signs for z in signs if any(c.isdigit() for c in x + y + z) and x + y + z != 'zz9']; add('pool', '--title', 'And one more in the shop?'); ok('no card gets an ID that a piece of work has', hand.entry(d, 'pool')['short'] == 'zz9' or hand.entry(d, 'pool')['short'] not in {f.stem for f in (d.parent / 'work').glob('*.md')}, hand.entry(d, 'pool')['short']); shutil.rmtree(d.parent / 'work'); [f.unlink() for f in d.glob('pool.*')]
 ok('a new entry cannot take three signs as its ID', 'no entry' in add('a2b', '--title', 'Is this an entry?').stderr)
 ok('refused without a kind, and a review without its step', all(w in add('nope', '--title', 'Is this an entry?', *k).stderr for w, k in (('--kind', ('--kind', '')), ('--kind', ('--kind', 'other')), ('--step', ('--step', '')), ('--step', ('--step', 'Plan')))) and add('lantern', '--title', 'And one for the garden?', '--kind', 'decision', '--step', '').returncode == 0)
 # A card that comes back after comments shows only what is new.

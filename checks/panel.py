@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """The board in a ph of our own, in a window of 169 by 51: beside another pane, zoomed, scrolled, clicked, and
 a comment that arrives in the file that ph hands to the phantom. Keys and clicks go in as a terminal sends them."""
-import json, shutil, subprocess, sys, time
+import shutil, subprocess, sys, time
 import hand
-from house import House, P
+from house import House
 d = hand.TMP / 'panel' / 'board'; notes = d.parent / 'page-comments.txt'; state = d.parent / 'state'; bad = []
 def ok(what, good, more=''):
     print('ok  ' if good else 'FAIL', what, '' if good else more)

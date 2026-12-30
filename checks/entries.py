@@ -97,7 +97,7 @@ def menus():
     f.says(menu('copilot'), words('copilot', 'May the lamp go?\nIt is the red one.', n=3)); both = lambda who: FIRST in f.page(id) and f'**{who} says:**\n\n> May the lamp go?\n> It is the red one.\n' in f.page(id)
     ok('words of the phantom come below it, as its own', f.until(lambda: both('The phantom')), f.page(id)); f.shot('both'); f.list(); one = f.rows('the session copilot'); ok('that is one entry, with the signs that it had', len(one) == 1 and a and f.sign('the session copilot') == a, (a, f.shown()))
     f.open(id); f.h.does('\x01y', 500); f.h.does('\x01n', 500); f.h.does('\x01\r', 500)
-    ok('no key answers it here', not f.went('enter') and not f.went('answer') and not f.note() and f.h.state().get('id') == id and not (d := f.d / '.wrote').exists(), (f.srv.got, f.note(), f.h.state()))
+    ok('no key answers it here', not f.went('enter') and not f.went('answer') and not f.note() and f.h.state().get('id') == id and not (f.d / '.wrote').exists(), (f.srv.got, f.note(), f.h.state()))
     for y in range(1, 9):   # the head has its buttons there
         for x in range(8, 65 * 16, 48): f.h.send(f'\x1b[<0;{x};{y * 33 - 16}M\x1b[<0;{x};{y * 33 - 16}m')
         f.h.settle(150)
