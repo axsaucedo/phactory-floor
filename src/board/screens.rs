@@ -142,11 +142,21 @@ fn into(g: &mut Ground, id: &str) {
 
 #[test]
 fn every_screen_is_as_it_was() {
-    as_it_was("screens", all_screens);
+    as_it_was("screens", "######## ", all_screens);
 }
 
-fn all_screens() -> String {
+/// In pieces that need nothing of each other, so that several programs can share them.
+fn all_screens(wanted: &dyn Fn(usize) -> bool) -> String {
+    let all: [(&str, &dyn Fn(&mut Screens)); 6] = [("the list", &the_list), ("a card", &a_card), ("other cards", &other_cards), ("asks 1", &|s| a_question(s, 0)), ("asks 2", &|s| a_question(s, 1)), ("asks 3", &|s| a_question(s, 2))];
     let mut s = Screens(String::new());
+    for (_, (name, make)) in all.iter().enumerate().filter(|(i, _)| wanted(*i)) {
+        s.0 += &format!("######## {name}\n\n");
+        make(&mut s);
+    }
+    s.0
+}
+
+fn the_list(s: &mut Screens) {
     s.put("nothing waits", &Ground::new(100, 55, || ()));
 
     let mut g = Ground::new(100, 55, all_kinds);
@@ -161,8 +171,11 @@ fn all_screens() -> String {
         g.rest(700);
         s.put(&format!("the list on {cols} x {rows}"), &g);
     }
+}
 
-    // Into a card, and the picture in the middle of it.
+/// Into a card, and the picture in the middle of it.
+fn a_card(s: &mut Screens) {
+    let mut g = Ground::new(100, 55, all_kinds);
     g.press("\r", 80);
     s.put("a card opens", &g);
     g.rest(700);
@@ -175,7 +188,10 @@ fn all_screens() -> String {
     // The letters are still lit, and a second C-a would only end that. So Escape comes first.
     s.keys("a card", &mut g, &[("answered, with the comment", "\x1b \x01 y")]);
     assert_eq!((g.state("screen"), g.card("lamp").get("state").str()), ("overview".into(), "progress"));
+}
 
+fn other_cards(s: &mut Screens) {
+    let mut g = Ground::new(100, 55, all_kinds);
     for id in ["door", "two", "review", "stop"] {
         into(&mut g, id);
         g.rest(1500);
@@ -201,23 +217,22 @@ fn all_screens() -> String {
     into(&mut g, "two");
     g.rest(1500);
     s.put("the card two: opened again with that comment", &g);
-    drop(g);
+}
 
-    for (i, (name, more)) in [
+fn a_question(s: &mut Screens, i: usize) {
+    let (name, more) = [
         ("a command that ph holds", r#""text":"tool: Bash\nfolder: /x/shop\ncommand: gh repo edit me/lamps --visibility public""#),
         ("a command that is cut", r#""kind":"dialog","no":"Escape","cut":true,"text":" Bash command\n\n   git push --force origin main\n   Say it\n\n Do you want to proceed?\n""#),
         ("a question with answers", r#""kind":"dialog","same":"resume","text":"Go on?","options":[{"n":1,"words":"From a summary","recommended":true},{"n":2,"words":"With all of it"}]"#),
-    ].into_iter().enumerate() {
-        let mut g = Ground::new(100, 55, || ());
-        // How old it is counts from when it was asked, so it was asked just now. That second is in its ID.
-        let since = (now() as i64).to_string();
-        let question = format!("ask-a1-{since}");
-        fix_ask(&question, if more.contains("resume") { "asks-resume-2" } else { &question }, &format!("b{}b", i + 2));
-        g.asks(&format!(r#"[{{"code":"a1","pane":"shop","name":"the shop","folder":"/x/shop","asks":"go on?","about":"New lamps","since":{since},{more}}}]"#));
-        g.rest(700);
-        s.put(&format!("{name}, in the list"), &g);
-        s.keys(name, &mut g, &[("open", "\r")]);
-        s.0 = s.0.replace(&since, "SINCE");
-    }
-    s.0
+    ][i];
+    let mut g = Ground::new(100, 55, || ());
+    // How old it is counts from when it was asked, so it was asked just now. That second is in its ID.
+    let since = (now() as i64).to_string();
+    let question = format!("ask-a1-{since}");
+    fix_ask(&question, if more.contains("resume") { "asks-resume-2" } else { &question }, &format!("b{}b", i + 2));
+    g.asks(&format!(r#"[{{"code":"a1","pane":"shop","name":"the shop","folder":"/x/shop","asks":"go on?","about":"New lamps","since":{since},{more}}}]"#));
+    g.rest(700);
+    s.put(&format!("{name}, in the list"), &g);
+    s.keys(name, &mut g, &[("open", "\r")]);
+    s.0 = s.0.replace(&since, "SINCE");
 }

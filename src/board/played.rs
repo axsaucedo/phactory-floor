@@ -119,14 +119,22 @@ fn came(g: &Ground, ids: &[String]) -> Vec<(String, String)> {
 
 #[test]
 fn what_was_done_comes_to_the_same() {
-    as_it_was("played", played);
+    as_it_was("played", "== ", played);
 }
 
-fn played() -> String {
+fn played(wanted: &dyn Fn(usize) -> bool) -> String {
     let was = Path::new(env!("CARGO_MANIFEST_DIR")).join("checks/played.txt");
     let (mut out, mut before, mut g) = (String::new(), Vec::<Vec<Word>>::new(), None::<Ground>);
     let (mut ids, mut seen, mut signs) = (Vec::<String>::new(), Vec::<(String, String)>::new(), 0);
+    // Which recording it is, and those that nobody wants now are left out.
+    let mut at = None;
     for line in std::fs::read_to_string(&was).unwrap().lines().filter(|l| !l.starts_with("    ")) {
+        if line.starts_with("== ") {
+            at = Some(at.map_or(0, |n: usize| n + 1));
+        }
+        if at.is_some_and(|n| !wanted(n)) {
+            continue;
+        }
         out += &format!("{line}\n");
         let w = words(line);
         let text = |i: usize| w.get(i).map_or("", |w| w.0.as_str());

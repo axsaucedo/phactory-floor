@@ -1,3 +1,5 @@
+######## the list
+
 ==== nothing waits
     3    28  mark 6x60 #b070ff
    18    60  46.0 bold #ffffff "φactory Floor" in 3 colours
@@ -1932,6 +1934,8 @@ the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;
   >   abb open, Permission: Is the shop open on day 7? (0 comments, 0 not sent, score 0.2)
   > 2 more below the screen
 
+######## a card
+
 ==== a card opens
    25    28  48.0 #8f8aa3 "‹"
    28    70  title, 0.98 large
@@ -2755,22 +2759,11 @@ the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;
  1568  1372  23.0 bold #68de96 "Yes"
  1568  1442  21.0 bold #8f8aa3 "○"
  1568  1472  23.0 bold #ff5e87 "No"
- 1623    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
- 1629    84  23.0 bold #00b0ff "#abb"
- 1629   158  23.0 bold #ff5e87 "Permission"
- 1629  1380  23.0 bold #ffffff "0.2"
- 1629  1475  23.0 #8f8aa3 "12 h"
- 1631  1433  box #00b0ff round 2 6x4
- 1632  1434  box #00b0ff round 0 3x6
- 1637  1425  box #00b0ff round 6 22x18
- 1643  1430  hole round 2 4x5
- 1643  1438  hole round 2 4x5
- 1663    84  31.0 bold #ffffff "Is the shop open on day 7?"
- 1700    84  23.0 #a08ed6 "shop"
- 1700  1342  21.0 bold #8f8aa3 "○"
- 1700  1372  23.0 bold #68de96 "Yes"
- 1700  1442  21.0 bold #8f8aa3 "○"
- 1700  1472  23.0 bold #ff5e87 "No"
+ 1617    88  25.0 bold #00b0ff "and 1 more"
+ 1617   238  22.0 #8f8aa3 "tab"
+ 1713    60  21.0 bold #00b0ff "IN PROGRESS"
+ 1713   213  21.0 #00b0ff "1"
+ 1729   246  box #2a2340 round 0 1294x2
  1749     0  box #2a2340 round 0 1600x2
  1749    60  23.0 bold #00b0ff "enter"
  1749   129  23.0 #8f8aa3 "open"
@@ -2792,8 +2785,10 @@ the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;
   >   a8b open, Permission: Is the shop open on day 4? (0 comments, 0 not sent, score 0.2)
   >   a9b open, Permission: Is the shop open on day 5? (0 comments, 0 not sent, score 0.2)
   >   aab open, Permission: Is the shop open on day 6? (0 comments, 0 not sent, score 0.2)
-  >   abb open, Permission: Is the shop open on day 7? (0 comments, 0 not sent, score 0.2)
   >   a0b in progress, you answered 00:00, it has arrived, Permission: May the lamps in the shop be changed? (1 comment, 0 not sent, score 3, later 12)
+  > section 2: and 1 more
+
+######## other cards
 
 ==== the card door
     4    28  48.0 #8f8aa3 "‹"
@@ -3253,6 +3248,8 @@ the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;
   >   comment on line 1, not sent
   > on the whole: 0 comments
 
+######## asks 1
+
 ==== a command that ph holds, in the list
    18    60  46.0 bold #ffffff "φactory Floor" in 3 colours
    25  1436  24.0 #8f8aa3 "1 blocking"
@@ -3349,6 +3346,8 @@ the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;
   > part 1: Question
   > part 2: The question
   > on the whole: 0 comments
+
+######## asks 2
 
 ==== a command that is cut, in the list
    18    60  46.0 bold #ffffff "φactory Floor" in 3 colours
@@ -3451,6 +3450,8 @@ the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;
   > part 1: Question
   > part 2: The question
   > on the whole: 0 comments
+
+######## asks 3
 
 ==== a question with answers, in the list
    18    60  46.0 bold #ffffff "φactory Floor" in 3 colours

@@ -1340,6 +1340,8 @@ impl App {
                     // From this process, since ph takes nothing else for a key of theirs. If it does not take them, they still go into its file.
                     if known() && floor(&text, &format!("r{:016x}", std::hash::Hasher::finish(&h))).is_ok() {
                         pending.fetch_sub(1, Relaxed);
+                        #[cfg(test)]
+                        clock::news();
                     } else {
                         let _ = jobs.send(Job::Tell(String::new(), String::new(), text));
                     }
@@ -1348,6 +1350,8 @@ impl App {
                 clock::sleep(Duration::from_millis(400));
             }
             pending.fetch_sub(1, Relaxed);
+            #[cfg(test)]
+            clock::news();
         });
     }
 

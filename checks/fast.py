@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """python3 checks/fast.py: the checks that decide a merge. It builds the test program once and plays all its checks side by side, a process for each part.
 
-Each request of the board to store.py, and of a check to work.py, is played by a fork of this very process, which has both compiled. So no program starts for it,
-and it's the same store.py with the same words, files and lock. What these scripts start themselves, each other and ph, is played here too: ph is the stand-in
+Each request of the board to store.py, and of a check to work.py, is played in a fork of this very process, which has both compiled: one for each connection, and the
+script begins anew in it for each request, with nothing left of the last one. So no program starts for it, and it's the same store.py with the same words, files and lock. What these scripts start themselves, each other and ph, is played here too: ph is the stand-in
 of src/board/ground.rs, which knows ls and tell.
 
 NAME... plays only checks with that in their name. serve SOCKET is for a test program that nobody gave a server (cargo test)."""
@@ -70,10 +70,12 @@ def serve(path, parent):
         try: c, _ = s.accept()
         except TimeoutError: continue
         if os.fork(): c.close(); continue
-        signal.signal(signal.SIGCHLD, signal.SIG_DFL); s.close(); c.settimeout(30)
+        signal.signal(signal.SIGCHLD, signal.SIG_DFL); s.close()
         try:
-            with c.makefile('rb') as f: j = json.loads(f.read())
-            c.sendall(json.dumps(dict(zip(('code', 'out', 'err'), play(j['script'], j['args'], j['env'], j['in']))), ensure_ascii=False).encode())
+            with c.makefile('rb') as f:
+                while head := f.read(4):
+                    j = json.loads(f.read(int.from_bytes(head))); signal.alarm(0)
+                    b = json.dumps(dict(zip(('code', 'out', 'err'), play(j['script'], j['args'], j['env'], j['in']))), ensure_ascii=False).encode(); c.sendall(len(b).to_bytes(4) + b)
         finally: os._exit(0)
     os._exit(0)
 
@@ -88,11 +90,13 @@ def main():
     while not sock.exists(): time.sleep(.002)
     names = [l[:-6] for l in real_run([program, '--list'], capture_output=True, text=True).stdout.splitlines() if l.endswith(': test')]
     names = [n for n in names if not wanted or any(w in n for w in wanted)]; long = 'board::ground::any::whatever_is_done_nothing_is_lost_and_nothing_goes_out_unasked'
-    parts = sorted([([n], {}) for n in names if n != long], key=lambda p: not p[0][0].startswith(('board::screens', 'board::played')))
+    whole = os.environ.pop('WHOLE', '')   # to make the texts anew: tmp/screens.txt and tmp/played.txt then have all pieces
+    parts = [([n], {}) for n in names if n.startswith(('board::played::', 'board::screens::'))] if whole else [([n], {'PART': f'{k}/{of}'}) for n in names for w, of in (('board::played::', 7), ('board::screens::', 6)) if n.startswith(w) for k in range(of)]
+    parts += [([n], {}) for n in names if n != long and not n.startswith(('board::played::', 'board::screens::'))]
     parts += [([long], {'ANY_FROM': str(n), 'ANY_RUNS': '2'}) for n in range(1, 41, 2)] if long in names else []
     env = {**os.environ, 'FLOOR_FAST': str(sock)}; go, red, took, all_, most = [], [], [], [], int(os.environ.get('JOBS') or os.cpu_count())
     def end(p):
-        out = p[1].communicate()[0]; took.append((time.time() - p[2], p[0][0][0].split('::')[-1], p[0][1].get('ANY_FROM', ''))); all_.append([*took[-1][1:], round(p[2] - built, 2), round(time.time() - built, 2), p[1].returncode])
+        out = p[1].communicate()[0]; took.append((time.time() - p[2], p[0][0][0].split('::')[-1], p[0][1].get('ANY_FROM') or p[0][1].get('PART', ''))); all_.append([*took[-1][1:], round(p[2] - built, 2), round(time.time() - built, 2), p[1].returncode])
         if p[1].returncode: red.append(f'== {" ".join(p[0][0])} {p[0][1] or ""}\n{out}')
     while parts or go:
         while parts and len(go) < most:

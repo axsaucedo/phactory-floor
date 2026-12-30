@@ -12,7 +12,7 @@ pub use still::*;
 mod still {
     use std::cell::Cell;
     use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering::SeqCst};
-    use std::sync::{LazyLock, Mutex};
+    use std::sync::{Condvar, LazyLock, Mutex};
     use std::time::Duration;
 
     /// So many microseconds were jumped over.
@@ -60,12 +60,31 @@ mod still {
         }
     }
 
+    /// How often something was done that somebody may wait for.
+    static NEWS: (Mutex<u64>, Condvar) = (Mutex::new(0), Condvar::new());
+    thread_local!(static HEARD: Cell<u64> = const { Cell::new(0) });
+
+    /// Whoever waits looks again. A pause of 1 ms would do too, but macOS makes many of it for a program that goes behind others.
+    pub fn news() {
+        *NEWS.0.lock().unwrap() += 1;
+        NEWS.1.notify_all();
+    }
+    /// Until there is news that this thread has not heard of, and a moment at the most.
+    fn wait() {
+        let mut n = NEWS.0.lock().unwrap();
+        if *n == HEARD.get() {
+            n = NEWS.1.wait_timeout(n, Duration::from_millis(1)).unwrap().0;
+        }
+        HEARD.set(*n);
+    }
+
     /// A helper that waits for its next task has something to do from here on, and is done with it.
     pub fn begin() {
         BUSY.fetch_add(1, SeqCst);
     }
     pub fn end() {
         BUSY.fetch_sub(1, SeqCst);
+        news();
     }
 
     /// Says that a helper is done, also when it panics: else the time would stand still for a minute, and the check would name the clock.
@@ -103,7 +122,7 @@ mod still {
             end();
         }
         while Instant::now() < until {
-            std::thread::sleep(Duration::from_millis(1));
+            wait();
         }
         if counted {
             begin();
@@ -136,9 +155,12 @@ mod still {
         // A movement in steps of a few milliseconds is for eyes, so here it has fewer pictures.
         let far = Duration::from_millis(ms.max(40) as u64).min(next.unwrap_or(Duration::MAX));
         if works || busy() || far.is_zero() {
-            return std::thread::sleep(Duration::from_millis(1));
+            return wait();
         }
         JUMPED.fetch_add(far.as_micros() as u64 + 1, SeqCst);
+        if next.is_some() {
+            news();
+        }
     }
 
     #[test]

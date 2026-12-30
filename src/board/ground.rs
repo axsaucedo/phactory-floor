@@ -207,11 +207,17 @@ pub fn python(script: &Path, args: &[&str], more: &[(&str, &str)], input: &str) 
     let env: HashMap<String, String> = std::env::vars().chain(more.iter().map(|(k, v)| (k.to_string(), v.to_string()))).collect();
     let env: Vec<String> = env.iter().map(|(k, v)| format!("{}:{}", json::quote(k), json::quote(v))).collect();
     let args: Vec<String> = args.iter().map(|a| json::quote(a)).collect();
-    let mut c = std::os::unix::net::UnixStream::connect(&place_of_ours().fast).map_err(|e| format!("checks/fast.py: {e}"))?;
-    let mut said = String::new();
+    // Each has a helper of its own behind it, which is kept for the next request. Two at once have two.
+    static KEPT: Mutex<Vec<std::os::unix::net::UnixStream>> = Mutex::new(Vec::new());
+    let kept = KEPT.lock().unwrap().pop();
+    let mut c = kept.map_or_else(|| std::os::unix::net::UnixStream::connect(&place_of_ours().fast), Ok).map_err(|e| format!("checks/fast.py: {e}"))?;
+    let mut head = [0; 4];
     let all = format!("{{\"script\":{},\"args\":[{}],\"env\":{{{}}},\"in\":{}}}", json::quote(&script.to_string_lossy()), args.join(","), env.join(","), json::quote(input));
-    c.write_all(all.as_bytes()).and_then(|_| c.shutdown(std::net::Shutdown::Write)).and_then(|_| c.read_to_string(&mut said)).map_err(|e| e.to_string())?;
-    let j = json::parse(&said).ok_or("checks/fast.py: it ended without a word")?;
+    c.write_all(&[&(all.len() as u32).to_be_bytes(), all.as_bytes()].concat()).and_then(|_| c.read_exact(&mut head)).map_err(|e| format!("checks/fast.py: it ended without a word: {e}"))?;
+    let mut said = vec![0; u32::from_be_bytes(head) as usize];
+    c.read_exact(&mut said).map_err(|e| e.to_string())?;
+    KEPT.lock().unwrap().push(c);
+    let j = json::parse(&String::from_utf8_lossy(&said)).ok_or("checks/fast.py gave no JSON")?;
     if j.get("code").num() == Some(0.0) { Ok(j.get("out").str().into()) } else { Err(j.get("err").str().trim().into()) }
 }
 
@@ -257,7 +263,7 @@ pub fn ended() {
     let end = std::time::Instant::now() + Duration::from_secs(30);
     while std::fs::read_dir(&place_of_ours().at).unwrap().flatten().any(|f| f.file_name().to_string_lossy().starts_with("goes-on-")) {
         assert!(std::time::Instant::now() < end, "store.py goes-on is at work for half a minute");
-        std::thread::sleep(Duration::from_millis(1));
+        std::thread::yield_now();
     }
 }
 
@@ -266,22 +272,46 @@ fn differ(one: &str, two: &str) -> Option<String> {
     let d = std::process::Command::new("diff").current_dir(env!("CARGO_MANIFEST_DIR")).args(["-u", "-F", "^==", one, two]).output().unwrap();
     (!d.status.success()).then(|| format!("{}{}", String::from_utf8_lossy(&d.stdout), String::from_utf8_lossy(&d.stderr)))
 }
-/// A text of what the board did, against checks/NAME.txt. It is made twice: what is another one by itself is no measure, and is seen in the very first run.
-pub fn as_it_was(name: &str, make: impl Fn() -> String) {
-    let files = [format!("tmp/{name}.txt"), format!("tmp/{name}-again.txt")];
+/// The pieces of a text, each from a line that begins with `sep` on. What stands before the first one belongs to all of it.
+fn pieces(text: &str, sep: &str, wanted: &dyn Fn(usize) -> bool) -> String {
+    let mut at = None;
+    let mut keep = |l: &&str| {
+        if l.starts_with(sep) {
+            at = Some(at.map_or(0, |n: usize| n + 1));
+        }
+        at.is_some_and(wanted)
+    };
+    text.split_inclusive('\n').filter(|l| keep(l)).collect()
+}
+/// A text of what the board did, against checks/NAME.txt. If it is another one it is made a second time: what changes by itself is no measure.
+///
+/// PART=1/4 makes and compares only each 4th piece, from the 2nd on, so that several programs share the work. `make` is asked for those that are wanted.
+pub fn as_it_was(name: &str, sep: &str, make: impl Fn(&dyn Fn(usize) -> bool) -> String) {
+    let part = std::env::var("PART").ok().and_then(|p| p.split_once('/').map(|(k, n)| (k.parse::<usize>().unwrap(), n.parse::<usize>().unwrap())));
+    let wanted = |i: usize| part.is_none_or(|(k, n)| i % n == k);
+    let end = part.map_or(String::new(), |(k, n)| format!("-{k}-{n}"));
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut was = format!("checks/{name}.txt");
+    if part.is_some() {
+        let its = pieces(&std::fs::read_to_string(root.join(&was)).unwrap_or_default(), sep, &wanted);
+        was = format!("tmp/{name}{end}-was.txt");
+        std::fs::write(root.join(&was), its).unwrap();
+    }
+    let files = [format!("tmp/{name}{end}.txt"), format!("tmp/{name}{end}-again.txt")];
     for f in &files {
-        let text = make();
+        let text = make(&wanted);
+        let text = if part.is_some() { pieces(&text, sep, &|_| true) } else { text };
         assert_eq!(private(&text), None, "this line has a home folder or the number of the process in it, so nothing was written");
         std::fs::write(Path::new(env!("CARGO_MANIFEST_DIR")).join(f), text).unwrap();
         // One that is as it was needs no second time.
-        if differ(&format!("checks/{name}.txt"), f).is_none() {
+        if differ(&was, f).is_none() {
             return;
         }
     }
     if let Some(d) = differ(&files[0], &files[1]) {
         panic!("the second time it is another text, so this check is no measure yet:\n{d}");
     }
-    if let Some(d) = differ(&format!("checks/{name}.txt"), &files[0]) {
+    if let Some(d) = differ(&was, &files[0]) {
         panic!("{d}");
     }
 }
@@ -291,7 +321,7 @@ pub fn as_it_was(name: &str, make: impl Fn() -> String) {
 fn a_text_that_changes_by_itself_is_no_measure() {
     place_of_ours();
     let n = Cell::new(0);
-    as_it_was("changes", || format!("== {}\n", n.replace(n.get() + 1)));
+    as_it_was("changes", "== ", |_| format!("== {}\n", n.replace(n.get() + 1)));
 }
 
 /// The sessions that ph names, and all that was told with ph tell.

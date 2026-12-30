@@ -1052,6 +1052,8 @@ fn worker(rx: mpsc::Receiver<Job>, store: PathBuf, dir: PathBuf, pending: Arc<At
             _ => {}
         }
         pending.fetch_sub(1, Relaxed);
+        #[cfg(test)]
+        clock::news();
     }
 }
 
