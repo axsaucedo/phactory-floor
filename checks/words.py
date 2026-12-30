@@ -47,7 +47,8 @@ aside.rename(d.parent / 'looked'); h.does('\x01\r', 900); ok('once somebody has 
 # The same with a ph that knows the answers by their IDs: there the floor hands it over itself at the key, so it has to refuse it itself.
 f.write_bytes(good); typed.parent.mkdir(exist_ok=True); aside.write_bytes(good); sock = pathlib.Path(f'/tmp/floor-words-{os.getpid()}.s'); srv = hand.Ph(sock); srv.reply = {'ok': True, 'text': 'typed'}; answers = d.parent / 'answers.json'; answers.write_text('{"phantom": {"does": "rest"}, "answers": []}')
 went = lambda: [g[1]['text'] for g in srv.got if g[1].get('op') == 'floor']; h = hand.Hand(d, 100, 40, pictures=False, PH_NOTES=str(notes), PH_SOCK=str(sock), PH_ANSWERS=str(answers)); h.to('lamp'); h.does('\r', 900); write(h, 'one of paper'); h.does('\x01\r', 900)
-ok('with older words beside it nothing goes to ph at the key either, and the words stay', hand.until(h, lambda: h.state().get('refused') == '1') and not went() and 'one of paper' in words(d, 'lamp'), (went(), h.state())); aside.unlink(); h.does('\x01\r', 900)
+ok('with older words beside it nothing goes to ph at the key either, and the words stay', hand.until(h, lambda: h.state().get('refused') == '1') and not went() and 'one of paper' in words(d, 'lamp'), (went(), h.state())); aside.unlink()
+now = f.read_bytes(); f.write_bytes(b'\xff' + now); h.does('\x01\r', 700); ok('nor while the file of its answer is broken', not went(), went()); f.write_bytes(now); hand.until(h, lambda: 'cannot be read' not in shown()); h.settle(1500); h.does('\x01\r', 900)
 ok('and once they are moved away it goes out', hand.until(h, lambda: any('one of paper' in t for t in went())), went()); h.kill(); sock.unlink(missing_ok=True)
 
 d = floor('again', 'lamp'); rows, ls, ph = d.parent / 'rows.json', d.parent / 'ls.json', d.parent / 'ph'; ls.write_text('[]'); ph.write_text(f'#!/bin/sh\n[ "$1" = waiting ] && cat {rows}; [ "$1" = ls ] && cat {ls}; exit 0\n'); ph.chmod(0o755)

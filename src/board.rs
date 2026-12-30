@@ -423,9 +423,18 @@ impl Entry {
         }
     }
     /// Why nothing may go out from it: what was written on it before cannot be read, or is in a file of its own.
-    fn not_sound(&self, dir: &Path) -> Option<String> {
-        if self.asked_as == "unread" {
+    fn not_sound(&self, dir: &Path, unsaved: bool) -> Option<String> {
+        // The file itself too: while somebody types no new list is read, and it can break meanwhile.
+        let broken = match std::fs::read_to_string(dir.join(format!("{}.answer.json", self.id))) {
+            Ok(t) => json::parse(&t).is_none(),
+            Err(e) => e.kind() != std::io::ErrorKind::NotFound,
+        };
+        if self.asked_as == "unread" || broken {
             return Some("what was written here before cannot be read now".into());
+        }
+        // It was put right a moment ago. Until the next saving has put the older words aside, the card shows only the new ones.
+        if unsaved && dir.join(".unread").join(&self.id).exists() {
+            return Some("older words on this card can be read again: look at them, and send it once more".into());
         }
         let start = format!("{}.answer.before-", self.id);
         let aside = std::fs::read_dir(dir).into_iter().flatten().flatten().find(|f| f.file_name().to_string_lossy().starts_with(&start))?;
@@ -3006,8 +3015,8 @@ impl App {
             self.says = if self.entries[was].early().is_some() { "that answer is from before: answer it once more" } else { "nothing new to send" }.into();
             return;
         }
-        // As store.py send does for a ph without IDs: nothing goes out over older words that nobody can read, or that were put aside.
-        if asks::known() && let Some(why) = self.entries[was].not_sound(&self.dir) {
+        // Nothing goes out over older words that nobody can read, or that were put aside: neither to the phantom nor into a session.
+        if let Some(why) = self.entries[was].not_sound(&self.dir, self.unsaved.contains_key(&self.entries[was].id)) {
             return self.stays_here(was, why);
         }
         if asks::known() && self.entries[was].picks() > 0 && self.entries[was].changed(&self.dir) {

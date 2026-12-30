@@ -333,11 +333,11 @@ fn card(asks: &[&Ask], words: Option<&Words>, beside: &[(String, String, String)
     // The rows of a screen cannot be told from lines, and where a text after << ends only the shell knows. Neither is taken apart.
     let act = act || first.command.as_deref().is_some_and(|c| first.on_screen() || c.contains("<<"));
     let whole = whole || act;
-    let all = if first.cut { "as much of it as there is" } else { "all of it" };
+    let much = if first.cut { "as much of it as there is" } else { "all of it" };
     match (whole, first.command.is_some()) {
-        (true, true) if act => page += &format!("**Command**, {all}.{keys}\n\n"),
+        (true, true) if act => page += &format!("**Command**, {much}.{keys}\n\n"),
         (false, true) => page += &format!("**Command** (shortened, `a` shows all of it)\n\n{}\n", fence(&plain(&short(&all)))),
-        (true, true) => page += &format!("**Command**, {all} (`a` shortens it).{keys}\n\n"),
+        (true, true) => page += &format!("**Command**, {much} (`a` shortens it).{keys}\n\n"),
         _ => page += &format!("**On the screen of {}**, {}.{keys}\n\n", if asks.len() > 1 { "each session" } else { "the session" }, if first.cut { "as many of its words as there are" } else { "all its words" }),
     }
     if whole || first.command.is_none() {
@@ -1124,9 +1124,11 @@ impl App {
         };
         self.says = format!("it has arrived, and is not written down yet: {}", why.lines().last().unwrap_or(""));
         let Some(jobs) = self.jobs.clone() else { return };
-        self.pending.fetch_add(1, Relaxed);
+        // It is on its way only after the wait: meanwhile the board still hears what a second Floor writes.
+        let pending = self.pending.clone();
         std::thread::spawn(move || {
             std::thread::sleep(Duration::from_secs(3));
+            pending.fetch_add(1, Relaxed);
             let _ = jobs.send(Job::Send(id, record));
         });
     }
