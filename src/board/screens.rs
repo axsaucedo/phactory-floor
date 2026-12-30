@@ -1,13 +1,13 @@
 //! The screen as text, in about 30 states: each word and each box with its place, colour and size, as the board draws it. All of them stand in
 //! checks/screens.txt, and any difference makes the check red.
 //!
-//! `cargo test screens -- --test-threads=1` compares. It writes what it saw into tmp/screens.txt, so a change that is wanted is taken over by
+//! `cargo test screens -- --test-threads=1` makes them twice and compares. It writes what it saw into tmp/screens.txt, so a change that is wanted is taken over by
 //! `cp tmp/screens.txt checks/screens.txt`, and git shows what became different.
 //!
 //! The page of the reader is md-editor's: here it is said which rows it has, what its text and its comments are, and a number for how it is drawn.
 //! If only that number is another one, the reader draws the page in another way, as after an update of md-editor. The widths of words are those of this
 //! Mac's font, so another version of macOS can move them.
-use super::ground::{Ground, card, fix, hide, private};
+use super::ground::{Ground, as_it_was, card, fix, fix_ask, hide};
 use super::*;
 use std::collections::BTreeSet;
 
@@ -79,10 +79,11 @@ impl App {
                 let at = if n.part.is_empty() { "on the whole".into() } else { format!("on line {} of {}", n.line, n.part) };
                 out += &format!("a comment {at}, {}: {:?}\n", if n.sent.is_some() { "sent" } else { "not sent" }, n.text);
             }
-            // Only the reader knows how it draws the page and its comments. It gives a number for each row, which another word or place changes.
-            let mut h = std::hash::DefaultHasher::new();
-            o.signs().hash(&mut h);
-            out += &format!("the page as the reader draws it: {:016x}\n", h.finish());
+            // Only the reader knows how it draws the page and its comments, so this is a sum over the picture. Its own numbers for its rows are not used:
+            // they come from a part of Rust that may count in another way in another version. This one is FNV-1a, by the point.
+            let px = o.r.picture(0, o.r.rows());
+            let sum = px.chunks_exact(4).fold(0xcbf2_9ce4_8422_2325_u64, |h, p| (h ^ u64::from(u32::from_le_bytes([p[0], p[1], p[2], p[3]]))).wrapping_mul(0x100_0000_01b3));
+            out += &format!("the page as the reader draws it: {sum:016x}\n");
         }
         if self.helping {
             out += &self.help_page();
@@ -113,7 +114,8 @@ impl Screens {
 
 const PAGE: &str = "The lamps in the shop are old, and 2 of them are out.\n\n- The red one stands at the door\n- The blue one is in the window\n\nWe buy new ones on Friday, and the old ones go to the cellar.\n";
 
-/// 13 cards of all kinds, and more than 5 of them in the section that is open. Their signs and ages are made up too, so they are the same each time.
+/// 13 cards of all kinds, and more than 5 of them in the section that is open. Their signs and ages are made up too, so they are the same each time:
+/// each age is in the middle of an hour, so that a slow Mac doesn't bring it to the next one.
 fn all_kinds() {
     card("lamp", &["--title", "May the lamps in the shop be changed?", "--guess", "180", "--later", "720"], PAGE);
     card("door", &["--title", "Which door gets the new sign, the one at the front or the one that leads to the yard?", "--ways", "2"], "");
@@ -122,7 +124,7 @@ fn all_kinds() {
     (0..8).for_each(|i| card(&format!("more{i}"), &["--title", &format!("Is the shop open on day {i}?"), "--guess", "12"], ""));
     card("stop", &["--blocks", "--title", "May the key be copied?"], "");
     for (i, id) in ["lamp", "door", "two", "review", "more0", "more1", "more2", "more3", "more4", "more5", "more6", "more7", "stop"].iter().enumerate() {
-        fix(id, &format!("a{i:x}b"), 20.5 * (i + 1) as f64);
+        fix(id, &format!("a{i:x}b"), 60.0 * i as f64 + 90.0);
     }
 }
 
@@ -140,12 +142,17 @@ fn into(g: &mut Ground, id: &str) {
 
 #[test]
 fn every_screen_is_as_it_was() {
+    as_it_was("screens", all_screens);
+}
+
+fn all_screens() -> String {
     let mut s = Screens(String::new());
     s.put("nothing waits", &Ground::new(100, 55, || ()));
 
     let mut g = Ground::new(100, 55, all_kinds);
     s.put("the list", &g);
-    s.keys("the list", &mut g, &[("3 down", "j j j"), ("the last", "G"), ("its section opened", "\t"), ("as lines", "g v"), ("as cards again", "v"), ("help", "?"), ("the work", "? w")]);
+    s.keys("the list", &mut g, &[("3 down", "j j j"), ("the last", "G"), ("its section opened", "\t"), ("as lines", "g v"), ("as cards again", "v"), ("help", "?"), ("the work", "? w"), ("enter on the empty work", "\r")]);
+    assert_eq!(g.state("screen"), "work");
     // From the work it is f that leads back.
     g.key("f");
     assert_eq!((g.state("screen"), g.state("id")), ("overview".into(), "lamp".into()));
@@ -179,27 +186,38 @@ fn every_screen_is_as_it_was() {
         g.key("\x7f");
         g.rest(700);
     }
+    // A comment on the heading of the 2nd part, and where it stands when the card is opened again.
+    into(&mut g, "two");
+    let at = |g: &Ground| g.a.open.as_ref().map(|o| (o.r.line(), o.starts[1] - 2)).unwrap();
+    for _ in 0..40 {
+        if at(&g).0 != at(&g).1 {
+            g.key("j");
+        }
+    }
+    assert_eq!(at(&g).0, at(&g).1, "the check itself: j does not come to the heading");
+    s.keys("the card two", &mut g, &[("a comment on the heading of its 2nd part", "\r h i g h \r")]);
+    g.key("\x7f");
+    g.rest(700);
+    into(&mut g, "two");
+    g.rest(1500);
+    s.put("the card two: opened again with that comment", &g);
     drop(g);
 
-    // How old it is counts from when it was asked, so it was asked just now. That second is in its ID.
-    let since = (now() as i64).to_string();
-    let ask = |more: &str| format!(r#"[{{"code":"a1","pane":"shop","name":"the shop","folder":"/x/shop","asks":"go on?","about":"New lamps","since":{since},{more}}}]"#);
-    for (name, more) in [
+    for (i, (name, more)) in [
         ("a command that ph holds", r#""text":"tool: Bash\nfolder: /x/shop\ncommand: gh repo edit me/lamps --visibility public""#),
         ("a command that is cut", r#""kind":"dialog","no":"Escape","cut":true,"text":" Bash command\n\n   git push --force origin main\n   Say it\n\n Do you want to proceed?\n""#),
         ("a question with answers", r#""kind":"dialog","same":"resume","text":"Go on?","options":[{"n":1,"words":"From a summary","recommended":true},{"n":2,"words":"With all of it"}]"#),
-    ] {
+    ].into_iter().enumerate() {
         let mut g = Ground::new(100, 55, || ());
-        g.asks(&ask(more));
+        // How old it is counts from when it was asked, so it was asked just now. That second is in its ID.
+        let since = (now() as i64).to_string();
+        let question = format!("ask-a1-{since}");
+        fix_ask(&question, if more.contains("resume") { "asks-resume-2" } else { &question }, &format!("b{}b", i + 2));
+        g.asks(&format!(r#"[{{"code":"a1","pane":"shop","name":"the shop","folder":"/x/shop","asks":"go on?","about":"New lamps","since":{since},{more}}}]"#));
         g.rest(700);
         s.put(&format!("{name}, in the list"), &g);
         s.keys(name, &mut g, &[("open", "\r")]);
+        s.0 = s.0.replace(&since, "SINCE");
     }
-
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let out = s.0.replace(&since, "SINCE");
-    assert_eq!(private(&out), None, "this line has a home folder or the number of the process in it, so nothing was written");
-    std::fs::write(root.join("tmp/screens.txt"), out).unwrap();
-    let diff = std::process::Command::new("diff").current_dir(root).args(["-u", "-F", "^====", "checks/screens.txt", "tmp/screens.txt"]).output().unwrap();
-    assert!(diff.status.success(), "{}{}", String::from_utf8_lossy(&diff.stdout), String::from_utf8_lossy(&diff.stderr));
+    s.0
 }
