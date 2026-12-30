@@ -5,7 +5,8 @@
 //!
 //! The rules, each from what somebody would lose or be told wrongly:
 //! - words: what was typed is on its card, once, and in its file, until it is sent or taken back with two Escapes. Also after a new start.
-//! - place: a comment stands on the words where it was made, and stays there.
+//! - place: a comment stands on the words where it was made, and stays there. When its card changes it gets the line where they stand now, and if they
+//!   are gone the first of its part.
 //! - unasked: nothing goes out without C-a and a letter, or Enter or a click on a button.
 //! - answer: what was pressed goes out, once, for the card that is open, with its own yes or no, with all of its comments and with nobody else's.
 //! - kept: what is marked stays marked, and what ph refuses waits again with its words.
@@ -568,6 +569,9 @@ impl World {
     /// What holds after every step.
     fn holds(&mut self) -> Red {
         let (a, dir, sent, typing) = (&self.g.a, cards_dir(), self.g.sent(), self.at().typing);
+        // The board takes in no list while something is selected or searched for, or in the middle of a command. That is said here by the keys, and
+        // not by what the board thinks of it.
+        let half = a.entry && (self.half || a.open.as_ref().is_some_and(|o| o.leads().is_some()));
         for w in &mut self.words {
             let out = sent.matches(&w.word).count();
             let asks = w.card.starts_with("ask");
@@ -593,20 +597,20 @@ impl World {
                 }
             }
             let place = (n.part.clone(), n.quote.clone());
-            if let Some(p) = &w.place {
-                if *p != place {
-                    return Err(format!("place: {} on {} was on {p:?} and is on {place:?}", w.word, w.card));
-                }
-                continue;
+            if let Some(p) = w.place.as_ref().filter(|p| **p != place) {
+                return Err(format!("place: {} on {} was on {p:?} and is on {place:?}", w.word, w.card));
             }
             // The page that is open can be older than its files, while somebody types.
             let old = a.open.as_ref().is_some_and(|o| o.id == w.card && e.is_some_and(|e| o.stale(e, &a.dir)));
-            if !n.part.is_empty() && !asks && !old {
+            if !n.part.is_empty() && !asks && !old && !typing && !half {
                 let text = std::fs::read_to_string(dir.join(&n.part)).unwrap_or_default();
                 let row = text.lines().nth(n.line.saturating_sub(1)).unwrap_or("");
                 // The board writes the name of a part above it. A comment on that heading is on no line of the file, and has to name this part.
                 let heading = e.is_some_and(|e| e.parts.iter().any(|p| p.1 == n.part && p.0 == n.quote)) && (1..=text.lines().count()).contains(&n.line);
-                if !heading && (n.quote.is_empty() || !n.quote.lines().next().is_some_and(|q| row.contains(q))) {
+                let q = n.quote.lines().next().unwrap_or("");
+                let changed = self.cards.iter().any(|c| c.id == w.card && c.yes.contains(" at try "));
+                let gone = changed && n.line == 1 && !text.lines().any(|l| l.contains(q));
+                if !heading && !gone && (q.is_empty() || !row.contains(q)) {
                     return Err(format!("place: {} is on line {} of {}, {row:?}, and says that it is on {:?}", w.word, n.line, n.part, n.quote));
                 }
             }
@@ -616,9 +620,7 @@ impl World {
         if typing {
             return Ok(());
         }
-        // Nor does the board take in a list while something is selected or searched for, or in the middle of a command. That is said here by the
-        // keys, and not by what the board thinks of it.
-        if a.entry && (self.half || a.open.as_ref().is_some_and(|o| o.leads().is_some())) {
+        if half {
             *self.did.entry("steps in half a command").or_default() += 1;
             return Ok(());
         }
@@ -723,8 +725,9 @@ fn whatever_is_done_nothing_is_lost_and_nothing_goes_out_unasked() {
     }
     println!("{runs} sequences from seed {from}: {did:?}");
     assert!(said.is_empty(), "{many} rules broke{said}");
-    // A run in which nobody wrote or answered shows nothing.
-    assert!(runs < 20 || ["words", "answers", "comments sent", "new starts"].iter().all(|k| did.get(k).is_some_and(|n| *n > 9)), "too little happened: {did:?}");
+    // A run in which nobody wrote or answered shows nothing. The rarest are the comments sent alone: 20 sequences had 7, so 40 have about 14, and fewer
+    // than 5 would come by chance once in some hundred runs.
+    assert!(runs < 40 || ["words", "answers", "comments sent", "new starts"].iter().all(|k| did.get(k).is_some_and(|n| *n > 4)), "too little happened: {did:?}");
 }
 
 #[test]
@@ -748,6 +751,47 @@ fn a_comment_on_the_heading_of_the_second_part_is_on_that_part() {
     let on: Vec<(&str, usize, &str)> = e.notes.iter().map(|n| (n.part.as_str(), n.line, n.quote.as_str())).collect();
     assert!(on.len() == 1 && on[0].0 == e.parts[1].1 && on[0].2 == e.parts[1].0, "on the heading of {:?}, and it is kept as {on:?}", e.parts[1]);
     said.unwrap();
+}
+
+#[test]
+fn a_comment_goes_out_with_the_line_that_its_words_have_by_now() {
+    let mut red = String::new();
+    // The second row of amber stands 2 lines lower after the change. Cedar had 6 rows and has 4 then, so its fifth is gone.
+    for (card, row, line) in [(0, 2, 5), (2, 5, 1)] {
+        for ends in [true, false] {
+            let mut w = World::new();
+            for _ in 0..NAMES.len() {
+                if w.at().id != NAMES[card] {
+                    w.step(&Do::Key("j")).unwrap();
+                }
+            }
+            w.step(&Do::Enter).unwrap();
+            let now = |w: &World| w.g.a.open.as_ref().map(|o| (o.id.clone(), o.r.line())).unwrap();
+            let to = (NAMES[card].to_string(), w.g.a.open.as_ref().unwrap().starts[0] + 2 * (row - 1));
+            for _ in 0..40 {
+                if now(&w) != to {
+                    w.step(&Do::Key("j")).unwrap();
+                }
+            }
+            assert_eq!(now(&w), to, "the check itself: j does not come to row {row}");
+            w.step(&Do::Comment { whole: false, word: 10, ends }).unwrap();
+            assert_eq!(w.at().typing, !ends, "the check itself: the comment is not as it should be");
+            // From here on what the rules say is left out: this is about what the phantom is told.
+            let _ = w.step(&Do::Changes(card));
+            if !ends {
+                let _ = w.step(&Do::Enter);
+            }
+            let _ = w.step(&Do::Answer("\r"));
+            let page = std::fs::read_to_string(cards_dir().join(format!("{}.summary.md", NAMES[card]))).unwrap();
+            let quote = format!("Row {row} of the {} lamp", NAMES[card]);
+            assert_eq!(page.lines().position(|l| l.contains(&quote)).map_or(1, |i| i + 1), line, "the check itself: the page is another one: {page}");
+            let sent = w.g.sent();
+            if !sent.contains(&format!("line {line}, on \"{quote}")) {
+                red += &format!("\n{quote}, {}: it is line {line} by now, and the phantom is told: {sent}", if ends { "written before the change" } else { "half written at the change" });
+            }
+        }
+    }
+    assert!(red.is_empty(), "{red}");
 }
 
 #[test]
