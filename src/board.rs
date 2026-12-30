@@ -11,6 +11,8 @@ mod ground;
 mod menus;
 mod pace;
 mod row;
+#[cfg(test)]
+mod screens;
 mod work;
 
 use crate::clock::{self, Instant};
@@ -1279,6 +1281,9 @@ struct App {
     pointer: Option<(f64, f64)>,
     /// A line for each key and click that answers, on its way to .pressed.
     pressed: Option<mpsc::Sender<String>>,
+    /// What each picture shows, in words (screens.rs).
+    #[cfg(test)]
+    seen: HashMap<u32, screens::Shown>,
 }
 
 /// What was drawn last: how the screen is laid out, and each card of the list, or the open one.
@@ -1400,6 +1405,8 @@ pub fn run(mut tty: Tty, store: PathBuf, dir: PathBuf, size: Size) -> Result<(),
         jobs: Some(jobs), cut_rows, pending, errs, unsaved: HashMap::new(), own: Default::default(), theirs: HashMap::new(), lists, away: HashMap::new(), doubts, unproved, returns: Default::default(), replies: (rep_tx, rep_rx), later: HashMap::new(), states: asks::Answers::default(), given: HashMap::new(), tries: HashMap::new(), whose: HashMap::new(), written: 0, files: 0, news: None, read_at: 0, asks: Vec::new(), asks_due: false, menus: Vec::new(), said_there: Vec::new(), answered: Vec::new(), words: Vec::new(), asked: String::new(), rows: None, wholes: Default::default(), enters, refused: None,
         graph: std::env::var("PH_GRAPH").ok().filter(|g| !g.trim().is_empty()), metrics: None, can: can(), slow: (0, None), row_was: String::new(), helping: false, asked_from: String::new(), beside: std::env::var_os("PH_NOTES").is_some(), state_file: std::env::var_os("BOARD_STATE").map(PathBuf::from), shown: String::new(),
         on: OnScreen { place: String::new(), cards: Vec::new(), since: Instant::now(), up: 0, pointer: None, quiet: Instant::now(), moved: false }, pointer: None, pressed: Some(press_tx),
+        #[cfg(test)]
+        seen: HashMap::new(),
     };
     a.doubted();
     a.fit_in(size);
@@ -1468,7 +1475,10 @@ impl App {
             b.2.over(&mut px, wide, (t.0, t.1), t.2);
         }
         straight(&mut px);
-        self.store(key, px)
+        let id = self.store(key, px);
+        #[cfg(test)]
+        self.seen.insert(id, screens::shown(parts, tints, title, high as f64));
+        id
     }
 
     fn store(&mut self, key: u64, px: Vec<u8>) -> u32 {
