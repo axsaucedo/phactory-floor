@@ -2,7 +2,7 @@
 """Two floors on the same made-up cards take turns on one card: every word is there once, and goes out once."""
 import collections, os, re, sys, time
 import hand
-from kept import Play, LAMP
+from kept import Play
 real, n = os.getpid, 0
 def floor(p):   # each with a state file of its own
     global n; n += 1; os.getpid = lambda k=n: real() * 10 + k

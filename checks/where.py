@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Where a piece of work stands, looked up and typed by nobody: from the cards, the sessions of ph and git. Each source alone, then two that say different
 things, then each source when it cannot be read. All of it is made up, with a stand-in for ph and a repository of our own."""
-import json, os, pathlib, re, shutil, subprocess, sys
+import json, os, re, shutil, subprocess, sys
 import hand
 bad = []
 def ok(what, good, more=''):

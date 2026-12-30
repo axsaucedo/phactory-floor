@@ -11,7 +11,7 @@ export CARGO_NET_OFFLINE ?= true
 
 .PHONY: help setup build run try test lint speed film plugin clean
 help: ## what there is
-	@grep -hE '^[a-z]+:.*##' $(MAKEFILE_LIST) | sed 's/:.*## /	/' | expand -t 10
+	@grep -hE '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed 's/:.*## /	/' | expand -t 10
 setup: ## once: fetch our reader, its engines and the crates
 	@cd "$$HERE" && { [ "$$(git -C deps/md-editor rev-parse HEAD 2>/dev/null)" = $(EDITOR_AT) ] && [ -e deps/md-editor/.git ] || { echo "fetching $(EDITOR_FROM)"; rm -rf deps/md-editor && git init -q deps/md-editor && git -C deps/md-editor fetch -q --depth 1 $(EDITOR_FROM) $(EDITOR_AT) && git -C deps/md-editor checkout -q FETCH_HEAD; }; }
 	@CARGO_NET_OFFLINE=$(SETUP_OFFLINE) $(MAKE) --no-print-directory -C "$$HERE/deps/md-editor" setup
@@ -31,7 +31,26 @@ test: build ## all checks, side by side, in terminals and a ph of their own. ph 
 	[ $$bad = 0 ] || { bad=0; for r in $$(cd $(HERE)/tmp/checks && ls | sed -n 's/\.red$$//p'); do echo "-- $$r once more, alone"; $(MAKE) --no-print-directory suite-$$r || bad=1; done; }; echo "$$(( $$(date +%s) - s )) seconds"; exit $$bad
 suite-%:
 	@s=$$(date +%s); python3 $(HERE)/checks/$*.py > $(HERE)/tmp/checks/$*.log 2>&1; bad=$$?; echo "== $* $$(( $$(date +%s) - s )) s$$([ $$bad = 0 ] || { touch $(HERE)/tmp/checks/$*.red; echo ', RED'; })"; [ $$bad = 0 ] || grep -v '^ok' $(HERE)/tmp/checks/$*.log; exit $$bad
-lint: ## clippy, no warning allowed
+# test-all is test and the rest: the selection through ph's real shader, which needs a checkout of ph with its tmp/venv, and speed. PH_SOURCE names that checkout. Without it the first one that fits is taken from the folders beside the main folder of this project. An older ph, whose own check could start a real phantom, is refused. What measures time comes last and alone.
+# Not in it: through.py and docs/film.py draw pictures for a person and cannot be red. hand, house, demo and day are what the checks use. reader.py plays one case that a person names, to look for a fault in the sending at the key, and at_key is the suite for that. A file in checks that is in no list counts as not run.
+# The numbers of speed are for a person too: it is red only if a key gives no picture. What is not run is as bad as what is red.
+.PHONY: test-all
+TIMED := at_once at_key
+NO_SUITES := hand house demo day through measure shader reader
+test-all: ## test, the shader of ph and speed: all that there is, and how many passed
+	@cd "$$HERE" && mkdir -p tmp/checks && { for w in ph git; do command -v $$w > /dev/null || echo "!! $$w is not on this Mac"; done; python3 -c 'import PIL' || echo "!! python3 has no Pillow"; \
+	$(MAKE) --no-print-directory test JOBS=4 ONLY="$(filter-out $(TIMED),$(SUITES))" || echo "!! test is red"; \
+	p="$$PH_SOURCE"; [ -n "$$p" ] || for f in "$$(dirname "$$(git rev-parse --path-format=absolute --git-common-dir)")"/../*/tools/shadercheck.py; do d="$${f%/tools/*}"; if grep -qs PH_NO_PHANTOM "$$f" && [ -x "$$d/tmp/venv/bin/python" ]; then p="$$d"; break; fi; done; s=$$(date +%s); \
+	if grep -qs PH_NO_PHANTOM "$$p/tools/shadercheck.py" && [ -x "$$p/tmp/venv/bin/python" ]; then echo "the shader is that of $$p"; PH_SOURCE="$$p" "$$p/tmp/venv/bin/python" checks/shader.py > tmp/checks/shader.log 2>&1 && r= || r=', RED'; echo "== shader $$(( $$(date +%s) - s )) s$$r"; [ -z "$$r" ] || grep -v '^ok' tmp/checks/shader.log; \
+	else echo "!! the shader did not run, since it needs a checkout of ph with tmp/venv and a tools/shadercheck.py that starts no real phantom, beside this project or named by PH_SOURCE=FOLDER"; fi; \
+	$(MAKE) --no-print-directory test JOBS=1 ONLY="$(TIMED)" || echo "!! what measures time is red"; \
+	s=$$(date +%s); $(MAKE) --no-print-directory speed > tmp/checks/speed.log 2>&1 && ! grep 'no key gave a picture' tmp/checks/speed.log && r= || r=', RED'; cat tmp/checks/speed.log; echo "== speed $$(( $$(date +%s) - s )) s$$r"; } 2>&1 | tee tmp/checks/all.txt; \
+	awk -v all="$(sort $(SUITES) $(filter-out $(NO_SUITES),$(notdir $(basename $(wildcard $(HERE)/checks/*.py))))) shader speed" '/^== /{is[$$2] = /, RED$$/ ? 1 : 2} /^!! /{bad = 1} END{n = split(all, a, " "); for (i = 1; i <= n; i++) {k = is[a[i]] + 0; c[k]++; if (k < 2) w[k] = w[k] " " a[i]}; \
+	printf "test-all: %d passed, %d failed%s, %d did not run%s\n", c[2], c[1], w[1], c[0], w[0]; exit bad || c[2] < n}' tmp/checks/all.txt
+lint: ## clippy, ruff for the Python and shellcheck for bin, no warning allowed
+	@for w in ruff shellcheck; do command -v $$w > /dev/null || { echo "make lint needs $$w, which is not on this Mac"; exit 1; }; done
+	@cd "$$HERE" && ruff check --quiet --isolated --no-cache --select F,E9 *.py checks docs
+	@cd "$$HERE" && shellcheck bin/*
 	@cargo clippy --release --quiet --manifest-path $(HERE)/Cargo.toml -- -D warnings
 speed: build ## from a key to the finished picture, on a calm Mac
 	@python3 $(HERE)/checks/measure.py --brief
