@@ -4,16 +4,25 @@
 mod acts;
 mod asks;
 mod bot;
+#[cfg(test)]
+mod decides;
+#[cfg(test)]
+mod ground;
 mod menus;
 mod pace;
 mod row;
 mod work;
 
+use crate::clock::{self, Instant};
 use crate::draw::*;
 use crate::entry::Open;
 use crate::json::{self, J};
 use crate::place::place;
-use md_editor::term::{self, In, Tty, b64};
+#[cfg(test)]
+pub use ground::Tty;
+#[cfg(not(test))]
+pub use md_editor::term::Tty;
+use md_editor::term::{self, In, b64};
 use md_editor::{Size, page};
 use std::cell::Cell;
 use std::collections::{HashMap, VecDeque};
@@ -23,7 +32,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed};
 use std::sync::{Arc, mpsc};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 const WHITE: Rgb = (255, 255, 255);
 const SOFT: Rgb = (236, 233, 246);
@@ -761,6 +770,8 @@ fn write_pressed(rx: mpsc::Receiver<String>, file: PathBuf) {
         if n > 2100 {
             let _ = write_whole(&file, &all.split_inclusive('\n').skip(n - 2000).collect::<String>());
         }
+        #[cfg(test)]
+        clock::end();
     }
 }
 /// A time in UTC, with its thousandths.
@@ -820,6 +831,7 @@ fn work_now(folder: &Path, dir: &Path, work: &str, ls: &[J], looking: bool) -> u
 }
 
 /// What ph has waiting for the host user goes into a file beside the entries when it changes, and store.py makes rows of it.
+#[cfg_attr(test, allow(dead_code))]
 fn waiting(dir: PathBuf, store: PathBuf) {
     let (mut last, mut work, mut read) = (String::new(), String::new(), None::<(Instant, u64)>);
     let phantom = dir.parent().unwrap_or(&dir).to_path_buf();
@@ -1029,7 +1041,7 @@ fn worker(rx: mpsc::Receiver<Job>, store: PathBuf, dir: PathBuf, pending: Arc<At
 }
 
 pub fn now() -> f64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0.0, |d| d.as_secs_f64())
+    clock::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0.0, |d| d.as_secs_f64())
 }
 
 fn age(asked: f64) -> String {
@@ -1332,6 +1344,7 @@ fn sorted(entries: &mut [Entry], dir: &Path) {
     entries.sort_by(|a, b| (a.group(), a.top, !a.away).cmp(&(b.group(), b.top, !b.away)).then(late(b).total_cmp(&late(a))).then(a.asked.total_cmp(&b.asked)));
 }
 
+#[cfg_attr(test, allow(unreachable_code))]
 pub fn run(mut tty: Tty, store: PathBuf, dir: PathBuf, size: Size) -> Result<(), String> {
     for s in [libc::SIGWINCH, libc::SIGHUP, libc::SIGTERM, libc::SIGINT] {
         // SAFETY: the handler only sets a flag.
@@ -1362,7 +1375,7 @@ pub fn run(mut tty: Tty, store: PathBuf, dir: PathBuf, size: Size) -> Result<(),
         let (pending, dir, store, replies) = (pending.clone(), dir.clone(), store.clone(), rep_tx.clone());
         std::thread::spawn(move || worker(rx, store, dir, pending, err_tx, list_tx, replies))
     };
-    std::thread::spawn(find_python);
+    clock::spawn(find_python);
     let (press_tx, presses) = mpsc::channel();
     let p = {
         let file = dir.join(".pressed");
@@ -1370,6 +1383,7 @@ pub fn run(mut tty: Tty, store: PathBuf, dir: PathBuf, size: Size) -> Result<(),
     };
     asks::ready();
     let enters = asks::enters();
+    #[cfg(not(test))]
     if std::env::var_os("PH_NOTES").is_some() {
         let (dir, store) = (dir.clone(), store.clone());
         std::thread::spawn(move || waiting(dir, store));
@@ -1390,6 +1404,8 @@ pub fn run(mut tty: Tty, store: PathBuf, dir: PathBuf, size: Size) -> Result<(),
     a.doubted();
     a.fit_in(size);
     a.osel = a.osel_to();
+    #[cfg(test)]
+    return ground::made(a, w, p);
     let end = a.run();
     // What they sent last is on its way: ph has some seconds to say that it has it.
     let end_by = Instant::now() + Duration::from_secs(4);
@@ -1460,6 +1476,9 @@ impl App {
         let id = self.next;
         self.next += 1;
         let file = self.tmp.join(format!("{id}.rgba"));
+        #[cfg(test)]
+        drop(px);
+        #[cfg(not(test))]
         if let Err(e) = std::fs::write(&file, px) {
             self.says = format!("cannot write a picture: {e}");
         }
@@ -2446,6 +2465,8 @@ impl App {
     fn name_letters(&mut self) {
         let now = self.letters();
         if now != self.named.0 && let Some(to) = &self.named.1 {
+            #[cfg(test)]
+            clock::begin();
             let _ = to.send(now.clone());
             self.named.0 = now;
         }
@@ -2542,6 +2563,8 @@ impl App {
             _ => "nothing went out",
         };
         if let Some(to) = &self.pressed {
+            #[cfg(test)]
+            clock::begin();
             let _ = to.send(format!("{line},\"is\":\"{is}\"}}\n"));
         }
         counts
@@ -2955,7 +2978,7 @@ impl App {
         // With an ID it goes out at once and by itself: ph looks for their key only for some seconds, and store.py can take longer.
         if let Job::Tell(id, name, text) = &j && asks::known() && !name.is_empty() {
             let (to, id, name, text) = (self.replies.0.clone(), id.clone(), name.clone(), text.clone());
-            std::thread::spawn(move || drop(to.send(asks::Reply::Job(id, asks::floor(&text, &name).map(|_| name)))));
+            clock::spawn(move || drop(to.send(asks::Reply::Job(id, asks::floor(&text, &name).map(|_| name)))));
             return;
         }
         self.written += !matches!(j, Job::List(..)) as u64;
@@ -3159,7 +3182,7 @@ impl App {
             Some((pane, short, yes, title, words, name)) => {
                 self.later.insert(id.clone(), job);
                 let (to, id, session) = (self.replies.0.clone(), id.clone(), self.whose(&id));
-                std::thread::spawn(move || drop(to.send(asks::Reply::Entered(id, name.clone(), asks::enter(&pane, &session, &short, yes, &title, &words, &name)))));
+                clock::spawn(move || drop(to.send(asks::Reply::Entered(id, name.clone(), asks::enter(&pane, &session, &short, yes, &title, &words, &name)))));
             }
             None => self.job(job),
         }
@@ -3297,7 +3320,7 @@ impl App {
     /// To the tab of a session, by ph and beside the screen. Only what fails comes back.
     fn focus(&self, pane: &str) {
         let (pane, to) = (pane.to_string(), self.replies.0.clone());
-        std::thread::spawn(move || {
+        clock::spawn(move || {
             let why = match ph().args(["focus", &pane]).stderr(std::process::Stdio::piped()).output() {
                 Ok(o) if o.status.success() => return,
                 Ok(o) => String::from_utf8_lossy(&o.stderr).lines().last().unwrap_or("ph did not say why").trim_start_matches("ph: ").to_string(),
@@ -4012,7 +4035,10 @@ impl App {
     }
 
     fn run(&mut self) -> Result<(), String> {
+        // A check goes in here again and again, and draws the first picture itself.
+        #[cfg(not(test))]
         self.settle();
+        #[cfg(not(test))]
         self.draw();
         let (mut more, mut at, mut idle, mut seen) = (true, Instant::now(), Instant::now(), Instant::now());
         // self.files stays empty: what a helper wrote down during the first picture would be taken for known, and never read.
