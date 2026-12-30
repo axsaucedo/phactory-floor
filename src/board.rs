@@ -1925,7 +1925,11 @@ impl App {
         if foot.contains(" NORMAL") {
             items.push(("escape", "back to reading".into(), "\x1b", 6));
         }
-        items.extend([("C", "on all of it".into(), "C", 3), ("tab", "parts".into(), "\t", 2)]);
+        items.push(("C", "on all of it".into(), "C", 3));
+        // Tab leads to none on a page that a link led to.
+        if o.at_home() {
+            items.push(("tab", "parts".into(), "\t", 2));
+        }
         items
     }
 
