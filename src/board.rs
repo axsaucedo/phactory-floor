@@ -62,8 +62,12 @@ impl Note {
     fn read(c: &J) -> Note {
         Note { part: c.get("part").str().into(), line: c.get("line").num().unwrap_or(0.0) as usize, quote: c.get("quote").str().into(), text: c.get("text").str().into(), at: c.get("at").num().unwrap_or(0.0), sent: c.get("sent").num() }
     }
+    /// The same comment, also where its words stand on another line since.
     fn same(&self, n: &Note) -> bool {
-        (&self.part, self.line, &self.quote, &self.text) == (&n.part, n.line, &n.quote, &n.text)
+        (&self.part, &self.quote, &self.text) == (&n.part, &n.quote, &n.text)
+    }
+    fn words(&self) -> String {
+        format!("{} {} {} {}", self.part, self.line, self.quote, self.text)
     }
 }
 
@@ -428,7 +432,7 @@ impl Entry {
     }
     /// What would go out beside an answer, each with its place.
     fn unsent_words(&self) -> Vec<String> {
-        self.notes.iter().chain(&self.whole).filter(|n| n.sent.is_none()).map(|n| format!("{} {} {} {}", n.part, n.line, n.quote, n.text)).collect()
+        self.notes.iter().chain(&self.whole).filter(|n| n.sent.is_none()).map(Note::words).collect()
     }
     /// Why nothing may go out from it: what was written on it before cannot be read, or is in a file of its own.
     fn not_sound(&self, dir: &Path, unsaved: bool) -> Option<String> {
@@ -2239,6 +2243,7 @@ impl App {
             Ok(o) => {
                 self.open = Some(o);
                 self.head = None;
+                self.place_words(e);
                 true
             }
             Err(why) => {
@@ -2246,6 +2251,38 @@ impl App {
                 false
             }
         }
+    }
+
+    /// The comments of a card that has changed have the line where their words stand on its new page. One that was typed here stays one.
+    fn place_words(&mut self, e: usize) {
+        let (Some(o), en) = (self.open.as_mut(), &mut self.entries[e]) else { return };
+        let was: Vec<String> = en.notes.iter().map(Note::words).collect();
+        o.place_words(en);
+        let mut moved = false;
+        for (n, was) in en.notes.iter().zip(was).filter(|(n, was)| n.words() != *was) {
+            moved = true;
+            if self.own.contains(&(en.id.clone(), was)) {
+                self.own.insert((en.id.clone(), n.words()));
+            }
+        }
+        if moved {
+            let _ = self.save(e);
+        }
+    }
+
+    /// Before the comments go out: a card can have changed since the last look, or was never opened here.
+    fn place_words_now(&mut self, e: usize) {
+        let en = &self.entries[e];
+        let there = self.open.as_ref().filter(|o| o.id == en.id);
+        if !en.notes.iter().any(|n| n.sent.is_none()) || there.is_some_and(|o| !o.as_made() || !o.stale(en, &self.dir)) {
+            return;
+        }
+        if let Some(line) = there.map(|o| o.r.line()) {
+            self.places.insert(en.id.clone(), line);
+        }
+        self.open = None;
+        self.prepare(e);
+        self.entry &= self.open.is_some();
     }
 
     /// A row of the reader, from the first one in view on. Those above and below are for later. It says with a number what a
@@ -3049,6 +3086,7 @@ impl App {
             self.says = "that is on its way".into();
             return;
         }
+        self.place_words_now(was);
         if self.entries[was].ask {
             return self.ask_send(was);
         }
