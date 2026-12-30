@@ -327,8 +327,8 @@ keys C-a y
     the work: title: Paint the lanterns blue?
       state: going
       step: Verification
-      is: stands still
-      by: painter rests
+      is: at work
+      by: painter
       session: painter
       ends: all twelve are blue, with a picture
       yes: All twelve lanterns are painted blue. ... yes, but only the left wing

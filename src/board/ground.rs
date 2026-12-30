@@ -326,8 +326,12 @@ fn a_text_that_changes_by_itself_is_no_measure() {
     as_it_was("changes", "== ", |_| format!("== {}\n", n.replace(n.get() + 1)));
 }
 
-/// The sessions that ph names, and all that was told with ph tell.
+/// The sessions that ph names, each at rest since just now by ph's log, and all that was told with ph tell.
 pub fn sessions(all: &[&str]) {
+    let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis();
+    let log: String = all.iter().map(|p| format!("{{\"pane\":\"{p}\",\"state\":\"idle\",\"t\":{t}}}\n")).collect();
+    std::fs::create_dir_all(place_of_ours().at.join("home/.ph")).unwrap();
+    std::fs::write(place_of_ours().at.join("home/.ph/log.jsonl"), log).unwrap();
     let rows: Vec<String> = all.iter().map(|p| format!("{{\"pane\":\"{p}\",\"state\":\"idle\",\"about\":\"\"}}")).collect();
     std::fs::write(place_of_ours().at.join("ls.json"), format!("[{}]", rows.join(","))).unwrap();
 }
@@ -359,7 +363,7 @@ impl Ground {
         let p = place_of_ours();
         let (dir, size) = (p.at.join("p/board"), Size { cols, rows, cell: (16, 33) });
         let _ = std::fs::remove_dir_all(p.at.join("p"));
-        for f in ["notes", "asks.json", "ls.json", "tells", "answers.json"] {
+        for f in ["notes", "asks.json", "ls.json", "tells", "answers.json", "home/.ph/log.jsonl"] {
             let _ = std::fs::remove_file(p.at.join(f));
         }
         std::fs::create_dir_all(&dir).unwrap();
