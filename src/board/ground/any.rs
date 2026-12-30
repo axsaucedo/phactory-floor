@@ -564,6 +564,9 @@ impl World {
                 top.sort_by_key(|e| e.top);
                 // It has left the order of the phantom meanwhile, so where it comes back is the board's to say.
                 let place = top.iter().position(|e| e.id == was.id);
+                if card.waits && place.is_none() {
+                    return Err(format!("order: ph has seen no key for the answer on {}, and it does not wait again", was.id));
+                }
                 self.order.retain(|o| *o != was.id);
                 if let Some(p) = place {
                     self.order.insert(p.min(self.order.len()), was.id.clone());
