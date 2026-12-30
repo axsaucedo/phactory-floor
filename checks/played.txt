@@ -187,13 +187,13 @@ start 65 47
 keys enter up down down
     state: screen=entry id=three at=yes0 home=1 part=1 line=1 editing=0 drafts=0 comments=0 pick=nothing lit=0 refused=0 leads=none up=0 bar= keys=C-a_answer|enter_mark_yes|arrows_one_by_one|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
 keys C-a y
-    state: screen=entry id=three at=yes0 home=1 part=1 line=1 editing=0 drafts=1 comments=0 pick=nothing lit=0 refused=0 leads=none up=0 bar=1_of_3_answered keys=C-a_answer|enter_mark_yes|arrows_one_by_one|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
+    state: screen=entry id=three at=yes0 home=1 part=1 line=1 editing=0 drafts=1 comments=0 pick=nothing lit=0 refused=0 leads=none up=0 bar=1_of_3_answered keys=C-a_answer|enter_unmark_yes|arrows_one_by_one|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
     card three: open, yes: -, yes not sent, -, -
 keys C-a y
     state: screen=entry id=three at=yes0 home=1 part=1 line=1 editing=0 drafts=0 comments=0 pick=nothing lit=0 refused=0 leads=none up=0 bar= keys=C-a_answer|enter_mark_yes|arrows_one_by_one|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
     card three: open, yes: -, -, -, -
 keys C-a y
-    state: screen=entry id=three at=yes0 home=1 part=1 line=1 editing=0 drafts=1 comments=0 pick=nothing lit=0 refused=0 leads=none up=0 bar=1_of_3_answered keys=C-a_answer|enter_mark_yes|arrows_one_by_one|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
+    state: screen=entry id=three at=yes0 home=1 part=1 line=1 editing=0 drafts=1 comments=0 pick=nothing lit=0 refused=0 leads=none up=0 bar=1_of_3_answered keys=C-a_answer|enter_unmark_yes|arrows_one_by_one|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
     card three: open, yes: -, yes not sent, -, -
 keys C-a enter
     state: screen=overview id=three row=0 entries=1 list=0 bar=sent:_1_of_3_answers keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
@@ -203,9 +203,10 @@ keys C-a enter
     to ph: answer 1 | floor |  |  |  | On the Phactory Floor, a0b "May the lantern move?" (shop, entry three), the owner says:
           Yes, The shop opens |
 keys enter up down down down right enter
-    state: screen=entry id=three at=no1 home=1 part=1 line=1 editing=0 drafts=1 comments=0 pick=nothing lit=0 refused=0 leads=none up=0 bar=2_of_3_answered keys=C-a_answer|enter_mark_no|arrows_one_by_one|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
+    state: screen=entry id=three at=no1 home=1 part=1 line=1 editing=0 drafts=1 comments=0 pick=nothing lit=0 refused=0 leads=none up=0 bar=2_of_3_answered keys=C-a_answer|enter_unmark_no|arrows_one_by_one|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
     card three: open, yes: -, yes sent, no not sent, -
 keys C-a y
+    state: screen=entry id=three at=no1 home=1 part=1 line=1 editing=0 drafts=1 comments=0 pick=nothing lit=0 refused=0 leads=none up=0 bar=2_of_3_answered keys=C-a_answer|enter_mark_no|arrows_one_by_one|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
     card three: open, yes: -, yes sent, yes not sent, -
 keys C-a enter
     state: screen=overview id=three row=0 entries=1 list=0 bar=sent:_1_of_3_answers keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
