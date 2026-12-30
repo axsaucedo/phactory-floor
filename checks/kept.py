@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """No word that somebody wrote is lost, and none is said to have arrived that did not: when the disk takes nothing for a moment, when the phantom ends
 the card, and when the Floor is ended in the middle. Each case has a board, a ph and a session of its own, all made up. `kept.py CASE` plays one."""
-import base64, fcntl, json, os, pathlib, shutil, subprocess, sys, threading, time
+import atexit, base64, fcntl, json, os, pathlib, shutil, subprocess, sys, threading, time
 from concurrent.futures import ThreadPoolExecutor
 import hand
 TEXT = 'hang it high'
@@ -10,7 +10,9 @@ class Play:
         self.d = d = hand.TMP / name / 'board'; d.exists() and d.chmod(0o755); shutil.rmtree(d.parent, ignore_errors=True); subprocess.run([sys.executable, str(hand.HERE / 'demo.py'), str(d)], check=True)
         base = d.parent; self.got = base / 'got'; self.got.write_text(''); self.rows = base / 'rows.json'; self.ls = base / 'ls.json'; self.waits(*rows)
         cli = base / 'ph'; cli.write_text(f'#!/bin/sh\ncase "$1" in floor) {floor.replace("GOT", str(self.got))};; waiting) cat {self.rows};; ls) cat {self.ls};; esac\nexit 0\n'); cli.chmod(0o755)
-        self.more = {'PH_BIN': str(cli), 'PH_NOTES': str(base / 'notes'), 'PH_DIR': str(base), **more}; self.bad = []; self.start()
+        self.more = {'PH_BIN': str(cli), 'PH_NOTES': str(base / 'notes'), 'PH_DIR': str(base), **more}; self.bad = []
+        if 'PH_ANSWERS' in more and 'PH_SOCK' not in more: s = pathlib.Path(f'/tmp/floor-kept-{os.getpid()}.s'); hand.Ph(s).then = hand.floor(base); self.more['PH_SOCK'] = str(s); atexit.register(s.unlink, missing_ok=True)
+        self.start()
     def waits(self, *q, since=100.0): self.rows.write_text(json.dumps([{'n': 1, 'pane': 'docs', 'who': 'docs', 'state': 'blocked', 'message': m, 'kind': 'needs', 'group': 'holds', 'waiting_since': since, 'about': 'the sign'} for m in q])); self.ls.write_text(json.dumps([{'pane': 'docs', 'state': 'blocked', 'needs': m, 'message': m} for m in q]))
     def start(self): self.h = hand.Hand(self.d, 100, 40, pictures=False, **self.more)
     def again(self): self.h.kill(); self.start()
@@ -58,15 +60,16 @@ def row_full():
     finally: p.d.chmod(0o755)
     f = p.d / '.typed' / 'wait-docs.json'; p.ok('words on the question of a session are written too once the disk takes them', p.until(lambda: f.exists() and TEXT in f.read_text())); p.again(); p.ok('and are there after a start', p.until(lambda: '1 not sent' in p.row(NAIL)), p.row(NAIL)); return p
 def refused():
-    p = Play('refused', floor='sleep 1; echo no; exit 1', PH_ANSWERS=str(hand.TMP / 'refused' / 'answers.json')); p.on('logo'); p.d.chmod(0o555)
+    hold = hand.TMP / 'refused' / 'hold'; p = Play('refused', floor=f'sleep 1; n=0; while [ -e {hold} ] && [ $n -lt 300 ]; do sleep 0.05; n=$((n+1)); done; echo no; exit 1', PH_ANSWERS=str(hand.TMP / 'refused' / 'answers.json')); p.on('logo')   # ph says no only once `hold` is gone, so what is written meanwhile is written while the answer is on its way
+    p.d.chmod(0o555)
     try: p.write(); p.until(lambda: 'not written' in p.h.state().get('bar', '').replace('_', ' '), 5); first = time.time()
     finally: p.d.chmod(0o755)
     with open(p.d / '.lock', 'w') as lock:   # store.py waits here, so the words are due to be written again while the answer is on its way
         fcntl.flock(lock, fcntl.LOCK_EX); p.h.does('\x01\r', 400); p.until(lambda: time.time() - first > 7, 9); fcntl.flock(lock, fcntl.LOCK_UN)
     p.until(lambda: 'not sent, send it again' in p.row(LAMP), 25); p.h.settle(1500); p.ok('words that ph refuses are on the card again', '1 not sent' in p.row(LAMP), p.row(LAMP)); p.ok('and in its file', p.until(lambda: p.words('logo') == [(TEXT, False)]), p.words('logo'))
-    p.on('logo'); p.h.does('\x01\r', 100); p.until(lambda: 'sending' in p.row(LAMP), 3); p.on('logo'); p.write('and a red one'); p.h.does('\x7f', 900); both = [(TEXT, False), ('and a red one', False)]
+    p.on('logo'); hold.touch(); p.h.does('\x01\r', 100); p.until(lambda: 'sending' in p.row(LAMP), 3); p.on('logo'); p.write('and a red one'); hold.unlink(); p.h.does('\x7f', 900); both = [(TEXT, False), ('and a red one', False)]
     p.until(lambda: 'not sent, send it again' in p.row(LAMP), 25); p.h.settle(1500); p.ok('so are those that were written while it was on its way', p.until(lambda: sorted(p.words('logo')) == sorted(both)) and '2 not sent' in p.row(LAMP), (p.row(LAMP), p.words('logo'))); p.again(); p.ok('both are there after a start', p.until(lambda: '2 not sent' in p.row(LAMP)), p.row(LAMP))
-    p.on('logo'); p.h.does('\x01\r', 100); p.until(lambda: 'sending' in p.row(LAMP), 3); p.on('logo'); sent = p.h.state().get('drafts'); p.h.does('C', 400); p.h.does('and a blue one', 200); p.until(lambda: p.h.state().get('refused') == '1', 30); p.h.does('\r', 600); p.h.does('\x7f', 900); all = both + [('and a blue one', False)]
+    p.on('logo'); hold.touch(); p.h.does('\x01\r', 100); p.until(lambda: 'sending' in p.row(LAMP), 3); p.on('logo'); sent = p.h.state().get('drafts'); p.h.does('C', 400); p.h.does('and a blue one', 200); hold.unlink(); p.until(lambda: p.h.state().get('refused') == '1', 30); p.h.does('\r', 600); p.h.does('\x7f', 900); all = both + [('and a blue one', False)]
     p.ok('and those that ph refuses while the next are typed', sent == '0' and p.until(lambda: sorted(p.words('logo')) == sorted(all)) and '3 not sent' in p.row(LAMP), (sent, p.row(LAMP), p.words('logo'))); return p
 def row_next():
     sock = pathlib.Path(f'/tmp/floor-kept-{os.getpid()}.s'); ph = hand.Ph(sock); asks = hand.TMP / 'row-next.asks.json'; hand.TMP.mkdir(parents=True, exist_ok=True); asks.write_text('[]'); p = Play('row-next', rows=[NAIL], PH_ASKS=str(asks), PH_SOCK=str(sock)); entered = lambda: [base64.b64decode(g[1]['data']).decode() for g in ph.got if g[1].get('op') == 'enter' and g[1]['text'] != 'ready']
@@ -84,7 +87,7 @@ def row_late():
     p.ok('the next question is there before ph has said that the yes arrived', p.until(lambda: p.row(NEXT), 7) and 'has it' not in bar(), (p.row(NEXT), bar())); there.set(); p.until(lambda: 'has it' in bar()); ph.then = None; p.h.settle(2500)
     p.ok('it waits, and does not say that it was answered', p.until(lambda: 'Waits for you' in p.row(NEXT)) and 'you answered' not in p.row(NEXT), p.row(NEXT)); p.waits(NAIL); p.ok('the one that was answered says so', p.until(lambda: 'you answered' in p.row(NAIL)), p.row(NAIL)); sock.unlink(missing_ok=True); return p
 def row_yes():
-    sock = pathlib.Path(f'/tmp/floor-kept-{os.getpid()}.s'); ph = hand.Ph(sock); asks = hand.TMP / 'row-yes.asks.json'; hand.TMP.mkdir(parents=True, exist_ok=True); asks.write_text('[]'); says = hand.TMP / 'row-yes.answers.json'; says.write_text(json.dumps({'phantom': {'does': 'rest', 'since': 1}, 'answers': []})); p = Play('row-yes', floor='cat >> GOT; echo typed', rows=[NAIL], PH_ASKS=str(asks), PH_SOCK=str(sock), PH_ANSWERS=str(says)); entered = lambda: list({g[1]['id']: base64.b64decode(g[1]['data']).decode() for g in ph.got if g[1].get('op') == 'enter' and g[1]['text'] != 'ready'}.values())   # ph takes each ID only once
+    sock = pathlib.Path(f'/tmp/floor-kept-{os.getpid()}.s'); ph = hand.Ph(sock); asks = hand.TMP / 'row-yes.asks.json'; hand.TMP.mkdir(parents=True, exist_ok=True); asks.write_text('[]'); says = hand.TMP / 'row-yes.answers.json'; says.write_text(json.dumps({'phantom': {'does': 'rest', 'since': 1}, 'answers': []})); ph.then = hand.floor(hand.TMP / 'row-yes'); p = Play('row-yes', floor='cat >> GOT; echo typed', rows=[NAIL], PH_ASKS=str(asks), PH_SOCK=str(sock), PH_ANSWERS=str(says)); entered = lambda: list({g[1]['id']: base64.b64decode(g[1]['data']).decode() for g in ph.got if g[1].get('op') == 'enter' and g[1]['text'] != 'ready'}.values())   # ph takes each ID only once
     foot = lambda: (p.h.state().get('bar', '').replace('_', ' '), p.h.state().get('drafts')); p.until(lambda: p.row(NAIL)); p.on('wait-docs')
     with open(p.d / '.lock', 'w') as lock: fcntl.flock(lock, fcntl.LOCK_EX); p.h.does('\x01y', 900); p.until(entered); there = [bool(p.h.take(200) or p.row(NAIL)) for _ in range(15)]; fcntl.flock(lock, fcntl.LOCK_UN)   # no new list for a moment
     p.ok('its row is there all the time', all(there), there); p.until(lambda: 'you answered' in p.row(NAIL)); p.h.settle(1500); p.ok('a yes that is sent is not counted as not sent', '0 not sent' in p.row(NAIL) and entered() == ['yes'], (p.row(NAIL), entered()))

@@ -13,7 +13,7 @@ class Floor:
         self.D = D = hand.TMP / f'at-key-{name}'; shutil.rmtree(D, ignore_errors=True); self.d = d = D / 'phantom/board'; d.mkdir(parents=True); self.bad = []; self.h = None
         (D / 'ph').write_text(states.PH.replace('\\\\n', '\\n')); (D / 'ph').chmod(0o755); (D / 'got').write_text(''); (D / 'calls').write_text(''); (D / 'rows.json').write_text('[]'); (D / 'asks.json').write_text('[]'); (D / 'answers.json').write_text(json.dumps({'phantom': {'does': 'rest', 'since': 1}, 'answers': []}))
         (D / 'bin').mkdir(); py = D / 'bin/python3'; py.write_text(f'#!/bin/sh\n[ -e {D}/slow ] && . {D}/slow\nexec {sys.executable} "$@"\n'); py.chmod(0o755)
-        self.sock = pathlib.Path(f'/tmp/floor-key-{os.getpid()}.s'); self.ph = hand.Ph(self.sock); self.take = states.floor(D); self.ph.then = self.take
+        self.sock = pathlib.Path(f'/tmp/floor-key-{os.getpid()}.s'); self.ph = hand.Ph(self.sock); self.take = hand.floor(D); self.ph.then = self.take
         self.more = {'PATH': f'{D}/bin:{hand.env(d)["PATH"]}', 'PH_BIN': str(D / 'ph'), 'PH_NOTES': str(D / 'notes'), 'PH_DIR': str(D), 'PH_ANSWERS': str(D / 'answers.json'), 'PH_ASKS': str(D / 'asks.json'), 'PH_SOCK': str(self.sock)}
     def ok(self, what, good, more=''):
         print('ok  ' if good else 'FAIL', what, '' if good else more, flush=True)

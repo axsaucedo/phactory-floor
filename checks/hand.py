@@ -73,6 +73,13 @@ class Ph:
         except OSError: pass   # who asked waits no more
         c.close()
 
+def floor(D):
+    """What the Floor itself hands to the socket with an ID goes to the ph in this folder, as if `ph floor` had been called."""
+    def then(j):
+        if j.get('op') != 'floor': return
+        r = subprocess.run([str(D / 'ph'), 'floor', '--id', j['id']], input=j['text'], capture_output=True, text=True); return {'ok': True, 'text': r.stdout.strip()} if not r.returncode else {'ok': False, 'err': r.stderr.strip()}
+    return then
+
 class Hand:
     def __init__(self, d, cols=100, rows=55, command=None, pictures=True, **extra):
         self.size, self.pictures, self.buf, self.images, self.rows, self.row = (cols, rows), pictures, b'', {}, {}, ''
