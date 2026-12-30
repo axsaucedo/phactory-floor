@@ -250,7 +250,8 @@ impl Open {
             return false;
         }
         let (was, was_whole) = (std::mem::take(&mut entry.notes), std::mem::take(&mut entry.whole));
-        let time = |of: &[Note], part: &str, text: &str| of.iter().find(|n| n.sent.is_none() && n.part == part && n.text == text).map_or(now(), |n| n.at);
+        // The same words typed once more are another comment than those that ph has refused.
+        let time = |of: &[Note], part: &str, text: &str| of.iter().find(|n| n.sent.is_none() && !self.away.contains(&n.at) && n.part == part && n.text == text).map_or(now(), |n| n.at);
         for (page, line, text, quote) in read(&file) {
             // As the reader does it: the path may be a shorter one.
             let place = if self.page.ends_with(&page) { self.place(line).map(|(p, l)| (entry.parts[p].1.clone(), l)) } else { Some((page, line)) };

@@ -68,6 +68,15 @@ def refused():
     p.until(lambda: 'not sent, send it again' in p.row(LAMP), 25); p.h.settle(1500); p.ok('so are those that were written while it was on its way', p.until(lambda: sorted(p.words('logo')) == sorted(both)) and '2 not sent' in p.row(LAMP), (p.row(LAMP), p.words('logo'))); p.again(); p.ok('both are there after a start', p.until(lambda: '2 not sent' in p.row(LAMP)), p.row(LAMP))
     p.on('logo'); p.h.does('\x01\r', 100); p.until(lambda: 'sending' in p.row(LAMP), 3); p.on('logo'); sent = p.h.state().get('drafts'); p.h.does('C', 400); p.h.does('and a blue one', 200); p.until(lambda: p.h.state().get('refused') == '1', 30); p.h.does('\r', 600); p.h.does('\x7f', 900); all = both + [('and a blue one', False)]
     p.ok('and those that ph refuses while the next are typed', sent == '0' and p.until(lambda: sorted(p.words('logo')) == sorted(all)) and '3 not sent' in p.row(LAMP), (sent, p.row(LAMP), p.words('logo'))); return p
+def twice():
+    bad = []
+    for when in ('after', 'during'):
+        p = Play(f'twice-{when}', floor='sleep 1; echo no; exit 1', PH_ANSWERS=str(hand.TMP / f'twice-{when}' / 'answers.json')); p.on('logo'); p.write(); p.h.does('\x7f', 900); p.until(lambda: p.words('logo') == [(TEXT, False)]); p.on('logo'); p.h.does('\x01\r', 100); away = p.until(lambda: 'sending' in p.row(LAMP), 3); p.on('logo'); refused = lambda: p.until(lambda: p.h.state().get('refused') == '1', 30)
+        if when == 'during': p.h.does('C', 400); p.h.does(TEXT, 200); no = refused(); p.h.does('\r', 600)
+        else: no = refused(); p.write()
+        p.write('red'); p.write('blue'); p.h.does('\x7f', 900); all = sorted([(TEXT, False), (TEXT, False), ('red', False), ('blue', False)])
+        p.ok(f'words typed again {when} a refusal are another comment, and none is doubled by the next', away and no and p.until(lambda: sorted(p.words('logo')) == all) and '4 not sent' in p.row(LAMP), (away, no, p.row(LAMP), p.words('logo'))); p.bad += bad; bad = p.bad; when == 'after' and p.h.kill()
+    return p
 def row_next():
     sock = pathlib.Path(f'/tmp/floor-kept-{os.getpid()}.s'); ph = hand.Ph(sock); asks = hand.TMP / 'row-next.asks.json'; hand.TMP.mkdir(parents=True, exist_ok=True); asks.write_text('[]'); p = Play('row-next', rows=[NAIL], PH_ASKS=str(asks), PH_SOCK=str(sock)); entered = lambda: [base64.b64decode(g[1]['data']).decode() for g in ph.got if g[1].get('op') == 'enter' and g[1]['text'] != 'ready']
     page = lambda: (p.d / '.pages' / 'wait-docs.notes.txt').read_text(); marked = f'On your earlier question "{NAIL}": {TEXT}'
@@ -93,7 +102,7 @@ def row_yes():
     p.waits(NAIL, since=200.0); p.until(lambda: 'Waits for you' in p.row(NAIL)); p.on('wait-docs'); p.h.does('\x01y', 900); p.ok('the same question asked once more takes another yes', p.until(lambda: len(entered()) == 2), (entered(), p.row(NAIL)))
     def back(n, what, start): p.until(lambda: 'you answered' in p.row(NAIL)); done = hand.store(p.d, 'back', 'docs', **p.more); start and p.again(); p.until(lambda: 'Waits for you' in p.row(NAIL)); p.on('wait-docs'); p.h.does('\x01y', 900); p.ok(what, done.returncode == 0 and p.until(lambda: len(entered()) == n), (done.stderr, entered(), p.row(NAIL)))
     back(3, 'and so does one that the phantom brings back', False); back(4, 'also after a new start', True); p.until(lambda: 'you answered' in p.row(NAIL)); hand.store(p.d, 'back', 'docs', **p.more); p.ok('what waits already is not brought back', hand.store(p.d, 'back', 'docs', **p.more).returncode != 0); sock.unlink(missing_ok=True); return p
-CASES = {'full': full, 'ended': ended, 'ended-back': ended_back, 'ended-place': ended_place, 'refused': refused, 'row-typed': row_typed, 'row-sent': row_sent, 'row-full': row_full, 'row-next': row_next, 'row-late': row_late, 'row-yes': row_yes}
+CASES = {'full': full, 'ended': ended, 'ended-back': ended_back, 'ended-place': ended_place, 'refused': refused, 'twice': twice, 'row-typed': row_typed, 'row-sent': row_sent, 'row-full': row_full, 'row-next': row_next, 'row-late': row_late, 'row-yes': row_yes}
 if __name__ == '__main__':
     if len(sys.argv) > 1: p = CASES[sys.argv[1]](); p.h.kill(); sys.exit(bool(p.bad))
     def one(n): r = subprocess.run([sys.executable, __file__, n], capture_output=True, text=True); print(f'-- {n}\n{(r.stdout + r.stderr[-700:]).strip()}', flush=True); return n if r.returncode else None
