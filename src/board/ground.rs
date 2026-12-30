@@ -187,6 +187,55 @@ pub fn fix(id: &str, short: &str, min: f64) {
 pub fn store(args: &[&str], page: &str) -> String {
     store_run(&store_py(), &place_of_ours().at.join("p/board"), args, page).unwrap_or_else(|e| panic!("{}", hide(&e)))
 }
+/// The three signs of a session's question, which store.py draws by lot for one that it has not seen. `id` is that of its entry. It comes before the question.
+pub fn fix_ask(question: &str, id: &str, short: &str) {
+    let f = place_of_ours().at.join("p/board/.shorts");
+    let all = std::fs::read_to_string(&f).unwrap_or_default();
+    std::fs::write(f, format!("{all}{short} {question} {id}\n")).unwrap();
+}
+/// After a yes or no store.py starts itself once more, for the work, and that takes the time of the Mac. This waits until it is through.
+pub fn ended() {
+    let (its, end) = (format!("{} goes-on ", store_py().display()), std::time::Instant::now() + Duration::from_secs(30));
+    loop {
+        let all = std::process::Command::new("/bin/ps").args(["-axww", "-o", "command="]).output().unwrap();
+        assert!(all.status.success(), "ps does not say what runs");
+        if !String::from_utf8_lossy(&all.stdout).contains(&its) {
+            return;
+        }
+        assert!(std::time::Instant::now() < end, "store.py goes-on is at work for half a minute");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+/// The two files as diff has them, or nothing if they are the same.
+fn differ(one: &str, two: &str) -> Option<String> {
+    let d = std::process::Command::new("diff").current_dir(env!("CARGO_MANIFEST_DIR")).args(["-u", "-F", "^==", one, two]).output().unwrap();
+    (!d.status.success()).then(|| format!("{}{}", String::from_utf8_lossy(&d.stdout), String::from_utf8_lossy(&d.stderr)))
+}
+/// A text of what the board did, against checks/NAME.txt. It is made twice: what is another one by itself is no measure, and is seen in the very first run.
+pub fn as_it_was(name: &str, make: impl Fn() -> String) {
+    let files = [format!("tmp/{name}.txt"), format!("tmp/{name}-again.txt")];
+    for f in &files {
+        let text = make();
+        assert_eq!(private(&text), None, "this line has a home folder or the number of the process in it, so nothing was written");
+        std::fs::write(Path::new(env!("CARGO_MANIFEST_DIR")).join(f), text).unwrap();
+    }
+    if let Some(d) = differ(&files[0], &files[1]) {
+        panic!("the second time it is another text, so this check is no measure yet:\n{d}");
+    }
+    if let Some(d) = differ(&format!("checks/{name}.txt"), &files[0]) {
+        panic!("{d}");
+    }
+}
+
+#[test]
+#[should_panic(expected = "the second time it is another text")]
+fn a_text_that_changes_by_itself_is_no_measure() {
+    place_of_ours();
+    let n = Cell::new(0);
+    as_it_was("changes", || format!("== {}\n", n.replace(n.get() + 1)));
+}
+
 /// The sessions that ph names, and all that was told with ph tell.
 pub fn sessions(all: &[&str]) {
     let rows: Vec<String> = all.iter().map(|p| format!("{{\"pane\":\"{p}\",\"state\":\"idle\",\"about\":\"\"}}")).collect();
