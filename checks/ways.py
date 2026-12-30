@@ -2,7 +2,7 @@
 """A card that offers several ways takes the advised one with y. Its buttons say only Yes and No, and the line on what a yes does begins with the number. A comment beside that yes goes out in the same message, which says that the
 comment counts where it says something else. o sends the comment alone. No key asks a second question.
 Where the answer is entered in a session, the comment goes along in the same message."""
-import base64, json, os, pathlib, shutil, subprocess, sys, time
+import base64, os, pathlib, shutil, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
 import hand
 S = 'The lamp can hang in three places, and the first two cost less than the third.'

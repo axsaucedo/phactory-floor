@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """What a card asks is its first section and scrolls with the page. Only the head stays, always as high, with a small yes and no.
 questions.py FILE writes a picture of each step beside FILE."""
-import json, shutil, sys, time
+import json, shutil, sys
 import hand
 bad = []
 def ok(what, good, more=''):

@@ -2,7 +2,7 @@
 """Whoever goes on writing after a comment has ended, by Enter or by a click on the way back, sends nothing with it: an o in the next word is no key, and an n no answer.
 A click on the page does not end it, and the words go on in it.
 Only C-a and then o, y or n sends."""
-import shutil, subprocess, sys, time
+import shutil, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 import hand
 WORDS = 'the round lantern goes to the left of'; PAGE, BACK = (f'\x1b[<0;{x};{y}M\x1b[<0;{x};{y}m' for x, y in ((300, 700), (30, 12)))   # in pixels: low on the page, and the way back to the list

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """An answer says how far it is, by what ph says of it: arrived, which number it is, the phantom has it, a session has it. What ph does not take as theirs
 comes back to the card with the words, and whatever goes wrong on the way, exactly one arrives. ph is a stand-in that keeps IDs as ph does."""
-import base64, json, os, pathlib, shutil, subprocess, sys, time
+import json, os, pathlib, shutil, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
 import hand
 PH = '''#!/usr/bin/env python3

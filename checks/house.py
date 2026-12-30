@@ -1,6 +1,6 @@
 """A ph of our own, and a window of it that does what Ghostty does with a picture: it opens the file when the picture is sent.
 For checks inside ph. The owner's ph is not touched: folder, socket and the stand-in named ph are ours, and the daemon is ended by its id."""
-import base64, ctypes, json, os, pathlib, re, select, shutil, signal, socket, subprocess, sys, time
+import base64, ctypes, json, os, pathlib, re, select, shutil, signal, socket, subprocess, time
 import hand
 P = pathlib.Path(hand.TMP) / 'p'
 PH = shutil.which('ph')

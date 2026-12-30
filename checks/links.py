@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """A card opens by its ID, which ph writes into .open. A comment that somebody types is never lost by it. .ids has all cards that can be opened."""
-import json, os, shutil, sys, time
+import json, shutil, sys
 import hand
 until = hand.until; bad = []
 def ok(what, good, more=''):

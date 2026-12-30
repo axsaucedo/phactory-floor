@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """ph work, played through with made-up work: a piece is added, given to a session, reported on, taken through its steps and ended. A stand-in for ph keeps
 what it is told. At the end the same command runs as a plugin in a real ph of our own, called in a pane, and ph shows what it said for that pane."""
-import json, os, pathlib, re, shutil, subprocess, sys, time
+import json, os, re, shutil, subprocess, sys, time
 import hand
 bad = []
 def ok(what, good, more=''):

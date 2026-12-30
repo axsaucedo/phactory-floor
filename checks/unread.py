@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """One page of the work, or one answer on a card, that cannot be read stops nothing: an odd byte, a number that is none, no steps, or a file that nobody may open. The other pieces go
 on, no program touches the page, its ID stays taken, and what hangs on it waits. All of it is made up, with a stand-in for ph and no floor."""
-import json, os, pathlib, re, shutil, subprocess, sys, time
+import json, os, re, shutil, subprocess, sys
 import hand
 bad = []
 def ok(what, good, more=''):

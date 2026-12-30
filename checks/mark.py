@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """After an answer the list stays where it was, and the mark is on the card that has moved up into the place, or on the one above it if it was the last. By mouse and by
 key. A card that comes or changes meanwhile moves nothing, also not for somebody who has scrolled away from the mark."""
-import json, os, shutil, subprocess, sys, time
+import os, shutil, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
 import hand
 until = hand.until; bad = []

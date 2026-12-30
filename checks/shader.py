@@ -52,7 +52,6 @@ def main():
     try:
         w.ph('new', '-n', 'board', 'env', f'PATH={hand.env(d)["PATH"]}', f'BOARD_DIR={d}', str(hand.BOARD)); w.window(3); w.types('\r', 1.5); w.types('gg', .5); plain, was = w.picture()
         w.types('J', .6); w.types('j', 1); im, bold = w.picture(); a = np.asarray(im).astype(int); ground = (a == (50, 34, 77)).all(axis=2); rows = {y for y in range(ROWS) if ground[y * CH:(y + 1) * CH].sum() > 200}
-        sought = {n * 24 + k for n, v in enumerate(w.pal[218:224]) for k in range(24) if v >> k & 1}
         looks = np.asarray(S.Shader().run(im, w.pal)).astype(int); left = int(((np.abs(looks - (50, 34, 77)).max(axis=2) < 3) & ground).sum())
         out = [('nothing is selected: no row is bold', not was, was), ('something is selected', len(rows) > 1, rows), ('each row with something selected is bold, and no other', rows == bold, (rows, bold)), (f'the shader draws its look on all of it ({left} of {ground.sum()} pixels are not)', ground.sum() > 5000 and left < ground.sum() / 200, left)]
         if len(sys.argv) > 1:
