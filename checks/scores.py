@@ -1,25 +1,30 @@
 #!/usr/bin/env python3
 """How much work a yes starts stands on each card beside its age, as a number, our robot and a second number, which is there only from 1 up. The same is in
 the head of the open card, and in words where there is no picture. The robot is looked for in the picture that a terminal would show."""
-import json, shutil, sys
+import json, re, shutil, sys
 import hand
 bad = []
 def ok(what, good, more=''):
     print('ok  ' if good else 'FAIL', what, '' if good else more, flush=True)
     if not good: bad.append(what)
 d = hand.TMP / 'scores/board'; shutil.rmtree(d.parent, ignore_errors=True); d.mkdir(parents=True); shots = sys.argv[1] if len(sys.argv) > 1 else str(d.parent / 'shot')
-def add(id, *a, score=None, kind=('decision',), **k): return hand.store(d, 'add', id, '--project', 'shop', '--title', f'What becomes of the {id}?', '--kind', *kind, '--summary', 'The shop has room for one more lamp. A yes costs an hour, a no costs nothing.', '--yes', 'It is bought.', '--no', 'The place stays empty.', *a, score=score, **k)
+def add(id, *a, guess=None, later=None, kind=('decision',), **k): return hand.store(d, 'add', id, '--project', 'shop', '--title', f'What becomes of the {id}?', '--kind', *kind, '--summary', 'The shop has room for one more lamp. A yes costs an hour, a no costs nothing.', '--yes', 'It is bought.', '--no', 'The place stays empty.', *a, *(('--guess', guess) if guess is not None else ()), *(('--later', later) if later is not None else ()), guess=None, **k)
 file = lambda id: json.loads((d / f'{id}.json').read_text())
 # The store.
-r = add('lamp'); ok('a card without a score is taken, and has none', not r.returncode and file('lamp').get('score') is None, r.stderr); [f.unlink() for f in d.glob('lamp.*')]
-ok('one below 0, or that is no number, too', all(add('lamp', score=s).returncode for s in (('-1', '0'), ('nan', '0'), ('much', '0'))))
+r = add('lamp'); ok('a new card without --guess is refused, and the one sentence says how', r.returncode == 1 and r.stderr == 'floor: refused, --guess MINUTES is missing: how long agents work after a yes, or 0 if it starts no work\n' and not (d / 'lamp.json').exists(), r.stderr)
+ok('one below 0, or that is no number, too', all(add('lamp', guess=g, later=l).returncode for g, l in (('-1', '0'), ('nan', '0'), ('much', '0'), ('30', '-1'), ('60000', '0'))) and not (d / 'lamp.json').exists())
+r = add('lamp', '--score', '1', '0', guess='30'); ok('there is no --score any more', r.returncode and not (d / 'lamp.json').exists(), r.stderr)
+ok('nobody can choose the three signs of a card', all(add(i, *more, guess='30').returncode for i, more in (('a2b', ()), ('lamp', ('--short', 'a2b')))) and not (d / 'lamp.json').exists() and not (d / 'a2b.json').exists())
 STEP = ('review', '--step', 'Verification', '--checked', '2 of 4')
-for id, score, kind in (('lamp', ('4', '1'), ('decision',)), ('bell', ('0.2', '6'), STEP), ('door', ('1', '0.4'), ('decision',)), ('sign', ('0', '0'), ('decision',)), ('wall', ('12.4', '2.5'), ('decision',))): r = add(id, score=score, kind=kind); assert not r.returncode, r.stderr
-r = add('lamp', '--ways', ''); ok('a card that is changed keeps its own', not r.returncode and file('lamp')['score'] == [4, 1], (r.stderr, file('lamp')))
-hand.store(d, 'score', 'door', '1', '0.5'); asked = file('door')['asked']; hand.store(d, 'score', 'door', '1', '0.4'); ok('score sets it alone, and the card is not asked anew', file('door')['score'] == [1, 0.4] and file('door')['asked'] == asked, file('door'))
+for id, guess, later, kind in (('lamp', '240', '60', ('decision',)), ('bell', '12', '360', STEP), ('door', '60', '24', ('decision',)), ('sign', '0', None, ('decision',)), ('wall', '744', '150', ('decision',))): r = add(id, guess=guess, later=later, kind=kind); assert not r.returncode, r.stderr
+ok('the program gives them', all(re.fullmatch('[a-z2-9]{3}', file(id)['short']) for id in ('lamp', 'bell')) and file('lamp')['short'] != file('bell')['short'])
+has = lambda id: (file(id)['score'], file(id)['guess']); short, mark = file('lamp')['short'], hand.entry(d, 'lamp')['asked_as']; r = add('lamp'); ok('a card that is changed keeps its own, its signs too, and is still what a yes was for', not r.returncode and has('lamp') == ([4, 1], 240) and file('lamp')['short'] == short and hand.entry(d, 'lamp')['asked_as'] == mark, (r.stderr, file('lamp')))
+page = d.parent / 'new.md'; page.write_text('The lamp is a red one now.\n'); hand.store(d, 'back', 'lamp'); r = hand.store(d, 'add', 'lamp', '--project', 'shop', '--title', 'What becomes of the lamp?', '--kind', 'decision', '--yes', 'It is bought.', '--no', 'The place stays empty.', '--new', str(page)); ok('so does one that comes back', not r.returncode and has('lamp') == ([4, 1], 240), (r.stderr, file('lamp')))
+add('lamp', guess='30'); one = has('lamp'); add('lamp', later='90'); two = has('lamp'); r = add('lamp', guess='240', later='60'); ok('one of the two that is given changes only that one', one == ([.5, 1], 30) and two == ([.5, 1.5], 30) and has('lamp') == ([4, 1], 240), (one, two, r.stderr))
+hand.store(d, 'score', 'door', '1', '0.5'); asked = file('door')['asked']; hand.store(d, 'score', 'door', '1', '0.4'); ok('score sets it alone, and the card is not asked anew', has('door') == ([1, 0.4], 60) and file('door')['asked'] == asked, file('door'))
 ls = hand.store(d, 'ls').stdout; ok('board ls says it in words', all(w in ls for w in ('lamp? (score 4, later 1)', 'bell? (score 0.2, later 6)', 'door? (score 1)', 'sign? (score 0)', 'wall? (score 12, later 2.5)')), ls)
-# One from before, without a score.
-r = add('rope', score=('1', '1')); old = file('rope'); old.pop('score'); (d / 'rope.json').write_text(json.dumps(old)); r = add('rope'); ok('one from before has none, and can be changed all the same', not r.returncode and '(score' not in next(l for l in hand.store(d, 'ls').stdout.split('\n') if 'rope' in l), r.stderr)
+# Those from before: one with only a score, and one without.
+r = add('rope', guess='60'); (d / 'rope.json').write_text(json.dumps({**file('rope'), 'score': [3, 2], 'guess': 0})); r = add('rope'); ok('one from before that has only a score keeps it, and is not refused', not r.returncode and has('rope') == ([3, 2], 0), (r.stderr, file('rope'))); old = file('rope'); old.pop('score'); (d / 'rope.json').write_text(json.dumps(old)); r = add('rope'); ok('one from before has none, and can be changed all the same', not r.returncode and '(score' not in next(l for l in hand.store(d, 'ls').stdout.split('\n') if 'rope' in l), r.stderr)
 # The picture. Our robot is the only thing in this blue at the right of a row, and its eyes are cut out.
 from PIL import Image
 BLUE = (0, 176, 255)
