@@ -3483,7 +3483,7 @@ impl App {
         self.last.clear();
         self.yes.clear();
         self.spare = (None, None);
-        (self.over, self.head, self.bare, self.foot, self.trans, self.more) = (None, None, None, None, None, None);
+        (self.over, self.head, self.bare, self.foot, self.card_foot, self.trans, self.more) = (None, None, None, None, None, None, None);
         // The reader keeps the line one is at, and what is being typed.
         self.fit();
         self.settle();
