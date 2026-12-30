@@ -988,6 +988,29 @@ fn a_comment_goes_out_with_the_line_that_its_words_have_by_now() {
 }
 
 #[test]
+fn a_comment_gets_its_new_line_also_where_nobody_is_on_its_card() {
+    let mut w = World::new();
+    for _ in 0..NAMES.len() {
+        if w.at().id != NAMES[2] {
+            w.step(&Do::Key("j")).unwrap();
+        }
+    }
+    w.step(&Do::Enter).unwrap();
+    w.step(&Do::Comment { whole: false, word: 10, ends: true }).unwrap();
+    let on = |w: &World| w.g.a.entries.iter().find(|e| e.id == NAMES[2]).unwrap().notes.iter().map(|n| (n.line, n.quote.clone())).collect::<Vec<_>>();
+    let was = on(&w);
+    assert!(was.len() == 1 && was[0].0 == 1 && was[0].1.starts_with("Row 1 "), "the check itself: the comment is on {was:?}");
+    // Back to the list, and to the card above. The board gets the page of the card with the mark ready, and of no other.
+    w.step(&Do::Key("\x7f")).unwrap();
+    w.step(&Do::Key("k")).unwrap();
+    let at = w.at();
+    assert!(at.screen == "list" && at.id != NAMES[2], "the check itself: it is at {at:?}");
+    let said = w.step(&Do::Changes(2));
+    assert_eq!(on(&w), [(3, was[0].1.clone())], "one more reason stands above it, so its words are on line 3 by now");
+    said.unwrap();
+}
+
+#[test]
 fn a_new_card_is_there_whatever_key_was_pressed() {
     // Both open the first card. The e is the reader's, to the end of a word.
     for keys in [&["\x1b[C"][..], &["\x1b[C", "e"]] {

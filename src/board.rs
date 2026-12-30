@@ -2329,7 +2329,7 @@ impl App {
         true
     }
 
-    /// Before the comments go out: a card can have changed since the last look, or was never opened here. The lines are found on a page of its own
+    /// When a card was asked anew, and before its comments go out: it can have changed since the last look, or was never opened here. The lines are found on a page of its own
     /// that nobody sees, since an answer counts only for the page that is open. If it cannot be made, the old lines go out.
     fn place_words_now(&mut self, e: usize) {
         let en = &self.entries[e];
@@ -2844,7 +2844,7 @@ impl App {
         }
         self.asks_due = false;
         let seen = self.entry || self.mark_seen();
-        let was: Vec<(String, usize)> = self.entries.iter().map(|e| (e.id.clone(), e.group())).collect();
+        let was: Vec<(String, usize, f64)> = self.entries.iter().map(|e| (e.id.clone(), e.group(), e.asked)).collect();
         let over = self.open.as_ref().and_then(|o| self.entries.get(o.e)).is_some_and(|e| e.over);
         let before = std::mem::take(&mut self.entries);
         // The card that is open stays until they close it, also when its question is over.
@@ -2988,6 +2988,13 @@ impl App {
                 _ => {}
             }
             self.entry &= self.open.is_some();
+        }
+        // One that was asked anew has other lines, also where nobody is on it.
+        for e in 0..self.entries.len() {
+            let it = &self.entries[e];
+            if !it.ask && was.iter().any(|w| w.0 == it.id && w.2 != it.asked) {
+                self.place_words_now(e);
+            }
         }
         self.forget();
         // Its question went just now, while they read it: that is said, in place of what was said before. Only that an answer of theirs did
