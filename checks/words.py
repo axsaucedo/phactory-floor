@@ -1,0 +1,44 @@
+#!/usr/bin/env python3
+"""What the host user wrote and did not send is never lost: with a second floor, when its card is settled, after a new start, and while nothing can be written."""
+import json, os, shutil, sys, time
+import hand
+bad = []; S = 'The shop has room for one more lamp. A yes costs an hour, a no costs nothing.'
+def ok(what, good, more=''):
+    print('ok  ' if good else 'FAIL', what, '' if good else more, flush=True)
+    if not good: bad.append(what)
+def floor(name, *ids):
+    d = hand.TMP / name / 'board'; shutil.rmtree(d.parent, ignore_errors=True); d.mkdir(parents=True)
+    for id in ids: r = hand.store(d, 'add', id, '--project', 'shop', '--title', f'What becomes of the {id}?', '--kind', 'decision', '--summary', S, '--yes', 'It is bought.', '--no', 'It stays.'); assert not r.returncode, r.stderr
+    return d
+def words(d, id):
+    try: return [c['text'] for k in ('comments', 'whole') for c in json.loads((d / f'{id}.answer.json').read_text())[k] if not c['sent']]
+    except (OSError, ValueError): return []
+def write(h, text): h.does('C', 300); h.does(text); h.does('\r', 300)
+def to(h, id):
+    h.does('g', 300)
+    for _ in range(9):
+        if h.state().get('id') == id: return
+        h.does('j', 200)
+
+# The second has other cards ready before the comment, and gets this one ready after it, when its cursor comes back.
+d = floor('two', 'lamp', 'bell', 'door', 'step'); one, two = hand.Hand(d, 100, 40, pictures=False), hand.Hand(d, 100, 40, pictures=False); two.settle(1200); [two.does('j', 300) for _ in range(3)]
+one.does('\r', 900); write(one, 'a green one'); hand.until(one, lambda: words(d, 'lamp') == ['a green one']); two.settle(2500); [two.does('k', 300) for _ in range(3)]; two.does('\r', 700); one.does('j', 500); one.settle(1000)
+ok('a comment in one floor stays when another comes to the same card', words(d, 'lamp') == ['a green one'], words(d, 'lamp')); write(two, 'and a small one'); hand.until(two, lambda: 'and a small one' in words(d, 'lamp')); one.settle(1000)
+ok('and when it gets one there too', sorted(words(d, 'lamp')) == ['a green one', 'and a small one'], words(d, 'lamp')); one.kill(); two.kill()
+
+d = floor('settled', 'lamp', 'bell'); h = hand.Hand(d, 100, 40, pictures=False); h.does('\r', 900); write(h, 'only a brass one'); hand.until(h, lambda: words(d, 'lamp')); h.does('\x7f', 900); h.does('j', 300); hand.store(d, 'end', 'lamp', 'bought')
+row = lambda: next((l for l in (d / '.shown.txt').read_text().split('\n') if 'the lamp?' in l), ''); h.settle(3000)
+ok('a card that is settled in the list stays for the words on it that are not sent', 'not sent' in row(), (d / '.shown.txt').read_text()); hand.until(h, lambda: False, 2); ok('and does so for longer than a moment', 'not sent' in row(), row()); h.kill()
+
+d = floor('full', 'lamp', 'bell'); h = hand.Hand(d, 100, 40, pictures=False); h.does('\r', 900); d.chmod(0o555)
+try: write(h, 'one of glass'); h.does('\x7f', 900); os.utime(d / 'bell.json'); h.settle(3000); there = h.state().get('id'), row()
+finally: d.chmod(0o755)
+ok('while the floor cannot write, it goes on showing the comment', '1 not sent' in there[1], there); ok('and writes it down once it can', hand.until(h, lambda: words(d, 'lamp') == ['one of glass']), words(d, 'lamp')); h.kill()
+
+d = floor('again', 'lamp'); rows, ls, ph = d.parent / 'rows.json', d.parent / 'ls.json', d.parent / 'ph'; ls.write_text('[]'); ph.write_text(f'#!/bin/sh\n[ "$1" = waiting ] && cat {rows}; [ "$1" = ls ] && cat {ls}; exit 0\n'); ph.chmod(0o755)
+ask = lambda text: rows.write_text(json.dumps([{'n': 1, 'pane': 'docs', 'who': 'docs', 'state': 'blocked', 'message': text, 'kind': 'phantom', 'group': 'holds', 'waiting_since': 1000}])); ask('Is the old sign to go?')
+def begin(): h = hand.Hand(d, 100, 40, pictures=False, PH_NOTES=str(d.parent / 'notes.txt'), PH_BIN=str(ph)); hand.until(h, lambda: 'old sign' in (d / '.shown.txt').read_text() or 'new sign' in (d / '.shown.txt').read_text()); h.settle(1500); to(h, 'wait-docs'); h.does('\r', 1500); return h
+h = begin(); write(h, 'not before noon'); h.settle(800); drafts = h.state().get('drafts'); h.kill(); (d / '.shown.txt').unlink(); h = begin()
+ok('a comment on the question of a session is there after a new start', (drafts, h.state().get('drafts')) == ('1', '1'), h.state()); h.kill(); (d / '.shown.txt').unlink(); ask('Is the new sign to go?'); h = begin()
+ok('but not on its next question', h.state().get('id') == 'wait-docs' and h.state().get('drafts') == '0', h.state()); h.kill()
+print('failed:', ', '.join(bad) or 'none'); sys.exit(bool(bad))
