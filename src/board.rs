@@ -3387,12 +3387,13 @@ impl App {
             }
             return out;
         };
-        let (e, (p, line)) = (&self.entries[o.e], o.place(o.r.line()).unwrap_or((o.starts.len(), 0)));
+        let e = &self.entries[o.e];
+        let at = o.place(o.r.line()).map_or("at the line for the whole card".into(), |(p, line)| format!("at part {} of {}, line {line}", p + 1, e.parts.len()));
         // Whoever wants to start ph anew looks here first.
         if o.foot().contains(" COMMENT") {
             out += "a comment is open for typing\n";
         }
-        out += &format!("entry {} {}, {}: {}\nat part {} of {}, line {line}\n", e.short, e.id, e.label(), e.told(), p + 1, e.parts.len());
+        out += &format!("entry {} {}, {}: {}\n{at}\n", e.short, e.id, e.label(), e.told());
         out += &e.score_says().map_or(String::new(), |s| s + "\n");
         for (i, (name, file)) in e.parts.iter().enumerate() {
             out += &format!("part {}: {name}\n", i + 1);

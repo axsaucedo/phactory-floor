@@ -34,6 +34,9 @@ r = hand.store(d, 'add', 'c09', '--project', 'shop', '--title', 'What becomes of
 part = next(p['file'] for p in hand.entry(d, 'c09')['parts'] if p['name'] == 'The question'); c09 = lambda: [(c['part'], c['line'], c['text']) for c in hand.entry(d, 'c09')['answer']['comments']]
 h.settle(2500); click(short['c09']); until(h, lambda: is_open('c09')); h.does('/The question\r'); h.does('\x0c\r'); h.does('which one?'); h.does('\r', 700); ok('a comment on the heading of a part belongs to that part', until(h, lambda: c09() == [(part, 1, 'which one?')]), c09())
 h.does('\x7f', 700); click(short['c09']); until(h, lambda: is_open('c09')); h.does('gg'); h.does(']c'); s = st(); h.does('C'); h.does('go on.'); h.does('\r', 700); ok('and still does once the card was opened again and another was written', (s.get('part'), s.get('line')) == ('2', '1') and until(h, lambda: hand.entry(d, 'c09')['answer']['whole']) and c09() == [(part, 1, 'which one?')], (s, c09())); h.does('\x7f', 700)
+# What sessions read of a card: where one is, and how many comments there are.
+words = lambda: (d / '.shown.txt').read_text().split('\n'); click(short['c01']); until(h, lambda: is_open('c01')); h.does('G'); ok('the line for the whole card has its own words, and no number of a part', until(h, lambda: 'at the line for the whole card' in words()) and not any(l.startswith('at part') for l in words()), words())
+h.does('\x7f', 700)
 ok('.ids has all of them, each in a line', until(h, lambda: sorted(listed()) == sorted(short.values())), listed()); hand.store(d, 'end', 'c04'); ok('and not one that is ended', until(h, lambda: short['c04'] not in listed() and len(listed()) == 13), listed())
 # A picture that is given as a file is shown as the picture: its red is on the screen, and it is no part that cannot be read.
 from PIL import Image
