@@ -1,4 +1,5 @@
 // JSON, as much of it as floor.py writes and reads: no crate for it is on this machine for sure, and it is 80 lines.
+#[derive(Clone)]
 pub enum J {
     Null,
     Bool(bool),

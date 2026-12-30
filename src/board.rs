@@ -428,9 +428,27 @@ enum Job {
     List(u64, Option<Vec<String>>),
 }
 
+/// The Python that python3 leads to. It can be the script of a manager of versions, which takes a second and more to begin on a full Mac. It is looked up beside the start, so
+/// nothing waits for it, and until then and where that fails it is python3. BOARD_PYTHON names another one.
+static PYTHON: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+fn find_python() {
+    let named = std::env::var("BOARD_PYTHON").ok().filter(|p| !p.is_empty());
+    let looked = || {
+        let out = std::process::Command::new("python3").args(["-c", "import sys; print(sys.executable)"]).stdin(std::process::Stdio::null()).output().ok().filter(|o| o.status.success())?;
+        Some(String::from_utf8(out.stdout).ok()?.trim().to_string()).filter(|p| Path::new(p).is_absolute() && Path::new(p).is_file())
+    };
+    if let Some(p) = named.or_else(looked) {
+        let _ = PYTHON.set(p);
+    }
+}
+fn python() -> &'static str {
+    // One that has gone since, as after an update, is not used.
+    PYTHON.get().map(String::as_str).filter(|p| !p.starts_with('/') || Path::new(p).is_file()).unwrap_or("python3")
+}
+
 fn store_run(store: &Path, dir: &Path, args: &[&str], input: &str) -> Result<String, String> {
     use std::process::{Command, Stdio};
-    let mut c = Command::new("python3").arg(store).args(args).env("BOARD_DIR", dir).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(|e| format!("python3: {e}"))?;
+    let mut c = Command::new(python()).arg(store).args(args).env("BOARD_DIR", dir).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(|e| format!("python3: {e}"))?;
     if let Some(mut i) = c.stdin.take() {
         let _ = i.write_all(input.as_bytes());
     }
@@ -474,38 +492,87 @@ fn utc(t: f64) -> String {
     format!("{}-{:02}-{:02}T{:02}:{:02}:{:02}.{:03}Z", tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday, tm.tm_hour, tm.tm_min, tm.tm_sec, (t.fract() * 1000.0) as u32)
 }
 
-/// What ph has waiting for the host user goes into a file beside the entries when it changes, and store.py makes rows of it.
-fn waiting(dir: PathBuf, store: PathBuf) {
-    let (mut last, mut work, mut turn) = (String::new(), String::new(), 0);
-    loop {
-        // The accepted work, every 12 seconds: ph work looks at ph's log for it.
-        let phantom = dir.parent().unwrap_or(&dir);
-        if turn % 3 == 0 && phantom.join("work").is_dir() {
-            let mut c = std::process::Command::new("python3");
-            c.arg(store.with_file_name("work.py")).args(["ls", "--json"]).env("PH_DIR", phantom.parent().unwrap_or(phantom)).stderr(std::process::Stdio::null());
-            if let Some(now) = c.output().ok().filter(|o| o.status.success()).map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).filter(|now| *now != work) {
-                let new = dir.join(".work.new");
-                if std::fs::write(&new, &now).is_ok() && std::fs::rename(&new, dir.join(".work")).is_ok() {
-                    work = now;
-                }
-            }
-        }
-        turn += 1;
+/// All panes and all that waits, as `ph ls` and `ph waiting` have them, and whether anybody looks at ph. It is asked over its socket, which starts no program. A ph that
+/// says it in another way is asked by the 2 commands.
+fn from_ph() -> Option<(Vec<J>, Vec<J>, bool)> {
+    let known = asks::request("{\"op\":\"state\",\"v\":5}", 5).ok().and_then(|t| json::parse(&t)).filter(|s| matches!((s.get("tabs"), s.get("waiting")), (J::Arr(_), J::Arr(_))));
+    let Some(s) = known else {
         let ask = |a: &[&str]| ph().args(a).stdout(std::process::Stdio::piped()).output().ok().filter(|o| o.status.success()).and_then(|o| json::parse(&String::from_utf8_lossy(&o.stdout)));
         // The sessions first: a question that came between the two is not given to one that came after it.
-        if let Some((ls, all)) = ask(&["ls", "--json"]).zip(ask(&["waiting", "--json"])) {
-            *SESSIONS.lock().unwrap() = ls.arr().iter().map(|p| (p.get("pane").str().into(), p.get("session").str().into())).collect();
+        let (ls, all) = ask(&["ls", "--json"]).zip(ask(&["waiting", "--json"]))?;
+        return Some((ls.arr().to_vec(), all.arr().to_vec(), true));
+    };
+    let pane = |p: &J| {
+        let J::Obj(fields) = p else { return J::Null };
+        let name = |k: &str| match k {
+            "name" => "pane",
+            "shown" => "state",
+            "msg" => "message",
+            _ => k,
+        }.to_string();
+        // Its own "state" is another thing than what the lists show.
+        J::Obj(fields.iter().filter(|f| f.0 != "state").map(|(k, v)| (name(k), v.clone())).collect())
+    };
+    let ls: Vec<J> = s.get("tabs").arr().iter().flat_map(|t| t.get("panes").arr()).chain(s.get("unopened").arr()).chain(Some(s.get("popup"))).map(pane).filter(|p| !p.get("pane").str().is_empty()).collect();
+    // What waits says it first, and its pane the rest.
+    let all = s.get("waiting").arr().iter().map(|w| match (w, ls.iter().find(|p| p.get("pane").str() == w.get("pane").str())) {
+        (J::Obj(w), Some(J::Obj(p))) => J::Obj(w.iter().chain(p).cloned().collect()),
+        _ => w.clone(),
+    });
+    let all = all.collect();
+    Some((ls, all, !matches!(s.get("looking"), J::Bool(false))))
+}
+
+/// All that the list of the work comes from, but for the minutes in it: its pages, the cards, and the sessions that have a piece.
+fn work_now(folder: &Path, dir: &Path, work: &str, ls: &[J], looking: bool) -> u64 {
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    let mut files: Vec<PathBuf> = [folder, dir].iter().flat_map(|d| std::fs::read_dir(d).into_iter().flatten().flatten()).map(|f| f.path()).collect();
+    files.retain(|p| p.to_str().is_some_and(|p| p.ends_with(".md") && p.starts_with(folder.to_str().unwrap_or("-")) || p.ends_with(".json") && !p.ends_with(".answer.json")));
+    files.sort();
+    files.iter().for_each(|p| (p, p.metadata().ok().and_then(|m| Some((m.modified().ok()?, m.len())))).hash(&mut h));
+    ls.iter().filter(|p| work.contains(&format!("\"session\": {}", json::quote(p.get("pane").str())))).for_each(|p| ["pane", "state", "needs", "exit"].iter().for_each(|k| p.get(k).str().hash(&mut h)));
+    looking.hash(&mut h);
+    h.finish()
+}
+
+/// What ph has waiting for the host user goes into a file beside the entries when it changes, and store.py makes rows of it.
+fn waiting(dir: PathBuf, store: PathBuf) {
+    let (mut last, mut work, mut read) = (String::new(), String::new(), None::<(Instant, u64)>);
+    let phantom = dir.parent().unwrap_or(&dir).to_path_buf();
+    let folder = phantom.join("work");
+    loop {
+        let got = from_ph();
+        if let Some((ls, all, _)) = &got {
+            *SESSIONS.lock().unwrap() = ls.iter().map(|p| (p.get("pane").str().into(), p.get("session").str().into())).collect();
             let row = |w: &J, group: &str| {
                 let words: Vec<String> = ["pane", "who", "state", "kind", "message", "about", "yes", "no"].iter().zip(["pane", "who", "state", "kind", "message", "about", "does", "does_no"]).map(|(k, to)| format!("\"{to}\":{}", json::quote(w.get(k).str()))).collect();
                 format!("{{{},\"group\":{},\"n\":{},\"waiting_since\":{}}}", words.join(","), json::quote(group), w.get("n").num().unwrap_or(0.0), w.get("waiting_since").num().unwrap_or(0.0))
             };
             // ph has a session in its list only after a while. For a card that leads to its tab it counts at once.
-            let still = ls.arr().iter().filter(|p| p.get("state").str() == "blocked" || !p.get("needs").str().is_empty());
-            let now = format!("[{}]", all.arr().iter().map(|w| row(w, w.get("group").str())).chain(still.map(|p| row(p, "still"))).collect::<Vec<_>>().join(","));
+            let still = ls.iter().filter(|p| p.get("state").str() == "blocked" || !p.get("needs").str().is_empty());
+            let now = format!("[{}]", all.iter().map(|w| row(w, w.get("group").str())).chain(still.map(|p| row(p, "still"))).collect::<Vec<_>>().join(","));
             let new = dir.join(".waiting.new");
             if now != last && std::fs::write(&new, &now).is_ok() && std::fs::rename(&new, dir.join(".waiting")).is_ok() {
                 last = now;
                 FRESH.store(true, Relaxed);
+            }
+        }
+        // The accepted work, for which work.py reads all of ph's log: 12 seconds after the last time if something has changed, and once a minute for the minutes in it
+        // and while nobody looks.
+        if folder.is_dir() {
+            let (ls, looking) = got.as_ref().map_or((&[][..], true), |g| (&g.0[..], g.2));
+            let now = work_now(&folder, &dir, &work, ls, looking);
+            if read.is_none_or(|(at, was)| at.elapsed().as_secs() >= if looking && was != now { 11 } else { 60 }) {
+                let mut c = std::process::Command::new(python());
+                c.arg(store.with_file_name("work.py")).args(["ls", "--json"]).env("PH_DIR", phantom.parent().unwrap_or(&phantom)).stderr(std::process::Stdio::null());
+                if let Some(new_work) = c.output().ok().filter(|o| o.status.success()).map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).filter(|w| *w != work) {
+                    let new = dir.join(".work.new");
+                    if std::fs::write(&new, &new_work).is_ok() && std::fs::rename(&new, dir.join(".work")).is_ok() {
+                        work = new_work;
+                    }
+                }
+                // As it was before the reading: what changed meanwhile is read once more.
+                read = Some((Instant::now(), now));
             }
         }
         std::thread::sleep(Duration::from_secs(4));
@@ -922,6 +989,7 @@ pub fn run(mut tty: Tty, store: PathBuf, dir: PathBuf, size: Size) -> Result<(),
         let (pending, dir, store, replies) = (pending.clone(), dir.clone(), store.clone(), rep_tx.clone());
         std::thread::spawn(move || worker(rx, store, dir, pending, err_tx, list_tx, replies))
     };
+    std::thread::spawn(find_python);
     let (press_tx, presses) = mpsc::channel();
     let p = {
         let file = dir.join(".pressed");
