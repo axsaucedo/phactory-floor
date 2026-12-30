@@ -145,6 +145,8 @@ pub struct Entry {
     /// It is there and nothing comes of it, so it waits for them again.
     stuck: bool,
     away: bool,
+    /// The disk has not taken what they wrote on it: a Floor that ends now loses it.
+    unsaved: bool,
     /// It did not go out.
     failed: Option<&'static str>,
     /// Its question is over, and it is only here for the words on it, or for what became of the answer.
@@ -188,6 +190,7 @@ impl Entry {
             how: String::new(),
             stuck: false,
             away: false,
+            unsaved: false,
             failed: None,
             over: j.get("over").yes(),
             past: false,
@@ -230,6 +233,10 @@ impl Entry {
             return Some(format!("{}, {}", if now() - self.wrote > 3.0 { "ph has not confirmed yet, it is tried again" } else { "sending" }, clock(self.wrote)));
         }
         (self.state == "progress" && self.wrote > 0.0).then(|| if self.given { format!("answered {}, {}", clock(self.wrote), self.how) } else if self.how.is_empty() { format!("you answered {}{on}", clock(self.wrote)) } else { format!("you answered {}, {}", clock(self.wrote), self.how) })
+    }
+    /// How what is not sent stands on its card.
+    fn to_send(&self) -> &'static str {
+        if self.unsaved { "only in memory" } else { "to send" }
     }
     fn label(&self) -> String {
         match self.kind.as_str() {
@@ -1108,7 +1115,7 @@ impl App {
                 m.one("\u{25cf}", 8.0, *colour, true, (left + 6.0 * u, y), 40.0 * u, ch * 2.0, false);
                 let soft = (160, 142, 214);
                 let (n, new) = (e.notes.len() + e.whole.len(), e.drafts());
-                let says = if new > 0 { format!("{new} to send") } else if let Some(mine) = e.mine() { self.brief(mine) } else if n == 1 { "1 comment".into() } else if n > 1 { format!("{n} comments") } else { String::new() };
+                let says = if new > 0 { format!("{new} {}", e.to_send()) } else if let Some(mine) = e.mine() { self.brief(mine) } else if n == 1 { "1 comment".into() } else if n > 1 { format!("{n} comments") } else { String::new() };
                 let loud = if new > 0 { self.theme.lead[2] } else { DIM };
                 // From the right: how long, whose, and what he wrote or his yes or no. The title has all that is left.
                 let mut end = right - 6.0 * u;
@@ -1253,7 +1260,7 @@ impl App {
         let (n, own) = (e.notes.len() + e.whole.len(), e.drafts() - e.picks());
         let many = |n: usize| if n == 1 { "1 comment".to_string() } else { format!("{n} comments") };
         let picked = e.picks() > 0;
-        for (says, ink) in [(if own > 0 { format!("{} to send", many(own)) } else if let Some(mine) = e.mine() { self.brief(mine) } else if n > 0 { many(n) } else { String::new() }, if own > 0 { pink } else { DIM }), (if picked { "C-a C-a Enter sends it".into() } else if e.each.is_empty() { String::new() } else { format!("{} things", e.each.len()) }, if picked { pink } else { DIM })] {
+        for (says, ink) in [(if own > 0 { format!("{} {}", many(own), e.to_send()) } else if let Some(mine) = e.mine() { self.brief(mine) } else if n > 0 { many(n) } else { String::new() }, if own > 0 { pink } else { DIM }), (if picked { "C-a C-a Enter sends it".into() } else if e.each.is_empty() { String::new() } else { format!("{} things", e.each.len()) }, if picked { pink } else { DIM })] {
             if !says.is_empty() && at < end {
                 at += m.one(&says, 11.5, ink, ink == pink, (at, title), end - at, one, false) + 12.0 * u;
             }
@@ -3116,6 +3123,11 @@ impl App {
     }
 
     fn paint(&mut self) {
+        for e in &mut self.entries {
+            if e.unsaved != self.unsaved.contains_key(&e.id) {
+                (e.unsaved, self.over) = (!e.unsaved, None);
+            }
+        }
         self.name_letters();
         self.stamp += 1;
         // The first picture after the key shows that it moves already.
@@ -3223,7 +3235,7 @@ impl App {
                 // As the pill on its card says it, also in the Top 5.
                 let tag = if e.group() == 0 { format!(" {}", e.tag().to_lowercase()) } else { String::new() };
                 let group = format!("{}{tag}{}", ["Top 5", "blocking", "open", "in progress", "to read"][e.group()], e.mine().map_or(String::new(), |m| format!(", {m}")));
-                out += &format!("{} {:3} {group}, {}: {} ({} comments, {} not sent{})\n", if i == self.sel { ">" } else { " " }, e.short, e.label(), e.title, e.notes.len() + e.whole.len(), e.drafts(), e.score_says().map_or(String::new(), |s| format!(", {s}")));
+                out += &format!("{} {:3} {group}, {}: {} ({} comments, {} not sent{}{})\n", if i == self.sel { ">" } else { " " }, e.short, e.label(), e.title, e.notes.len() + e.whole.len(), e.drafts(), if e.unsaved { ", only in memory" } else { "" }, e.score_says().map_or(String::new(), |s| format!(", {s}")));
             }
             for g in 1..LIST {
                 let more = (0..self.entries.len()).filter(|i| self.entries[*i].group() == g && self.hidden(*i)).count();
@@ -3389,7 +3401,7 @@ impl App {
                 self.draw();
             }
             self.hear_disk();
-            if let Some(id) = self.unsaved.iter().find(|u| u.1.elapsed() >= Duration::from_secs(5)).map(|u| u.0.clone()) {
+            if let Some(id) = self.unsaved.iter().find(|u| self.pending.load(Relaxed) == 0 && u.1.elapsed() >= Duration::from_secs(1)).map(|u| u.0.clone()) {
                 match self.entries.iter().position(|e| e.id == id) {
                     Some(e) => {
                         self.unsaved.insert(id, Instant::now());
@@ -3397,6 +3409,9 @@ impl App {
                     }
                     None => drop(self.unsaved.remove(&id)),
                 }
+            }
+            if self.entries.iter().any(|e| e.unsaved != self.unsaved.contains_key(&e.id)) {
+                self.draw();
             }
             // After three seconds without a word the card says so.
             let quiet = self.away.values().any(|a| (3.0..3.5).contains(&(now() - a.at)));

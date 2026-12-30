@@ -32,8 +32,10 @@ ok('a card that is settled in the list stays for the words on it that are not se
 
 d = floor('full', 'lamp', 'bell'); h = hand.Hand(d, 100, 40, pictures=False); h.does('\r', 900); d.chmod(0o555)
 try: write(h, 'one of glass'); h.does('\x7f', 900); os.utime(d / 'bell.json'); h.settle(3000); there = h.state().get('id'), row()
-finally: d.chmod(0o755)
-ok('while the floor cannot write, it goes on showing the comment', '1 not sent' in there[1], there); ok('and writes it down once it can', hand.until(h, lambda: words(d, 'lamp') == ['one of glass']), words(d, 'lamp')); h.kill()
+finally: d.chmod(0o755); free = time.time()
+ok('while the floor cannot write, it goes on showing the comment', '1 not sent' in there[1], there); ok('and the card says that it is only in memory', 'only in memory' in there[1], there)
+ok('and writes it down once it can', hand.until(h, lambda: words(d, 'lamp') == ['one of glass']), words(d, 'lamp')); took = time.time() - free; ok('within 3 seconds, so that an end of the floor soon after loses nothing', took < 3, took)
+ok('then the card no longer says so', hand.until(h, lambda: '1 not sent' in row() and 'only in memory' not in row()), row()); h.kill()
 
 d = floor('again', 'lamp'); rows, ls, ph = d.parent / 'rows.json', d.parent / 'ls.json', d.parent / 'ph'; ls.write_text('[]'); ph.write_text(f'#!/bin/sh\n[ "$1" = waiting ] && cat {rows}; [ "$1" = ls ] && cat {ls}; exit 0\n'); ph.chmod(0o755)
 ask = lambda text: rows.write_text(json.dumps([{'n': 1, 'pane': 'docs', 'who': 'docs', 'state': 'blocked', 'message': text, 'kind': 'phantom', 'group': 'holds', 'waiting_since': 1000}])); ask('Is the old sign to go?')
