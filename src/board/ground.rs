@@ -405,14 +405,17 @@ impl Ground {
         while clock::waits() && std::time::Instant::now() < end {
             clock::over(40, false);
         }
+        let mut fell = clock::fell();
         for w in self.writes.drain(..) {
             // A helper may still sleep before it tries again, and the board that let time go on is gone.
             while !w.is_finished() {
                 // With nobody asleep the time stays as it is.
                 if clock::waits() { clock::over(40, false) } else { clock::wait() }
             }
-            let _ = w.join();
+            fell |= w.join().is_err();
         }
+        // A check that is falling already says why by itself.
+        assert!(!fell || std::thread::panicking(), "a helper of the board fell at its end");
         let _ = std::fs::remove_dir_all(&self.a.tmp);
     }
 
