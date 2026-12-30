@@ -2,7 +2,7 @@
 """Phactory Floor, for the phantom:
 
   board add ID --title "QUESTION?" --project NAME --summary "OVERVIEW" --kind KIND [--step STEP] --yes "WHAT THEN HAPPENS" --no "WHAT THEN HAPPENS"
-            --guess MINUTES [--later MINUTES] --place N | --before ID | --after ID [--ask "NAME. DETAILS"]... [--file "NAME=/WHOLE/PATH.md"]... [< TEXT.md]
+            --guess MINUTES [--later MINUTES] --place N | --before ID | --after ID [--ask "NAME. DETAILS"]... [--file "NAME=/WHOLE/PATH"]... [< TEXT.md]
                  The title is the question, and the card shows it once. TEXT.md is optional: 1 sentence for what the title leaves out, at least 20 letters.
                  The same command with the same ID changes a card and opens it again.
        --summary the overview, in at most 20 lines and 1,900 letters. docs/cards.md has a template for each kind of card.
@@ -157,6 +157,7 @@ def works():
         id = f"work-{w['id']}"; put(DIR / '.tasks' / f'{id}.md', f"# {w['title']}\n\n`{w['id']}` \u00b7 {w['project']}\n\n" + '\n'.join(f'- **{k}:** {v}' for k, v in facts if v) + '\n\n' + re.sub(r'## (?:Pieces, each with its check|Reports)\n\s*(?=##|\Z)', '', rest))
         out.append({'id': id, 'short': w['id'], 'project': w['project'], 'title': named(w['project'], w['title']), 'asked': n, 'holds': False, 'state': 'work', 'work': w, 'parts': [{'name': 'The piece', 'file': f'.tasks/{id}.md'}], 'yes': ''})
     return out
+PICTURES = ('.png', '.jpg', '.jpeg', '.gif', '.webp', '.heic')   # as in src/entry.rs, beside()
 def words_of(p):
     """A page as it is. One that nobody can read is empty, and holds up no other card."""
     try: return p.read_text('utf-8', 'backslashreplace')
@@ -276,6 +277,9 @@ def add(v):
     for one in a.file:
         name, _, path = one.partition('=')
         if not name or not os.path.isabs(path) or not os.path.isfile(path): refuse(f'--file takes NAME=/WHOLE/PATH of a file that is there, and not {one}')
+        if not path.lower().endswith(PICTURES):
+            try: open(path, encoding='utf-8').read()
+            except (OSError, ValueError): refuse(f'--file {path} is no text and no picture that the floor shows ({", ".join(p[1:] for p in PICTURES)}). Give a page of Markdown with a link to it')
         parts.append({'name': name, 'file': path})
     if a.new: parts = [{'name': 'What is new', 'file': a.new}]
     w = file(a.id, '.answer')

@@ -110,9 +110,12 @@ fn page(entry: &Entry, dir: &Path) -> (String, Vec<usize>, usize) {
             text += &format!("###### {name}\n\n");
         }
         let file = dir.join(file);
-        let source = std::fs::read_to_string(&file).unwrap_or_else(|e| format!("This part cannot be read: {e}"));
         starts.push(text.lines().count() + 1);
-        text += &absolute(&source, file.parent().unwrap_or(dir), &pages);
+        // A picture is a part of its own, without a page around it.
+        text += &beside(&file, &pages).map(|p| format!("![{}]({p})", name.replace(['[', ']'], ""))).unwrap_or_else(|| {
+            let source = std::fs::read_to_string(&file).unwrap_or_else(|e| format!("This part cannot be read: {e}"));
+            absolute(&source, file.parent().unwrap_or(dir), &pages)
+        });
         text += "\n\n";
     }
     text += "---\n\n";
