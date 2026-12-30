@@ -3755,6 +3755,7 @@ impl App {
                 let s = format!("{}\x1b[?2026h{strip}\x1b[39m\x1b[?2026l", std::mem::take(&mut self.out));
                 self.tty.write(&s);
             }
+            self.tell();
             return;
         }
         let rows = self.frame(p);
@@ -3800,11 +3801,7 @@ impl App {
             }
         }
         self.tidy();
-        let shown = self.in_words();
-        if shown != self.shown {
-            let _ = write_whole(&self.dir.join(".shown.txt"), &shown);
-            self.shown = shown;
-        }
+        self.tell();
         let up = self.open.as_ref().map(|o| o.e).map_or(0, |e| self.above(e).1);
         if let Some(f) = &self.state_file {
             let s = match self.open.as_ref().filter(|_| self.entry) {
@@ -3820,10 +3817,21 @@ impl App {
         }
     }
 
+    fn tell(&mut self) {
+        let shown = self.in_words();
+        if shown != self.shown {
+            let _ = write_whole(&self.dir.join(".shown.txt"), &shown);
+            self.shown = shown;
+        }
+    }
+
     /// What is on the screen, in words, for sessions: they cannot read pictures. Of a comment only its line and whether it
     /// was sent, since what is not sent yet is nobody's business.
     fn in_words(&self) -> String {
         let mut out = format!("program {} of {}, {}\n", std::process::id(), env!("CARGO_PKG_VERSION"), self.pace.says());
+        if self.helping {
+            return out + "the keys are shown, in place of the screen, and any key leads back\n";
+        }
         let Some(o) = self.open.as_ref().filter(|_| self.entry) else {
             if self.at_work {
                 return out + &self.work_words();
