@@ -12,6 +12,8 @@ use std::os::unix::net::UnixStream;
 pub(super) struct Ask {
     code: String,
     pub pane: String,
+    /// The ID of the session that asks, or nothing.
+    session: String,
     name: String,
     /// The project of the piece that its session is at, else that of its folder. It stands first in the title.
     project: String,
@@ -66,7 +68,7 @@ fn of_folder(folder: &str) -> String {
 impl Ask {
     fn read(j: &J) -> Ask {
         let s = |k: &str| j.get(k).str().to_string();
-        Ask { agent: s("agent"), failed: s("failed"), ends: j.get("ends").yes(), code: s("code"), pane: s("pane"), name: s("name"), project: of_folder(j.get("folder").str()), about: s("about"), folder: s("folder"), asks: s("asks"), text: s("text"), since: j.get("since").num().unwrap_or(0.0), keys: if s("kind") == "dialog" { (s("yes"), s("no")) } else { Default::default() }, cut: j.get("cut").yes(), says: s("says"), command: None, why: String::new(), gone: j.get("gone").yes(), lasting: j.get("lasting").yes(),
+        Ask { agent: s("agent"), failed: s("failed"), ends: j.get("ends").yes(), code: s("code"), pane: s("pane"), session: s("session"), name: s("name"), project: of_folder(j.get("folder").str()), about: s("about"), folder: s("folder"), asks: s("asks"), text: s("text"), since: j.get("since").num().unwrap_or(0.0), keys: if s("kind") == "dialog" { (s("yes"), s("no")) } else { Default::default() }, cut: j.get("cut").yes(), says: s("says"), command: None, why: String::new(), gone: j.get("gone").yes(), lasting: j.get("lasting").yes(),
             dialog: s("kind") == "dialog",
             options: j.get("options").arr().iter().map(|o| Opt { n: o.get("n").num().unwrap_or(0.0) as usize, words: flat(o.get("words").str()), recommended: o.get("recommended").yes(), lasting: o.get("lasting").yes() }).filter(|o| (1..=9).contains(&o.n)).collect(),
             alike: s("same"), size: [("age", " old"), ("size", "")].iter().filter(|x| !s(x.0).is_empty()).map(|x| s(x.0) + x.1).collect::<Vec<_>>().join(", ") }.with_command(s("kind") == "dialog")
@@ -496,10 +498,12 @@ pub(super) fn enters() -> bool {
     std::env::var_os("PH_ASKS").is_some() && request("{\"op\":\"enter\",\"text\":\"ready\",\"v\":5}", 3).is_ok()
 }
 
-/// These very words into that session, as an answer of the host user. ph takes it only from this process and right after a key here.
-pub(super) fn enter(pane: &str, card: &str, yes: bool, title: &str, words: &str, name: &str) -> Result<String, String> {
+/// These very words into that session, as an answer of the host user. ph takes it only from this process and right after a key here,
+/// and only while the session with that ID is in the pane, where one is given.
+pub(super) fn enter(pane: &str, session: &str, card: &str, yes: bool, title: &str, words: &str, name: &str) -> Result<String, String> {
     let id = if name.is_empty() || !known() { String::new() } else { format!(",\"id\":{}", json::quote(name)) };
-    let json = format!("{{\"op\":\"enter\",\"v\":5,\"pane\":{},\"name\":{},\"text\":\"{}\",\"title\":{},\"data\":\"{}\"{id}}}", json::quote(pane), json::quote(card), if yes { "yes" } else { "no" }, json::quote(title), b64(words));
+    let session = if session.is_empty() { String::new() } else { format!(",\"session\":{}", json::quote(session)) };
+    let json = format!("{{\"op\":\"enter\",\"v\":5,\"pane\":{},\"name\":{},\"text\":\"{}\",\"title\":{},\"data\":\"{}\"{id}{session}}}", json::quote(pane), json::quote(card), if yes { "yes" } else { "no" }, json::quote(title), b64(words));
     // With an ID the same answer goes in only once, so what ph did not confirm is asked again.
     // Without one ph is heard out: it says within 4 s whether the words went in, and a second time they would stand there twice.
     let mut how = request(&json, if id.is_empty() { 10 } else { 3 });
@@ -594,6 +598,16 @@ pub(super) fn failed(pane: &str, why: &str) -> String {
 
 pub(super) fn still(why: &str) -> bool {
     why == "the keys were pressed, and the question still stands on its screen"
+}
+
+/// ph refused it since another session is in that pane by now. Once more would be refused too, until the phantom asks anew.
+pub(super) const OTHER: &str = "another session is in that pane now, so tell the phantom";
+/// And then it can go to that one.
+pub(super) const ANEW: &str = "not sent: another session is there, asked anew. Your answer is kept, send it again";
+
+/// What they can do about an answer that was not sent, on its row.
+pub(super) fn again(why: &str) -> &'static str {
+    if why.contains(OTHER) { "tell the phantom" } else { "send it again" }
 }
 
 /// What became of an answer that was on its way.
@@ -753,6 +767,10 @@ impl App {
         for a in &mut new {
             let its = self.entries.iter().find(|e| e.work.as_ref().is_some_and(|w| w.is_with(&a.pane)));
             a.project = its.map_or(std::mem::take(&mut a.project), |e| e.project.clone());
+            // It stays with the session that asked it first.
+            if let Some(old) = self.asks.iter().find(|o| o.same() == a.same()) {
+                a.session = old.session.clone();
+            }
         }
         let words = words(&self.dir);
         let now = format!("{:?}{:?}", new.iter().map(|a| (a.same(), &a.project)).collect::<Vec<_>>(), words.iter().map(|w| (&w.panes, w.at.to_bits())).collect::<Vec<_>>());
@@ -842,8 +860,8 @@ impl App {
                 return refuse(self, NOT_YET.into());
             }
             let to = self.replies.0.clone();
-            let name = self.name(was, &line);
-            std::thread::spawn(move || drop(to.send(Reply::Entered(id, name.clone(), enter(&pane, &pane, yes, &title, &line, &name)))));
+            let (name, session) = (self.name(was, &line), self.whose(&id));
+            std::thread::spawn(move || drop(to.send(Reply::Entered(id, name.clone(), enter(&pane, &session, &pane, yes, &title, &line, &name)))));
             let at = now();
             let what = self.entries[was].going();
             self.sent_words(was, at);
@@ -930,7 +948,7 @@ impl App {
                         self.answered.push(a.same());
                     }
                     if !words.is_empty() && (yes || a.on_screen()) {
-                        self.ask_follow(a.pane.clone(), title.clone(), yes, words.clone());
+                        self.ask_follow(a, title.clone(), yes, words.clone());
                     }
                 }
                 if bad.is_empty() {
@@ -1029,13 +1047,14 @@ impl App {
         if !why.starts_with(SILENT) && !why.starts_with("ph does not answer") {
             *self.tries.entry(id.into()).or_insert(0) += 1;
         }
-        self.says = format!("not sent: {why}. Your words are kept, send it again");
+        let other = why.starts_with("another session than the one that asked");
+        self.says = if other { format!("not sent: {OTHER}. Your answer is kept") } else { format!("not sent: {why}. Your words are kept, send it again") };
         self.refused = Some((id.into(), self.says.clone()));
         if let Some(e) = self.entries.iter_mut().find(|e| e.id == id) {
             let back = |t: &mut Option<f64>| if t.is_some() && *t == at { *t = None };
             e.notes.iter_mut().chain(&mut e.whole).for_each(|n| back(&mut n.sent));
             e.said.iter_mut().chain(e.each.iter_mut().filter_map(|q| q.said.as_mut())).for_each(|s| back(&mut s.1));
-            (e.wrote, e.away, e.failed) = (0.0, false, true);
+            (e.wrote, e.away, e.failed) = (0.0, false, Some(again(&self.says)));
             let mark = was.as_ref().map_or_else(|| mark(e), |w| w.mark.clone());
             if let Some(w) = was {
                 (e.state, e.holds) = w.was;
@@ -1056,14 +1075,14 @@ impl App {
     }
 
     /// Their words go in behind the answer, as soon as the session can take them. If it cannot, the phantom has them.
-    fn ask_follow(&self, pane: String, title: String, yes: bool, words: String) {
+    fn ask_follow(&self, a: &Ask, title: String, yes: bool, words: String) {
         let Some(jobs) = self.jobs.clone() else { return };
         self.pending.fetch_add(1, Relaxed);
-        let pending = self.pending.clone();
+        let (pending, pane, session) = (self.pending.clone(), a.pane.clone(), a.session.clone());
         std::thread::spawn(move || {
             let line = format!("To your question that I have just answered with {}: {words}", if yes { "yes" } else { "no" });
             let end = Instant::now() + Duration::from_secs(4);
-            while enter(&pane, &pane, yes, &title, &line, "").is_err() {
+            while enter(&pane, &session, &pane, yes, &title, &line, "").is_err() {
                 if Instant::now() > end {
                     let _ = jobs.send(Job::Tell(String::new(), String::new(), format!("On the Phactory Floor, on the question \"{title}\" (session {pane}, answered with {}), the owner says:\n    {words}\n    The session could not take these words, so please give them to it.\n", if yes { "yes" } else { "no" })));
                     return;
