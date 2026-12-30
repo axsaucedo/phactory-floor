@@ -100,7 +100,8 @@ def main():
     (ROOT / 'tmp/ground').mkdir(parents=True, exist_ok=True); sock = ROOT / f'tmp/ground/{os.getpid()}.s'; me = os.getpid()
     if not os.fork(): serve(str(sock), me)
     while not sock.exists(): time.sleep(.002)
-    names = [l[:-6] for l in real_run([program, '--list'], capture_output=True, text=True).stdout.splitlines() if l.endswith(': test')]
+    there = real_run([program, '--list'], capture_output=True, text=True); names = [l[:-6] for l in there.stdout.splitlines() if l.endswith(': test')]
+    if none := [w for w in wanted if not any(w in n for n in names)] if names and not there.returncode else ['any name']: sock.unlink(missing_ok=True); sys.exit(f'nothing was played: no check has {" or ".join(none)} in its name')
     names = [n for n in names if not wanted or any(w in n for w in wanted)]; long = 'board::ground::any::whatever_is_done_nothing_is_lost_and_nothing_goes_out_unasked'
     whole = os.environ.pop('WHOLE', '')   # to make the texts anew: tmp/screens.txt and tmp/played.txt then have all pieces
     parts = [([n], {}) for n in names if n.startswith(('board::played::', 'board::screens::'))] if whole else [([n], {'PART': f'{k}/{of}'}) for n in names for w, of in (('board::played::', 7), ('board::screens::', 6)) if n.startswith(w) for k in range(of)]
@@ -108,8 +109,8 @@ def main():
     parts += [([long], {'ANY_FROM': str(n), 'ANY_RUNS': '2'}) for n in range(1, 41, 2)] if long in names else []
     env = {'ANY_CUT': '0', **os.environ, 'FLOOR_FAST': str(sock)}; limit = float(os.environ.get('LIMIT') or 30); go, red, took, all_, most = [], [], [], [], int(os.environ.get('JOBS') or os.cpu_count())
     def end(p):
-        p[3].seek(0); out = p[3].read().decode(errors='replace'); p[3].close(); took.append((time.time() - p[2], p[0][0][0].split('::')[-1], p[0][1].get('ANY_FROM') or p[0][1].get('PART', ''))); all_.append([*took[-1][1:], round(p[2] - built, 2), round(time.time() - built, 2), p[1].returncode, p[4], 'the second time it is another text' in out, round(p[5], 3), p[1].pid])
-        if p[1].returncode: red.append(f'== {" ".join(p[0][0])} {p[0][1] or ""}{" OVER THE LIMIT" if p[4] else ""}\n{out}')
+        p[3].seek(0); out = p[3].read().decode(errors='replace'); p[3].close(); code = p[1].returncode or int('1 passed' not in out); took.append((time.time() - p[2], p[0][0][0].split('::')[-1], p[0][1].get('ANY_FROM') or p[0][1].get('PART', ''))); all_.append([*took[-1][1:], round(p[2] - built, 2), round(time.time() - built, 2), code, p[4], 'the second time it is another text' in out, round(p[5], 3), p[1].pid])
+        if code: red.append(f'== {" ".join(p[0][0])} {p[0][1] or ""}{" OVER THE LIMIT" if p[4] else ""}\n{out}')
     while parts or go:
         while parts and len(go) < most:
             # Into a file: a pipe is full after 64 KB, and a red check of the screens says more than that.
