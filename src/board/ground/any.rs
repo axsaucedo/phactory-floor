@@ -701,7 +701,10 @@ fn whatever_is_done_nothing_is_lost_and_nothing_goes_out_unasked() {
     let mut red = Vec::<(String, String, Vec<Do>, Vec<u64>)>::new();
     for seed in from..from + runs {
         let all = made_up(seed, n("ANY_STEPS", 40) as usize);
-        match play(&all) {
+        let (began, played) = (std::time::Instant::now(), play(&all));
+        // Straight to stderr, since cargo keeps what a green or an ended test prints.
+        let _ = std::io::Write::write_fmt(&mut std::io::stderr(), format_args!("seed {seed}: {:.1} s, {}\n", began.elapsed().as_secs_f64(), if played.is_ok() { "green" } else { "red" }));
+        match played {
             Ok(d) => d.into_iter().for_each(|(k, v)| *did.entry(k).or_default() += v),
             Err((why, at)) => match red.iter_mut().find(|r| r.0 == rule(&why)) {
                 Some(r) => r.3.push(seed),
