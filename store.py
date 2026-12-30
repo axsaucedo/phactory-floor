@@ -57,8 +57,9 @@ def read(p, *needs):
     except UnicodeDecodeError as e: BAD[p.name] = f'byte {e.start + 1} is no letter'
     except json.JSONDecodeError as e: BAD[p.name] = f'it breaks off or is wrong in line {e.lineno}'
     else:
-        if isinstance(d, dict) and all(k in d for k in needs) and isinstance(d.get('asked', 0), (int, float)): return d
-        BAD[p.name] = 'it holds something else'
+        good = isinstance(d, dict) and all(k in d for k in needs) and isinstance(d.get('asked', 0), (int, float))
+        if good and ('id' not in needs or d['id'] == p.name.removesuffix('.json')): return d
+        BAD[p.name] = 'it holds the ID of another card' if good else 'it holds something else'
 CARD = ('id', 'title', 'state', 'holds')
 def sound(id):
     """Nothing is done to a card while its file or its answer cannot be read."""
@@ -161,13 +162,13 @@ def words_of(p):
     """A page as it is. One that nobody can read is empty, and holds up no other card."""
     try: return p.read_text('utf-8', 'backslashreplace')
     except OSError: return ''
-def asked_of(id):
+def asked_of(id, e=None):
     """What a yes to this card is a yes to, with all that it sets in motion. If it is another one when the yes is sent, the yes does not count: the floor looks at
     their key (changed in src/board.rs). The time, the score and the place are not in it, and of the pages behind the card only their names: a session may still write on them."""
     if not file(id).exists(): return None   # the Phactory Work asks nothing
-    e = json.loads(file(id).read_text()); words = [words_of(DIR / x) for x in (f'{id}.md', f'{id}.summary.md', *[p['file'] for p in e.get('parts', [])[:1]])]   # the first page is what is new, on a card that comes back
+    e = e or json.loads(file(id).read_text()); words = [words_of(DIR / x) for x in (f'{id}.md', f'{id}.summary.md', *[p['file'] for p in e.get('parts', [])[:1]])]   # the first page is what is new, on a card that comes back
     return [e['title'], e.get('yes'), e.get('no'), e.get('asks'), *[e.get(k) for k in ('go', 'enter', 'enter_no', 'ways', 'gives', 'ends', 'guess', 'work', 'step', 'project', 'parts')], *words]
-def asked_as(id): of = asked_of(id); return hashlib.sha256(json.dumps(of).encode()).hexdigest()[:16] if of else ''
+def asked_as(id, e=None): of = asked_of(id, e); return hashlib.sha256(json.dumps(of).encode()).hexdigest()[:16] if of else ''
 def waits(es):
     """The sessions that stand still until the host user comes, from what ph says (the floor writes it down). None of one that goes on or is closed, no page that is open for reading, and none twice:
     what a session needs stands on its card if it has one. A menu in its tab is another thing, unless the card is about just that, and is one entry with what is asked beside it."""
@@ -220,7 +221,8 @@ def listed(rows=None):
     """ROWS are the questions of sessions that the floor has in its list. One that it has from ph itself is a list in JSON: its ID, its panes and its questions."""
     asks = [json.loads(r) for r in rows or [] if r[:1] == '[']; sure = rows is not None; rows = [r if r[:1] != '[' else json.loads(r)[0] for r in rows] if sure else None
     here = order(rows); es = sorted((settled(e) for e in go_on(all_of_them()) if e['state'] != 'done' or wrote(e['id'])), key=lambda e: (e['state'] != 'open', here.index(e['id']) if e['id'] in here else 0, e.get('asked', 0)))
-    return [{'asked_as': asked_as(e['id']), 'asked_of': asked_of(e['id']), **shown(e)} for e in es] + signed(waits([e for e in es if not e.get('over')]), asks, sure) + [shown(f) for f in works()]
+    # Made of the very card that is shown, and not of its file once more.
+    return [{'asked_as': asked_as(e['id'], e), 'asked_of': asked_of(e['id'], e), **shown(e)} for e in es] + signed(waits([e for e in es if not e.get('over')]), asks, sure) + [shown(f) for f in works()]
 
 def stands_still(pane):
     """Whether a session waits, by what ph says and not by what anybody thinks."""

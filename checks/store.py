@@ -28,6 +28,8 @@ ok('the title is the question: a text is not needed, and one of a word is refuse
 for f in d.glob('bare.*'): f.unlink()
 ok('refused with a title of one word, or with a bad ID', 'title' in add('nope', '--title', 'Read').stderr and 'ID' in add('../x', '--title', 'Is this an entry?').stderr)
 ok('refused with a file that is not there', '--file' in add('nope', '--title', 'Is this an entry?', '--file', 'Plan=/not/there.md').stderr and not any(e['id'] == 'nope' for e in hand.entries(d)))
+real = json.loads((d / 'lantern.json').read_text()); twin = d / 'zz.json'; twin.write_text(json.dumps({**real, 'title': 'Is the shop sold?', 'yes': 'It is sold.', 'short': 'zz9'})); its = [e for e in hand.entries(d) if e['id'] == 'lantern']
+ok('a second file with the ID of a card is no card, and no row has its words', [e['title'] for e in its] == [real['title']] and all('sold' not in json.dumps(e) for e in hand.entries(d)), its); r = hand.store(d, 'ls'); ok('and board ls names that file', 'zz.json' in r.stdout and 'ID of another card' in r.stdout, r.stdout[-300:]); twin.unlink()
 odd, sketch = d.parent / 'odd.bin', d.parent / 'sketch.PNG'; odd.write_bytes(b'\x89\xff\x00'); sketch.write_bytes(b'\x89PNG\xff')
 r = add('nope', '--title', 'Is this an entry?', '--file', f'Plan={odd}'); ok('a file that is no text and no picture is refused, with what to do', r.returncode and 'Give a page of Markdown' in r.stderr and 'Traceback' not in r.stderr and not any(e['id'] == 'nope' for e in hand.entries(d)), r.stderr)
 r = add('drawn', '--title', 'Is this an entry?', '--file', f'Sketch={sketch}'); ok('and a picture is taken', r.returncode == 0, r.stderr)
