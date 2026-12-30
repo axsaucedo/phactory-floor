@@ -24,7 +24,7 @@ run: build ## the floor with your own cards, those of ~/.ph/phantom/board
 try: build ## the floor with made-up cards, in this terminal. Nothing is sent anywhere
 	@cd "$$HERE" && rm -rf tmp/try/board && python3 checks/demo.py tmp/try/board && env -u PH_NOTES PH_BIN=/usr/bin/false BOARD_DIR="$$HERE/tmp/try/board" bin/board
 # The longest first. Each suite has a folder, sockets and programs of its own in tmp/checks/NAME, so they run side by side: most of their time is waiting.
-SUITES := questions words top seen states typed answers keys asks answered play guard pace work at_once kept row panel ways where unread beside away again gives screen store days options scores mark links project deletes
+SUITES := questions entries words top seen states typed answers keys asks answered play guard pace work at_once kept row panel ways where unread beside away again gives screen store days options scores mark links project deletes
 JOBS ?= 11
 test: build ## all checks, side by side, in terminals and a ph of their own. ph has to be installed. What is red beside the others plays once more alone, and red there is red. ONLY="top keys" plays those
 	@mkdir -p $(HERE)/tmp/checks; s=$$(date +%s); (cd "$$HERE" && rm -f tmp/checks/*.red); $(MAKE) --no-print-directory -k -j$(JOBS) $(addprefix suite-,$(or $(ONLY),$(SUITES))); bad=$$?; \

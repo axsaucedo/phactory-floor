@@ -33,6 +33,7 @@ class Shop:
     def mine(self, word): return any(word in l for l in self.heard('phantom'))
 
 def refusals(s):
+    for what, a in (('without the session', GIVES[2:]), ('without a guess', (*GIVES[:4], '--guess', '0')), ('of no work', (*GIVES[2:4], '--guess', '0'))): r = s.add('Paint the lanterns blue?', *a); s.ok(f'an end {what} is refused', r.returncode == 1 and '--gives PANE' in r.stderr and not (s.B / 'card.json').exists(), r.stderr)
     r = s.add('Paint the lanterns blue?', '--gives', 'nobody', *GIVES[2:]); s.ok('a session that is not there is refused', r.returncode == 1 and 'no session nobody' in r.stderr, r.stderr)
     r = s.add('Paint the lanterns blue?', *GIVES[:2]); s.ok('so is a card that does not say where it ends', r.returncode == 1 and '--ends' in r.stderr, r.stderr); s.ok('and no card is there', not (s.B / 'card.json').exists())
 def a_yes(s):
@@ -57,9 +58,11 @@ def the_next_step(s):
     s.add('The plan for the shop: shall it be built?', *GIVES, '--step', 'Research', kind='review'); s.ok('a yes to the Research begins with the ADRs', s.play(lambda: s.mine('is with painter'), 'y') and s.step() == ['ADRs'] and 'steps: R A V' in s.pieces()[0], s.pieces()); w = s.pieces()[0][4:7]
     hand.store(s.B, 'end', 'card', **s.more); s.told.write_text(''); s.add('The three decisions: like this?', '--work', w, '--step', 'ADRs', id='second', kind='review')
     s.ok('a card of a piece that is there makes no new one, and its next step begins', s.play(lambda: s.mine('painter was told'), 'y') and len(s.pieces()) == 1 and s.step() == ['Verification'], (s.told.read_text(), s.pieces())); s.ok('and the session hears it once', len(s.heard('painter')) == 1 and w in s.heard('painter')[0] and 'Verification' in s.heard('painter')[0], s.told.read_text())
+def kept(s):
+    s.add('Paint the lanterns blue?', *GIVES); r = s.add('Paint the lanterns blue?', *GIVES[:4]); s.ok('a card that is changed gives its work with the guess that it had', not r.returncode and json.loads((s.B / 'card.json').read_text())['guess'] == 40, r.stderr)
 def gone(s): s.add('Hang the lanterns up again?', *GIVES); s.there('phantom'); s.ok('if the session has gone the piece is there under next, and the phantom hears it', s.play(lambda: s.mine('is not there'), 'y') and not s.heard('painter') and 'session: ' not in ''.join(s.pieces()), s.told.read_text())
-def plain(s): s.add('Is the shop open on Sunday?'); s.ok('a card without these words does what it did', s.play(lambda: 'Yes:' in s.floor.read_text(), 'y') and not s.pieces() and not s.told.read_text(), s.told.read_text())
-CASES = {f.__name__: f for f in (a_yes, the_next_step, with_a_comment, a_permission, only_a_comment, a_no, a_plain_permission, gone, plain, several, refusals)}
+def plain(s): r = s.add('Is the shop open on Sunday?', '--guess', '40'); s.ok('a guess may stand alone', not r.returncode, r.stderr); s.ok('a card without these words does what it did', s.play(lambda: 'Yes:' in s.floor.read_text(), 'y') and not s.pieces() and not s.told.read_text(), s.told.read_text())
+CASES = {f.__name__: f for f in (a_yes, the_next_step, with_a_comment, a_permission, only_a_comment, a_no, a_plain_permission, gone, plain, several, refusals, kept)}
 if __name__ == '__main__':
     # A process for each, since the state file of a program is named by the process that began it.
     if len(sys.argv) > 1: s = Shop(sys.argv[1]); CASES[sys.argv[1]](s); sys.exit(not s.good)

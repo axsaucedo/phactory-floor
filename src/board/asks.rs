@@ -145,10 +145,12 @@ impl Ask {
         if self.project.is_empty() { &self.name } else { &self.project }
     }
     fn title(&self) -> String {
-        if self.picks().is_some() {
-            return format!("{}: go on from a summary?", self.first());
-        } else if !self.options.is_empty() {
-            return format!("{}: {}", self.first(), flat(self.text.lines().find(|l| !l.trim().is_empty()).unwrap_or(&self.asks)));
+        format!("{}: {}", self.first(), if self.picks().is_some() { "go on from a summary?".into() } else { self.what() })
+    }
+    /// What it asks for, in one line.
+    fn what(&self) -> String {
+        if !self.options.is_empty() {
+            return flat(self.text.lines().find(|l| !l.trim().is_empty()).unwrap_or(&self.asks));
         }
         let all = self.command.as_deref().map_or(Vec::new(), commands);
         let what = match (acts(&all).first(), self.said()) {
@@ -158,7 +160,7 @@ impl Ask {
             (None, None) => format!("run {}", all[0].name()),
         };
         let what = flat(&what);
-        format!("{}: {}?", self.first(), if what.chars().count() > 70 { format!("{}\u{2026}", what.chars().take(69).collect::<String>().trim_end()) } else { what })
+        format!("{}?", if what.chars().count() > 70 { format!("{}\u{2026}", what.chars().take(69).collect::<String>().trim_end()) } else { what })
     }
     /// Who asks: by what ph says, or by what stands in the question.
     fn who(&self) -> &'static str {
@@ -225,7 +227,8 @@ fn held(command: &str) -> bool {
 }
 
 /// A card for one question, or for several that the phantom has put together. It is a page as every card has one.
-fn card(asks: &[&Ask], words: Option<&Words>, whole: bool) -> Entry {
+/// BESIDE is what the phantom or the session has asked in words meanwhile.
+fn card(asks: &[&Ask], words: Option<&Words>, beside: &[(String, String, String)], whole: bool) -> Entry {
     let first = asks[0];
     let mut e = Entry::read(&J::Null);
     let all = first.command.as_deref().map_or(Vec::new(), commands);
@@ -259,14 +262,19 @@ fn card(asks: &[&Ask], words: Option<&Words>, whole: bool) -> Entry {
     // The session went on without it: nothing stands still for this, so it does not stand with what does.
     (e.past, e.failed_as) = (first.gone, asks.iter().map(|a| plain(&a.failed)).find(|f| !f.is_empty()).unwrap_or_default());
     let names = asks.iter().map(|a| plain(&a.name)).collect::<Vec<_>>().join(", ");
-    let mut page = String::new();
+    let (mut page, tab) = (String::new(), whose(asks, e.tab_only, e.in_tab));
     if let Some(b) = &body {
-        page += &format!("{}\n\n", b.trim_end_matches(['-', '\n', ' ']));
+        let b = b.trim_end_matches(['-', '\n', ' ']);
+        let (head, rest) = if b.starts_with("# ") { b.split_once('\n').unwrap_or((b, "")) } else { ("", b) };
+        page += &[head, &tab, rest.trim()].iter().filter(|p| !p.is_empty()).map(|p| format!("{p}\n\n")).collect::<String>();
         page += "*The words above are the phantom's. What follows comes from the session's own screen or command, and that is what a yes is for.*\n\n";
     } else {
         // The question stands above the page already, where it is a yes or no of ours.
         let head = if first.picks().is_none() { format!("# {}\n\n`Permission` ", e.title) } else { String::new() };
         page += &format!("{head}`{}` \u{b7} {names}\n\n", if first.gone { "Refused, and the session went on" } else { "Blocking" });
+        if !tab.is_empty() {
+            page += &format!("{tab}\n\n");
+        }
         if !first.about.is_empty() {
             page += &format!("The session works on: {}\n\n", flat(&first.about));
         }
@@ -314,6 +322,11 @@ fn card(asks: &[&Ask], words: Option<&Words>, whole: bool) -> Entry {
     if first.cut {
         page += &format!("**{} itself has cut this,** so not all of it stands here. {}\n\n", first.who(), if e.in_tab { "Here you can only say no. The yes is in its own tab, where you can read it whole: `t` goes there." } else { "`t` goes to its tab." });
     }
+    for a in asks {
+        for (_, by, text) in beside.iter().filter(|b| b.0 == a.pane) {
+            page += &says(by, text, if asks.len() > 1 { &a.name } else { "" });
+        }
+    }
     let keys = if e.in_tab { String::new() } else if first.on_screen() && !first.gone && first.options.is_empty() { format!(" A yes presses `{}` there, a no `{}`.", first.keys.0, first.keys.1) } else { String::new() };
     // What cannot be taken back is shown to the last letter, and never in short.
     let act = first.command.as_deref().is_some_and(|c| acts(&all).first().is_some_and(|a| a.weight < 4) || held(c));
@@ -336,7 +349,8 @@ fn card(asks: &[&Ask], words: Option<&Words>, whole: bool) -> Entry {
     }
     // The page is what they read, and the text of each question what they answer.
     // An answer counts for both: other words of the phantom need another key.
-    e.asked_as = asks.iter().map(|a| a.same()).chain(body).collect();
+    let beside = beside.iter().filter(|b| asks.iter().any(|a| a.pane == b.0)).map(|b| b.2.clone());
+    e.asked_as = asks.iter().map(|a| a.same()).chain(body).chain(beside).collect();
     e.text = page;
     (e.id, e.kind, e.state) = (if asks.len() > 1 { format!("asks-{}", asks.iter().map(|a| a.pane.as_str()).collect::<Vec<_>>().join("-")) } else { first.id() }, "asks".into(), "open".into());
     // The same card while more sessions come to the same question.
@@ -353,8 +367,40 @@ fn card(asks: &[&Ask], words: Option<&Words>, whole: bool) -> Entry {
     e
 }
 
+/// The words of the phantom or of the session on its page, as a quote and marked as whose they are.
+fn says(by: &str, text: &str, name: &str) -> String {
+    let (who, on) = (if by == "phantom" { "phantom" } else { "session" }, if name.is_empty() { String::new() } else { format!(", on {}", flat(name)) });
+    format!("**The {who} says{on}:**\n\n{}\n", quote(text))
+}
+fn quote(text: &str) -> String {
+    plain(text).lines().map(|l| format!("> {l}\n")).collect()
+}
+
+/// The first line of what ph asks: who asks and what for, and where the key is.
+fn whose(asks: &[&Ask], tab_only: bool, in_tab: bool) -> String {
+    let first = asks[0];
+    if first.gone {
+        return String::new();
+    }
+    let panes = asks.iter().map(|a| flat(&a.pane)).collect::<Vec<_>>().join(", ");
+    let ask = if first.picks().is_some() { "go on from a summary?".into() } else { first.what() };
+    if tab_only && first.options.is_empty() {
+        return super::menus::first(&panes, None);
+    }
+    let there = if tab_only {
+        format!("{} t goes to it.", super::menus::lines(first.options.iter().map(|o| (o.n, o.words.as_str())), true))
+    } else if in_tab {
+        "No here presses the key there. For Yes, t goes to it.".into()
+    } else if first.on_screen() {
+        "Yes and No here press the key there.".into()
+    } else {
+        "Yes and No here answer it.".into()
+    };
+    format!("{} asks in the tab{} {panes}: \"{ask}\" {there}", first.who(), if asks.len() > 1 { "s" } else { "" })
+}
+
 /// Words of a session in one line, where they stand between those of the card.
-fn flat(text: &str) -> String {
+pub(super) fn flat(text: &str) -> String {
     plain(text).split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
@@ -552,19 +598,23 @@ pub(super) fn letters() -> Option<mpsc::Sender<String>> {
     Some(to)
 }
 
-/// A session that waits without a dialog: its question as a page, with what a yes and a no enter there.
-pub(super) fn wait_card(e: &mut Entry) {
+/// A session that waits by itself: its question as a page, with what a yes and a no enter there. At a menu it says who asks what and what the lines are,
+/// and the words of the phantom or the session stand below. Those can wait for no answer here: ph types nothing over a menu.
+pub(super) fn wait_card(e: &mut Entry, menu: Option<&super::menus::Menu>) {
+    e.there = menu.map_or(String::new(), |m| m.ask.clone());
     let about = if e.about.is_empty() { String::new() } else { format!("The session works on: {}\n\n", plain(&e.about)) };
-    let mut page = format!("# {}\n\n`Waits for you` \u{b7} {}\n\n{about}**Question**\n\n", plain(&e.title).trim(), plain(&e.project));
-    page += &plain(&e.message).lines().map(|l| format!("> {l}\n")).collect::<String>();
-    if e.enter.0.is_empty() {
-        page += "\n**This takes a key in its own tab today,** and `t` goes there. A comment here goes to the phantom.\n";
+    let mut page = format!("# {}\n\n`Waits for you` \u{b7} {}\n\n", plain(&e.headline()).trim(), plain(&e.project));
+    if e.menu_since > 0.0 {
+        let words = if e.by.is_empty() { String::new() } else { says(&e.by, &e.message, "") };
+        page += &format!("{}\n\n{words}{}{about}A comment here goes to the phantom.\n", super::menus::first(&e.go, menu), if words.is_empty() { "" } else { "\n" });
     } else {
+        page += &format!("{about}**Question**\n\n{}", quote(&e.message));
         let more = |s: &str| if s.is_empty() { String::new() } else { format!(" {}", plain(s)) };
         (e.yes, e.no) = (format!("enters \"{}\" in the session.{}", e.enter.0, more(&e.does.0)), format!("enters \"{}\" in the session.{}", e.enter.1, more(&e.does.1)));
         page += &format!("\n- **Yes:** {}\n- **No:** {}\n\nYour comments go in behind it, and ph adds: {}\n", e.yes, e.no, given(""));
     }
-    e.asked_as = format!("{}|{}", e.message, e.enter.0);
+    // Words that a menu came over are another question than those alone.
+    e.asked_as = if e.menu_since > 0.0 { format!("{}||{}", e.message, e.menu_since) } else { format!("{}|{}", e.message, e.enter.0) };
     (e.text, e.ask, e.parts) = (page, true, vec![("The question".into(), e.id.clone())]);
 }
 
@@ -807,8 +857,29 @@ impl App {
     }
 
     fn ask_card(&self, asks: &[&Ask], words: Option<&Words>) -> Entry {
-        let e = card(asks, words, false);
-        if self.wholes.contains(&e.id) { card(asks, words, true) } else { e }
+        let mut e = card(asks, words, &self.said_there, false);
+        if self.wholes.contains(&e.id) {
+            e = card(asks, words, &self.said_there, true);
+        }
+        e
+    }
+
+    /// Its three signs are in .shorts, where store.py writes them once it has the list: the last line for a question in it counts.
+    pub(super) fn sign(&self, cards: &mut [Entry]) {
+        let all = std::fs::read(self.dir.join(".shorts")).map_or(String::new(), |b| String::from_utf8_lossy(&b).into_owned());
+        for e in cards.iter_mut().filter(|e| !e.of.is_empty()) {
+            let its = all.lines().rev().find_map(|l| l.split_once(' ').filter(|(_, l)| l.split_once(' ').is_some_and(|(k, id)| id == e.id && e.of.iter().any(|o| o == k))));
+            e.short = its.map_or(String::new(), |l| l.0.into());
+        }
+    }
+
+    /// How store.py hears of the question of a session. One from ph is in no file, so its panes and questions go along.
+    pub(super) fn for_store(&self, e: &Entry) -> String {
+        if e.of.is_empty() {
+            return e.id.clone();
+        }
+        let list = |of: Vec<&String>| of.iter().map(|x| json::quote(x)).collect::<Vec<_>>().join(",");
+        format!("[{},[{}],[{}]]", json::quote(&e.id), list(self.asks.iter().filter(|a| e.of.contains(&a.id())).map(|a| &a.pane).collect()), list(e.of.iter().collect()))
     }
 
     /// a: all of what it asks, or the short form again.
@@ -1118,7 +1189,9 @@ impl App {
         for f in std::fs::read_dir(self.dir.join(".pages")).into_iter().flatten().flatten() {
             let name = f.file_name().to_string_lossy().into_owned();
             let id = name.split('.').next().unwrap_or("");
-            if is_row(id) && !self.entries.iter().any(|e| e.id == id) && self.open.as_ref().is_none_or(|o| o.id != id) {
+            // What a tab showed goes with its menu, also where the words beside it still wait.
+            let old = |e: &Entry| id.starts_with("wait-") && !std::fs::read_to_string(self.dir.join(".pages").join(format!("{id}.md"))).unwrap_or_default().starts_with(e.text.trim_end());
+            if is_row(id) && self.entries.iter().find(|e| e.id == id).is_none_or(old) && self.open.as_ref().is_none_or(|o| o.id != id) {
                 let _ = std::fs::remove_file(f.path());
             }
         }

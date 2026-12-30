@@ -143,6 +143,7 @@ def step_of(w, floor):
     return STEPS[mine[min(mine.index(seen[-1][1][0]) + seen[-1][2], len(mine) - 1)] if seen else mine[0]]
 def new_id(more=()):
     taken = {c.get('short') for c in cards()} | {*more} | {f.stem for f in WORK.glob('???.md')}
+    if (f := BOARD / '.shorts').exists(): taken |= {l[:3] for l in f.read_text(errors='replace').splitlines()}   # the questions of sessions have theirs from the same pool
     while True:
         s = ''.join(random.choice(SIGNS) for _ in range(3))
         if s not in taken and any(c.isdigit() for c in s): return s
