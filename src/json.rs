@@ -1,5 +1,5 @@
 // JSON, as much of it as floor.py writes and reads: no crate for it is on this machine for sure, and it is 80 lines.
-#[derive(Clone)]
+#[derive(Clone, PartialEq)]
 pub enum J {
     Null,
     Bool(bool),
@@ -86,7 +86,8 @@ fn value(b: &[char], i: &mut usize) -> Option<J> {
                             'n' => s.push('\n'),
                             't' => s.push('\t'),
                             'r' => s.push('\r'),
-                            'b' | 'f' => s.push(' '),
+                            'b' => s.push('\u{8}'),
+                            'f' => s.push('\u{c}'),
                             'u' => {
                                 let mut n = hex(*i)?;
                                 *i += 4;

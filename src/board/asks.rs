@@ -288,7 +288,7 @@ fn card(asks: &[&Ask], words: Option<&Words>, beside: &[(String, String, String)
             page += "\n";
         }
         if first.options.is_empty() {
-            page += &format!("**Question: {}**\n\n- **Yes:** {}\n- **No:** {}\n\n", if first.command.is_some() { "may it run?" } else { "shall it go on?" }, e.yes, e.no);
+            page += &format!("**Question: {}**\n\n- **Yes:** {}\n- **No:** {}\n\n", if first.command.is_some() { "may it run?" } else { "shall it go on?" }, if e.in_tab { "only in its own tab, where all of the command stands." } else { &e.yes }, e.no);
         }
         let steps = steps(&all);
         if !steps.is_empty() {
@@ -309,17 +309,17 @@ fn card(asks: &[&Ask], words: Option<&Words>, beside: &[(String, String, String)
             page += &format!("**Why it asks:** {why}\n\n");
         }
     }
-    if first.gone {
+    if asks.iter().any(|a| a.gone) {
         page += "**The question has left its screen:** Claude Code's own check refused this, and the session went on without it. It is not needed any more, unless you want it tried again.\n\n";
     }
     if !e.failed_as.is_empty() {
         let (how, why) = (fault(&e.failed_as), e.failed_as.trim_end_matches('.'));
         page += &format!("**Your answer {how}:** {why}. {}\n\n", if how == "did not get in" { "Nothing was run." } else { "Nothing is pressed again without your key." });
     }
-    if first.lasting {
+    if asks.iter().any(|a| a.lasting) {
         page += "**A yes is remembered** for this folder, and it does not ask again. There is no yes for just this once.\n\n";
     }
-    if first.cut {
+    if asks.iter().any(|a| a.cut) {
         page += &format!("**{} itself has cut this,** so not all of it stands here. {}\n\n", first.who(), if e.in_tab { "Here you can only say no. The yes is in its own tab, where you can read it whole: `t` goes there." } else { "`t` goes to its tab." });
     }
     for a in asks {
@@ -331,13 +331,14 @@ fn card(asks: &[&Ask], words: Option<&Words>, beside: &[(String, String, String)
     // What cannot be taken back is shown to the last letter, and never in short.
     let act = first.command.as_deref().is_some_and(|c| acts(&all).first().is_some_and(|a| a.weight < 4) || held(c));
     // The rows of a screen cannot be told from lines, and where a text after << ends only the shell knows. Neither is taken apart.
-    let act = act || first.command.as_deref().is_some_and(|c| first.on_screen() || c.contains("<<"));
+    let act = act || asks.len() > 1 || first.command.as_deref().is_some_and(|c| first.on_screen() || c.contains("<<"));
     let whole = whole || act;
+    let much = if asks.iter().any(|a| a.cut) { "as much of it as there is" } else { "all of it" };
     match (whole, first.command.is_some()) {
-        (true, true) if act => page += &format!("**Command**, all of it.{keys}\n\n"),
+        (true, true) if act => page += &format!("**Command**, {much}.{keys}\n\n"),
         (false, true) => page += &format!("**Command** (shortened, `a` shows all of it)\n\n{}\n", fence(&plain(&short(&all)))),
-        (true, true) => page += &format!("**Command**, all of it (`a` shortens it).{keys}\n\n"),
-        _ => page += &format!("**On the screen of {}**, all its words.{keys}\n\n", if asks.len() > 1 { "each session" } else { "the session" }),
+        (true, true) => page += &format!("**Command**, {much} (`a` shortens it).{keys}\n\n"),
+        _ => page += &format!("**On the screen of {}**, {}.{keys}\n\n", if asks.len() > 1 { "each session" } else { "the session" }, if asks.iter().any(|a| a.cut) { "as many of its words as there are" } else { "all its words" }),
     }
     if whole || first.command.is_none() {
         for a in asks {
@@ -428,7 +429,7 @@ pub(super) fn known() -> bool {
 }
 
 /// What ph says of an answer: its state, why, and how many stand before it.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(super) struct Answers {
     /// State, why, how many stand before it, and the session it is for, or nothing for the phantom.
     all: HashMap<String, (String, String, usize, String)>,
@@ -440,6 +441,15 @@ impl Answers {
         let j = std::env::var_os("PH_ANSWERS").and_then(|p| std::fs::read_to_string(p).ok()).and_then(|t| json::parse(&t)).unwrap_or(J::Null);
         let one = |a: &J| (a.get("id").str().to_string(), (a.get("state").str().to_string(), a.get("why").str().to_string(), a.get("before").num().unwrap_or(0.0) as usize, a.get("pane").str().to_string()));
         Answers { all: j.get("answers").arr().iter().map(one).collect(), busy: j.get("phantom").get("does").str() == "work" }
+    }
+    /// The same, or nothing where ph's file cannot be read: then nobody can say that ph does not have an answer.
+    pub(super) fn there() -> Option<Answers> {
+        let t = std::fs::read_to_string(std::env::var_os("PH_ANSWERS")?).ok()?;
+        matches!(json::parse(&t)?.get("answers"), J::Arr(_)).then(Answers::read)
+    }
+    /// ph has it, and as theirs.
+    pub(super) fn has(&self, id: &str) -> bool {
+        self.all.contains_key(id) && self.wrong(id).is_none()
     }
     /// How far it is, in words behind "you answered 14:05". Nothing where ph says nothing of it.
     pub(super) fn words(&self, id: &str) -> Option<String> {
@@ -475,7 +485,7 @@ impl Answers {
         let (state, why, ..) = self.all.get(id)?;
         match state.as_str() {
             "not entered" | "no effect" => Some(why.clone()),
-            "read" if !why.is_empty() => Some("ph has no proof that it was your key".into()),
+            "read" if !why.is_empty() => Some(NO_PROOF.into()),
             _ => None,
         }
     }
@@ -499,6 +509,29 @@ pub(super) fn request(json: &str, secs: u64) -> Result<String, String> {
     if j.get("ok").yes() { Ok(j.get("text").str().into()) } else { Err(j.get("err").str().into()) }
 }
 
+/// With an ID ph takes the same only once, so what it did not confirm is asked again, and it says what became of it.
+fn ask_again(json: &str, secs: u64) -> Result<String, String> {
+    let mut how = request(json, secs);
+    for _ in 0..2 {
+        if !how.as_ref().is_err_and(|e| e.starts_with(SILENT)) {
+            break;
+        }
+        clock::sleep(Duration::from_millis(500));
+        how = request(json, secs);
+    }
+    how
+}
+
+/// A message for the phantom with its ID. ph takes it only from this process and right after a key here.
+pub(super) fn floor(text: &str, name: &str) -> Result<String, String> {
+    ask_again(&format!("{{\"op\":\"floor\",\"v\":5,\"id\":{},\"text\":{}}}", json::quote(name), json::quote(text)), 3).or_else(|why| match why.starts_with(SILENT) {
+        // It has it, and only its reply did not come.
+        true if Answers::read().all.contains_key(name) => Ok(String::new()),
+        true => Err(SILENT.into()),
+        false => Err(why),
+    })
+}
+
 /// Each answer goes to ph with the very text of its question. What ph took, with the ID that it knows it by, and what not.
 fn hand_in(its: Vec<Ask>, name: &str, yes: bool, no: &str) -> (Vec<(Ask, String)>, Vec<String>) {
     let (mut done, mut bad) = (Vec::new(), Vec::new());
@@ -510,16 +543,8 @@ fn hand_in(its: Vec<Ask>, name: &str, yes: bool, no: &str) -> (Vec<(Ask, String)
         let words = if a.on_screen() { "" } else { no };
         let json = format!("{{\"op\":\"answer\",\"v\":5,\"name\":{},\"text\":\"{}\",\"title\":{},\"data\":\"{}\"{id}}}", json::quote(&a.code), a.answer(yes), json::quote(words), b64(&a.text));
         // What has left the screen is looked up in a list first, and that takes ph some seconds.
-        // With an ID ph presses nothing twice, so what it did not confirm is asked again, and it says what became of it.
         let wait = if a.gone { 10 } else { 3 };
-        let mut how = request(&json, wait);
-        for _ in 0..if id.is_empty() { 0 } else { 2 } {
-            if !how.as_ref().is_err_and(|e| e.starts_with(SILENT)) {
-                break;
-            }
-            clock::sleep(Duration::from_millis(500));
-            how = request(&json, wait);
-        }
+        let how = if id.is_empty() { request(&json, wait) } else { ask_again(&json, wait) };
         let how = how.and_then(|h| match h.split_once(": ") {
             Some(("not entered" | "no effect" | "not known", why)) => Err(why.to_string()),
             _ => Ok(h),
@@ -550,17 +575,8 @@ pub(super) fn enter(pane: &str, session: &str, card: &str, yes: bool, title: &st
     let id = if name.is_empty() || !known() { String::new() } else { format!(",\"id\":{}", json::quote(name)) };
     let session = if session.is_empty() { String::new() } else { format!(",\"session\":{}", json::quote(session)) };
     let json = format!("{{\"op\":\"enter\",\"v\":5,\"pane\":{},\"name\":{},\"text\":\"{}\",\"title\":{},\"data\":\"{}\"{id}{session}}}", json::quote(pane), json::quote(card), if yes { "yes" } else { "no" }, json::quote(title), b64(words));
-    // With an ID the same answer goes in only once, so what ph did not confirm is asked again.
-    // Without one ph is heard out: it says within 4 s whether the words went in, and a second time they would stand there twice.
-    let mut how = request(&json, if id.is_empty() { 10 } else { 3 });
-    for _ in 0..if id.is_empty() { 0 } else { 2 } {
-        if !how.as_ref().is_err_and(|e| e.starts_with(SILENT)) {
-            break;
-        }
-        clock::sleep(Duration::from_millis(500));
-        how = request(&json, 3);
-    }
-    let how = how?;
+    // Without an ID ph is heard out: it says within 4 s whether the words went in, and a second time they would stand there twice.
+    let how = if id.is_empty() { request(&json, 10) } else { ask_again(&json, 3) }?;
     match how.split_once(": ").unwrap_or((&how, "")) {
         ("not entered", why) => Err(why.into()),
         ("not known", why) => Ok(format!("ph does not know whether {pane} has it, t looks: {why}")),
@@ -645,6 +661,12 @@ pub(super) fn fault(why: &str) -> &'static str {
     if went_in.iter().any(|w| why.starts_with(w)) { "may have had no effect" } else { "did not get in" }
 }
 
+const NO_PROOF: &str = "ph has no proof that it was your key";
+/// ph says that of an answer to the phantom once it is read, and of one to a session at once. Where some of several sessions have it, the reason is said as it is.
+pub(super) fn unproved(why: &str) -> bool {
+    [NO_PROOF, "ph has seen no key of the host user"].iter().any(|w| why.contains(w)) && !why.contains(" have it. ")
+}
+
 /// The same as a sentence for its row. Where the same words still stand on the screen it can be the next question, or a program that has read
 /// the key and is slow: ph cannot tell, and a second yes could then count twice. So they are sent to the tab first, and not asked to answer again.
 pub(super) fn failed(pane: &str, why: &str) -> String {
@@ -658,6 +680,7 @@ pub(super) fn still(why: &str) -> bool {
     why == "the keys were pressed, and the question still stands on its screen"
 }
 
+pub(super) const REWRITTEN: &str = "another program has changed this page: Backspace, open it again, and read it";
 /// ph refused it since another session is in that pane by now. Once more would be refused too, until the phantom asks anew.
 pub(super) const OTHER: &str = "another session is in that pane now, so tell the phantom";
 /// And then it can go to that one.
@@ -672,7 +695,7 @@ pub(super) fn again(why: &str) -> &'static str {
 pub(super) enum Reply {
     /// The words for a session.
     Entered(String, String, Result<String, String>),
-    /// What store.py sends.
+    /// What store.py sends or writes down, and what ph has with the ID that it is given back.
     Job(String, Result<String, String>),
     /// Why ph did not go to a tab.
     Focus(String),
@@ -930,9 +953,8 @@ impl App {
             return self.leave(was, at, what);
         };
         // They have read the page, so it has to be the one that was made here: a file any program can change.
-        let page = self.dir.join(".pages").join(format!("{id}.md"));
-        if self.open.as_ref().is_some_and(|o| self.entry && o.e == was) && std::fs::read_to_string(page).unwrap_or_default() != self.open.as_ref().map_or("", |o| &o.text) {
-            return refuse(self, "another program has changed this page: Backspace, open it again, and read it".into());
+        if self.open.as_ref().is_some_and(|o| self.entry && o.e == was && !o.as_made()) {
+            return refuse(self, REWRITTEN.into());
         }
         if self.entries[was].of.is_empty() {
             let word = if yes { &self.entries[was].enter.0 } else { &self.entries[was].enter.1 };
@@ -966,8 +988,9 @@ impl App {
 
     /// An answer is on its way: its card leaves what waits for them, and the list is there. Nobody stands still for ph.
     pub(super) fn leave(&mut self, was: usize, at: f64, what: String) {
+        self.goes_anew(was);
         let e = &mut self.entries[was];
-        self.away.insert(e.id.clone(), Away { at, was: (e.state.clone(), e.holds), what: what.clone(), mark: mark(e) });
+        self.away.insert(e.id.clone(), Away { at, was: (e.state.clone(), e.holds), what: what.clone(), mark: mark(e), ..Away::default() });
         (e.state, e.holds, e.wrote, e.away) = ("progress".into(), false, at, true);
         let id = e.id.clone();
         (self.refused, self.over, self.open, self.spare, self.entry, self.at) = (None, None, None, (None, None), false, At::Page);
@@ -991,6 +1014,9 @@ impl App {
                         if let Some(m) = mark {
                             let _ = write_down(&self.dir, &m, now(), &name);
                         }
+                        if let Some(a) = self.away.get_mut(&id) {
+                            a.entered = true;
+                        }
                         self.job(job);
                     }
                     (Ok(how), None) => {
@@ -1007,6 +1033,7 @@ impl App {
                     }
                 }
             }
+            Reply::Job(id, how) if self.away.get(&id).is_some_and(|a| !a.record.is_empty() && (a.has || a.entered || how.is_ok())) => self.arrived(id, how.err()),
             Reply::Job(id, Ok(name)) => {
                 let (at, what) = self.away.remove(&id).map_or_else(|| (now(), String::new()), |a| (a.at, a.what));
                 self.has(&id);
@@ -1065,7 +1092,8 @@ impl App {
     /// Nothing of it is on its way any more: what is still not sent is what the disk keeps of it.
     fn has(&mut self, id: &str) {
         match self.entries.iter().position(|e| e.id == id) {
-            Some(e) if self.entries[e].ask || self.entries[e].drafts() > 0 => self.save(e),
+            // What they took away meanwhile is only in this file, and store.py has it still.
+            Some(e) if self.entries[e].ask || self.entries[e].drafts() > 0 || super::typed(&self.dir, id, "json").exists() => drop(self.save(e)),
             Some(_) => {
                 self.unsaved.remove(id);
                 super::drop_typed(&self.dir, id);
@@ -1075,14 +1103,49 @@ impl App {
         }
     }
 
-    /// The ID of an answer: the same one again has the same. Another try after ph had refused it has a new one, and so has one to a question that
-    /// the phantom brought back (store.py back).
+    /// ph has the answer to a card, so it never counts as not sent again. It is written down beside the screen, and that is tried until it works. WHY is
+    /// what went wrong with it.
+    fn arrived(&mut self, id: String, why: Option<String>) {
+        let Some(a) = self.away.get_mut(&id) else { return };
+        let (first, record, at) = (!a.has, a.record.clone(), a.at);
+        a.has = true;
+        if first {
+            self.says = why.map_or(format!("sent: {}", a.what), |why| format!("its session has it, and the phantom does not: {why}"));
+            // One that went into a session has its line already, and there it matters more.
+            if wrote(&self.dir).get(&a.mark).is_none_or(|w| w.0 < at) {
+                let _ = write_down(&self.dir, &a.mark, at, &a.name);
+            }
+            if let Some(e) = self.entries.iter_mut().find(|e| e.id == id) {
+                (e.away, e.how) = (false, "it has arrived".into());
+            }
+            return self.job(Job::Send(id, record));
+        }
+        let Some(why) = why else {
+            self.away.remove(&id);
+            return self.has(&id);
+        };
+        self.says = format!("it has arrived, and is not written down yet: {}", why.lines().last().unwrap_or(""));
+        let Some(jobs) = self.jobs.clone() else { return };
+        // It is on its way only after the wait: meanwhile the board still hears what a second Floor writes.
+        let pending = self.pending.clone();
+        clock::spawn(move || {
+            clock::sleep(Duration::from_secs(3));
+            pending.fetch_add(1, Relaxed);
+            let _ = jobs.send(Job::Send(id, record));
+        });
+    }
+
+    /// The ID of an answer: the same one again has the same, also after a new start. Another try after ph had refused it has a new one, and so has
+    /// one to a question that the phantom brought back (store.py back).
     pub(super) fn name(&self, was: usize, words: &str) -> String {
         let e = &self.entries[was];
+        let (answers, back) = (Answers::read(), wrote(&self.dir).get(&format!("{} back", e.id)).map(|w| w.0));
+        (self.tries.get(&e.id).copied().unwrap_or(0)..).map(|n| Self::named_as(e, words, back, n)).find(|id| answers.wrong(id).is_none()).unwrap_or_default()
+    }
+    fn named_as(e: &Entry, words: &str, back: Option<f64>, tries: u32) -> String {
         let mut h = std::collections::hash_map::DefaultHasher::new();
-        let back = wrote(&self.dir).get(&format!("{} back", e.id)).map(|w| w.0);
         let at: Vec<u64> = e.notes.iter().chain(&e.whole).filter(|n| n.sent.is_none()).map(|n| n.at).chain(back).map(f64::to_bits).collect();
-        std::hash::Hash::hash(&(mark(e), words, at, self.tries.get(&e.id)), &mut h);
+        std::hash::Hash::hash(&(mark(e), words, at, tries), &mut h);
         format!("r{:016x}", std::hash::Hasher::finish(&h))
     }
 
@@ -1094,6 +1157,9 @@ impl App {
         let wrote = wrote(&self.dir);
         for i in 0..self.entries.len() {
             let m = mark(&self.entries[i]);
+            if self.away.contains_key(&self.entries[i].id) {
+                continue;
+            }
             let Some(why) = wrote.get(&m).and_then(|w| self.states.wrong(&w.1)) else { continue };
             // What was sent last on it, by the card itself: ph and store.py have times of their own.
             let e = &self.entries[i];
@@ -1101,8 +1167,16 @@ impl App {
             let at = e.notes.iter().chain(&e.whole).filter_map(|n| n.sent).chain(said).fold(0.0, f64::max);
             let _ = strike(&self.dir, &m);
             let (id, ask) = (self.entries[i].id.clone(), self.entries[i].ask);
-            self.away.insert(id.clone(), Away { at, was: ("open".into(), false), what: String::new(), mark: m });
+            self.away.insert(id.clone(), Away { at, was: ("open".into(), false), mark: m, ..Away::default() });
             self.not_sent(&id, why);
+            // All this comes from files, so the yes or no in it wants its key again.
+            if let Some(e) = self.entries.iter_mut().find(|e| e.id == id) {
+                for (said, was) in std::iter::once((&mut e.said, &mut e.was)).chain(e.each.iter_mut().map(|q| (&mut q.said, &mut q.was))) {
+                    if let Some((yes, None)) = *said {
+                        (*said, *was) = (None, Some(yes));
+                    }
+                }
+            }
             if !ask {
                 self.job(Job::Again(id));
             }
@@ -1112,14 +1186,47 @@ impl App {
             let id = m.split(' ').next().unwrap_or("");
             let Some(why) = self.states.wrong(&w.1).filter(|_| !is_row(id) && !self.entries.iter().any(|e| e.id == id)) else { continue };
             let Some(j) = std::fs::read_to_string(self.dir.join(format!("{id}.answer.json"))).ok().and_then(|t| json::parse(&format!("{{\"answer\":{t}}}"))) else { continue };
-            let e = Entry::read(&j);
+            let mut e = Entry::read(&j);
             let last = e.notes.iter().chain(&e.whole).filter_map(|n| n.sent).fold(0.0, f64::max);
             let _ = strike(&self.dir, m);
             if last > 0.0 && last >= e.said.and_then(|s| s.1).unwrap_or(0.0) {
                 self.says = format!("not sent: {why}. Your words are kept, send it again");
                 self.refused = Some((id.into(), self.says.clone()));
+                if unproved(&why) {
+                    e.notes.iter_mut().chain(&mut e.whole).filter(|n| n.sent == Some(last)).for_each(|n| n.sent = None);
+                    e.came_unproved();
+                    let _ = super::write_typed(&self.dir, id, "unproved", &e.unproved);
+                    self.unproved.insert(id.into(), e.unproved.clone());
+                    self.says = e.no_proof().unwrap_or(std::mem::take(&mut self.says));
+                }
                 self.job(Job::Again(id.into()));
             }
+        }
+    }
+
+    /// ph has taken what it was silent about. It was a key of theirs in this Floor, so it is written down now, and what they wrote since stays a draft.
+    /// While they have picked something else, the card stays in doubt, and their next key says what it takes the place of.
+    pub(super) fn turned_up(&mut self) {
+        if self.doubts.values().all(|d| d.away.is_none()) {
+            return;
+        }
+        let Some(there) = Answers::there() else { return };
+        let other = |id: &String, d: &super::Doubt| self.entries.iter().any(|e| e.id == *id && d.unlike(e));
+        let ids: Vec<String> = self.doubts.iter().filter(|(id, d)| d.away.as_ref().is_some_and(|a| there.has(&a.name)) && !self.away.contains_key(*id) && !other(id, d)).map(|d| d.0.clone()).collect();
+        for id in ids {
+            let Some(super::Doubt { record, away: Some(mut away) }) = self.doubts.remove(&id) else { continue };
+            let j = json::parse(&record).unwrap_or(J::Null);
+            let _ = std::fs::rename(super::typed(&self.dir, &id, "doubt"), super::typed(&self.dir, &id, "sent"));
+            if let Some(e) = self.entries.iter_mut().find(|e| e.id == id) {
+                e.leave_out(&j, away.at);
+            }
+            self.refused.take_if(|r| r.0 == id);
+            let tell = j.get("tell").str();
+            away.entered = tell != away.name;
+            let missing = away.entered && !there.has(tell);
+            self.away.insert(id.clone(), away);
+            if missing { self.job(Job::Tell(id, tell.into(), j.get("text").str().into())) } else { self.arrived(id, None) }
+            self.asks_due = true;
         }
     }
 
@@ -1127,6 +1234,20 @@ impl App {
     fn not_sent(&mut self, id: &str, why: String) {
         let was = self.away.remove(id);
         let at = was.as_ref().map(|w| w.at);
+        // ph may still take what it was silent about, so that is in doubt. What it refused is not, but the one before it is again.
+        let record = was.as_ref().map(|w| w.record.clone()).unwrap_or_default();
+        let silent = why.starts_with(SILENT) && !record.is_empty();
+        let old = json::parse(&record).map(|j| j.get("old").str().to_string()).filter(|o| !o.is_empty() && !silent);
+        if silent {
+            let _ = std::fs::rename(super::typed(&self.dir, id, "sent"), super::typed(&self.dir, id, "doubt"));
+            self.doubts.insert(id.into(), super::Doubt { record, away: was.clone() });
+        } else if !record.is_empty() {
+            if let Some(record) = old {
+                let _ = super::write_typed(&self.dir, id, "doubt", &record);
+                self.doubts.insert(id.into(), super::Doubt { record, away: None });
+            }
+            self.job(Job::Back(id.into(), record));
+        }
         self.later.remove(id);
         let why = why.lines().last().unwrap_or("").trim_start_matches("floor: refused, ").to_string();
         // What ph never confirmed is tried with the same ID, and what it refused with a new one.
@@ -1134,22 +1255,35 @@ impl App {
             *self.tries.entry(id.into()).or_insert(0) += 1;
         }
         let other = why.starts_with("another session than the one that asked");
-        self.says = if other { format!("not sent: {OTHER}. Your answer is kept") } else { format!("not sent: {why}. Your words are kept, send it again") };
+        self.says = if silent {
+            format!("{SILENT}: {}. Your words are kept", super::DOUBT)
+        } else if other {
+            format!("not sent: {OTHER}. Your answer is kept")
+        } else {
+            format!("not sent: {why}. Your words are kept, send it again")
+        };
         self.refused = Some((id.into(), self.says.clone()));
         if let Some(e) = self.entries.iter_mut().find(|e| e.id == id) {
             let back = |t: &mut Option<f64>| if t.is_some() && *t == at { *t = None };
             e.notes.iter_mut().chain(&mut e.whole).for_each(|n| back(&mut n.sent));
             e.said.iter_mut().chain(e.each.iter_mut().filter_map(|q| q.said.as_mut())).for_each(|s| back(&mut s.1));
-            (e.wrote, e.away, e.failed) = (0.0, false, Some(again(&self.says)));
+            (e.wrote, e.away, e.failed) = (0.0, false, (!silent).then(|| again(&self.says)));
             let mark = was.as_ref().map_or_else(|| mark(e), |w| w.mark.clone());
             if let Some(w) = was {
                 (e.state, e.holds) = w.was;
+            }
+            if unproved(&why) {
+                e.came_unproved();
+                let _ = super::write_typed(&self.dir, id, "unproved", &e.unproved);
+                self.unproved.insert(id.into(), e.unproved.clone());
+                self.says = e.no_proof().unwrap_or(std::mem::take(&mut self.says));
             }
             if e.ask {
                 let _ = strike(&self.dir, &mark);
                 self.has(id);
             }
         }
+        self.doubted();
         // In its place again at once, and the mark stays on the row where it is. While they read a card, it waits for the next reading.
         if !self.entry {
             let on = self.entries.get(self.sel).map(|e| e.id.clone());
@@ -1167,10 +1301,19 @@ impl App {
         let (pending, pane, session) = (self.pending.clone(), a.pane.clone(), a.session.clone());
         clock::spawn(move || {
             let line = format!("To your question that I have just answered with {}: {words}", if yes { "yes" } else { "no" });
+            let start = now();
             let end = Instant::now() + Duration::from_secs(4);
             while enter(&pane, &session, &pane, yes, &title, &line, "").is_err() {
                 if Instant::now() > end {
-                    let _ = jobs.send(Job::Tell(String::new(), String::new(), format!("On the Phactory Floor, on the question \"{title}\" (session {pane}, answered with {}), the owner says:\n    {words}\n    The session could not take these words, so please give them to it.\n", if yes { "yes" } else { "no" })));
+                    let text = format!("On the Phactory Floor, on the question \"{title}\" (session {pane}, answered with {}), the owner says:\n    {words}\n    The session could not take these words, so please give them to it.\n", if yes { "yes" } else { "no" });
+                    let mut h = std::collections::hash_map::DefaultHasher::new();
+                    std::hash::Hash::hash(&(&pane, &text, start.to_bits()), &mut h);
+                    // From this process, since ph takes nothing else for a key of theirs. If it does not take them, they still go into its file.
+                    if known() && floor(&text, &format!("r{:016x}", std::hash::Hasher::finish(&h))).is_ok() {
+                        pending.fetch_sub(1, Relaxed);
+                    } else {
+                        let _ = jobs.send(Job::Tell(String::new(), String::new(), text));
+                    }
                     return;
                 }
                 clock::sleep(Duration::from_millis(400));
