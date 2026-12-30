@@ -24,3 +24,16 @@ objc2-core-text = { version = "0.3", default-features = false, features = ["std"
 
 [profile.release]
 strip = true
+
+# A test build is compiled quickly, and paints no picture itself. What it uses from others is as fast as in the finished program.
+[profile.dev]
+debug = 0
+opt-level = 0
+[profile.dev.build-override]
+opt-level = 3
+[profile.dev.package."*"]
+opt-level = 3
+# Its rows above the screen are negative numbers that wrap around, which the finished program allows.
+[profile.dev.package.md-editor]
+opt-level = 3
+overflow-checks = false

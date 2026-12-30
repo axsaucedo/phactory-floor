@@ -4,17 +4,30 @@
 mod acts;
 mod asks;
 mod bot;
+#[cfg(test)]
+mod decides;
+#[cfg(test)]
+mod ground;
 mod menus;
 mod pace;
+#[cfg(test)]
+mod played;
 mod row;
+#[cfg(test)]
+mod screens;
 mod work;
 pub use asks::own_words;
 
+use crate::clock::{self, Instant};
 use crate::draw::*;
 use crate::entry::Open;
 use crate::json::{self, J};
 use crate::place::place;
-use md_editor::term::{self, In, Tty, b64};
+#[cfg(test)]
+pub use ground::Tty;
+#[cfg(not(test))]
+pub use md_editor::term::Tty;
+use md_editor::term::{self, In, b64};
 use md_editor::{Size, page};
 use std::cell::Cell;
 use std::collections::{HashMap, VecDeque};
@@ -24,7 +37,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed};
 use std::sync::{Arc, mpsc};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 const WHITE: Rgb = (255, 255, 255);
 const SOFT: Rgb = (236, 233, 246);
@@ -63,8 +76,12 @@ impl Note {
     fn read(c: &J) -> Note {
         Note { part: c.get("part").str().into(), line: c.get("line").num().unwrap_or(0.0) as usize, quote: c.get("quote").str().into(), text: c.get("text").str().into(), at: c.get("at").num().unwrap_or(0.0), sent: c.get("sent").num() }
     }
+    /// The same comment, also where its words stand on another line since.
     fn same(&self, n: &Note) -> bool {
-        (&self.part, self.line, &self.quote, &self.text) == (&n.part, n.line, &n.quote, &n.text)
+        (&self.part, &self.quote, &self.text) == (&n.part, &n.quote, &n.text)
+    }
+    fn words(&self) -> String {
+        format!("{} {} {} {}", self.part, self.line, self.quote, self.text)
     }
 }
 
@@ -359,6 +376,11 @@ impl Entry {
     pub fn asks(&self) -> bool {
         !self.over && !self.yes.is_empty() && if self.each.is_empty() { !matches!(self.said, Some((_, Some(_)))) } else { self.each.iter().any(|q| !matches!(q.said, Some((_, Some(_))))) }
     }
+    /// With what is sent now it waits no more. What asks for several things stays until each has its answer. One that is answered in a session leaves the
+    /// open ones too, and its yes counts there as before.
+    fn leaves(&self) -> bool {
+        self.each.iter().all(|q| q.said.is_none()) || !self.asks()
+    }
     /// What a yes does, and before it the number that it takes where a card offers several. The button says only Yes.
     fn yes_does(&self) -> String {
         if self.ways.is_empty() { self.yes.clone() } else { format!("{}: {}", self.ways, self.yes) }
@@ -436,7 +458,7 @@ impl Entry {
     }
     /// What would go out beside an answer, each with its place.
     fn unsent_words(&self) -> Vec<String> {
-        self.notes.iter().chain(&self.whole).filter(|n| n.sent.is_none()).map(|n| format!("{} {} {} {}", n.part, n.line, n.quote, n.text)).collect()
+        self.notes.iter().chain(&self.whole).filter(|n| n.sent.is_none()).map(Note::words).collect()
     }
     /// Why nothing may go out from it: what was written on it before cannot be read, or is in a file of its own.
     fn not_sound(&self, dir: &Path, unsaved: bool) -> Option<String> {
@@ -519,7 +541,8 @@ impl Entry {
     fn leave_out(&mut self, record: &J, t: f64) {
         for (k, list) in [("comments", &mut self.notes), ("whole", &mut self.whole)] {
             for c in record.get(k).arr().iter().map(Note::read) {
-                if let Some(n) = list.iter_mut().find(|n| n.sent.is_none() && n.same(&c)) {
+                // Of 2 that say the same on the same words it is the one on this line, or the nearest.
+                if let Some(n) = list.iter_mut().filter(|n| n.sent.is_none() && n.same(&c)).min_by_key(|n| n.line.abs_diff(c.line)) {
                     n.sent = Some(t);
                 }
             }
@@ -722,6 +745,7 @@ enum Job {
 /// The Python that python3 leads to. It can be the script of a manager of versions, which takes a second and more to begin on a full Mac. It is looked up beside the start, so
 /// nothing waits for it, and until then and where that fails it is python3. BOARD_PYTHON names another one.
 static PYTHON: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+#[cfg_attr(test, allow(dead_code))]
 fn find_python() {
     let named = std::env::var("BOARD_PYTHON").ok().filter(|p| !p.is_empty());
     let looked = || {
@@ -737,6 +761,11 @@ fn python() -> &'static str {
     PYTHON.get().map(String::as_str).filter(|p| !p.starts_with('/') || Path::new(p).is_file()).unwrap_or("python3")
 }
 
+#[cfg(test)]
+fn store_run(store: &Path, dir: &Path, args: &[&str], input: &str) -> Result<String, String> {
+    ground::python(store, args, &[("BOARD_DIR", &dir.to_string_lossy()), ("BOARD_KEY", "1")], input)
+}
+#[cfg(not(test))]
 fn store_run(store: &Path, dir: &Path, args: &[&str], input: &str) -> Result<String, String> {
     use std::process::{Command, Stdio};
     let mut c = Command::new(python()).arg(store).args(args).env("BOARD_DIR", dir).env("BOARD_KEY", "1").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(|e| format!("python3: {e}"))?;
@@ -769,6 +798,8 @@ fn write_pressed(rx: mpsc::Receiver<String>, file: PathBuf) {
         if n > 2100 {
             let _ = write_whole(&file, &all.split_inclusive('\n').skip(n - 2000).collect::<String>());
         }
+        #[cfg(test)]
+        clock::end();
     }
 }
 /// A time in UTC, with its thousandths.
@@ -828,6 +859,7 @@ fn work_now(folder: &Path, dir: &Path, work: &str, ls: &[J], looking: bool) -> u
 }
 
 /// What ph has waiting for the host user goes into a file beside the entries when it changes, and store.py makes rows of it.
+#[cfg_attr(test, allow(dead_code))]
 fn waiting(dir: PathBuf, store: PathBuf) {
     let (mut last, mut work, mut read) = (String::new(), String::new(), None::<(Instant, u64)>);
     let phantom = dir.parent().unwrap_or(&dir).to_path_buf();
@@ -1033,11 +1065,13 @@ fn worker(rx: mpsc::Receiver<Job>, store: PathBuf, dir: PathBuf, pending: Arc<At
             _ => {}
         }
         pending.fetch_sub(1, Relaxed);
+        #[cfg(test)]
+        clock::news();
     }
 }
 
 pub fn now() -> f64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0.0, |d| d.as_secs_f64())
+    clock::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0.0, |d| d.as_secs_f64())
 }
 
 fn age(asked: f64) -> String {
@@ -1277,6 +1311,9 @@ struct App {
     pointer: Option<(f64, f64)>,
     /// A line for each key and click that answers, on its way to .pressed.
     pressed: Option<mpsc::Sender<String>>,
+    /// What each picture shows, in words (screens.rs).
+    #[cfg(test)]
+    seen: HashMap<u32, screens::Shown>,
 }
 
 /// What was drawn last: how the screen is laid out, and each card of the list, or the open one.
@@ -1342,6 +1379,7 @@ fn sorted(entries: &mut [Entry], dir: &Path) {
     entries.sort_by(|a, b| (a.group(), a.top, !a.away).cmp(&(b.group(), b.top, !b.away)).then(late(b).total_cmp(&late(a))).then(a.asked.total_cmp(&b.asked)));
 }
 
+#[cfg_attr(test, allow(unreachable_code))]
 pub fn run(mut tty: Tty, store: PathBuf, dir: PathBuf, size: Size) -> Result<(), String> {
     for s in [libc::SIGWINCH, libc::SIGHUP, libc::SIGTERM, libc::SIGINT] {
         // SAFETY: the handler only sets a flag.
@@ -1372,7 +1410,8 @@ pub fn run(mut tty: Tty, store: PathBuf, dir: PathBuf, size: Size) -> Result<(),
         let (pending, dir, store, replies) = (pending.clone(), dir.clone(), store.clone(), rep_tx.clone());
         std::thread::spawn(move || worker(rx, store, dir, pending, err_tx, list_tx, replies))
     };
-    std::thread::spawn(find_python);
+    #[cfg(not(test))]
+    clock::spawn(find_python);
     let (press_tx, presses) = mpsc::channel();
     let p = {
         let file = dir.join(".pressed");
@@ -1380,6 +1419,7 @@ pub fn run(mut tty: Tty, store: PathBuf, dir: PathBuf, size: Size) -> Result<(),
     };
     asks::ready();
     let enters = asks::enters();
+    #[cfg(not(test))]
     if std::env::var_os("PH_NOTES").is_some() {
         let (dir, store) = (dir.clone(), store.clone());
         std::thread::spawn(move || waiting(dir, store));
@@ -1396,10 +1436,14 @@ pub fn run(mut tty: Tty, store: PathBuf, dir: PathBuf, size: Size) -> Result<(),
         jobs: Some(jobs), cut_rows, row_words: HashMap::new(), pending, errs, unsaved: HashMap::new(), own: Default::default(), theirs: HashMap::new(), lists, away: HashMap::new(), doubts, unproved, returns: Default::default(), replies: (rep_tx, rep_rx), later: HashMap::new(), states: asks::Answers::default(), given: HashMap::new(), tries: HashMap::new(), whose: HashMap::new(), written: 0, files: 0, news: None, read_at: 0, asks: Vec::new(), asks_due: false, menus: Vec::new(), said_there: Vec::new(), answered: Vec::new(), words: Vec::new(), asked: String::new(), rows: None, wholes: Default::default(), enters, refused: None,
         graph: std::env::var("PH_GRAPH").ok().filter(|g| !g.trim().is_empty()), metrics: None, can: can(), slow: (0, None), row_was: String::new(), helping: false, asked_from: String::new(), beside: std::env::var_os("PH_NOTES").is_some(), state_file: std::env::var_os("BOARD_STATE").map(PathBuf::from), shown: String::new(),
         on: OnScreen { place: String::new(), cards: Vec::new(), since: Instant::now(), up: 0, pointer: None, quiet: Instant::now(), moved: false }, pointer: None, pressed: Some(press_tx),
+        #[cfg(test)]
+        seen: HashMap::new(),
     };
     a.doubted();
     a.fit_in(size);
     a.osel = a.osel_to();
+    #[cfg(test)]
+    return ground::made(a, w, p);
     let end = a.run();
     // What they sent last is on its way: ph has some seconds to say that it has it.
     let end_by = Instant::now() + Duration::from_secs(4);
@@ -1454,15 +1498,21 @@ impl App {
         }
         let (wide, high) = (self.size.cols * self.size.cell.0, self.size.cell.1);
         let refs: Vec<(&Sheet, f64, f64, f64)> = parts.iter().map(|p| (&p.0.md, p.1, p.2, p.3)).collect();
-        let mut px = compose(wide, high, &refs);
-        for t in tints {
-            tint(&mut px, wide, &t.0, t.1);
+        // A check reads what a picture shows in words (screens.rs), so none is painted there.
+        let mut px = if cfg!(test) { Vec::new() } else { compose(wide, high, &refs) };
+        if !cfg!(test) {
+            for t in tints {
+                tint(&mut px, wide, &t.0, t.1);
+            }
+            if let (Some(t), Some(b)) = (title, &self.bare) {
+                b.2.over(&mut px, wide, (t.0, t.1), t.2);
+            }
+            straight(&mut px);
         }
-        if let (Some(t), Some(b)) = (title, &self.bare) {
-            b.2.over(&mut px, wide, (t.0, t.1), t.2);
-        }
-        straight(&mut px);
-        self.store(key, px)
+        let id = self.store(key, px);
+        #[cfg(test)]
+        self.seen.insert(id, screens::shown(parts, tints, title, high as f64));
+        id
     }
 
     fn store(&mut self, key: u64, px: Vec<u8>) -> u32 {
@@ -1470,6 +1520,9 @@ impl App {
         let id = self.next;
         self.next += 1;
         let file = self.tmp.join(format!("{id}.rgba"));
+        #[cfg(test)]
+        drop(px);
+        #[cfg(not(test))]
         if let Err(e) = std::fs::write(&file, px) {
             self.says = format!("cannot write a picture: {e}");
         }
@@ -2254,6 +2307,7 @@ impl App {
             Ok(o) => {
                 self.open = Some(o);
                 self.head = None;
+                self.place_words(e);
                 true
             }
             Err(why) => {
@@ -2261,6 +2315,51 @@ impl App {
                 false
             }
         }
+    }
+
+    /// The comments of a card that has changed have the line where their words stand on its new page. One that was typed here stays one.
+    fn place_words(&mut self, e: usize) {
+        if let Some(mut o) = self.open.take() {
+            let moved = self.take_lines(&mut o, e);
+            self.open = Some(o);
+            if moved {
+                let _ = self.save(e);
+            }
+        }
+    }
+    fn take_lines(&mut self, o: &mut Open, e: usize) -> bool {
+        let en = &mut self.entries[e];
+        // Each as it was, and whether it was typed here. All of them are asked before 1 is changed: one can get the line that another had.
+        let was: Vec<_> = en.notes.iter().filter(|n| n.sent.is_none()).map(|n| (en.id.clone(), n.words())).map(|w| (self.own.contains(&w), w)).collect();
+        o.place_words(en);
+        let now: Vec<_> = en.notes.iter().filter(|n| n.sent.is_none()).map(|n| (en.id.clone(), n.words())).collect();
+        if was.iter().map(|w| &w.1).eq(&now) {
+            return false;
+        }
+        for w in &was {
+            self.own.remove(&w.1);
+        }
+        // Where one from elsewhere says the same on the same line now, neither counts as typed here.
+        let other = |w: &(String, String)| was.iter().zip(&now).any(|(was, now)| !was.0 && now == w);
+        self.own.extend(was.iter().zip(&now).filter(|(was, now)| was.0 && !other(now)).map(|(_, now)| now.clone()));
+        true
+    }
+
+    /// When a card was asked anew, and before its comments go out: it can have changed since the last look, or was never opened here. The lines are found on a page of its own
+    /// that nobody sees, since an answer counts only for the page that is open. If it cannot be made, the old lines go out.
+    fn place_words_now(&mut self, e: usize) {
+        let en = &self.entries[e];
+        let there = self.open.as_ref().filter(|o| o.id == en.id);
+        if !en.notes.iter().any(|n| n.sent.is_none()) || there.is_some_and(|o| !o.as_made() || !o.stale(en, &self.dir)) {
+            return;
+        }
+        let own = self.tmp.join("lines");
+        if let Ok(mut o) = Open::made_in(&own, e, en, &self.dir, self.room(e), None)
+            && self.take_lines(&mut o, e)
+        {
+            let _ = self.save(e);
+        }
+        let _ = std::fs::remove_dir_all(own);
     }
 
     /// A row of the reader, from the first one in view on. Those above and below are for later. It says with a number what a
@@ -2274,7 +2373,7 @@ impl App {
             p.1 = self.stamp;
             return p.0;
         }
-        let (px, picked) = (o.r.picture(y as usize, 1), o.r.picked(y as usize, 1));
+        let (px, picked) = (if cfg!(test) { Vec::new() } else { o.r.picture(y as usize, 1) }, o.r.picked(y as usize, 1));
         let id = self.store(key, px);
         if picked {
             self.picked.insert(id);
@@ -2457,6 +2556,8 @@ impl App {
     fn name_letters(&mut self) {
         let now = self.letters();
         if now != self.named.0 && let Some(to) = &self.named.1 {
+            #[cfg(test)]
+            clock::begin();
             let _ = to.send(now.clone());
             self.named.0 = now;
         }
@@ -2553,6 +2654,8 @@ impl App {
             _ => "nothing went out",
         };
         if let Some(to) = &self.pressed {
+            #[cfg(test)]
+            clock::begin();
             let _ = to.send(format!("{line},\"is\":\"{is}\"}}\n"));
         }
         counts
@@ -2801,7 +2904,7 @@ impl App {
         }
         self.asks_due = false;
         let seen = self.entry || self.mark_seen();
-        let was: Vec<(String, usize)> = self.entries.iter().map(|e| (e.id.clone(), e.group())).collect();
+        let was: Vec<(String, usize, f64)> = self.entries.iter().map(|e| (e.id.clone(), e.group(), e.asked)).collect();
         let over = self.open.as_ref().and_then(|o| self.entries.get(o.e)).is_some_and(|e| e.over);
         let before = std::mem::take(&mut self.entries);
         // The card that is open stays until they close it, also when its question is over.
@@ -2885,7 +2988,11 @@ impl App {
         for e in &mut cards {
             e.failed = self.refused.as_ref().filter(|r| !e.over && r.0 == e.id && r.1.starts_with("not sent")).map(|r| asks::again(&r.1));
             if let Some(at) = self.away.get(&e.id) {
-                (e.state, e.holds, e.wrote, e.away) = ("progress".into(), false, at.at, !at.has);
+                // Else one with a question left would go and come back as a new one.
+                if e.leaves() {
+                    (e.state, e.holds, e.wrote) = ("progress".into(), false, at.at);
+                }
+                e.away = !at.has;
                 e.how = if at.has { "it has arrived".into() } else { String::new() };
             }
         }
@@ -2949,6 +3056,13 @@ impl App {
                 _ => {}
             }
             self.entry &= self.open.is_some();
+        }
+        // One that was asked anew has other lines, also where nobody is on it.
+        for e in 0..self.entries.len() {
+            let it = &self.entries[e];
+            if !it.ask && was.iter().any(|w| w.0 == it.id && w.2 != it.asked) {
+                self.place_words_now(e);
+            }
         }
         self.forget();
         // Its question went just now, while they read it: that is said, in place of what was said before. Only that an answer of theirs did
@@ -3014,7 +3128,7 @@ impl App {
         // With an ID it goes out at once and by itself: ph looks for their key only for some seconds, and store.py can take longer.
         if let Job::Tell(id, name, text) = &j && asks::known() && !name.is_empty() {
             let (to, id, name, text) = (self.replies.0.clone(), id.clone(), name.clone(), text.clone());
-            std::thread::spawn(move || drop(to.send(asks::Reply::Job(id, asks::floor(&text, &name).map(|_| name)))));
+            clock::spawn(move || drop(to.send(asks::Reply::Job(id, asks::floor(&text, &name).map(|_| name)))));
             return;
         }
         self.written += !matches!(j, Job::List(..)) as u64;
@@ -3115,6 +3229,7 @@ impl App {
         if self.entries[was].ask {
             return self.ask_send(was);
         }
+        self.place_words_now(was);
         let mut enters = None;
         // Only they can say what counts in place of an answer that may be with ph and that they took away.
         let record = self.doubts.get(&self.entries[was].id).and_then(|d| json::parse(&d.record));
@@ -3203,9 +3318,7 @@ impl App {
                 *sent = Some(t);
             }
         }
-        // What asks for several things stays until each has its answer.
-        // One that is answered in a session leaves the open ones too, and its yes counts there as before.
-        if e.state == "open" && (e.each.is_empty() || e.each.iter().all(|q| q.said.is_none()) || !e.asks()) {
+        if e.state == "open" && e.leaves() {
             (e.state, e.holds, e.wrote) = ("progress".into(), false, t);
         }
         away.what = what.clone();
@@ -3218,7 +3331,7 @@ impl App {
             Some((pane, short, yes, title, words, name)) => {
                 self.later.insert(id.clone(), job);
                 let (to, id, session) = (self.replies.0.clone(), id.clone(), self.whose(&id));
-                std::thread::spawn(move || drop(to.send(asks::Reply::Entered(id, name.clone(), asks::enter(&pane, &session, &short, yes, &title, &words, &name)))));
+                clock::spawn(move || drop(to.send(asks::Reply::Entered(id, name.clone(), asks::enter(&pane, &session, &short, yes, &title, &words, &name)))));
             }
             None => self.job(job),
         }
@@ -3356,7 +3469,7 @@ impl App {
     /// To the tab of a session, by ph and beside the screen. Only what fails comes back.
     fn focus(&self, pane: &str) {
         let (pane, to) = (pane.to_string(), self.replies.0.clone());
-        std::thread::spawn(move || {
+        clock::spawn(move || {
             let why = match ph().args(["focus", &pane]).stderr(std::process::Stdio::piped()).output() {
                 Ok(o) if o.status.success() => return,
                 Ok(o) => String::from_utf8_lossy(&o.stderr).lines().last().unwrap_or("ph did not say why").trim_start_matches("ph: ").to_string(),
@@ -4073,7 +4186,10 @@ impl App {
     }
 
     fn run(&mut self) -> Result<(), String> {
+        // A check goes in here again and again, and draws the first picture itself.
+        #[cfg(not(test))]
         self.settle();
+        #[cfg(not(test))]
         self.draw();
         let (mut more, mut at, mut idle, mut seen) = (true, Instant::now(), Instant::now(), Instant::now());
         // self.files stays empty: what a helper wrote down during the first picture would be taken for known, and never read.

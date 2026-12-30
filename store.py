@@ -364,10 +364,10 @@ def book(id, keys):
     asked = e.get('asked', 0) <= now; same = asked and keys['asked_as'] == asked_as(id); had = a.get('each') or []; past = a.get('past', [])
     if not booked:
         for k in ('comments', 'whole'):
-            new = [{**c, 'sent': now} for c in keys[k]]; left = [c for c in a[k] if not c.get('sent')]; is_ = lambda c: [c.get(w) for w in ('part', 'line', 'quote', 'text')]
+            new = [{**c, 'sent': now} for c in keys[k]]; left = [c for c in a[k] if not c.get('sent')]; is_ = lambda c: [c.get(w) for w in ('part', 'quote', 'text')]   # its line can be another one since
             for c in new:
-                n = next((n for n, d in enumerate(left) if is_(d) == is_(c)), None)
-                if n is not None: left.pop(n)
+                fits = [n for n, d in enumerate(left) if is_(d) == is_(c)]   # of 2 that say the same on the same words, the one on this line or the nearest
+                if fits: left.pop(min(fits, key=lambda n: abs(left[n].get('line', 0) - c.get('line', 0))))
             a[k] = [c for c in a[k] if c.get('sent')] + new + left
         picked = lambda k: {'at': now, 'sent': now, 'is': k}
         if same:

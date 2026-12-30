@@ -1,6 +1,7 @@
 // The page of an entry: all its parts in one Markdown file, which md-editor's reader shows. The reader moves, comments,
 // searches and follows links. Comments come and go in its own form of file, and here each finds its part and line again.
 use crate::board::{Entry, Note, now};
+use md_editor::comments::Comments;
 use md_editor::{Reader, Size, With};
 use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
@@ -160,8 +161,11 @@ fn read(file: &str) -> Vec<(String, usize, String, String)> {
 
 impl Open {
     pub fn new(e: usize, entry: &Entry, dir: &Path, size: Size, line: Option<usize>) -> Result<Open, String> {
-        let pages = dir.join(".pages");
-        std::fs::create_dir_all(&pages).map_err(|e| format!("{}: {e}", pages.display()))?;
+        Open::made_in(&dir.join(".pages"), e, entry, dir, size, line)
+    }
+    /// The same with its files in another folder, so that the page that is open stays the one they have read.
+    pub fn made_in(pages: &Path, e: usize, entry: &Entry, dir: &Path, size: Size, line: Option<usize>) -> Result<Open, String> {
+        std::fs::create_dir_all(pages).map_err(|e| format!("{}: {e}", pages.display()))?;
         let (text, starts, whole) = page(entry, dir);
         let page = pages.join(format!("{}.md", entry.id));
         let (notes, sent) = (page.with_extension("notes.txt"), page.with_extension("sent.txt"));
@@ -188,6 +192,10 @@ impl Open {
             if std::fs::read_to_string(f).ok().as_ref() != Some(s) {
                 std::fs::write(f, s).map_err(|e| format!("{}: {e}", f.display()))?;
             }
+        }
+        // The reader finds the words again and writes down the line where they stand by now. place_words() takes it from there.
+        if !known.is_empty() {
+            Comments::new(&page, Some(notes.clone()), &text).write()?;
         }
         // First when, then what: a change after that has another time.
         let made = as_made(&page).filter(|_| std::fs::read_to_string(&page).is_ok_and(|t| t == text));
@@ -290,6 +298,27 @@ impl Open {
     /// The number of the section that a part is in.
     pub fn section(&self, entry: &Entry, part: usize) -> usize {
         self.sections(entry).iter().position(|s| s.1 == Some(part)).map_or(1, |i| i + 1)
+    }
+
+    /// Each comment gets the line where the reader has found its words on this page. Nothing else of it changes.
+    pub fn place_words(&mut self, entry: &mut Entry) {
+        let file = std::fs::read_to_string(&self.notes).unwrap_or_default();
+        if file == self.known {
+            return;
+        }
+        let bare = |s: &str| s.split_whitespace().collect::<String>();
+        let mut found: Vec<_> = read(&file).into_iter().filter(|f| self.page.ends_with(&f.0)).filter_map(|(_, line, text, quote)| Some((self.place(line)?, bare(&text), bare(&quote)))).collect();
+        // The file has them from the top down. So where 2 say the same on the same words, the upper one stays the upper one.
+        let parts = &entry.parts;
+        let mut notes: Vec<_> = entry.notes.iter_mut().filter(|n| n.sent.is_none()).filter_map(|n| Some((parts.iter().position(|p| p.1 == n.part)?, n))).collect();
+        notes.sort_by_key(|(p, n)| (*p, n.line));
+        for (_, n) in notes {
+            if let Some(i) = found.iter().position(|f| f.1 == bare(&n.text) && f.2 == bare(&n.quote)) {
+                let (p, line) = found.remove(i).0;
+                (n.part, n.line) = (parts[p].1.clone(), line);
+            }
+        }
+        self.known = file;
     }
 
     /// Take over what was written since. Says whether there was something.

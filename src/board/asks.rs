@@ -516,7 +516,7 @@ fn ask_again(json: &str, secs: u64) -> Result<String, String> {
         if !how.as_ref().is_err_and(|e| e.starts_with(SILENT)) {
             break;
         }
-        std::thread::sleep(Duration::from_millis(500));
+        clock::sleep(Duration::from_millis(500));
         how = request(json, secs);
     }
     how
@@ -595,7 +595,7 @@ pub(super) fn ready() {
 }
 
 /// ph takes the letters that the board names, and hands them over after one C-a. Known by its reply, which has those letters and nothing else, and then for good.
-static ONE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+pub(super) static ONE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 pub(super) fn one() -> bool {
     ONE.load(std::sync::atomic::Ordering::Relaxed)
 }
@@ -615,6 +615,8 @@ pub(super) fn letters() -> Option<mpsc::Sender<String>> {
             if request(&format!("{{\"op\":\"answer\",\"text\":\"ready\",\"v\":5,\"data\":\"{}\"}}", b64(&l)), 3).is_ok_and(|t| !t.is_empty() && t.chars().all(|c| l.contains(c))) && !ONE.swap(true, std::sync::atomic::Ordering::Relaxed) {
                 super::FRESH.store(true, std::sync::atomic::Ordering::Relaxed);
             }
+            #[cfg(test)]
+            clock::end();
         }
     });
     Some(to)
@@ -979,7 +981,7 @@ impl App {
             }
             let to = self.replies.0.clone();
             let (name, session) = (self.name(was, &line), self.whose(&id));
-            std::thread::spawn(move || drop(to.send(Reply::Entered(id, name.clone(), enter(&pane, &session, &pane, yes, &title, &line, &name)))));
+            clock::spawn(move || drop(to.send(Reply::Entered(id, name.clone(), enter(&pane, &session, &pane, yes, &title, &line, &name)))));
             let at = now();
             let what = self.entries[was].going();
             self.sent_words(was, at);
@@ -993,7 +995,7 @@ impl App {
         let to = self.replies.0.clone();
         // The same card comes again with other sessions, and their answer is another one.
         let name = self.name(was, &format!("{} {}", if yes { "yes" } else { "no" }, its.iter().map(|a| a.id()).collect::<Vec<_>>().join(" ")));
-        std::thread::spawn(move || {
+        clock::spawn(move || {
             let word = if yes { "yes" } else { "no" };
             let (done, bad) = hand_in(its, &name, yes, if yes { "" } else { &words });
             let _ = to.send(Reply::Asks { id, done, bad, yes, words, title, what: word.into() });
@@ -1161,8 +1163,8 @@ impl App {
         let Some(jobs) = self.jobs.clone() else { return };
         // It is on its way only after the wait: meanwhile the board still hears what a second Floor writes.
         let pending = self.pending.clone();
-        std::thread::spawn(move || {
-            std::thread::sleep(Duration::from_secs(3));
+        clock::spawn(move || {
+            clock::sleep(Duration::from_secs(3));
             pending.fetch_add(1, Relaxed);
             let _ = jobs.send(Job::Send(id, record));
         });
@@ -1357,7 +1359,9 @@ impl App {
         let Some(jobs) = self.jobs.clone() else { return };
         self.pending.fetch_add(1, Relaxed);
         let (pending, pane, session) = (self.pending.clone(), a.pane.clone(), a.session.clone());
-        std::thread::spawn(move || {
+        clock::spawn(move || {
+            #[cfg(test)]
+            clock::holds();
             let line = format!("To your question that I have just answered with {}: {words}", if yes { "yes" } else { "no" });
             let start = now();
             let end = Instant::now() + Duration::from_secs(4);
@@ -1369,14 +1373,18 @@ impl App {
                     // From this process, since ph takes nothing else for a key of theirs. If it does not take them, they still go into its file.
                     if known() && floor(&text, &format!("r{:016x}", std::hash::Hasher::finish(&h))).is_ok() {
                         pending.fetch_sub(1, Relaxed);
+                        #[cfg(test)]
+                        clock::news();
                     } else {
                         let _ = jobs.send(Job::Tell(String::new(), String::new(), text));
                     }
                     return;
                 }
-                std::thread::sleep(Duration::from_millis(400));
+                clock::sleep(Duration::from_millis(400));
             }
             pending.fetch_sub(1, Relaxed);
+            #[cfg(test)]
+            clock::news();
         });
     }
 
