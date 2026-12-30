@@ -265,7 +265,7 @@ pub fn ended() {
     let end = std::time::Instant::now() + Duration::from_secs(30);
     while std::fs::read_dir(&place_of_ours().at).unwrap().flatten().any(|f| f.file_name().to_string_lossy().starts_with("goes-on-")) {
         assert!(std::time::Instant::now() < end, "store.py goes-on is at work for half a minute");
-        std::thread::yield_now();
+        clock::wait();
     }
 }
 
@@ -397,15 +397,15 @@ impl Ground {
     fn ends(&mut self) {
         (self.a.jobs, self.a.pressed) = (None, None);
         // One that still tries would else do so beside the next board.
-        for _ in (0..30_000).take_while(|_| clock::waits()) {
-            std::thread::sleep(Duration::from_millis(1));
+        let end = std::time::Instant::now() + Duration::from_secs(30);
+        while clock::waits() && std::time::Instant::now() < end {
             clock::over(40, false);
         }
         for w in self.writes.drain(..) {
             // A helper may still sleep before it tries again, and the board that let time go on is gone.
             while !w.is_finished() {
-                std::thread::sleep(Duration::from_millis(1));
-                clock::over(40, false);
+                // With nobody asleep the time stays as it is.
+                if clock::waits() { clock::over(40, false) } else { clock::wait() }
             }
             let _ = w.join();
         }

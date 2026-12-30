@@ -70,7 +70,7 @@ mod still {
         NEWS.1.notify_all();
     }
     /// Until there is news that this thread has not heard of, and a moment at the most.
-    fn wait() {
+    pub fn wait() {
         let mut n = NEWS.0.lock().unwrap();
         if *n == HEARD.get() {
             n = NEWS.1.wait_timeout(n, Duration::from_millis(1)).unwrap().0;
