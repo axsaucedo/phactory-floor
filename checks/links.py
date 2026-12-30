@@ -54,5 +54,17 @@ ok('in normal mode a new card comes into the list', was and comes('d01'), st());
 h.does('g'); ok('half a command holds it back', not comes('d02', 5), st()); h.does('e'); ok('until it is whole', until(h, lambda: news('d02')), st())
 h.does('e'); h.does('v'); h.does('b'); h.does('\r'); h.does('this word'); ok('a comment that is typed holds it back', not comes('d03', 5) and st().get('editing') == '1', st()); h.does(' only'); h.does('\r', 700); ok('until it is there', until(h, lambda: news('d03')), st())
 c10 = lambda: [(c['quote'], c['text']) for c in hand.entry(d, 'c10')['answer']['comments']]; ok('the cursor was where it had been, and the comment is whole', until(h, lambda: c10() == [('lantern', 'this word only')]), c10()); h.does('\x7f', 700)
+# A card changes while a comment on it is typed. Each comment gets the line where its words stand now, on the screen and in what goes out.
+def lines(*all): r = hand.store(d, 'add', 'c11', '--project', 'shop', '--title', 'What becomes of c11?', '--kind', 'permission', '--yes', 'It is done.', '--no', 'It is not.', '--summary', 'The shop has room for one more, for an hour of work.', inp='\n\n'.join(all), place=''); assert not r.returncode, r.stderr
+def begin(on, text): h.does(f'/{on}\r'); h.does('\x0c\r'); h.does(text)
+c11 = lambda: {c['text']: c['line'] for c in hand.entry(d, 'c11')['answer']['comments']}; on_page = lambda: sorted(int(l.split('on line ')[1].split(',')[0]) for l in words() if 'comment on line' in l); sent = lambda: (d / 'sent-to-the-phantom.txt').read_text().split('c11?')[-1]
+lines('The bell.', 'The lamp.', 'The post.', 'The rope.'); h.settle(2500); click(short['c11']); until(h, lambda: is_open('c11')); begin('The bell', 'how loud?'); h.does('\r', 700); begin('The rope', 'how long?'); h.does('\r', 700); begin('The lamp', 'how red?')
+new = ['The door.', 'The bell.', 'The lamp.', 'The post.', 'The bell.']; lines(*new); h.settle(2500); h.does('\r', 700)
+ok('a comment has the line of its words once its card has changed: one from before, the nearer of 2 places, and one that was typed meanwhile', until(h, lambda: c11() == {'how loud?': 3, 'how red?': 5, 'how long?': 7}), c11()); ok('and the page says the same', until(h, lambda: on_page() == [3, 5, 7]), words())
+lines('The roof.', *new)
+for _ in range(5):
+    if 'how loud?' in sent(): break
+    h.does('\x01\r', 900)
+ok('and what goes out right after another change has the lines of that one', all(t in sent() for t in ('line 5, on "The bell.": how loud?', 'line 7, on "The lamp.": how red?', 'line 7, on "The rope.": how long?')), sent()); until(h, lambda: st().get('screen') == 'overview')
 click(short['c04']); ok('which says that it is settled', until(h, lambda: f"#{short['c04']}_is_settled" in st().get('bar', '')) and not (d / '.open').exists() and st().get('screen') == 'overview', st()); h.does('w', 500); click(short['c03']); ok('from the Work too', until(h, lambda: is_open('c03')), st())
 click('../x'); ok('what is no ID opens nothing', until(h, lambda: not (d / '.open').exists()) and is_open('c03'), st()); h.kill(); print('failed:', ', '.join(bad) or 'none'); sys.exit(bool(bad))
