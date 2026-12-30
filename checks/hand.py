@@ -126,9 +126,15 @@ class Hand:
         """Until it has drawn nothing for so long: a movement is over then."""
         self.take(8000, quiet=ms)
 
+    def calm(self):
+        """An answer, and Enter in the list, count once what they are for has stood there for 0.3 s. Nothing on the screen says so, thus this waits until the picture has not changed for longer than that."""
+        self.settle()
+
     def does(self, keys, ms=450):
-        if '\x01' in keys: self.settle()   # an answer counts once its card has stood for a moment, and on a full Mac that is drawn late
+        opens = keys.strip('gGjk') == '\r' and 'enter_open' in self.state().get('keys', '')   # the foot of the list says what Enter does
+        if '\x01' in keys or opens: self.calm()
         self.send(keys); self.settle(ms)
+        assert not opens or until(self, lambda: self.state().get('screen') == 'entry'), f'the card did not open: {self.state()}'
 
     def to(self, id, whole=False):
         """The mark in the list goes to the row whose ID begins like this, or is this, wherever its place is. Each key is waited for: on a full Mac they pile up, and the mark would go on after it was read."""

@@ -44,7 +44,7 @@ def others():
     f = Floor('others', [*FOUR[:2], new, {**new, 'code': 'f6', 'pane': 'till', 'name': 'till'}], PH_BIN=str(cli)); h = f.h; ok('what no yes or no answers is a card for each session', f.st().get('entries') == '3', f.shows()[:500])
     h.does('g', 200); [h.does('j', 200) for _ in range(4) if 'e5' not in f.st().get('id', '')]; f.look('servers'); ok('it has no yes and no no', 'e5' in f.st().get('id', ''), f.st())
     for k in ('y', 'n', A + 'y', A + 'n'): h.does(k, 300)
-    ok('no key answers it', not f.got(), f.got()); h.does('\r', 700); ok('Enter goes to its tab', until(h, went.exists) and went.read_text().split() == ['garden'] and f.st().get('screen') == 'overview' and not f.got(), (went.exists() and went.read_text(), f.st(), f.got())); h.kill()
+    ok('no key answers it', not f.got(), f.got()); h.calm(); h.send('\r'); h.settle(700); ok('Enter goes to its tab', until(h, went.exists) and went.read_text().split() == ['garden'] and f.st().get('screen') == 'overview' and not f.got(), (went.exists() and went.read_text(), f.st(), f.got())); h.kill()
 CASES = {'all': all_of_them, 'no': a_no, 'alone': alone, 'others': others}
 if __name__ == '__main__':
     if case := os.environ.get('CASE'): CASES[case](); sys.exit(bool(bad))

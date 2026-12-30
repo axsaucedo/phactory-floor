@@ -70,7 +70,7 @@ def ways(name):
         x = 128 + 42 * (cols * 16 - 142) / 96; move(h, x + 2, 100); ok('the pointer finds its point of the day', until(h, lambda: words().startswith('point_42|')), h.state()); h.shot(hand.TMP / f'pace-{name}-pointer.png')
         move(h, 30, 100); ok('and the number', until(h, lambda: words().startswith('the_number|')), words()); move(h, 30, 400); ok('away from it nothing stands there', until(h, lambda: words() == ''), words())
         ok('what is counted later comes by itself', until(h, lambda: (move(h, 30, 100), words().endswith('commits:_2'))[1]), words()); move(h, 30, 400)
-        click = lambda row: h.settle() or h.does(f'\x1b[<0;200;{row * 33 - 9}M\x1b[<0;200;{row * 33 - 9}m', 900) or until(h, lambda: h.state().get('screen') == 'entry') and h.state().get('id')
+        click = lambda row: h.calm() or h.does(f'\x1b[<0;200;{row * 33 - 9}M\x1b[<0;200;{row * 33 - 9}m', 900) or until(h, lambda: h.state().get('screen') == 'entry') and h.state().get('id')
         back = lambda: h.state().get('screen') == 'overview' or h.does('\x7f', 700) or until(h, lambda: h.state().get('screen') == 'overview')
         h.does('p', 600); pace(0); bare = [click(row) for row in (5, 11) if back()]; back(); h.does('p', 600); pace(7); h.settle()
         under = [click(row + 7) for row in (5, 11) if back()]; ok('a click under it opens the card that is there', bare == under and all(bare) and len({*bare}) == 2, (bare, under))

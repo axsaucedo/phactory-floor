@@ -45,7 +45,7 @@ for cols in (62, 73, 120):
     hand.until(h, lambda: 'score 12, later 2.5' in shown()); h.settle(); got = robots(f'cards-{cols}', h); ok(f'{cols} columns: each card with a score has the robot, and the one without has none', len(got) == 5, got)
     ok('they stand in rows of their own, left of the age, with two eyes', len({b[1] for b in got}) == 5 and all(b[2] < cols * 16 - 100 and all(b[4]) for b in got), got)
     h.does('v', 900); got = robots(f'lines-{cols}', h); ok('also as lines', len(got) == 5, got); h.does('v', 900)
-    h.does('g\r', 900); hand.until(h, lambda: h.state().get('screen') == 'entry'); h.settle(); got = robots(f'head-{cols}', h); ok('and in the head of the open card', len(got) == 1 and got[0][1] < 40, got); ok('in words too', 'score 0.2, later 6\n' in shown(), shown())
+    h.does('g\r', 900); hand.until(h, lambda: h.state().get('screen') == 'entry'); h.settle(); got = robots(f'head-{cols}', h); ok('and in the head of the open card', len(got) == 1 and got[0][1] < 40, got); ok('in words too', hand.until(h, lambda: 'score 0.2, later 6\n' in shown()), shown())
     # Another score while the card is open.
     hand.store(d, 'score', 'bell', '7', '0'); ok('a new score is there while the card is open', hand.until(h, lambda: 'score 7\n' in shown()), shown()); hand.store(d, 'score', 'bell', '0.2', '6'); h.kill()
 print('failed:', ', '.join(bad) or 'none'); sys.exit(bool(bad))

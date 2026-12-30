@@ -36,7 +36,7 @@ def case(name):
     enter = ('--enter', 'shop', 'yes, hang it', 'no, wait') if name in ('session', 'refused', 'unknown') else ('--yes', 'It is bought.', '--no', 'The place stays empty.')
     if name != 'row': r = hand.store(d, 'add', 'lamp', '--title', 'Which lamp comes next?', '--project', 'shop', '--kind', 'decision', '--summary', 'The shop has room for one more lamp. A yes costs an hour, a no costs nothing.', *enter, inp='The shop needs a second lamp.', **more); assert not r.returncode, r.stderr
     title = 'Red or green?' if name == 'row' else 'Which lamp'; h = hand.Hand(d, 73, 40, pictures=False, **more); row = lambda: next((l for l in ((d / '.shown.txt').read_text() if (d / '.shown.txt').exists() else '').split('\n') if title in l and not l.startswith('entry')), ''); until = lambda f, s=20: hand.until(h, f, s)
-    until(lambda: row()); h.does('g\r', 700); until(lambda: h.state().get('screen') == 'entry'); entered = lambda: [g[1] for g in ph.got if g[1]['op'] == 'enter' and g[1]['text'] != 'ready']
+    until(lambda: row() and h.state().get('id')); h.does('g\r', 700); until(lambda: h.state().get('screen') == 'entry'); entered = lambda: [g[1] for g in ph.got if g[1]['op'] == 'enter' and g[1]['text'] != 'ready']
     def comment(words): h.does('C', 400); h.does(words); h.does('\r', 700)
     if name in ('far', 'row'):
         says('work', {'id': 'other', 'pane': '', 'sum': 'x', 'state': 'arrived', 'why': '', 'arrived': 1, 'since': 1, 'before': 0}); comment('the green one'); h.does('\x01\r', 600); ok('it says which number it is', until(lambda: 'yours is number 2' in row()), row())

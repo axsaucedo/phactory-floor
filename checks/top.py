@@ -35,7 +35,7 @@ h.does('jjjjj'); h.shot(d / 'lines.png'); h.does('\t', 600); h.shot(d / 'cards.p
 h.does('G' + '\t'); got = walk(); ok('and in the next one', got == T + H + O, got)
 h.kill(); h = hand.Hand(d, 65, 47); got = walk(); ok('a new start remembers it', got == T + H + O, got)
 h.does('g' + 'j' * 16); a = S('id'); h.does('\t'); ok('closed again, one stands on the last that is shown', (a, S('id')) == ('o9', 'o7'), (a, S('id')))
-h.does('g\r', 700); hand.until(h, lambda: S('screen') == 'entry'); h.does('\x01y', 900); time.sleep(1.5); h.settle(); ok('one of the Top 5 that is answered leaves it, and the others move up', order() == T[1:] + ['h1'] and hand.entry(d, 'o8')['state'] == 'progress' and S('id') == 'o4', (order(), h.state()))
+h.does('g\r', 700); hand.until(h, lambda: S('screen') == 'entry'); h.does('\x01y', 900); ok('one of the Top 5 that is answered leaves it, and the others move up', hand.until(h, lambda: order() == T[1:] + ['h1'] and hand.entry(d, 'o8')['state'] == 'progress' and S('id') == 'o4'), (order(), h.state()))
 hand.store(d, 'end', 'o4'); ok('one that is ended too', order() == T[2:] + ['h1', 'h0'] and len(all_order()) == len(set(all_order())) == 15, all_order())
 # The order is that of the phantom, and no card stands somewhere by its age.
 def opened(): state = {e['id']: e['state'] for e in hand.entries(d)}; return [i for i in walk() if state.get(i) == 'open']
@@ -67,7 +67,7 @@ for n in range(7): top(f'c{n}', str(n + 1))
 def five(text): return [m for m in re.findall(r'^[> ] \S+ +Top 5 \w+, .*?: (?:.*?: )?What becomes of (\w+)\?', text, re.M)] + ['ASK' for l in text.split('\n') if ' Top 5' in l and 'What becomes' not in l]
 sock = d.parent / 's'; sock = sock if len(str(sock)) < 100 else __import__('pathlib').Path(f'/tmp/floor-top-{os.getpid()}.s'); ph = hand.Ph(sock); more = {'PH_ASKS': str(asks), 'PH_SOCK': str(sock)}
 h = hand.Hand(d, 65, 60, **more); S = lambda k: h.state().get(k); hand.until(h, lambda: shown.exists() and five(shown.read_text()) == [f'c{n}' for n in range(5)]); ok('the first five are on top', five(shown.read_text()) == [f'c{n}' for n in range(5)], shown.read_text())
-h.does('g\r', 700); hand.until(h, lambda: S('screen') == 'entry'); h.settle(); h.send('\x01y'); seen, end = [], time.time() + 6
+h.does('g\r', 700); hand.until(h, lambda: S('screen') == 'entry'); h.calm(); h.send('\x01y'); seen, end = [], time.time() + 6
 while time.time() < end:
     h.take(20, quiet=20); t = shown.read_text()
     if 'the list' in t and (not seen or seen[-1] != five(t)): seen.append(five(t))
@@ -75,7 +75,7 @@ ok('the first is answered, and the sixth is up at once: no list was drawn withou
 now_asked = {'code': 'k3', 'pane': 'shop', 'name': 'the shop', 'about': '', 'folder': '/shop', 'asks': 'gh repo edit shop/lamps --visibility public', 'text': 'tool: Bash\nfolder: /shop\ncommand: gh repo edit shop/lamps --visibility public', 'since': int(now)}
 asks.write_text(json.dumps([now_asked])); six = lambda: [l.split()[2] for l in hand.store(d, 'ls').stdout.split('\n') if l[:1].isdigit() and 'question of a session' not in l]
 line = lambda: next((l.split()[0] for l in hand.store(d, 'ls').stdout.split('\n') if 'question of a session' in l), None)
-ok('a question of a session begins right behind the five', hand.until(h, lambda: line() == '6') and 'ASK' not in five(shown.read_text()) and 'blocking, Claude Code asks' in shown.read_text(), (line(), shown.read_text()))
+ok('a question of a session begins right behind the five', hand.until(h, lambda: line() == '6' and 'blocking, Claude Code asks' in shown.read_text()) and 'ASK' not in five(shown.read_text()), (line(), shown.read_text()))
 hand.store(d, 'end', 'c3'); want = ['c1', 'c2', 'c4', 'c5', 'ASK']; ok('and moves up as a card does', hand.until(h, lambda: five(shown.read_text()) == want) and hand.until(h, lambda: line() == '5'), (five(shown.read_text()), line()))
 h.kill(); shown.unlink(); h = hand.Hand(d, 65, 60, **more); ok('a new start says the same', hand.until(h, lambda: shown.exists() and five(shown.read_text()) == want) and line() == '5' and six() == ['c1', 'c2', 'c4', 'c5', 'c6'], (shown.read_text(), line(), six()))
 asks.write_text('[]'); ok('when the question is over it is in no order, and the next card is up', hand.until(h, lambda: five(shown.read_text()) == ['c1', 'c2', 'c4', 'c5', 'c6']) and hand.until(h, lambda: line() is None), (five(shown.read_text()), line()))
