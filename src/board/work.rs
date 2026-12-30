@@ -19,7 +19,7 @@ const GROUPS: [(&str, &str); 8] = [
 const DONE: usize = 7;
 
 /// What ph work says of a piece.
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub(super) struct Work {
     is: String,
     /// What says so: a card, a session, a branch.

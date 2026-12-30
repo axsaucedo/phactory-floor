@@ -153,7 +153,7 @@ def by_hand(name):
         ok('a click on Yes in the list sends it', sweep(('list', ('yes', True)), 815, range(200, 260, 16))); anew('lamp'); ok('and one on No', sweep(('list', ('no', True)), 910, range(200, 260, 16)))
         anew('lamp'); h.does('\r', 700); ok('a click on Yes in the card', sweep(('card', ('yes', True)), 876, range(60, 90, 12))); anew('lamp'); h.does('\r', 700); ok('and on No there', sweep(('card', ('no', True)), 950, range(60, 90, 12)))
     if name == 'several':
-        h.does('j'); h.does('\r', 700); h.does('\x01y', 900); ok('one yes for all goes out at once', soon(lambda: each(d), [('yes', True)] * 3) and 'Yes to all: All three go out.' in note(), (each(d), note()))
+        h.does('j'); h.does('\r', 700); h.does('\x01y', 900); ok('one yes for all goes out at once', soon(lambda: each(d), [('yes', True)] * 3) and 'Yes to all: All three go out.' in note() and 'Yes, ' not in note().split('Yes to all')[-1], (each(d), note()))
         anew('three'); h.does('\r', 700); h.does(UP + DOWN + DOWN); a = at(); h.does('\x01y', 400); ok('y on one of them marks only that, and nothing goes', a == 'yes0' and soon(lambda: each(d), [('yes', False), None, None]) and h.state().get('screen') == 'entry', (a, each(d)))
         h.does('\x01y', 300); ok('y again takes it back', soon(lambda: each(d), [None, None, None]) or not each(d), each(d)); h.does('\x01y', 300); h.does('\x01\r', 900)
         ok('o sends what is marked, and the card stays open for the rest', soon(lambda: 'Yes, The shop opens' in note() and each(d) == [('yes', True), None, None], True, h) and hand.entry(d, 'three')['state'] == 'open' and 'pushed' not in note().split('the owner says')[-1] and each(d) == [('yes', True), None, None], (note(), hand.entry(d, 'three')['state'], each(d)))
@@ -161,7 +161,7 @@ def by_hand(name):
         h.does('\x01y', 900); ok('y then answers what is left, and not over that no', soon(lambda: hand.entry(d, 'three')['state'] == 'progress' and each(d) == [('yes', True), ('no', True), ('yes', True)] and 'Yes, The sign is hung' in note() and 'No, The page is pushed' in note(), True), (each(d), note()))
         r = hand.store(d, 'add', 'three', '--project', 'shop', '--title', 'And these three?', '--kind', 'permission', '--summary', 'The shop has room for one more lamp, and all are here.', '--yes', 'All go out.', '--no', 'None goes.', '--ask', 'One thing', '--ask', 'Another', inp='It is asked anew, in other words.'); h.settle(1500)
         walk(h, 'three')
-        ok('asked anew it has no answers', each(d) == [], each(d)); h.does('\r', 700); h.does('\x01n', 900); ok('and No to all is one line', soon(lambda: 'No to all: None goes.' in note(), True), note())
+        ok('asked anew it has no answers', each(d) == [], each(d)); h.does('\r', 700); h.does('\x01n', 900); ok('and No to all is one line', soon(lambda: 'No to all: None goes.' in note(), True) and 'No, ' not in note().split('No to all')[-1], note())
     if name == 'pressed':
         wrote = lambda yes, *c: hand.store(d, 'save', 'lamp', inp=json.dumps({'comments': [], 'whole': [{'text': x} for x in c], 'yes': yes})); drops = lambda: note().split('On the Phactory Floor')[-1]
         on = lambda: [h.does('j') for _ in range(9) if h.state().get('id') != 'lamp'] and None

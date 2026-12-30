@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """What the host user wrote and did not send is never lost: with a second floor, when its card is settled, after a new start, and while nothing can be written."""
-import json, os, shutil, sys, time
+import json, os, pathlib, shutil, sys, time
 import hand
 bad = []; S = 'The shop has room for one more lamp. A yes costs an hour, a no costs nothing.'
 def ok(what, good, more=''):
@@ -44,6 +44,12 @@ h = start(); ok('the list says that the marks on a card cannot be read', 'cannot
 f.write_bytes(good); h = start(); aside = d / 'lamp.answer.before-1'; ok('put right before a new start: the new words are on the card, and the old file is beside it whole', hand.until(h, lambda: words(d, 'lamp') == ['a new one of silk']) and aside.exists() and aside.read_bytes() == good and not typed.exists(), words(d, 'lamp'))
 h.to('lamp'); h.does('\r', 900); h.does('\x01\r', 900); hand.until(h, lambda: 'send it again' in shown()); h.does('\x7f', 600) if h.state().get('screen') == 'entry' else None; h.to('lamp'); h.does('\r', 900); ok('sent, it is refused: the floor says so, and the words stay', (h.state().get('refused'), h.state().get('drafts')) == ('1', '1') and words(d, 'lamp') == ['a new one of silk'] and not notes.read_text(), (h.state(), shown(), notes.read_text())); h.shot(sys.argv[1]) if len(sys.argv) > 1 else None
 aside.rename(d.parent / 'looked'); h.does('\x01\r', 900); ok('once somebody has looked and moved the old file away, it goes out', hand.until(h, lambda: 'a new one of silk' in notes.read_text()) and 'of tin' not in notes.read_text(), notes.read_text()); h.kill()
+# The same with a ph that knows the answers by their IDs: there the floor hands it over itself at the key, so it has to refuse it itself.
+f.write_bytes(good); typed.parent.mkdir(exist_ok=True); aside.write_bytes(good); sock = pathlib.Path(f'/tmp/floor-words-{os.getpid()}.s'); srv = hand.Ph(sock); srv.reply = {'ok': True, 'text': 'typed'}; answers = d.parent / 'answers.json'; answers.write_text('{"phantom": {"does": "rest"}, "answers": []}')
+went = lambda: [g[1]['text'] for g in srv.got if g[1].get('op') == 'floor']; h = hand.Hand(d, 100, 40, pictures=False, PH_NOTES=str(notes), PH_SOCK=str(sock), PH_ANSWERS=str(answers)); h.to('lamp'); h.does('\r', 900); write(h, 'one of paper'); h.does('\x01\r', 900)
+ok('with older words beside it nothing goes to ph at the key either, and the words stay', hand.until(h, lambda: h.state().get('refused') == '1') and not went() and 'one of paper' in words(d, 'lamp'), (went(), h.state())); aside.unlink()
+now = f.read_bytes(); f.write_bytes(b'\xff' + now); h.does('\x01\r', 700); ok('nor while the file of its answer is broken', not went(), went()); f.write_bytes(now); hand.until(h, lambda: 'cannot be read' not in shown()); h.settle(1500); h.does('\x01\r', 900)
+ok('and once they are moved away it goes out', hand.until(h, lambda: any('one of paper' in t for t in went())), went()); h.kill(); sock.unlink(missing_ok=True)
 
 d = floor('again', 'lamp'); rows, ls, ph = d.parent / 'rows.json', d.parent / 'ls.json', d.parent / 'ph'; ls.write_text('[]'); ph.write_text(f'#!/bin/sh\n[ "$1" = waiting ] && cat {rows}; [ "$1" = ls ] && cat {ls}; exit 0\n'); ph.chmod(0o755)
 ask = lambda text: rows.write_text(json.dumps([{'n': 1, 'pane': 'docs', 'who': 'docs', 'state': 'blocked', 'message': text, 'kind': 'phantom', 'group': 'holds', 'waiting_since': 1000}])); ask('Is the old sign to go?')
