@@ -969,6 +969,10 @@ impl App {
             return self.leave(was, at, what);
         }
         let its: Vec<Ask> = self.asks.iter().filter(|a| self.entries[was].of.contains(&a.id())).cloned().collect();
+        // While a comment was typed the card stayed as it was, and ph can have taken its question away meanwhile.
+        if its.len() < self.entries[was].of.len() {
+            return refuse(self, "not sent: the question is over. Your words are kept".into());
+        }
         let to = self.replies.0.clone();
         // The same card comes again with other sessions, and their answer is another one.
         let name = self.name(was, &format!("{} {}", if yes { "yes" } else { "no" }, its.iter().map(|a| a.id()).collect::<Vec<_>>().join(" ")));
@@ -1062,6 +1066,8 @@ impl App {
                         self.ask_follow(a, title.clone(), yes, words.clone());
                     }
                 }
+                // What went to nobody has not arrived.
+                let bad = if done.is_empty() && bad.is_empty() { vec!["the question is over".to_string()] } else { bad };
                 if bad.is_empty() {
                     let at = self.away.remove(&id).map_or_else(now, |a| a.at);
                     self.has(&id);
