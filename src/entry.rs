@@ -152,11 +152,13 @@ impl Open {
         let page = pages.join(format!("{}.md", entry.id));
         let (notes, sent) = (page.with_extension("notes.txt"), page.with_extension("sent.txt"));
         let name = page.display().to_string();
+        let above = question(entry, dir).map(|q| q.0);
         let file = |sent: bool| -> String {
             let parts = entry.notes.iter().filter(|c| c.sent.is_some() == sent).map(|c| match entry.parts.iter().position(|p| p.1 == c.part) {
                 // The reader looks for the words from this line on. Where they are gone, it stays in its part, which may be shorter now.
                 Some(p) => {
-                    let end = starts.get(p + 1).map_or(whole - 2, |next| next - 3);
+                    // The next part has a heading over it, but not the question that stands above the page.
+                    let end = starts.get(p + 1).map_or(whole - 2, |next| next - if above == Some(p + 1) { 2 } else { 3 });
                     written(&name, (starts[p] + c.line.max(1) - 1).min(end.max(starts[p])), &c.text, &c.quote)
                 }
                 None => written(&c.part, c.line, &c.text, &c.quote),
