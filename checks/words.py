@@ -57,6 +57,33 @@ def begin(): h = hand.Hand(d, 100, 40, pictures=False, PH_NOTES=str(d.parent / '
 h = begin(); write(h, 'not before noon'); h.settle(800); drafts = h.state().get('drafts'); h.kill(); (d / '.shown.txt').unlink(); h = begin()
 ok('a comment on the question of a session is there after a new start', (drafts, h.state().get('drafts')) == ('1', '1'), h.state()); h.kill(); (d / '.shown.txt').unlink(); ask('Is the new sign to go?'); h = begin()
 page = (d / '.pages' / 'wait-docs.notes.txt').read_text(); ok('and on its next question it says which one it was written on', h.state().get('id') == 'wait-docs' and 'On your earlier question "Is the old sign to go?": not before noon' in page, (h.state(), page)); h.kill()
+# 2 Floors on the question of a session, which has no file but .typed/ID.json. Each has a state file of its own.
+def pair(name, *panes):
+    d = floor(name); rows, ph = d.parent / 'rows.json', d.parent / 'ph'; ph.write_text(f'#!/bin/sh\n[ "$1" = waiting ] && cat {rows}; [ "$1" = ls ] && echo "[]"; exit 0\n'); ph.chmod(0o755)
+    rows.write_text(json.dumps([{'n': 1, 'pane': p, 'who': p, 'state': 'blocked', 'message': f'May the {p} go?', 'kind': 'phantom', 'group': 'holds', 'waiting_since': 1000 + i} for i, p in enumerate(panes)])); real, two = os.getpid, []
+    for n in (1, 2):
+        os.getpid = lambda n=n: real() * 10 + n
+        try: two.append(hand.Hand(d, 100, 40, pictures=False, PH_NOTES=str(d.parent / 'notes.txt'), PH_BIN=str(ph)))
+        finally: os.getpid = real
+    for h in two: assert hand.until(h, lambda: all(h.to(f'wait-{p}') for p in panes)), (d / '.shown.txt').read_text()
+    return d, *two
+def kept(d, id):
+    try: j = json.loads((d / '.typed' / f'{id}.json').read_text()); return sorted(c['text'] for k in ('comments', 'whole') for c in j[k])
+    except (OSError, ValueError): return []
+def both(a, b, secs=2.5):   # each looks at the file of the reader twice a second
+    end = time.time() + secs
+    while time.time() < end: [h.take(100, quiet=100) for h in (a, b)]
+def opened(h, id): assert h.to(id), h.state(); h.does('\r', 900); assert hand.until(h, lambda: h.state().get('screen') == 'entry' and h.state().get('id') == id), h.state()
+drafts = lambda h: h.state().get('drafts')
+L = 'wait-lamp'; far = ('lamp', 'bell', 'door', 'step', 'rope')
+d, a, b = pair('row-open', *far); b.to('wait-rope'); opened(a, L); write(a, 'a green one'); both(a, b); ok('a comment on the question of a session is on the disk', kept(d, L) == ['a green one'], kept(d, L))
+opened(b, L); both(a, b); ok('a second floor opens the same question: the comment stays on the disk', kept(d, L) == ['a green one'], kept(d, L)); ok('and on the card of the first', drafts(a) == '1', a.state()); ok('and is on the card of the second', drafts(b) == '1', b.state())
+write(b, 'and a small one'); both(a, b); ok('one that is written in the second is in both, beside the first', kept(d, L) == ['a green one', 'and a small one'] and (drafts(a), drafts(b)) == ('2', '2'), (kept(d, L), a.state(), b.state())); a.kill(); b.kill()
+
+d, a, b = pair('row-ahead', *far); b.to('wait-rope'); opened(a, L); write(a, 'a green one'); both(a, b); b.to(L); both(a, b)
+ok('a second floor that only has its mark on the question takes nothing away', kept(d, L) == ['a green one'] and drafts(a) == '1', (kept(d, L), a.state())); a.does('\x7f', 900); both(a, b); opened(a, L); both(a, b); ok('nor when the first comes to it again', kept(d, L) == ['a green one'] and drafts(a) == '1', (kept(d, L), a.state()))
+a.does('\x7f', 900); a.to('wait-rope'); opened(b, L); both(a, b); b.does(']c', 500); b.does('d', 300); b.does('d', 900); both(a, b); ok('a comment that is deleted in the second is off the disk', kept(d, L) == [], (kept(d, L), b.state())); opened(a, L); both(a, b); ok('and does not come back from the first', kept(d, L) == [] and (drafts(a), drafts(b)) == ('0', '0'), (kept(d, L), a.state(), b.state())); a.kill(); b.kill()
+
 # Each letter is a draft that is written down. A stand-in for Python notes what the floor asks of store.py.
 d = floor('letters', 'lamp', 'bell'); b = d.parent / 'bin'; b.mkdir(); log = d.parent / 'asked'; log.write_text(''); (b / 'python3').write_text(f'#!/bin/sh\necho "$2" >> {log}\nexec {sys.executable} "$@"\n'); (b / 'python3').chmod(0o755)
 asked = lambda what: log.read_text().split('\n').count(what)

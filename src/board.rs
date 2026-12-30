@@ -1196,6 +1196,8 @@ struct App {
     jobs: Option<mpsc::Sender<Job>>,
     /// What the last Floor had on the questions of sessions and did not send, until each is asked here.
     cut_rows: HashMap<String, J>,
+    /// The words that the file of each such question had when this Floor last read or wrote it: by them it knows what another Floor did there.
+    row_words: HashMap<String, Vec<(String, String)>>,
     pending: Arc<AtomicUsize>,
     errs: mpsc::Receiver<(String, Result<(), String>)>,
     /// The cards of which the disk did not take the last words, and since when. They are only here, and are written again.
@@ -1383,7 +1385,7 @@ pub fn run(mut tty: Tty, store: PathBuf, dir: PathBuf, size: Size) -> Result<(),
     let mut a = App {
         pace, tty, size, left: 0, theme, dir, entries, pics: HashMap::new(), picked: Default::default(), next: 1, stamp: 0, tmp, old: Vec::new(), out: String::new(), after: String::new(), last: Vec::new(), made: false, uid: Cell::new(1),
         at_work: false, other: String::new(), lit: None, named: (String::new(), asks::letters()), one: false, ids: String::new(), card_foot: None, more: None, linked: false, over: None, over_hits: Vec::new(), sel: 0, cards, wide: std::array::from_fn(|g| kept.contains(&g.to_string())), otop: 0.0, otop_to: 0, list_top: 0, osel: 0.0, foot: None, typed: Typed::default(), line: (String::new(), None), head: None, yes: HashMap::new(), bare: None, open: None, at: At::Page, spare: (None, None), entry: false, trans: None, places: HashMap::new(), says: String::new(), moved: Instant::now(),
-        jobs: Some(jobs), cut_rows, pending, errs, unsaved: HashMap::new(), own: Default::default(), theirs: HashMap::new(), lists, away: HashMap::new(), doubts, unproved, returns: Default::default(), replies: (rep_tx, rep_rx), later: HashMap::new(), states: asks::Answers::default(), given: HashMap::new(), tries: HashMap::new(), whose: HashMap::new(), written: 0, files: 0, news: None, read_at: 0, asks: Vec::new(), asks_due: false, menus: Vec::new(), said_there: Vec::new(), answered: Vec::new(), words: Vec::new(), asked: String::new(), rows: None, wholes: Default::default(), enters, refused: None,
+        jobs: Some(jobs), cut_rows, row_words: HashMap::new(), pending, errs, unsaved: HashMap::new(), own: Default::default(), theirs: HashMap::new(), lists, away: HashMap::new(), doubts, unproved, returns: Default::default(), replies: (rep_tx, rep_rx), later: HashMap::new(), states: asks::Answers::default(), given: HashMap::new(), tries: HashMap::new(), whose: HashMap::new(), written: 0, files: 0, news: None, read_at: 0, asks: Vec::new(), asks_due: false, menus: Vec::new(), said_there: Vec::new(), answered: Vec::new(), words: Vec::new(), asked: String::new(), rows: None, wholes: Default::default(), enters, refused: None,
         graph: std::env::var("PH_GRAPH").ok().filter(|g| !g.trim().is_empty()), metrics: None, can: can(), slow: (0, None), row_was: String::new(), helping: false, asked_from: String::new(), beside: std::env::var_os("PH_NOTES").is_some(), state_file: std::env::var_os("BOARD_STATE").map(PathBuf::from), shown: String::new(),
         on: OnScreen { place: String::new(), cards: Vec::new(), since: Instant::now(), up: 0, pointer: None, quiet: Instant::now(), moved: false }, pointer: None, pressed: Some(press_tx),
     };
@@ -2237,6 +2239,7 @@ impl App {
         if self.open.as_ref().is_some_and(|o| o.id == self.entries[e].id && !o.closed && o.as_made()) {
             return false;
         }
+        self.take_row(e);
         let size = self.room(e);
         let entry = &self.entries[e];
         match Open::new(e, entry, &self.dir, size, self.places.get(&entry.id).copied()) {
@@ -2625,7 +2628,33 @@ impl App {
         }
     }
 
+    /// A second Floor on the same cards writes the words on a session's question into the same file. What it wrote there since comes to this one, and what
+    /// it sent or took away goes here too. What they took away here stays away.
+    fn take_row(&mut self, e: usize) {
+        let en = &mut self.entries[e];
+        if !en.ask {
+            return;
+        }
+        let there = match std::fs::read_to_string(typed(&self.dir, &en.id, "json")) {
+            Ok(t) => json::parse(&format!("{{\"answer\":{t}}}")),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Some(J::Null),
+            Err(_) => None,
+        };
+        let Some(j) = there else { return };
+        let mut there = Entry::read(&j);
+        (there.id, there.title) = (en.id.clone(), en.title.clone());
+        asks::about(&mut there, j.get("answer").get("title").str());
+        let words = asks::row_words(&there);
+        let was = self.row_words.insert(en.id.clone(), words.clone()).unwrap_or_default();
+        for (own, new) in [(&mut en.notes, there.notes), (&mut en.whole, there.whole)] {
+            own.retain(|n| n.sent.is_some() || !was.contains(&asks::word(n)) || words.contains(&asks::word(n)));
+            let more: Vec<Note> = new.into_iter().filter(|n| !was.contains(&asks::word(n)) && !own.iter().any(|o| asks::word(o) == asks::word(n))).collect();
+            own.extend(more);
+        }
+    }
+
     fn save(&mut self, e: usize) -> std::io::Result<()> {
+        self.take_row(e);
         // They took away what came back without proof.
         if !self.entries[e].unproved.is_empty() && self.entries[e].no_proof().is_none() {
             self.goes_anew(e);
@@ -2637,12 +2666,15 @@ impl App {
         // The question of a session has no file but this one, and only while words on it are not sent.
         if e.ask && away.is_none() && e.unsent() == 0 {
             self.unsaved.remove(&id);
+            self.row_words.remove(&id);
             drop_typed(&self.dir, &id);
             return Ok(());
         }
         let wrote = write_typed(&self.dir, &id, "json", &answer);
         if let Err(e) = &wrote {
             self.says = format!("your words are only in memory, the disk takes nothing: {e}");
+        } else if e.ask {
+            self.row_words.insert(id.clone(), asks::row_words(&Entry::read(&json::parse(&format!("{{\"answer\":{answer}}}")).unwrap_or(J::Null))));
         }
         match (alone, &wrote) {
             (false, _) => self.job(Job::Save(id, answer)),
@@ -2796,6 +2828,7 @@ impl App {
                 asks::about(e, &old.title);
             } else if let Some(j) = self.cut_rows.remove(&e.id) {
                 let cut = Entry::read(&j);
+                self.row_words.insert(e.id.clone(), asks::row_words(&cut));
                 let until = asks::sent_until(&self.dir, j.get("answer").get("mark").str(), cut.notes.iter().chain(&cut.whole).map(|n| n.at).fold(f64::MAX, f64::min));
                 (e.notes, e.whole) = (cut.notes, cut.whole);
                 for list in [&mut e.notes, &mut e.whole] {

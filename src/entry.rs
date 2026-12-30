@@ -183,7 +183,7 @@ impl Open {
         let known = file(false);
         for (f, s) in [(&page, &text), (&notes, &known), (&sent, &file(true))] {
             // One that is right stays as it is: another floor may show it.
-            if f != &page || std::fs::read_to_string(f).ok().as_ref() != Some(s) {
+            if std::fs::read_to_string(f).ok().as_ref() != Some(s) {
                 std::fs::write(f, s).map_err(|e| format!("{}: {e}", f.display()))?;
             }
         }

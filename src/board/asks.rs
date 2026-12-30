@@ -780,6 +780,16 @@ pub(super) fn about(e: &mut Entry, was: &str) {
     }
 }
 
+/// By which 2 Floors know the same comment: each has a time of its own for it, and one may say already which earlier question it was on.
+pub(super) fn word(n: &Note) -> (String, String) {
+    let own = n.text.strip_prefix(EARLIER).and_then(|t| t.split_once("\": ")).map_or(n.text.as_str(), |t| t.1);
+    (n.part.clone(), own.trim().into())
+}
+/// Those of a card that are not sent.
+pub(super) fn row_words(e: &Entry) -> Vec<(String, String)> {
+    e.notes.iter().chain(&e.whole).filter(|n| n.sent.is_none()).map(word).collect()
+}
+
 /// Their comments on such a page as one line, since that is what a session gets. Those on an earlier question come last.
 pub(super) fn comments(e: &Entry) -> String {
     let flat = |s: &str| s.split_whitespace().collect::<Vec<_>>().join(" ");
@@ -1113,7 +1123,10 @@ impl App {
                 self.unsaved.remove(id);
                 super::drop_typed(&self.dir, id);
             }
-            None if is_row(id) => super::drop_typed(&self.dir, id),
+            None if is_row(id) => {
+                self.row_words.remove(id);
+                super::drop_typed(&self.dir, id);
+            }
             None => {}
         }
     }
