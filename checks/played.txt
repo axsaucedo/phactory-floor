@@ -94,7 +94,7 @@ keys "ought" enter
     card logo: open, yes: -
       not sent, line 1 of logo.summary.md, on "Summary": "half a thought"
 end logo "taken back"
-    state: screen=entry id=logo at=page home=1 part=1 line=1 editing=0 drafts=1 comments=1 pick=nothing lit=0 refused=0 leads=none up=4 bar=This_question_is_over._The_card_stays_until_your_words_are_sent_or_taken_away keys=C-a_answer|enter_comment|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
+    state: screen=entry id=logo at=page home=1 part=1 line=1 editing=0 drafts=1 comments=1 pick=nothing lit=0 refused=0 leads=none up=4 bar=This_question_is_over._The_card_stays_until_your_words_are_sent_or_taken_away keys=C-a_send|enter_comment|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
     the list: lamp late logo
     card logo: settled, yes: -
       not sent, line 1 of logo.summary.md, on "Summary": "half a thought"
@@ -486,7 +486,7 @@ keys g enter C "and a shade" enter
     card lamp: open, yes: yes not sent
       not sent, on the whole: "and a shade"
 ph goes-on
-    state: screen=entry id=lamp at=page home=1 part=2 line=0 editing=0 drafts=1 comments=1 pick=yes lit=0 refused=0 leads=none up=0 bar=sent:_yes keys=C-a_answer|enter_comment|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
+    state: screen=entry id=lamp at=page home=1 part=2 line=0 editing=0 drafts=1 comments=1 pick=yes lit=0 refused=0 leads=none up=0 bar=sent:_yes keys=C-a_send|enter_comment|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
     card lamp: progress, yes: yes sent
       not sent, on the whole: "and a shade"
     to the phantom: On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
