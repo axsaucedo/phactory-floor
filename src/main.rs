@@ -6,7 +6,7 @@ mod entry;
 mod json;
 mod place;
 
-use md_editor::{page, term};
+use md_editor::page;
 
 fn main() {
     let (Some(store), Some(dir)) = (std::env::var_os("BOARD_STORE"), std::env::var_os("BOARD_DIR")) else { fail("start it with bin/board, which knows where its entries are", 1) };
@@ -16,7 +16,7 @@ fn main() {
     if let Some(Ok(l)) = theme.map(<[page::Rgb; 3]>::try_from) {
         let _ = page::LEAD.set(l);
     }
-    let Ok(mut tty) = term::Tty::open() else { fail("no terminal", 1) };
+    let Ok(mut tty) = board::Tty::open() else { fail("no terminal", 1) };
     let (size, pictures) = tty.ask();
     if !pictures {
         drop(tty);

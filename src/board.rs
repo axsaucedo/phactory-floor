@@ -4,6 +4,8 @@
 mod acts;
 mod asks;
 mod bot;
+#[cfg(test)]
+mod ground;
 mod menus;
 mod pace;
 mod row;
@@ -14,7 +16,11 @@ use crate::draw::*;
 use crate::entry::Open;
 use crate::json::{self, J};
 use crate::place::place;
-use md_editor::term::{self, In, Tty, b64};
+#[cfg(test)]
+pub use ground::Tty;
+#[cfg(not(test))]
+pub use md_editor::term::Tty;
+use md_editor::term::{self, In, b64};
 use md_editor::{Size, page};
 use std::cell::Cell;
 use std::collections::{HashMap, VecDeque};
@@ -572,6 +578,7 @@ fn work_now(folder: &Path, dir: &Path, work: &str, ls: &[J], looking: bool) -> u
 }
 
 /// What ph has waiting for the host user goes into a file beside the entries when it changes, and store.py makes rows of it.
+#[cfg_attr(test, allow(dead_code))]
 fn waiting(dir: PathBuf, store: PathBuf) {
     let (mut last, mut work, mut read) = (String::new(), String::new(), None::<(Instant, u64)>);
     let phantom = dir.parent().unwrap_or(&dir).to_path_buf();
@@ -1011,6 +1018,7 @@ fn sorted(entries: &mut [Entry], dir: &Path) {
     entries.sort_by(|a, b| (a.group(), a.top, !a.away).cmp(&(b.group(), b.top, !b.away)).then(late(b).total_cmp(&late(a))).then(a.asked.total_cmp(&b.asked)));
 }
 
+#[cfg_attr(test, allow(unreachable_code))]
 pub fn run(mut tty: Tty, store: PathBuf, dir: PathBuf, size: Size) -> Result<(), String> {
     for s in [libc::SIGWINCH, libc::SIGHUP, libc::SIGTERM, libc::SIGINT] {
         // SAFETY: the handler only sets a flag.
@@ -1048,6 +1056,7 @@ pub fn run(mut tty: Tty, store: PathBuf, dir: PathBuf, size: Size) -> Result<(),
     };
     asks::ready();
     let enters = asks::enters();
+    #[cfg(not(test))]
     if std::env::var_os("PH_NOTES").is_some() {
         let (dir, store) = (dir.clone(), store.clone());
         std::thread::spawn(move || waiting(dir, store));
@@ -1067,6 +1076,8 @@ pub fn run(mut tty: Tty, store: PathBuf, dir: PathBuf, size: Size) -> Result<(),
     };
     a.fit_in(size);
     a.osel = a.osel_to();
+    #[cfg(test)]
+    return ground::made(a, w, p);
     let end = a.run();
     // What he wrote last is on its way to the file: wait for it.
     (a.jobs, a.pressed) = (None, None);
@@ -1131,6 +1142,9 @@ impl App {
         let id = self.next;
         self.next += 1;
         let file = self.tmp.join(format!("{id}.rgba"));
+        #[cfg(test)]
+        drop(px);
+        #[cfg(not(test))]
         if let Err(e) = std::fs::write(&file, px) {
             self.says = format!("cannot write a picture: {e}");
         }
@@ -3526,7 +3540,10 @@ impl App {
     }
 
     fn run(&mut self) -> Result<(), String> {
+        // A check goes in here again and again, and draws the first picture itself.
+        #[cfg(not(test))]
         self.settle();
+        #[cfg(not(test))]
         self.draw();
         let (mut more, mut at, mut idle, mut seen) = (true, Instant::now(), Instant::now(), Instant::now());
         // self.files stays empty: what a helper wrote down during the first picture would be taken for known, and never read.
