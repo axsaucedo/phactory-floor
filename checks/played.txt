@@ -528,7 +528,7 @@ ph becomes read "without proof that you typed it"
       not sent, on the whole: "only on Sunday"
 look
     > the list
-    > > a0b Top 5 open, your yes didn't arrive as yours, press y once more, Yes from before: answer it again, Permission: May the lantern move? (1 comment, 1 not sent, score 1)
+    > > a0b Top 5 open, your yes didn't arrive as yours, press y once more, Permission: May the lantern move? (1 comment, 2 not sent, score 1)
 ph takes
 keys g enter C-a y
     state: screen=overview id=lamp row=0 entries=1 list=0 bar=sent:_yes,_with_1_comment keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=

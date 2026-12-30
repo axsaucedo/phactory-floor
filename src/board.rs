@@ -322,6 +322,11 @@ impl Entry {
         };
         Some(format!("your {what} didn't arrive as yours, {key} once more"))
     }
+    /// The answers that ph had no proof of and that are only in the file. The sentence above says what to do with them, and they are not sent.
+    fn unproved_picks(&self) -> usize {
+        let there = self.no_proof().is_some() && !self.unproved.starts_with("words");
+        if there { self.was.iter().count() + self.each.iter().filter(|q| q.was.is_some()).count() } else { 0 }
+    }
     /// The same for what has just come back to it, and what is to be kept of that.
     fn came_unproved(&mut self) {
         let what = match self.said {
@@ -3986,8 +3991,9 @@ impl App {
                 }
                 // As the pill on its card says it, also in the Top 5.
                 let tag = if e.group() == 0 { format!(" {}", e.tag().to_lowercase()) } else { String::new() };
-                let group = format!("{}{tag}{}", ["Top 5", "blocking", "open", "in progress", "to read"][e.group()], e.mine().into_iter().chain(e.before()).map(|m| format!(", {m}")).collect::<String>());
-                out += &format!("{} {:3} {group}, {}: {} ({}, {} not sent{}{})\n", if i == self.sel { ">" } else { " " }, e.short, e.label(), e.told(), many(e.notes.len() + e.whole.len()), e.drafts(), if e.unsaved { ", only in memory" } else { "" }, e.score_says().map_or(String::new(), |s| format!(", {s}")));
+                let back = e.unproved_picks();
+                let group = format!("{}{tag}{}", ["Top 5", "blocking", "open", "in progress", "to read"][e.group()], e.mine().into_iter().chain(e.before().filter(|_| back == 0)).map(|m| format!(", {m}")).collect::<String>());
+                out += &format!("{} {:3} {group}, {}: {} ({}, {} not sent{}{})\n", if i == self.sel { ">" } else { " " }, e.short, e.label(), e.told(), many(e.notes.len() + e.whole.len()), e.drafts() + back, if e.unsaved { ", only in memory" } else { "" }, e.score_says().map_or(String::new(), |s| format!(", {s}")));
             }
             for g in 1..LIST {
                 let more = (0..self.entries.len()).filter(|i| self.entries[*i].group() == g && self.hidden(*i)).count();
