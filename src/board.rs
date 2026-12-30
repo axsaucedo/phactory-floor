@@ -453,9 +453,27 @@ enum Job {
     List(u64, Option<Vec<String>>),
 }
 
+/// The Python that python3 leads to. It can be the script of a manager of versions, which takes a second and more to begin on a full Mac. It is looked up beside the start, so
+/// nothing waits for it, and until then and where that fails it is python3. BOARD_PYTHON names another one.
+static PYTHON: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+fn find_python() {
+    let named = std::env::var("BOARD_PYTHON").ok().filter(|p| !p.is_empty());
+    let looked = || {
+        let out = std::process::Command::new("python3").args(["-c", "import sys; print(sys.executable)"]).stdin(std::process::Stdio::null()).output().ok().filter(|o| o.status.success())?;
+        Some(String::from_utf8(out.stdout).ok()?.trim().to_string()).filter(|p| Path::new(p).is_absolute() && Path::new(p).is_file())
+    };
+    if let Some(p) = named.or_else(looked) {
+        let _ = PYTHON.set(p);
+    }
+}
+fn python() -> &'static str {
+    // One that has gone since, as after an update, is not used.
+    PYTHON.get().map(String::as_str).filter(|p| !p.starts_with('/') || Path::new(p).is_file()).unwrap_or("python3")
+}
+
 fn store_run(store: &Path, dir: &Path, args: &[&str], input: &str) -> Result<String, String> {
     use std::process::{Command, Stdio};
-    let mut c = Command::new("python3").arg(store).args(args).env("BOARD_DIR", dir).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(|e| format!("python3: {e}"))?;
+    let mut c = Command::new(python()).arg(store).args(args).env("BOARD_DIR", dir).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(|e| format!("python3: {e}"))?;
     if let Some(mut i) = c.stdin.take() {
         let _ = i.write_all(input.as_bytes());
     }
@@ -506,7 +524,7 @@ fn waiting(dir: PathBuf, store: PathBuf) {
         // The accepted work, every 12 seconds: ph work looks at ph's log for it.
         let phantom = dir.parent().unwrap_or(&dir);
         if turn % 3 == 0 && phantom.join("work").is_dir() {
-            let mut c = std::process::Command::new("python3");
+            let mut c = std::process::Command::new(python());
             c.arg(store.with_file_name("work.py")).args(["ls", "--json"]).env("PH_DIR", phantom.parent().unwrap_or(phantom)).stderr(std::process::Stdio::null());
             if let Some(now) = c.output().ok().filter(|o| o.status.success()).map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).filter(|now| *now != work) {
                 let new = dir.join(".work.new");
@@ -764,6 +782,8 @@ struct App {
     list_top: i64,
     osel: f64,
     foot: Option<Foot>,
+    /// The row that says how many more wait below, for that number.
+    more: Option<(usize, Rc<Canvas>)>,
     /// The same on an open card, and whether the last key went to a link.
     card_foot: Option<Foot>,
     linked: bool,
@@ -974,7 +994,7 @@ pub fn run(mut tty: Tty, store: PathBuf, dir: PathBuf, size: Size) -> Result<(),
     tty.write("\x1b[2J");
     let mut a = App {
         pace, tty, size, left: 0, theme, dir, entries, pics: HashMap::new(), picked: Default::default(), next: 1, stamp: 0, tmp, old: Vec::new(), out: String::new(), after: String::new(), last: Vec::new(), made: false, uid: Cell::new(1),
-        at_work: false, other: String::new(), lit: None, named: (String::new(), asks::letters()), one: false, ids: String::new(), card_foot: None, linked: false, over: None, over_hits: Vec::new(), sel: 0, cards, wide: std::array::from_fn(|g| kept.contains(&g.to_string())), otop: 0.0, otop_to: 0, list_top: 0, osel: 0.0, foot: None, typed: Typed::default(), line: (String::new(), None), head: None, yes: HashMap::new(), bare: None, open: None, at: At::Page, spare: (None, None), entry: false, trans: None, places: HashMap::new(), says: String::new(), moved: Instant::now(),
+        at_work: false, other: String::new(), lit: None, named: (String::new(), asks::letters()), one: false, ids: String::new(), card_foot: None, more: None, linked: false, over: None, over_hits: Vec::new(), sel: 0, cards, wide: std::array::from_fn(|g| kept.contains(&g.to_string())), otop: 0.0, otop_to: 0, list_top: 0, osel: 0.0, foot: None, typed: Typed::default(), line: (String::new(), None), head: None, yes: HashMap::new(), bare: None, open: None, at: At::Page, spare: (None, None), entry: false, trans: None, places: HashMap::new(), says: String::new(), moved: Instant::now(),
         jobs: Some(jobs), cut_rows, pending, errs, unsaved: HashMap::new(), theirs: HashMap::new(), lists, away: HashMap::new(), replies: (rep_tx, rep_rx), later: HashMap::new(), states: asks::Answers::default(), given: HashMap::new(), tries: HashMap::new(), whose: HashMap::new(), written: 0, files: 0, news: None, read_at: 0, asks: Vec::new(), asks_due: false, menus: Vec::new(), said_there: Vec::new(), answered: Vec::new(), words: Vec::new(), asked: String::new(), rows: None, wholes: Default::default(), enters, refused: None,
         graph: std::env::var("PH_GRAPH").ok().filter(|g| !g.trim().is_empty()), metrics: None, can: can(), row_was: String::new(), helping: false, asked_from: String::new(), beside: std::env::var_os("PH_NOTES").is_some(), state_file: std::env::var_os("BOARD_STATE").map(PathBuf::from), shown: String::new(),
         on: OnScreen { place: String::new(), cards: Vec::new(), since: Instant::now(), up: 0, pointer: None, quiet: Instant::now(), moved: false }, pointer: None, pressed: Some(press_tx),
@@ -1331,6 +1351,9 @@ impl App {
         if y == self.size.rows as i64 - 1 {
             return self.foot_row();
         }
+        if y == self.size.rows as i64 - 2 && self.below() > 0 {
+            return self.more_row();
+        }
         let (c, _) = self.overview();
         let ch = self.size.cell.1 as f64;
         let top = (self.otop.round() as i64 + y) as f64 * ch;
@@ -1338,18 +1361,35 @@ impl App {
         self.pict(&[(c, top, 0.0, ch)], &tints)
     }
 
-    /// How many that wait stand under the last row of the screen, also those behind "and N more".
+    /// How many that wait stand under the last row of the screen, also those behind "and N more". If there are any, the row that says so covers the last one of the list.
     fn below(&self) -> usize {
-        let end = (self.otop_to + self.size.rows as i64 - 1) as f64 * self.size.cell.1 as f64;
-        let Some(last) = self.over.as_ref().filter(|_| !self.at_work).and_then(|o| o.1.iter().take_while(|r| r.y + r.high <= end + 1.0).last()) else { return 0 };
-        self.entries.iter().skip(last.e + 1).filter(|e| e.group() < 3).count()
+        let after = |rows: i64| {
+            let end = (self.otop_to + rows) as f64 * self.size.cell.1 as f64;
+            let last = self.over.as_ref().filter(|_| !self.at_work).and_then(|o| o.1.iter().take_while(|r| r.y + r.high <= end + 1.0).last());
+            last.map_or(0, |last| self.entries.iter().skip(last.e + 1).filter(|e| e.group() < 3).count())
+        };
+        let rows = self.size.rows as i64 - 1;
+        if after(rows) == 0 { 0 } else { after(rows - 1) }
+    }
+
+    /// Right under the last card, whatever else the floor has to say: how many more wait below. A click goes on to them.
+    fn more_row(&mut self) -> u32 {
+        let n = self.below();
+        if self.more.as_ref().is_none_or(|m| m.0 != n) {
+            let ((u, w, ch), words) = (self.dims(), format!("{n} more card{} below", if n == 1 { "" } else { "s" }));
+            let wide = self.blank().one(&words, 14.0, self.theme.lead[1], true, (0.0, 0.0), w, ch, false);
+            let mut m = self.blank();
+            m.one(&words, 14.0, self.theme.lead[1], true, ((w - wide) / 2.0, 0.0), w - 30.0 * u, ch, false);
+            self.more = Some((n, self.keep(m)));
+        }
+        let c = self.more.as_ref().unwrap().1.clone();
+        self.plain(&c, 0.0)
     }
 
     // ---- the keys at the foot, and the head of an entry ----
 
     /// The keys at the foot of the list. An entry has the foot of the reader.
     fn foot_row(&mut self) -> u32 {
-        let (u, w, _) = self.dims();
         let mut items: Vec<Key> = vec![("enter", "open".into(), "\r", 6)];
         if let Some(wide) = self.folds() {
             let one = self.cards && self.entries[self.sel].group() == 1;
@@ -1364,30 +1404,25 @@ impl App {
         if !self.at_work {
             items.push(("q", if self.beside { "to the phantom" } else { "close" }.into(), "q", if self.beside { 2 } else { 7 }));
         }
-        let below = self.below();
-        let key = format!("{items:?}|{}|{below}", self.says);
+        let key = format!("{items:?}|{}", self.says);
         if let Some((k, c, ..)) = &self.foot && *k == key {
             let c = c.clone();
             return self.plain(&c, 0.0);
         }
-        // How many more wait below, where nothing else has to be said. A click goes on to them.
-        let (says, ink) = if self.says.is_empty() && below > 0 { (format!("{below} more below"), self.theme.lead[1]) } else { (asks::keys(&self.says), if self.says.starts_with("sent: ") { GREEN } else { self.theme.lead[2] }) };
-        let (m, mut hits, right, words) = self.keys_line(items, &says, ink, self.says.is_empty());
-        if self.says.is_empty() && below > 0 {
-            hits.push((w - 36.0 * u - right, w, "\x1b[6~"));
-        }
+        let ink = if self.says.starts_with("sent: ") { GREEN } else { self.theme.lead[2] };
+        let (m, hits, words) = self.keys_line(items, &asks::keys(&self.says), ink);
         let c = self.keep(m);
         self.foot = Some((key, c.clone(), hits, words));
         self.plain(&c, 0.0)
     }
 
-    /// A line of keys, each with what it does, and at its right end what there is to say, which is so wide. Where the window is too narrow for all, the least needed go.
-    fn keys_line(&self, mut items: Vec<Key>, says: &str, ink: Rgb, bold: bool) -> (Sheet, Vec<(f64, f64, &'static str)>, f64, String) {
+    /// A line of keys, each with what it does, and at its right end what there is to say. Where the window is too narrow for all, the least needed go.
+    fn keys_line(&self, mut items: Vec<Key>, says: &str, ink: Rgb) -> (Sheet, Vec<(f64, f64, &'static str)>, String) {
         let (u, w, ch) = self.dims();
         let mut m = self.blank();
         m.fill(Rect { x: 0.0, y: 0.0, w, h: u }, LINE, 0.0);
         let (mut x, mut hits) = (30.0 * u, Vec::new());
-        let right = m.one(says, 11.5, ink, bold, (w - 30.0 * u, 0.0), w * 0.5, ch, true);
+        let right = m.one(says, 11.5, ink, false, (w - 30.0 * u, 0.0), w * 0.5, ch, true);
         let mut scratch = self.blank();
         let mut wide = |t: &Key| scratch.one(t.0, 11.5, DIM, true, (0.0, 0.0), w, ch, false) + scratch.one(&t.1, 11.5, DIM, false, (0.0, 0.0), w, ch, false) + 24.0 * u;
         let mut all: Vec<f64> = items.iter().map(&mut wide).collect();
@@ -1404,7 +1439,7 @@ impl App {
             hits.push((from - 6.0 * u, x + 6.0 * u, sends));
             x += 18.0 * u;
         }
-        (m, hits, right, words)
+        (m, hits, words)
     }
 
     /// The keys of an open card: only those that do something where one is now.
@@ -1455,7 +1490,7 @@ impl App {
         let file = self.open.as_ref().filter(|o| !o.at_home()).and_then(|o| o.foot().split_whitespace().nth(1).map(String::from)).unwrap_or_default();
         let key = format!("{items:?}{file}");
         if self.card_foot.as_ref().is_none_or(|f| f.0 != key) {
-            let (m, hits, _, words) = self.keys_line(items, &file, DIM, false);
+            let (m, hits, words) = self.keys_line(items, &file, DIM);
             let c = self.keep(m);
             self.card_foot = Some((key, c, hits, if file.is_empty() { words } else { format!("{words}|{file}") }));
         }
@@ -2657,7 +2692,8 @@ impl App {
             self.otop_to = row - 3;
         }
         let below = row + (self.osel_high() / ch) as i64;
-        if below > self.otop_to + rows - 1 {
+        // The last row may be the one that says how many more there are.
+        if below >= self.otop_to + rows - 1 {
             self.otop_to = below + 2 - rows;
         }
         self.otop_to = self.otop_to.clamp(0, ((high / ch) as i64 - rows).max(0));
@@ -3055,6 +3091,9 @@ impl App {
             let key = self.foot.as_ref().and_then(|f| f.2.iter().find(|h| x >= h.0 && x < h.1)).map(|h| h.2);
             return key.map_or((), |k| self.key(k));
         }
+        if row == self.size.rows as i64 - 2 && self.below() > 0 {
+            return self.key("\x1b[6~");
+        }
         let at = y + self.otop.round() * ch;
         if let Some((i, k)) = self.over_hits.iter().find(|h| h.0.has(x, at)).map(|h| (h.1, h.2)) {
             let answers = matches!(k, "y" | "n") && !self.entries[i].ask && self.entries[i].go.is_empty();
@@ -3388,7 +3427,7 @@ impl App {
         self.last.clear();
         self.yes.clear();
         self.spare = (None, None);
-        (self.over, self.head, self.bare, self.foot, self.trans) = (None, None, None, None, None);
+        (self.over, self.head, self.bare, self.foot, self.trans, self.more) = (None, None, None, None, None, None);
         // The reader keeps the line one is at, and what is being typed.
         self.fit();
         self.settle();

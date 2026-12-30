@@ -57,6 +57,7 @@ ok('on a small screen the foot says how many more wait below', 0 < first < all, 
 for _ in range(30):
     if n(): h.does('\x1b[6~', 500); seen.append(n())
 ok('a click on it, which sends PageDown, shows the next ones each time, until none is left', len(seen) > 2 and seen[-1] == 0 and seen == sorted(set(seen), reverse=True), seen); h.does('G', 900); ok('and none at the end', n() == 0, words())
+h.does('gg', 900); was = n(); up = int(h.state().get('pace', 0) or 0); h.does(f'\x1b[<0;{32 * 16};{22 * 33 + 10}M', 900); ok('a click on the row that says it does the same', 0 < n() < was, (was, n(), words()))
 h.kill()
 # Seven cards, and the first one is answered: at no moment do fewer than five stand on top. Then a question on the screen of a session: it begins right
 # behind them, and moves up like a card. Two floors one after the other say the same.

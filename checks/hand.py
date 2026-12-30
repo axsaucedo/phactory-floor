@@ -26,7 +26,7 @@ def env(d, extra=None):
     t = TMP / 't'; t.mkdir(parents=True, exist_ok=True)
     e = {k: v for k, v in os.environ.items() if not k.startswith('PH_')}
     # bin/board finds the metrics of this Mac by itself: their strip would move every row, and count real work.
-    return {**e, 'BOARD_METRICS': '/usr/bin/false', 'PATH': f'{b}:{e["PATH"]}', 'BOARD_DIR': str(d), 'TMPDIR': str(t), 'METRICS_DATA': str(TMP / 'metrics-data'), **(extra or {})}
+    return {**e, 'BOARD_PYTHON': 'python3', 'BOARD_METRICS': '/usr/bin/false', 'PATH': f'{b}:{e["PATH"]}', 'BOARD_DIR': str(d), 'TMPDIR': str(t), 'METRICS_DATA': str(TMP / 'metrics-data'), **(extra or {})}
 
 def settled(f):
     """One that cannot be read gets no guess from here: the store has to refuse it by itself."""
