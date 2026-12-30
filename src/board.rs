@@ -2354,8 +2354,8 @@ impl App {
             self.news = None;
             self.list();
         }
-        // While a comment is typed, the page stays as it is.
-        if self.news.is_none() && !self.asks_due || self.trans.is_some() || self.entry && self.open.as_ref().is_some_and(|o| !o.r.reading("j")) {
+        // While a comment or a command is typed or something is selected, the page stays as it is.
+        if self.news.is_none() && !self.asks_due || self.trans.is_some() || self.entry && self.open.as_ref().is_some_and(|o| !o.rests()) {
             return false;
         }
         self.asks_due = false;

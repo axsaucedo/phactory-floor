@@ -218,6 +218,14 @@ impl Open {
         (typed.is_some() || foot.contains(" VISUAL") || foot.contains(" V-")).then_some("Escape")
     }
 
+    /// No comment, search or command is half typed, and nothing is selected. The reader itself says so only while one reads. In normal mode
+    /// its foot has what is typed of a command right behind the name of the file, and else blanks or, where there is no room, its first hint.
+    pub fn rests(&self) -> bool {
+        let foot = self.foot();
+        let half = foot.strip_prefix(" NORMAL  ").and_then(|f| f.split_once("  ")).and_then(|f| f.1.split(' ').next());
+        self.r.reading("j") || self.leads().is_none() && !foot.contains(" again deletes ") && half.is_some_and(|h| ["", "Enter", "Escape", "Backspace", "comment", "]l", "]c"].contains(&h))
+    }
+
     /// A number for each row of the page as it is on the screen.
     pub fn signs(&self) -> Vec<u64> {
         (0..self.r.rows()).map(|y| self.r.sign(y, 1)).collect()

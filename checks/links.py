@@ -45,5 +45,14 @@ r = hand.store(d, 'add', 'c08', '--project', 'shop', '--title', 'What becomes of
 h.settle(2500); click(short['c08']); until(h, lambda: is_open('c08')); page = (d / '.pages/c08.md').read_text(); f = d.parent / 'red.png'
 def reds(): h.shot(f); return sum(p[0] > 240 and p[1] < 15 and p[2] < 15 for p in Image.open(f).convert('RGB').getdata())
 ok('a picture as a file is shown as the picture', '![Sketch](' in page and 'cannot be read' not in page and until(h, lambda: reds() > 5000), page); h.does('\x7f', 700)
+# A new card comes into the list also in normal mode, and one stays where one is. Only half a command and a comment that is typed hold it back.
+r = hand.store(d, 'add', 'c10', '--project', 'shop', '--title', 'What becomes of c10?', '--kind', 'permission', '--yes', 'It is done.', '--no', 'It is not.', '--summary', 'The old lamp in the window hangs askew.', inp='Take the red lantern down today.\n\nThe ladder is there until noon.', place=''); assert not r.returncode, r.stderr
+many = lambda: int(st().get('entries', 0)); normal = lambda: 'escape_back_to_reading' in st().get('keys', '')
+def comes(id, secs=20): n = many(); add(id); return until(h, lambda: many() == n + 1, secs)
+h.settle(2500); click(short['c10']); until(h, lambda: is_open('c10')); h.does('/red lantern\r'); h.does('\x0c'); h.does('e'); h.does('e'); line = st().get('line'); was = normal()
+ok('in normal mode a new card comes into the list', was and comes('d01'), st()); ok('and the card, the line and the mode stay', is_open('c10') and st().get('line') == line and normal(), (line, st()))
+h.does('g'); n = many(); ok('half a command holds it back', not comes('d02', 5), st()); h.does('e'); ok('until it is whole', until(h, lambda: many() == n + 1), st())
+h.does('e'); h.does('v'); h.does('b'); h.does('\r'); h.does('this word'); n = many(); ok('a comment that is typed holds it back', not comes('d03', 5) and st().get('editing') == '1', st()); h.does(' only'); h.does('\r', 700); ok('until it is there', until(h, lambda: many() == n + 1), st())
+c10 = lambda: [(c['quote'], c['text']) for c in hand.entry(d, 'c10')['answer']['comments']]; ok('the cursor was where it had been, and the comment is whole', until(h, lambda: c10() == [('lantern', 'this word only')]), c10()); h.does('\x7f', 700)
 click(short['c04']); ok('which says that it is settled', until(h, lambda: f"#{short['c04']}_is_settled" in st().get('bar', '')) and not (d / '.open').exists() and st().get('screen') == 'overview', st()); h.does('w', 500); click(short['c03']); ok('from the Work too', until(h, lambda: is_open('c03')), st())
 click('../x'); ok('what is no ID opens nothing', until(h, lambda: not (d / '.open').exists()) and is_open('c03'), st()); h.kill(); print('failed:', ', '.join(bad) or 'none'); sys.exit(bool(bad))
