@@ -2204,7 +2204,7 @@ impl App {
         // The card that is open stays until they close it, also when its question is over.
         let reads = self.open.as_ref().filter(|_| self.entry).map(|o| o.id.clone());
         // What is only in memory keeps from the old list what they picked and wrote.
-        let (mut new, mut old): (Vec<Entry>, Vec<Entry>) = match self.news.take() {
+        let (new, mut old): (Vec<Entry>, Vec<Entry>) = match self.news.take() {
             Some(all) => {
                 let mut new = in_order(&all, &self.dir);
                 for e in &mut new {
@@ -2224,10 +2224,13 @@ impl App {
                 (new, old)
             }
             // By what it is, and not by whether it is still asked: one that is over may have an answer on its way.
-            None => before.into_iter().partition(|e| !e.ask && !e.over),
+            // The rows of sessions come with the list, so without a new one they are as they were.
+            None => before.into_iter().partition(|e| (!e.ask || e.id.starts_with("wait-")) && !e.over),
         };
         // The row of a session goes while its dialog has a card. A card of the phantom that is answered there is another question.
-        new.retain(|e| e.of.is_empty() && !((e.ask || e.parts.is_empty()) && (self.asks.iter().any(|a| a.pane == e.go) || self.given.iter().any(|(id, g)| *id != e.id && g.panes.contains(&e.go) && !self.all_done(g)))));
+        let (mut new, gone): (Vec<Entry>, Vec<Entry>) = new.into_iter().partition(|e| e.of.is_empty() && !((e.ask || e.parts.is_empty()) && (self.asks.iter().any(|a| a.pane == e.go) || self.given.iter().any(|(id, g)| *id != e.id && g.panes.contains(&e.go) && !self.all_done(g)))));
+        // One that was kept may have words in it.
+        old.extend(gone.into_iter().filter(|e| e.ask));
         new.iter_mut().filter(|e| !e.ask && !e.go.is_empty() && e.parts.is_empty()).for_each(asks::wait_card);
         let mut cards = self.ask_cards();
         cards.extend(new);
