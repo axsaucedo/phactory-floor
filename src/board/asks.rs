@@ -616,6 +616,8 @@ pub(super) enum Reply {
     Entered(String, String, Result<String, String>),
     /// What store.py sends.
     Job(String, Result<String, String>),
+    /// Why ph did not go to a tab.
+    Focus(String),
     /// Which card, what ph took and what not, and for a yes or no the words that go along. At the end what was answered.
     Asks { id: String, done: Vec<(Ask, String)>, bad: Vec<String>, yes: bool, words: String, title: String, what: String },
 }
@@ -939,6 +941,11 @@ impl App {
             Reply::Job(id, Err(why)) => {
                 self.not_sent(&id, why);
                 self.has(&id);
+            }
+            // No answer: it is for no question and touches no row, only the line.
+            Reply::Focus(why) => {
+                self.says = why;
+                return true;
             }
             Reply::Asks { id, done, bad, yes, words, title, what } => {
                 self.asks.retain(|a| !done.iter().any(|d| d.0.same() == a.same()));
