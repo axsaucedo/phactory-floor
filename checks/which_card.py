@@ -4,7 +4,7 @@ C-a y there says yes to the door. Each case plays these steps with real keys, in
 import re, subprocess, sys, threading
 from concurrent.futures import ThreadPoolExecutor
 import hand
-from at_key import Floor, bar, lacks
+from at_key import SUMMARY, Floor, bar, lacks
 LAMP, DOOR = 'Which lamp comes next?', 'May the door be green?'
 ENTER = ('--enter', 'shop', 'yes, hang it', 'no, wait')
 # Of each: the card, what ph says to the yes for the lamp, what the foot says then, and the key that the row of the lamp names.
@@ -16,7 +16,7 @@ CASES = {
 }
 def play(name):
     more, err, says, key = CASES[name]; f = Floor(name.replace(' ', '-')); f.add(*more, title=LAMP); go = threading.Event()
-    r = hand.store(f.d, 'add', 'door', '--title', DOOR, '--project', 'shop', '--kind', 'decision', '--summary', 'The paint is there.', '--yes', 'It is painted green.', '--no', 'It stays brown.', **f.more); assert not r.returncode, r.stderr
+    r = hand.store(f.d, 'add', 'door', '--title', DOOR, '--project', 'shop', '--kind', 'decision', '--summary', SUMMARY, '--yes', 'It is painted green.', '--no', 'It stays brown.', **f.more); assert not r.returncode, r.stderr
     def then(j):
         mine = j.get('op') == 'enter' and j.get('text') != 'ready' or j.get('op') == 'floor' and LAMP in j.get('text', '')
         if err == '' or not mine: return f.take(j)
