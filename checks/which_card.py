@@ -24,12 +24,13 @@ def play(name):
     f.ph.then = then; f.start(); there = lambda id: f.until(lambda: (f.h.state().get('screen'), f.h.state().get('id')) == ('entry', id))
     f.h.to('lamp'); f.h.does('\r', 700); f.ok('1. the lamp is open, and C-a y says yes to it', there('lamp'), f.h.state()); f.h.does('\x01y', 300)
     if err == '': f.until(lambda: 'it has arrived' in f.row()); f.h.settle(1500)
-    f.h.to('door'); f.h.does('\r', 700); f.ok('2. the door is opened meanwhile', there('door') and says not in f.row(), (f.h.state(), f.row()))
+    f.h.to('door'); f.h.does('\r', 700); f.ok('2. the door is opened meanwhile', there('door') and says not in bar(f), f.h.state())
     if err: go.set()
     if err == '': lacks(f)
-    f.ok('3. the answer to the lamp did not get in, and its row says so with the key', f.until(lambda: says in f.row() + bar(f) and key in f.row(), 40), f.row()); f.h.settle(900); foot = bar(f)
+    f.ok('3. the answer to the lamp did not get in, and the foot of the door says something of it', f.until(lambda: says in bar(f) or LAMP in bar(f), 40), bar(f)); f.h.settle(900); foot = bar(f)
     print(f'    at the foot of the door: {foot}'); f.ok('the door is still open', there('door'), f.h.state()); f.ok('the foot of the door says which card that is', LAMP in foot and says in foot, foot); f.ok('and no key, which would answer the door', not re.search('press |once more|send it again', foot), foot)
     had = f.got(); f.h.does('\x01y', 900); f.until(lambda: DOOR in f.got()[len(had):]); new = f.got()[len(had):]; f.ok('4. C-a y there is a yes to the door, and not to the lamp', DOOR in new and 'Yes: It is painted green.' in new and LAMP not in new, new)
+    f.h.state().get('screen') == 'entry' and f.h.does('\x7f', 700); f.ok('the row of the lamp says the key', f.until(lambda: key in f.row()), f.row())   # the rows are said only where the list is on the screen
     bad = f.end(); go.set(); return bad
 if __name__ == '__main__':
     if len(sys.argv) > 1: sys.exit(bool(play(sys.argv[1])))
