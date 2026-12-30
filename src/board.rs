@@ -865,6 +865,8 @@ struct App {
     metrics: Option<String>,
     /// It is asked at the start whether it can run, since it needs an engine too. Until it says yes its key is not there.
     can: Option<(std::process::Child, Instant)>,
+    /// How often they did not answer in time, and when they are asked again: on a full Mac they are only slow.
+    slow: (u32, Option<Instant>),
     /// The row of keys as it stands there, and whether all keys are shown in place of the screen.
     row_was: String,
     helping: bool,
@@ -996,7 +998,7 @@ pub fn run(mut tty: Tty, store: PathBuf, dir: PathBuf, size: Size) -> Result<(),
         pace, tty, size, left: 0, theme, dir, entries, pics: HashMap::new(), picked: Default::default(), next: 1, stamp: 0, tmp, old: Vec::new(), out: String::new(), after: String::new(), last: Vec::new(), made: false, uid: Cell::new(1),
         at_work: false, other: String::new(), lit: None, named: (String::new(), asks::letters()), one: false, ids: String::new(), card_foot: None, more: None, linked: false, over: None, over_hits: Vec::new(), sel: 0, cards, wide: std::array::from_fn(|g| kept.contains(&g.to_string())), otop: 0.0, otop_to: 0, list_top: 0, osel: 0.0, foot: None, typed: Typed::default(), line: (String::new(), None), head: None, yes: HashMap::new(), bare: None, open: None, at: At::Page, spare: (None, None), entry: false, trans: None, places: HashMap::new(), says: String::new(), moved: Instant::now(),
         jobs: Some(jobs), cut_rows, pending, errs, unsaved: HashMap::new(), theirs: HashMap::new(), lists, away: HashMap::new(), replies: (rep_tx, rep_rx), later: HashMap::new(), states: asks::Answers::default(), given: HashMap::new(), tries: HashMap::new(), whose: HashMap::new(), written: 0, files: 0, news: None, read_at: 0, asks: Vec::new(), asks_due: false, menus: Vec::new(), said_there: Vec::new(), answered: Vec::new(), words: Vec::new(), asked: String::new(), rows: None, wholes: Default::default(), enters, refused: None,
-        graph: std::env::var("PH_GRAPH").ok().filter(|g| !g.trim().is_empty()), metrics: None, can: can(), row_was: String::new(), helping: false, asked_from: String::new(), beside: std::env::var_os("PH_NOTES").is_some(), state_file: std::env::var_os("BOARD_STATE").map(PathBuf::from), shown: String::new(),
+        graph: std::env::var("PH_GRAPH").ok().filter(|g| !g.trim().is_empty()), metrics: None, can: can(), slow: (0, None), row_was: String::new(), helping: false, asked_from: String::new(), beside: std::env::var_os("PH_NOTES").is_some(), state_file: std::env::var_os("BOARD_STATE").map(PathBuf::from), shown: String::new(),
         on: OnScreen { place: String::new(), cards: Vec::new(), since: Instant::now(), up: 0, pointer: None, quiet: Instant::now(), moved: false }, pointer: None, pressed: Some(press_tx),
     };
     a.fit_in(size);
@@ -3496,11 +3498,17 @@ impl App {
             if self.hear_replies() || quiet {
                 self.draw();
             }
+            if self.slow.1.is_some_and(|t| t <= Instant::now()) {
+                (self.can, self.slow.1) = (can(), None);
+            }
             if let Some((mut child, since)) = self.can.take() {
                 match child.try_wait() {
-                    Ok(None) if since.elapsed() < Duration::from_secs(3) => self.can = Some((child, since)),
+                    Ok(None) if since.elapsed() < Duration::from_secs(if self.slow.0 == 0 { 3 } else { 15 }) => self.can = Some((child, since)),
                     Ok(Some(done)) if done.success() => {
                         self.metrics = metrics();
+                        if std::mem::take(&mut self.pace.gone) {
+                            RESIZED.store(true, Relaxed);
+                        }
                         self.draw();
                     }
                     Ok(Some(_)) => (self.pace.gone, _) = (true, RESIZED.store(true, Relaxed)),
@@ -3510,6 +3518,8 @@ impl App {
                         let _ = child.wait();
                         self.pace.gone = true;
                         RESIZED.store(true, Relaxed);
+                        self.slow.0 += 1;
+                        self.slow.1 = (self.slow.0 < 6).then(|| Instant::now() + Duration::from_secs(5 << self.slow.0));
                     }
                 }
             }

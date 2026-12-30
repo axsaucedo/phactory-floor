@@ -94,6 +94,7 @@ h = metrics('exit 0', 'read x; exit 0'); hand.until(h, lambda: 'Metrics' in h.ro
 h = metrics('exit 0', 'exit 1'); h.does('s', 600); ok('metrics that do not start leave the board as it was', until(seen) and S(h, 'screen') == 'overview', h.state()); h.does('\r', 700); ok('and its keys work too', S(h, 'screen') == 'entry', h.state()); h.kill()
 h = metrics('exit 1', 'exit 0'); h.does('s', 600); ok('without their engine there is no key', not seen() and S(h, 'screen') == 'overview', h.state()); h.kill()
 h = metrics('exec sleep 60', 'exit 0'); time.sleep(3); h.settle(); h.does('s', 600); ok('nor with one that does not know the question, which is ended', not seen() and not subprocess.run(['pgrep', '-P', str(h.pid)], capture_output=True, text=True).stdout.strip(), h.state()); h.kill()
+late = d.parent / 'late'; late.unlink(missing_ok=True); h = metrics(f'[ -e {late} ] && exit 0; touch {late}; exec sleep 60', 'read x; exit 0'); ok('metrics that are too slow once are asked again', hand.until(h, lambda: 'Metrics' in h.row, 30), h.row); h.does('s', 600); ok('and then s runs them', until(seen), h.state()); h.kill()
 h = new(65, 40, BOARD_METRICS='/no/such/now'); h.does('s', 600); ok('nor where nothing is', S(h, 'screen') == 'overview', h.state()); h.kill()
 h = new(73, 47, PH_NOTES=str(d.parent / 'n.txt'), PH_BIN='/usr/bin/true'); h.does('q', 600); ok('beside the phantom q does not close it', os.waitpid(h.pid, os.WNOHANG)[0] == 0); h.kill()
 h = new(); h.does('q', 300); time.sleep(0.6); ok('alone it does', os.waitpid(h.pid, os.WNOHANG)[0] == h.pid)
