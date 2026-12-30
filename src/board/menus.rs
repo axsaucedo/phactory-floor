@@ -134,10 +134,15 @@ fn of(screen: &str) -> Option<(String, Vec<(usize, String)>)> {
     Some((short(&rows[from..=end].join(" "), 180), lines))
 }
 
+/// Between our quotes: with one of its own a line could look like more lines.
+fn inside(text: &str) -> String {
+    text.replace('"', "'")
+}
+
 /// The lines of a menu, and none is better than another. ph itself goes to one with the arrows and Enter in all three programs, and none of them says on
 /// its screen that a number takes a line, so no key is named for one.
 pub(super) fn lines<'a>(lines: impl Iterator<Item = (usize, &'a str)>, known: bool) -> String {
-    let all: Vec<String> = lines.map(|(n, w)| if ["Yes", "No"].contains(&w) { format!("{n} is {w}") } else { format!("{n} is \"{w}\"") }).collect();
+    let all: Vec<String> = lines.map(|(n, w)| if ["Yes", "No"].contains(&w) { format!("{n} is {w}") } else { format!("{n} is \"{}\"", inside(w)) }).collect();
     format!("{}. Choose it there{}.", all.join(", "), if known { " with the arrows and Enter" } else { "" })
 }
 
@@ -146,5 +151,5 @@ pub(super) fn first(pane: &str, menu: Option<&Menu>) -> String {
     let pane = asks::flat(pane);
     let Some(m) = menu else { return format!("The tab {pane} asks something. t goes to it.") };
     let who = m.who.map_or(format!("The tab {pane} asks"), |w| format!("{w} asks in the tab {pane}"));
-    format!("{who}: \"{}\" {} t goes to it.", m.ask, lines(m.lines.iter().map(|(n, w)| (*n, w.as_str())), m.who.is_some()))
+    format!("{who}: \"{}\" {} t goes to it.", inside(&m.ask), lines(m.lines.iter().map(|(n, w)| (*n, w.as_str())), m.who.is_some()))
 }
