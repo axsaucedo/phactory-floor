@@ -264,7 +264,7 @@ keys enter C "not on Sunday" enter
     card key: open, yes: -
       not sent, on the whole: "not on Sunday"
 keys C-a y
-    state: screen=overview id=key row=0 entries=1 list=0 bar=not_sent:_a_half_written_line_is_in_that_tab;_nothing_was_typed._Your_words_are_kept,_send_it_again keys=enter_open|v_lines pace=0 drawn=0 words=
+    state: screen=overview id=key row=0 entries=1 list=0 bar=The_sign_goes_out:_may_it?:_not_sent,_a_half_written_line_is_in_that_tab;_nothing_was_typed._Your_words_are_kept keys=enter_open|v_lines pace=0 drawn=0 words=
     card key: open, yes: yes not sent
       not sent, on the whole: "not on Sunday"
     to ph: answer 1 | enter | shop | a0b | The sign goes out: may it? | yes | eWVzLCBoYW5nIGl0IG91dApBbmQgYSBjb21tZW50IGJlc2lkZSBpdCwgd2hpY2ggY291bnRzIHdoZXJlIGl0IHNheXMgc29tZXRoaW5nIGVsc2U6IG5vdCBvbiBTdW5kYXk=
@@ -554,7 +554,7 @@ keys enter C "only on Sunday" enter
     card lamp: open, yes: -
       not sent, on the whole: "only on Sunday"
 keys C-a y
-    state: screen=overview id=lamp row=0 entries=1 list=0 bar=not_sent:_cannot_write_the_file;_nothing_was_sent._Your_words_are_kept,_send_it_again keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
+    state: screen=overview id=lamp row=0 entries=1 list=0 bar=May_the_lantern_move?:_not_sent,_cannot_write_the_file;_nothing_was_sent._Your_words_are_kept keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
     card lamp: open, yes: yes not sent
       not sent, on the whole: "only on Sunday"
     to ph: answer 1 | floor |  |  |  | On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:

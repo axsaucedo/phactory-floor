@@ -617,27 +617,33 @@ fn the_open_card_says_what_became_of_its_own_answer() {
     assert!(g.a.says.contains("ph does not know whether shop has it"), "{:?} {}", g.a.says, g.words());
 }
 
-/// The same where ph does not answer, and somebody has opened the next card meanwhile.
+/// The same where ph does not answer or refuses, and somebody has opened the next card meanwhile.
 #[test]
-fn a_card_that_ph_is_silent_about_is_not_taken_for_the_open_one() {
-    let mut g = Ground::new(100, 55, || {
-        card("lamp", &["--title", "May the lamp move?"], "");
-        card("door", &["--title", "May the door be green?"], "");
-    });
-    g.ph(How::Lost, usize::MAX);
-    ["g", "\r"].iter().for_each(|k| g.key(k));
-    let first = g.state("id");
-    let (title, other) = if first == "lamp" { ("May the lamp move?", "door") } else { ("May the door be green?", "lamp") };
-    g.key("\x01");
-    // The board tries it 3 times, with half a second between them.
-    g.press("y", 50);
-    g.press("g", 350);
-    g.press("\r", 100);
-    assert!(g.a.away.contains_key(&first) && (g.state("screen"), g.state("id")) == ("entry".into(), other.into()), "the check itself: {}", g.words());
-    g.rest(9000);
-    assert_eq!((g.state("screen"), g.state("id")), ("entry".into(), other.into()), "{}", g.words());
-    assert_eq!(g.a.says, format!("{title}: ph did not answer, it may have gone out already. Your words are kept"), "{}", g.words());
-    assert!(g.words().contains("it may have gone out already, press once more"), "its own row has the key: {}", g.words());
+fn a_card_whose_answer_does_not_get_in_is_not_taken_for_the_open_one() {
+    for refused in [false, true] {
+        let mut g = Ground::new(100, 55, || {
+            card("lamp", &["--title", "May the lamp move?"], "");
+            card("door", &["--title", "May the door be green?"], "");
+        });
+        g.ph(How::Lost, usize::MAX);
+        ["g", "\r"].iter().for_each(|k| g.key(k));
+        let first = g.state("id");
+        let (title, other) = if first == "lamp" { ("May the lamp move?", "door") } else { ("May the door be green?", "lamp") };
+        g.key("\x01");
+        // The board tries it 3 times, with half a second between them.
+        g.press("y", 50);
+        g.press("g", 350);
+        g.press("\r", 100);
+        assert!(g.a.away.contains_key(&first) && (g.state("screen"), g.state("id")) == ("entry".into(), other.into()), "the check itself: {}", g.words());
+        // ph has said nothing so far, and refuses the next try.
+        if refused {
+            g.ph(How::Refuses("cannot write the file".into()), usize::MAX);
+        }
+        g.rest(9000);
+        assert_eq!((g.state("screen"), g.state("id")), ("entry".into(), other.into()), "{}", g.words());
+        assert_eq!(g.a.says, format!("{title}: {}. Your words are kept", if refused { "not sent, cannot write the file" } else { "ph did not answer, it may have gone out already" }), "{}", g.words());
+        assert!(g.words().contains(if refused { "not sent, send it again" } else { "it may have gone out already, press once more" }), "its own row has the key: {}", g.words());
+    }
 }
 
 /// The list is read while 1 of 3 answers is on its way, as when anything else changes just then.
