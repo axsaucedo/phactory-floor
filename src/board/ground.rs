@@ -306,7 +306,8 @@ pub fn as_it_was(name: &str, sep: &str, make: impl Fn(&dyn Fn(usize) -> bool) ->
         assert_eq!(private(&text), None, "this line has a home folder or the number of the process in it, so nothing was written");
         std::fs::write(Path::new(env!("CARGO_MANIFEST_DIR")).join(f), text).unwrap();
         // One that is as it was at the first time needs no second. One that is so only at the second changes by itself.
-        if *f == files[0] && differ(&was, f).is_none() {
+        // With TWICE=1, as for the night, each has its second time, which also sees what is wrong only later.
+        if *f == files[0] && std::env::var_os("TWICE").is_none() && differ(&was, f).is_none() {
             return;
         }
     }
