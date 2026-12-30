@@ -1944,9 +1944,10 @@ impl App {
             items.push(("escape", "back to reading".into(), "\x1b", 6));
         }
         items.push(("C", "on all of it".into(), "C", 3));
-        // Tab leads to none on a page that a link led to.
-        if o.at_home() {
-            items.push(("tab", "parts".into(), "\t", 2));
+        // On a page that a link led to Tab leads to no parts, but still to the answers and to Send.
+        let tab = if o.at_home() { "parts" } else if en.asks() { if en.in_tab { "no" } else { "yes, no" } } else if en.drafts() > 0 { "send" } else { "" };
+        if !tab.is_empty() {
+            items.push(("tab", tab.into(), "\t", 2));
         }
         items
     }

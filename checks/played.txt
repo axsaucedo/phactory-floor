@@ -56,7 +56,7 @@ keys enter
 keys tab tab tab tab
     state: screen=entry id=logo at=part2 home=1 part=2 line=1 editing=0 drafts=0 comments=0 pick=nothing lit=0 refused=0 leads=none up=4 bar= keys=C-a_answer|enter_comment|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
 keys g g down enter
-    state: screen=entry id=logo at=page home=0 part=1 line=1 editing=0 drafts=0 comments=0 pick=nothing lit=0 refused=0 leads=none up=0 bar= keys=C-a_answer|enter_comment|C_on_all_of_it|other.md pace=0 drawn=0 words=
+    state: screen=entry id=logo at=page home=0 part=1 line=1 editing=0 drafts=0 comments=0 pick=nothing lit=0 refused=0 leads=none up=0 bar= keys=C-a_answer|enter_comment|C_on_all_of_it|tab_yes,_no|other.md pace=0 drawn=0 words=
 keys back
     state: screen=entry id=logo at=page home=1 part=2 line=1 editing=0 drafts=0 comments=0 pick=nothing lit=0 refused=0 leads=none up=0 bar= keys=C-a_answer|enter_comment|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
 keys g g enter "abc" back enter
