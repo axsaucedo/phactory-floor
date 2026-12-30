@@ -288,6 +288,13 @@ impl Entry {
     fn to_send(&self) -> &'static str {
         if self.unsaved { "only in memory" } else { "to send" }
     }
+    /// That it is back, for the line at the foot, which stands on every card and beside every row: with its title, and without the key, which would
+    /// answer whatever is open there.
+    fn came_back(&self) -> Option<String> {
+        let says = self.mine()?;
+        let key = |p: &&str| ["press ", "answer them", "send it again", "t looks"].iter().any(|k| p.starts_with(k));
+        Some(format!("{}: {}", self.told(), says.split(", ").take_while(|p| !key(p)).collect::<Vec<_>>().join(", ")))
+    }
     /// ph had no proof that this was their key, and it still stands here to be sent. Its key, too.
     fn no_proof(&self) -> Option<String> {
         let (what, mark) = self.unproved.split_once(' ')?;
@@ -2859,7 +2866,10 @@ impl App {
         self.come_back();
         self.turned_up();
         self.doubted();
-        let fresh = self.entries.iter().filter(|e| e.group() < 3 && !was.iter().any(|w| w.0 == e.id && w.1 < 3)).map(|e| format!("new: {}", e.told())).next();
+        // One that comes back with an answer of theirs is no new one. Only on that card itself the key may be named.
+        let open = self.open.as_ref().filter(|_| self.entry).map(|o| o.id.clone());
+        let fresh = self.entries.iter().find(|e| e.group() < 3 && !was.iter().any(|w| w.0 == e.id && w.1 < 3));
+        let fresh = fresh.map(|e| if open.as_ref() == Some(&e.id) { e.mine() } else { e.came_back() }.unwrap_or_else(|| format!("new: {}", e.told())));
         let place = |id: &str| self.entries.iter().position(|e| e.id == id);
         let still = was.get(self.sel).and_then(|w| place(&w.0));
         self.on.moved |= still.is_none();
@@ -3313,6 +3323,8 @@ impl App {
             self.says = "to its tab, where it is answered".into();
             return;
         }
+        // What was said last may be of another card. A key clears it by itself, a click does not.
+        self.says.clear();
         while self.prepare(e) {}
         if self.open.is_none() {
             self.entry = false;
