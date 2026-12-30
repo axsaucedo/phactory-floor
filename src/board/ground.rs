@@ -589,8 +589,10 @@ fn a_card_with_a_question_left_is_no_new_one() {
     g.ph(How::Silent, usize::MAX);
     g.press("\r", 50);
     let state = |g: &Ground| g.a.entries.iter().find(|e| e.id == "three").map(|e| e.state.clone()).unwrap();
+    card("late", &["--title", "Is the shop open on Sunday?"], "");
     g.a.list();
     g.rest(100);
+    assert!(g.a.entries.iter().any(|e| e.id == "late"), "the check itself: the list was not read yet. {}", g.words());
     assert!(g.a.away.contains_key("three"), "the check itself: the answer is not on its way any more. {}", g.words());
     assert_eq!(state(&g), "open", "2 questions are left. {}", g.words());
     g.rest(3000);
