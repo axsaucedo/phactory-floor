@@ -2,9 +2,9 @@
 //! checks play, answers and gives, and the lines set in behind each are all that came of it: the state, what is on the disk, what went to the
 //! phantom, to ph and to a session. Any difference makes the check red.
 //!
-//! `cargo test played -- --test-threads=1`. It writes what it saw into tmp/played.txt, so a change that is wanted is taken over by
+//! `cargo test played -- --test-threads=1` plays all of it twice. It writes what it saw into tmp/played.txt, so a change that is wanted is taken over by
 //! `cp tmp/played.txt checks/played.txt`, and git shows what became different. A new recording is new lines at the left edge.
-use super::ground::{Ground, card, fix, hide, private, sessions, store, tells};
+use super::ground::{Ground, as_it_was, card, ended, fix, hide, sessions, store, store_py, tells};
 use super::*;
 
 /// A word of a line, and whether it stood in quotes.
@@ -66,17 +66,30 @@ fn phantom(w: &[Word], signs: usize) {
     }
 }
 
+/// The accepted work as `ph work ls` has it: a piece's state, its step and where it stands are in no file, they are looked up.
+fn work(g: &Ground) -> String {
+    let py = store_py().with_file_name("work.py");
+    let out = std::process::Command::new("python3").arg(py).args(["ls", "--json"]).env("WORK_BOARD", &g.a.dir).output().unwrap();
+    assert!(out.status.success(), "work.py: {}", hide(&String::from_utf8_lossy(&out.stderr)));
+    let all = json::parse(&String::from_utf8_lossy(&out.stdout)).expect("work.py gave no JSON");
+    let piece = |w: &J| ["title", "state", "step", "is", "by", "session", "ends", "yes", "source"].iter().map(|k| (k, w.get(k).str())).filter(|x| !x.1.is_empty()).map(|(k, v)| format!("{k}: {v}")).collect::<Vec<_>>().join("\n");
+    all.arr().iter().map(piece).collect::<Vec<_>>().join("\n--\n")
+}
+
 /// All that came of it so far, each thing by its name.
 fn came(g: &Ground, ids: &[String]) -> Vec<(String, String)> {
     let state = std::fs::read_to_string(g.a.state_file.as_ref().unwrap()).unwrap_or_default();
     // How many pictures there are is nobody's business.
     let mut all = vec![("state".into(), state.split_whitespace().filter(|w| !w.starts_with("pics=")).collect::<Vec<_>>().join(" "))];
+    // Which cards the board has, in their order, also while one of them is open.
+    all.push(("the list".into(), g.a.entries.iter().map(|e| e.id.as_str()).collect::<Vec<_>>().join(" ")));
+    let cards = json::parse(&store(&["cards"], "")).unwrap();
     for id in ids {
-        let c = g.card(id);
+        let c = cards.arr().iter().find(|c| c.get("id").str() == id).unwrap_or(&J::Null);
         let a = c.get("answer");
         let out = |j: &J| if j.get("sent").num().is_some() { "sent" } else { "not sent" };
         let said = |j: &J| if j.yes() { format!("{} {}", j.get("is").str(), out(j)) } else { "-".into() };
-        let mut now = format!("{}, yes: {}", if c.yes() { c.get("state").str() } else { "gone" }, said(a.get("yes")));
+        let mut now = format!("{}, yes: {}", if !c.yes() { "gone" } else if c.get("over").yes() { "settled" } else { c.get("state").str() }, said(a.get("yes")));
         now += &a.get("each").arr().iter().map(|e| format!(", {}", said(e))).collect::<String>();
         for n in a.get("comments").arr() {
             now += &format!("\n{}, line {} of {}, on {:?}: {:?}", out(n), n.get("line").num().unwrap_or(0.0), n.get("part").str(), n.get("quote").str(), n.get("text").str());
@@ -86,20 +99,21 @@ fn came(g: &Ground, ids: &[String]) -> Vec<(String, String)> {
     }
     let ph: Vec<String> = g.told().iter().filter_map(|t| json::parse(t)).filter(|t| t.get("text").str() != "ready").map(|t| ["op", "pane", "name", "title", "text", "data"].map(|k| t.get(k).str().to_string()).join(" | ")).collect();
     all.extend([("to the phantom".into(), g.sent()), ("to ph".into(), ph.join("\n")), ("to a session".into(), tells())]);
-    let mut work: Vec<PathBuf> = std::fs::read_dir(g.a.dir.with_file_name("work")).into_iter().flatten().flatten().map(|f| f.path()).filter(|f| f.extension().is_some_and(|e| e == "md")).collect();
-    work.sort();
-    let page = |f: &PathBuf| std::fs::read_to_string(f).unwrap_or_default().lines().filter(|l| ["title:", "state:", "session:", "step:", "yes:", "source:", "ends:"].iter().any(|k| l.starts_with(k))).collect::<Vec<_>>().join("\n");
-    all.push(("the work".into(), work.iter().map(page).collect::<Vec<_>>().join("\n--\n")));
+    let pages: Vec<PathBuf> = std::fs::read_dir(g.a.dir.with_file_name("work")).into_iter().flatten().flatten().map(|f| f.path()).filter(|f| f.extension().is_some_and(|e| e == "md")).collect();
+    all.push(("the work".into(), if pages.is_empty() { String::new() } else { work(g) }));
     // A piece of work has three signs too, which work.py draws by lot.
-    let signs: Vec<&str> = work.iter().filter_map(|f| f.file_stem()?.to_str()).filter(|s| s.len() == 3).collect();
+    let signs: Vec<&str> = pages.iter().filter_map(|f| f.file_stem()?.to_str()).filter(|s| s.len() == 3).collect();
     all.iter_mut().for_each(|a| a.1 = signs.iter().fold(no_times(&hide(&a.1)), |t, s| t.replace(s, "???")));
     all
 }
 
 #[test]
 fn what_was_done_comes_to_the_same() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let (was, is) = (root.join("checks/played.txt"), root.join("tmp/played.txt"));
+    as_it_was("played", played);
+}
+
+fn played() -> String {
+    let was = Path::new(env!("CARGO_MANIFEST_DIR")).join("checks/played.txt");
     let (mut out, mut before, mut g) = (String::new(), Vec::<Vec<Word>>::new(), None::<Ground>);
     let (mut ids, mut seen, mut signs) = (Vec::<String>::new(), Vec::<(String, String)>::new(), 0);
     for line in std::fs::read_to_string(&was).unwrap().lines().filter(|l| !l.starts_with("    ")) {
@@ -137,20 +151,18 @@ fn what_was_done_comes_to_the_same() {
             "ph" => g.ph_says(text(1)),
             "asks" => g.asks(text(1)),
             "file" => std::fs::write(g.a.dir.join(text(1)), text(2)).unwrap(),
-            // The work begins by a program of its own, so it takes the time of the Mac.
-            "heard" => {
-                let end = std::time::Instant::now() + Duration::from_secs(20);
-                while !tells().contains(text(1)) {
-                    assert!(std::time::Instant::now() < end, "nobody was told {:?}, but {:?}", text(1), hide(&tells()));
-                    std::thread::sleep(Duration::from_millis(20));
-                }
-            }
+            "look" => out += &g.words().lines().skip(1).map(|l| format!("    > {}\n", no_times(l))).collect::<String>(),
             _ => {
                 signs += 1;
                 g.after(|| phantom(&w, signs));
             }
         }
         g.rest(700);
+        // An answer can make a piece of work, by a program of its own.
+        if w.iter().any(|w| w.0 == "C-a") {
+            ended();
+            g.rest(1300);
+        }
         let now = came(g, &ids);
         for (what, is) in &now {
             let old = seen.iter().find(|s| s.0 == *what).map_or("", |s| &s.1);
@@ -163,8 +175,5 @@ fn what_was_done_comes_to_the_same() {
         seen = now;
     }
     drop(g);
-    assert_eq!(private(&out), None, "this line has a home folder or the number of the process in it, so nothing was written");
-    std::fs::write(&is, &out).unwrap();
-    let diff = std::process::Command::new("diff").current_dir(root).args(["-u", "checks/played.txt", "tmp/played.txt"]).output().unwrap();
-    assert!(diff.status.success(), "{}{}", String::from_utf8_lossy(&diff.stdout), String::from_utf8_lossy(&diff.stderr));
+    out
 }

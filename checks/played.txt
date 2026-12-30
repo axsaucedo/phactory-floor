@@ -41,6 +41,17 @@ end logo "taken back"
 keys C-a y
 keys back
 
+== a card comes while the cursor is moved in the text
+card logo --title "Which lantern becomes the sign?" --page "Lantern 2 has the blue glass, and it hangs well.\n"
+start 100 40
+keys enter e
+card late --title "And which lamp after that?"
+keys esc enter "half a th"
+card third --title "And which lamp comes third?"
+keys "ought" enter
+keys back
+look
+
 == the window changes while somebody writes
 card look --title "How is the shop lit?" --page "The lamps are old.\n\nThe red one is slow to light up.\n"
 start 100 55
@@ -84,6 +95,7 @@ save lamp --page '{"comments": [], "whole": [{"text": "is it dark there?", "at":
 start 65 47
 keys enter
 keys C-a enter
+look
 
 == an answer that is entered in a session, which ph refuses first
 card key --title "The sign goes out: may it?" --kind review --step Verification --yes "" --no "" --enter shop "yes, hang it out" "no, leave it"
@@ -112,14 +124,12 @@ card card --title "Paint the lanterns blue?" --yes "All twelve lanterns are pain
 start 100 40
 keys enter C "yes, but only the left wing" enter
 keys C-a y
-heard "tell|phantom|"
 
 == a no makes none
 sessions painter
 card card --title "Paint the door green?" --yes "It is painted green." --gives painter --ends "the door is green, with a picture" --guess 40 --kind review --step Verification
 start 100 40
 keys enter C-a n
-wait 3000
 
 == the session has gone
 sessions painter
@@ -127,4 +137,3 @@ card card --title "Hang the lanterns up again?" --yes "They hang again." --gives
 start 100 40
 sessions phantom
 keys enter C-a y
-heard "tell|phantom|"
