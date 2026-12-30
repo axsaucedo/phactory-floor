@@ -604,6 +604,19 @@ fn a_card_that_comes_back_is_not_taken_for_the_open_one() {
     assert!(g.words().contains("your yes didn't arrive as yours, press y once more"), "its own row has the key: {}", g.words());
 }
 
+/// On the card itself the foot says at once what became of its answer, in place of what stood there before.
+#[test]
+fn the_open_card_says_what_became_of_its_own_answer() {
+    let mut g = Ground::new(100, 55, || card("lamp", &["--enter", "shop", "yes, hang it", "no, wait"], ""));
+    ["g", "\r", "\x01", "y"].iter().for_each(|k| g.key(k));
+    g.rest(3000);
+    ["g", "\r"].iter().for_each(|k| g.key(k));
+    assert_eq!((g.state("screen"), g.state("id")), ("entry".into(), "lamp".into()), "the check itself: {}", g.words());
+    g.a.says = "shop has it".into();
+    g.becomes("not known", "nobody was there to look");
+    assert!(g.a.says.contains("ph does not know whether shop has it"), "{:?} {}", g.a.says, g.words());
+}
+
 /// The same where ph does not answer, and somebody has opened the next card meanwhile.
 #[test]
 fn a_card_that_ph_is_silent_about_is_not_taken_for_the_open_one() {

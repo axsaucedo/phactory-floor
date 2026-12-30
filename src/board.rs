@@ -3003,9 +3003,10 @@ impl App {
         self.come_back();
         self.turned_up();
         self.doubted();
-        // One that comes back with an answer of theirs is no new one. If it is open, it says by itself what became of that.
+        // One that comes back with an answer of theirs is no new one. Only on that card itself the key may be named.
         let open = self.open.as_ref().filter(|_| self.entry).map(|o| o.id.clone());
-        let fresh = self.entries.iter().filter(|e| e.group() < 3 && !was.iter().any(|w| w.0 == e.id && w.1 < 3)).filter(|e| e.mine().is_none() || open.as_ref() != Some(&e.id)).map(|e| e.came_back().unwrap_or_else(|| format!("new: {}", e.told()))).next();
+        let fresh = self.entries.iter().find(|e| e.group() < 3 && !was.iter().any(|w| w.0 == e.id && w.1 < 3));
+        let fresh = fresh.map(|e| if open.as_ref() == Some(&e.id) { e.mine() } else { e.came_back() }.unwrap_or_else(|| format!("new: {}", e.told())));
         let place = |id: &str| self.entries.iter().position(|e| e.id == id);
         let still = was.get(self.sel).and_then(|w| place(&w.0));
         self.on.moved |= still.is_none();
@@ -3465,6 +3466,8 @@ impl App {
             self.says = "to its tab, where it is answered".into();
             return;
         }
+        // What was said last may be of another card. A key clears it by itself, a click does not.
+        self.says.clear();
         while self.prepare(e) {}
         if self.open.is_none() {
             self.entry = false;
