@@ -536,7 +536,7 @@ fn a_new_card_and_another_size() {
     g.after(|| card("late", &["--title", "Is the shop open on Sunday?"], ""));
     assert!(g.state("entries") == "8" && g.words().contains("Is the shop open on Sunday?"), "{}", g.words());
     g.resize(60, 30);
-    assert_eq!((g.a.size.cols, g.a.size.rows), (60, 30));
+    assert_eq!((g.a.size.cols, g.a.size.rows), (60, 29), "the last row is that of the keys");
     g.key("\x1b[B");
     assert_eq!((g.state("screen"), g.state("id")), ("overview".into(), "c1".into()), "{}", g.words());
 }
