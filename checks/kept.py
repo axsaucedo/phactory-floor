@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """No word that somebody wrote is lost, and none is said to have arrived that did not: when the disk takes nothing for a moment, when the phantom ends
 the card, and when the Floor is ended in the middle. Each case has a board, a ph and a session of its own, all made up. `kept.py CASE` plays one."""
-import base64, fcntl, json, os, pathlib, shutil, subprocess, sys, time
+import base64, fcntl, json, os, pathlib, shutil, subprocess, sys, threading, time
 from concurrent.futures import ThreadPoolExecutor
 import hand
 TEXT = 'hang it high'
@@ -80,7 +80,8 @@ def row_next():
     p.ok('words on a question stay when its session asks something in a dialog', '1 not sent' in p.row(NAIL), p.row(NAIL)); asks.write_text('[]'); p.ok('and when that is over', p.until(lambda: not p.row('Count the nails') and 'Waits for you' in p.row(NAIL)) and '1 not sent' in p.row(NAIL), p.row(NAIL)); sock.unlink(missing_ok=True); return p
 def row_late():
     sock = pathlib.Path(f'/tmp/floor-kept-{os.getpid()}.s'); ph = hand.Ph(sock); asks = hand.TMP / 'row-late.asks.json'; hand.TMP.mkdir(parents=True, exist_ok=True); asks.write_text('[]'); p = Play('row-late', rows=[NAIL], PH_ASKS=str(asks), PH_SOCK=str(sock)); bar = lambda: p.h.state().get('bar', '').replace('_', ' ')
-    p.until(lambda: p.row(NAIL)); p.on('wait-docs'); ph.slow = 6; p.h.does('\x01y', 300); p.waits(NEXT); p.ok('the next question is there before ph has said that the yes arrived', p.until(lambda: p.row(NEXT), 5) and 'has it' not in bar(), (p.row(NEXT), bar())); p.until(lambda: 'has it' in bar()); ph.slow = 0; p.h.settle(2500)
+    p.until(lambda: p.row(NAIL)); p.on('wait-docs'); there = threading.Event(); ph.then = lambda j: j.get('op') == 'enter' and j.get('text') != 'ready' and there.wait(8); p.h.does('\x01y', 300); p.waits(NEXT);   # the reply waits for the list, which is slow on a busy Mac
+    p.ok('the next question is there before ph has said that the yes arrived', p.until(lambda: p.row(NEXT), 7) and 'has it' not in bar(), (p.row(NEXT), bar())); there.set(); p.until(lambda: 'has it' in bar()); ph.then = None; p.h.settle(2500)
     p.ok('it waits, and does not say that it was answered', p.until(lambda: 'Waits for you' in p.row(NEXT)) and 'you answered' not in p.row(NEXT), p.row(NEXT)); p.waits(NAIL); p.ok('the one that was answered says so', p.until(lambda: 'you answered' in p.row(NAIL)), p.row(NAIL)); sock.unlink(missing_ok=True); return p
 def row_yes():
     sock = pathlib.Path(f'/tmp/floor-kept-{os.getpid()}.s'); ph = hand.Ph(sock); asks = hand.TMP / 'row-yes.asks.json'; hand.TMP.mkdir(parents=True, exist_ok=True); asks.write_text('[]'); says = hand.TMP / 'row-yes.answers.json'; says.write_text(json.dumps({'phantom': {'does': 'rest', 'since': 1}, 'answers': []})); p = Play('row-yes', floor='cat >> GOT; echo typed', rows=[NAIL], PH_ASKS=str(asks), PH_SOCK=str(sock), PH_ANSWERS=str(says)); entered = lambda: list({g[1]['id']: base64.b64decode(g[1]['data']).decode() for g in ph.got if g[1].get('op') == 'enter' and g[1]['text'] != 'ready'}.values())   # ph takes each ID only once
