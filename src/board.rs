@@ -3533,6 +3533,11 @@ impl App {
     }
 
     fn mouse(&mut self, b: u32, x: f64, y: f64, press: bool) {
+        // It has left our pane, by ph and as in kitty. The place in it means nothing.
+        if b & 256 != 0 {
+            self.pointer = None;
+            return self.pace_at(None);
+        }
         self.pointer = Some((x, y));
         if press && self.lands() {
             self.land();

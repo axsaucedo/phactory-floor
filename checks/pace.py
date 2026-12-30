@@ -69,6 +69,12 @@ def ways(name):
         ok('it is asked for in the pixels of the pane', log() == [f'{cols * 16} 231'], log())
         x = 128 + 42 * (cols * 16 - 142) / 96; move(h, x + 2, 100); ok('the pointer finds its point of the day', until(h, lambda: words().startswith('point_42|')), h.state()); h.shot(hand.TMP / f'pace-{name}-pointer.png')
         move(h, 30, 100); ok('and the number', until(h, lambda: words().startswith('the_number|')), words()); move(h, 30, 400); ok('away from it nothing stands there', until(h, lambda: words() == ''), words())
+        # The pointer leaves the pane at each side, from 3 places. ph says so once, as kitty does, with a place that means nothing: 0,0 is on the number.
+        wide, high = cols * 16 - 1, h.size[1] * 33 - 1; stays = []
+        for place, (px, py) in {'the number': (30, 100), 'the day': (x + 2, 100), 'the cards': (300, 700)}.items():
+            for side, (ex, ey) in {'left': (0, py), 'right': (wide, py), 'top': (px, 0), 'bottom': (px, high)}.items():
+                move(h, px, py); until(h, lambda: bool(words()) == (py == 100), 3); move(h, ex, ey); h.does('\x1b[<288;0;0M', 250); had = words(); h.take(500, quiet=500); stays += [(place, side, w) for w in (had, words()) if w]
+        ok('when the pointer leaves the pane, at any side, its box goes at once and none opens', not stays, stays); move(h, 30, 100); ok('and it comes again with the pointer', until(h, lambda: words().startswith('the_number|')), words()); move(h, 30, 400)
         ok('what is counted later comes by itself', until(h, lambda: (move(h, 30, 100), words().endswith('commits:_2'))[1]), words()); move(h, 30, 400)
         click = lambda row: h.calm() or h.does(f'\x1b[<0;200;{row * 33 - 9}M\x1b[<0;200;{row * 33 - 9}m', 900) or until(h, lambda: h.state().get('screen') == 'entry') and h.state().get('id')
         back = lambda: h.state().get('screen') == 'overview' or h.does('\x7f', 700) or until(h, lambda: h.state().get('screen') == 'overview')
