@@ -22,6 +22,7 @@ class Floor:
 cd {d.parent} || exit 1
 case "$1" in
 waiting|ls) cat "$1.json";;
+focus) echo "$2" >> focused;;
 read) echo "$2" >> reads; [ -f "tabs/$2" ] || exit 1; if [ -f "tabs/$2.2" ] && [ -f turn ]; then rm turn; cat "tabs/$2.2"; else touch turn; cat "tabs/$2"; fi;;
 esac
 '''); self.ph.chmod(0o755)
@@ -34,7 +35,7 @@ esac
     def start(self): self.h = hand.Hand(self.d, 65, 47, PH_NOTES=str(self.d / 'sent.txt'), PH_BIN=str(self.ph), PH_ASKS=str(self.f['asks']), PH_SOCK=str(self.s)); hand.until(self.h, lambda: self.h.state().get('screen')); return self
     def until(self, what, secs=20): return hand.until(self.h, what, secs)
     def shown(self): f = self.d / '.shown.txt'; return f.read_text() if f.exists() else ''
-    def rows(self, text): return [l for l in self.shown().split('\n') if text in l and re.match(r'[> ] .{3} (Top|Block|Open|In )', l)]
+    def rows(self, text): return [l for l in self.shown().split('\n') if text in l and re.match(r'[> ] .{3} (Top 5|blocking|open|in progress)', l)]
     def sign(self, text): r = self.rows(text); return r[0][2:5] if len(r) == 1 and ID.fullmatch(r[0][2:5]) else ''
     def signed(self, text, secs=20): self.until(lambda: self.sign(text), secs); return self.sign(text)
     def list(self): self.h.does('\x7f', 500) if self.h.state().get('screen') == 'entry' else None
@@ -46,7 +47,7 @@ esac
     def store(self, *a, **k): return hand.store(self.d, *a, **k)
     def card(self, id, title): r = self.store('add', id, '--project', 'shop', '--title', title, '--kind', 'permission', '--blocks', '--summary', 'The shop has room for one more lamp, and it costs an hour.', '--yes', 'It is hung.', '--no', 'Nothing.'); assert not r.returncode, r.stderr
     def shot(self, name): self.h.settle(900); self.h.shot(f'{sys.argv[1]}-{name}.png') if len(sys.argv) > 1 else None
-    def end(self): self.h.kill() if self.h else None; self.s.unlink(missing_ok=True)
+    def end(self): self.h.kill() if self.h else None; self.h = None; self.s.unlink(missing_ok=True)
 
 def ask(pane, text, since=T0 - 50, **k): return {'code': 'p' + pane[0], 'pane': pane, 'name': pane, 'agent': 'claude', 'kind': 'dialog', 'about': '', 'folder': '', 'asks': 'a question', 'text': text, 'since': since, 'session': f'{pane}-1', 'yes': '', 'no': '', **k}
 
@@ -60,8 +61,8 @@ def ids():
     f.h.kill(); f.start(); f.until(lambda: all(f.sign(n) for n in names)); ok('after a new start they are the same', all(had) and [f.sign(n) for n in names] == had, (had, f.shown()))
     f.says(words('docs', 'May the rope go?', since=40)); new = f.signed('May the rope go?'); ok('another question of the same session has other signs', new and new not in had, (new, had))
     f.says(words('docs', 'May the lamp go?', since=30)); ok('and the same one asked again has those that it had', f.signed('May the lamp go?') == had[1] != '', (had, f.shown()))
-    f.open('wait-docs'); f.h.does('C', 300); f.h.does('only the red one', 300); f.h.does('\r', 500); f.h.does('\x01\r', 900); gone = f.until(lambda: 'only the red one' in f.note() and f.rows('May the lamp go?') and 'In progress' in f.rows('May the lamp go?')[0])
-    r = f.store('back', had[1] or 'none'); ok('board back takes them, and the question waits again', gone and not r.returncode and f.until(lambda: f.rows('May the lamp go?') and 'In progress' not in f.rows('May the lamp go?')[0], 15), (gone, r.stderr, f.shown()))
+    f.open('wait-docs'); f.h.does('C', 300); f.h.does('only the red one', 300); f.h.does('\r', 500); f.h.does('\x01\r', 900); gone = f.until(lambda: 'only the red one' in f.note() and f.rows('May the lamp go?') and 'in progress' in f.rows('May the lamp go?')[0])
+    r = f.store('back', had[1] or 'none'); ok('board back takes them, and the question waits again', gone and not r.returncode and f.until(lambda: f.rows('May the lamp go?') and 'in progress' not in f.rows('May the lamp go?')[0], 15), (gone, r.stderr, f.shown()))
     r = f.store('back', 'zz9'); ok('and says so when nobody has them', r.returncode, r.stdout); f.end()
 
 def pool():
@@ -102,14 +103,14 @@ def menus():
         f.h.settle(150)
     f.h.settle(900); ok('and no click', not f.went('enter') and not f.went('answer') and not f.note(), (f.srv.got, f.note())); f.list(); f.h.does('\x1b', 300)
     f.open(id); f.h.does('C', 300); f.h.does('the green one', 300); f.h.does('\r', 500); f.h.does('\x01\r', 900); ok('a comment on it goes to the phantom', f.until(lambda: 'the green one' in f.note()) and not f.went('enter'), (f.note(), f.srv.got))
-    f.list(); f.open(id); f.h.does('k' * 12, 300); f.h.does('\r', 500); f.h.does('which lamp', 300); f.h.does('\r', 700); f.h.does('\x01\r', 900); f.until(lambda: 'which lamp' in f.note()); on = [c for c in hand.entry(f.d, id)['answer']['comments'] if c['text'] == 'which lamp']
+    f.list(); f.open(id); f.h.does('k' * 12, 300); f.h.does('\r', 500); f.h.does('which lamp', 300); f.h.does('\r', 700); kept = f.d / '.typed' / f'{id}.json'; f.until(lambda: kept.exists() and 'which lamp' in kept.read_text()); on = [c for c in json.loads(kept.read_text())['comments'] if c['text'] == 'which lamp']; f.h.does('\x01\r', 900); f.until(lambda: 'which lamp' in f.note())
     ok('a comment on a line of the menu goes without the words of that line', len(on) == 1 and on[0]['line'] == 1 and not on[0]['quote'] and 'which lamp' in f.note() and ASK not in f.note(), (on, f.note()))
-    f.says(menu('copilot'), words('copilot', 'May the rope go?', 'needs', n=3)); f.until(lambda: f.rows('the session copilot') and 'In progress' not in f.rows('the session copilot')[0]); f.open(id); ok('words of the session are marked as its own', f.until(lambda: FIRST in f.page(id) and '**The session says:**\n\n> May the rope go?\n' in f.page(id)), f.page(id)); f.list(); b = f.signed('the session copilot')
+    f.says(menu('copilot'), words('copilot', 'May the rope go?', 'needs', n=3)); f.until(lambda: f.rows('the session copilot') and 'in progress' not in f.rows('the session copilot')[0]); f.open(id); ok('words of the session are marked as its own', f.until(lambda: FIRST in f.page(id) and '**The session says:**\n\n> May the rope go?\n' in f.page(id)), f.page(id)); f.list(); b = f.signed('the session copilot')
     f.says(words('copilot', 'May the rope go?', 'needs', n=3)); ok('without the menu the question is there alone, with the signs that it had', f.until(lambda: f.sign('the session copilot: May the rope go?')) and f.sign('May the rope go?') == b != '', (b, f.shown())); f.open(id)
     ok('and with its yes and no', '**Yes:** enters "yes"' in f.page(id) and ASK not in f.page(id) and 'goes to it' not in f.page(id), f.page(id)); f.shot('words')
     f.h.does('\x01y', 900); ok('which go to the session', f.until(lambda: len(f.went('enter')) == 1, 9) and f.went('enter')[0]['pane'] == 'copilot', f.srv.got); f.list()
     f.says(menu('copilot', since=20)); c = f.until(lambda: f.sign('the session copilot asks at a menu')); f.says(menu('copilot', since=10)); f.until(lambda: f.sign('the session copilot') not in ('', c)); d2 = f.sign('the session copilot'); ok('another menu with the very same words has other signs', c and d2 and len({a, b, c, d2}) >= 3 and c != d2, (a, b, c, d2))
-    hold = [str(p.relative_to(f.d)) for p in f.d.rglob('*') if p.is_file() and ASK in p.read_text(errors='replace') and p != f.d / '.pages' / f'{id}.md']; ok('what a tab shows is on the page of its entry, and in no other file and in no message', not hold and ASK not in json.dumps(f.srv.got), hold)
+    hold = [str(p.relative_to(f.d)) for p in f.d.rglob('*') if p.is_file() and ASK in p.read_text(errors='replace') and p != f.d / '.pages' / f'{id}.md']; ok('what a tab shows is on the page of its entry, and in no other file and in no message', not hold and ASK not in repr(f.srv.got), hold)
     all = [str(p) for p in f.d.rglob('*') if p.is_file() and any(w in p.read_text(errors='replace') for w in ('hidden-lamp', 'Lights a lamp'))]; ok('and what stands over its question is nowhere', not all, all); f.end()
 
 def looks():
@@ -137,8 +138,9 @@ def asked():
     said = [l for l in f.page(id).split('\n') if l.startswith('Claude Code asks in the tab attic: ')]; ok('it says who asks, and that yes and no press the key there', len(said) == 1 and 'Yes and No here press the key there.' in said[0] and 'goes to it' not in said[0] and 'Choose it there' not in f.page(id), f.page(id))
     f.list(); ok('and is one entry with one name', len(f.rows('attic')) == 1 and f.sign('attic') == a != '', (a, f.shown())); f.says(words('attic', 'May the lamps go on?', 'needs', n=3)); ok('the words that stay when it has gone keep the signs', f.until(lambda: f.rows('the session attic: May the lamps go on?')) and f.signed('May the lamps go on?') == a != '', (a, f.shown()))
     f.says(menu('attic', since=5), asks=[{**one, 'since': T0 - 5}]); f.until(lambda: f.sign('attic: ') not in ('', a)); ok('the next one has other signs', f.sign('attic: ') not in ('', a), (a, f.shown())); f.open(f'ask-pa-{T0 - 5}'); f.h.does('\x01y', 900); ok('and its yes goes to ph', f.until(lambda: len(f.went('answer')) == 1, 9), f.srv.got); f.list()
-    o = [{'n': i + 1, 'words': w, 'marked': i == 0, 'recommended': False, 'lasting': False} for i, w in enumerate(('Yes', 'No'))]; f.says(menu('shop'), asks=[ask('shop', ' Is this the right wall?\n\n ❯ 1. Yes\n   2. No', options=o, same='')], shop=MENU); f.until(lambda: f.rows('Is this the right wall?')); f.open(f'ask-ps-{T0 - 50}')
-    ok('one that ph cannot answer says what its lines are', 'Claude Code asks in the tab shop: "Is this the right wall?" 1 is Yes, 2 is No. Choose it there with the arrows and Enter. t goes to it.' in f.page(f'ask-ps-{T0 - 50}'), f.page(f'ask-ps-{T0 - 50}')); f.h.does('\x01y', 500); ok('and takes no yes here', len(f.went('answer')) == 1 and not f.went('enter'), f.srv.got); f.end()
+    o = [{'n': i + 1, 'words': w, 'marked': i == 0, 'recommended': False, 'lasting': False} for i, w in enumerate(('Yes', 'No'))]; wall = ask('shop', ' Is this the right wall?\n\n ❯ 1. Yes\n   2. No', options=o, same=''); wid = f'ask-ps-{T0 - 50}'; f.says(menu('shop'), asks=[wall], shop=MENU); f.until(lambda: f.rows('Is this the right wall?')); f.h.to(wid, True); f.h.calm(); f.h.send('\r'); went = f.d.parent / 'focused'; ok('enter on one that ph cannot answer goes to its tab', f.until(lambda: went.exists() and went.read_text().split() == ['shop'], 9) and f.h.state().get('screen') == 'overview', f.h.state())
+    f.says(menu('shop'), asks=[{**wall, 'yes': '1', 'no': '2'}]); f.until(lambda: 'enter_open' in f.h.state().get('keys', '')); f.h.settle(2500); f.open(wid); had = f.page(wid); f.says(menu('shop'), asks=[wall]); line = 'Claude Code asks in the tab shop: "Is this the right wall?" 1 is Yes, 2 is No. Choose it there with the arrows and Enter. t goes to it.'
+    ok('and one that loses its keys while it is open says what its lines are', 'Yes and No here press the key there.' in had and f.until(lambda: line in f.page(wid)), (had, f.page(wid))); f.h.does('\x01y', 500); ok('and takes no yes here', len(f.went('answer')) == 1 and not f.went('enter'), f.srv.got); f.end()
 
 for case in (ids, pool, again, menus, looks, asked):
     try: case()
