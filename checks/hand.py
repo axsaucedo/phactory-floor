@@ -44,8 +44,11 @@ def entry(d, id): return next(e for e in entries(d) if e['id'] == id)
 def until(h, what, secs=20):
     """Until that is so, while the program goes on being read. On a busy Mac everything comes later, and only what never comes is a fault."""
     end = time.time() + secs
-    while not what() and time.time() < end: h.take(80, quiet=80)
-    return bool(what())
+    def so():
+        try: return bool(what())
+        except FileNotFoundError: return False   # the program has not written it yet: that is not so, and no end of the whole suite
+    while not (there := so()) and time.time() < end: h.take(80, quiet=80)
+    return there or so()
 
 def letters(text, cols):
     """The row of keys at the foot, which is the only text on the board: its letters and colours in the cells of a terminal."""
@@ -88,7 +91,7 @@ class Hand:
             os.execvpe((command or [str(BOARD)])[0], command or [str(BOARD)], env(d, {'BOARD_STATE': str(self.state_file), 'PH_PANE': 'a-check', **extra}))
         fcntl.ioctl(self.fd, termios.TIOCSWINSZ, struct.pack('HHHH', rows, cols, 0, 0))
         os.kill(self.pid, signal.SIGWINCH)
-        self.take(3000, until=b'\x1b[c'); self.send(ANSWERS); end = time.time() + 20
+        self.take(3000, until=b'\x1b[c'); self.send(ANSWERS); end = time.time() + 90
         while not command and not self.state().get('screen') and time.time() < end: self.take(100, quiet=100)   # on a busy Mac the first picture takes longer than a pause
         self.settle()
 
