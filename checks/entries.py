@@ -110,6 +110,9 @@ def looks():
     (f.d.parent / 'tabs' / 'copilot').unlink(); ok('and so it is when ph does not show the tab', f.until(lambda: line() == BLIND), line())
     f.says(words('copilot', 'dialog open', '')); ok('a dialog that ph does not know is one too', f.until(lambda: f.page(id).startswith('# the session copilot: dialog open\n')) and line() == BLIND and '**Yes:**' not in f.page(id), f.page(id))
     f.who['copilot'] = 'copilot'; f.says(menu('copilot'), copilot=COPILOT); ok('Copilot is called by its name', f.until(lambda: line().startswith('Copilot asks in the tab copilot: "Do you want to run this command?" 1 is Yes, 2 is "No, and tell Copilot')), line())
+    left = lambda: [p.name for p in f.d.rglob('*') if p.is_file() and 'run this command' in p.read_text(errors='replace')]; f.list(); had = left(); lamp = words('docs', 'May the lamp go?'); f.says(menu('copilot'), lamp); f.until(lambda: f.rows('May the lamp go?')); f.h.to('wait-docs', True)
+    f.says(words('copilot', 'May the rope go?', n=3), lamp); ok('when the menu goes and words stay, its page goes, also with the mark on another entry', had and f.until(lambda: f.rows('May the rope go?') and not left()), (had, left()))
+    f.says(menu('copilot'), lamp); f.until(lambda: f.rows('the session copilot asks at a menu')); f.open(id); f.until(left); had = left(); f.list(); f.h.to('wait-docs', True); f.says(lamp); ok('and so it does when nothing of it stays', had and f.until(lambda: not f.rows('copilot') and not left()), (had, left()))
     f.list(); n = len(f.reads()); f.says(words('docs', 'Which one?\n❯ 1. Yes\n  2. No\nEsc to cancel', 'needs'), docs=MENU); f.until(lambda: f.rows('the session docs')); f.open('wait-docs'); f.h.settle(5000)
     ok('words that only look like a menu are words, and nobody looks into that tab', 'docs' not in f.reads()[n:] and 'Choose it there' not in f.page('wait-docs') and '**Yes:** enters "yes"' in f.page('wait-docs'), (f.reads()[n:], f.page('wait-docs'))); f.end()
 

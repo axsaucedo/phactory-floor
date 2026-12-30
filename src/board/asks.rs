@@ -1189,7 +1189,9 @@ impl App {
         for f in std::fs::read_dir(self.dir.join(".pages")).into_iter().flatten().flatten() {
             let name = f.file_name().to_string_lossy().into_owned();
             let id = name.split('.').next().unwrap_or("");
-            if is_row(id) && !self.entries.iter().any(|e| e.id == id) && self.open.as_ref().is_none_or(|o| o.id != id) {
+            // What a tab showed goes with its menu, also where the words beside it still wait.
+            let old = |e: &Entry| id.starts_with("wait-") && !std::fs::read_to_string(self.dir.join(".pages").join(format!("{id}.md"))).unwrap_or_default().starts_with(e.text.trim_end());
+            if is_row(id) && self.entries.iter().find(|e| e.id == id).is_none_or(old) && self.open.as_ref().is_none_or(|o| o.id != id) {
                 let _ = std::fs::remove_file(f.path());
             }
         }

@@ -2364,7 +2364,6 @@ impl App {
             self.rows = Some(rows);
             self.list();
         }
-        self.forget();
         self.come_back();
         let fresh = self.entries.iter().filter(|e| e.group() < 3 && !was.iter().any(|w| w.0 == e.id && w.1 < 3)).map(|e| format!("new: {}", e.told())).next();
         let place = |id: &str| self.entries.iter().position(|e| e.id == id);
@@ -2398,6 +2397,7 @@ impl App {
             }
             self.entry &= self.open.is_some();
         }
+        self.forget();
         // Its question went just now, while they read it: that is said, in place of what was said before. Only that an answer of theirs did
         // not go out stays said.
         if self.entry && !over && self.open.as_ref().is_some_and(|o| self.entries[o.e].over) {
