@@ -228,7 +228,8 @@ pub fn card(id: &str, more: &[&str], page: &str) {
     let dir = place_of_ours().at.join("p/board");
     let mut args = vec!["add", id];
     for (k, v) in [("--project", "shop"), ("--title", "May the lantern move?"), ("--kind", "permission"), ("--summary", "The old lamp stands in the way of the shop's door."), ("--yes", "It moves to the window."), ("--no", "It stays."), ("--place", "99")] {
-        if !more.contains(&k) {
+        // What --enter puts into a session is what a yes and a no do there, so store.py takes no words for them beside it.
+        if !more.contains(&k) && !(more.contains(&"--enter") && ["--yes", "--no"].contains(&k)) {
             args.extend([k, v]);
         }
     }
@@ -642,7 +643,7 @@ fn a_card_whose_answer_does_not_get_in_is_not_taken_for_the_open_one() {
         }
         g.rest(9000);
         assert_eq!((g.state("screen"), g.state("id")), ("entry".into(), other.into()), "{}", g.words());
-        assert_eq!(g.a.says, format!("{title}: {}. Your words are kept", if refused { "not sent, cannot write the file" } else { "ph did not answer, it may have gone out already" }), "{}", g.words());
+        assert_eq!(g.a.says, format!("{title}: {}. Your words are kept", if refused { "not sent, cannot write the file; nothing was sent" } else { "ph did not answer, it may have gone out already" }), "{}", g.words());
         g.key("\x7f");
         assert!(g.words().contains(if refused { "not sent, send it again" } else { "it may have gone out already, press once more" }), "its own row has the key: {}", g.words());
     }
