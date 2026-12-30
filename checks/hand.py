@@ -28,10 +28,14 @@ def env(d, extra=None):
     # bin/board finds the metrics of this Mac by itself: their strip would move every row, and count real work.
     return {**e, 'BOARD_METRICS': '/usr/bin/false', 'PATH': f'{b}:{e["PATH"]}', 'BOARD_DIR': str(d), 'TMPDIR': str(t), 'METRICS_DATA': str(TMP / 'metrics-data'), **(extra or {})}
 
+def settled(f):
+    """One that cannot be read gets no guess from here: the store has to refuse it by itself."""
+    try: return json.loads(f.read_text())['state'] == 'done'
+    except (OSError, ValueError, LookupError, TypeError): return False
 def store(d, *a, inp='', place='99', guess='60', **extra):
     """A command of the phantom, or of the board itself. Never through the real ph. A new card goes behind the others, if it says no place, and has a guess, also one that was settled."""
     f = d / f'{a[1]}.json' if a[0] == 'add' else None
-    if f and guess and '--guess' not in a and (not f.exists() or json.loads(f.read_text())['state'] == 'done'): a += ('--guess', guess)
+    if f and guess and '--guess' not in a and (not f.exists() or settled(f)): a += ('--guess', guess)
     if a[0] == 'add' and place and not {'--place', '--before', '--after'} & set(a): a += ('--place', place)
     return subprocess.run([str(BOARD), *a], input=inp, capture_output=True, text=True, env=env(d, extra))
 def entries(d): return json.loads(store(d, 'cards').stdout)
@@ -81,7 +85,7 @@ class Hand:
         self.state_file.unlink(missing_ok=True)   # that of the program before says nothing of this one
         self.pid, self.fd = pty.fork()
         if self.pid == 0:
-            os.execvpe((command or [str(BOARD)])[0], command or [str(BOARD)], env(d, {'BOARD_STATE': str(self.state_file), **extra}))
+            os.execvpe((command or [str(BOARD)])[0], command or [str(BOARD)], env(d, {'BOARD_STATE': str(self.state_file), 'PH_PANE': 'a-check', **extra}))
         fcntl.ioctl(self.fd, termios.TIOCSWINSZ, struct.pack('HHHH', rows, cols, 0, 0))
         os.kill(self.pid, signal.SIGWINCH)
         self.take(3000, until=b'\x1b[c'); self.send(ANSWERS); end = time.time() + 20
