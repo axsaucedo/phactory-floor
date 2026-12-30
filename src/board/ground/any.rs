@@ -196,6 +196,7 @@ fn store(args: &[&str], text: &str) {
 
 fn asks_file(text: &str) {
     std::fs::write(place_of_ours().at.join("asks.json"), text).unwrap();
+    place_of_ours().ph.lock().unwrap().looks();
 }
 
 impl Card {
@@ -351,7 +352,8 @@ impl World {
         if was.screen == "card" && !was.typing && !busy && can && !lit {
             return Err(format!("answer: C-a does nothing on {}, which can be answered", was.id));
         }
-        if !lit && k == "\r" {
+        // An older ph hands over the key behind a C-a that does nothing. This one keeps both, and it does so from the first card on.
+        if !lit && k == "\r" && !asks::one() {
             return Ok(self.enter());
         }
         self.g.key(k);
@@ -452,9 +454,17 @@ impl World {
     /// What has gone out by the last step, against what was wanted.
     fn went_out(&mut self, d: &Do, was: &Where, mut want: Want) -> Red {
         let (sent, told) = (self.g.sent(), self.g.told());
-        let new: Vec<String> = sent[self.out.0..].split("On the Phactory Floor, ").skip(1).map(|b| b.lines().map(str::trim).collect::<Vec<_>>().join("\n")).collect();
+        let messages = |t: &str| t.split("On the Phactory Floor, ").skip(1).map(|b| b.lines().map(str::trim).collect::<Vec<_>>().join("\n")).collect::<Vec<String>>();
+        let requests: Vec<J> = told[self.out.1..].iter().filter_map(|t| json::parse(t)).collect();
+        // What the phantom has now, and what the board gave to ph for it. ph can refuse that.
+        let came = messages(&sent[self.out.0..]);
+        let new: Vec<String> = requests.iter().filter(|j| j.get("op").str() == "floor").flat_map(|j| messages(j.get("text").str().trim_end())).collect();
+        let should: &[String] = if self.takes { &new } else { &[] };
+        if came != should {
+            return Err(format!("answer: ph was given {new:?} for the phantom, and it has {came:?}"));
+        }
         // Of what ph was told: answer or enter, yes or no, the words beside it, and the text.
-        let ops: Vec<[String; 4]> = told[self.out.1..].iter().filter_map(|t| json::parse(t)).filter(|j| matches!(j.get("op").str(), "answer" | "enter") && j.get("text").str() != "ready").map(|j| [j.get("op").str().into(), j.get("text").str().into(), j.get("title").str().into(), unb64(j.get("data").str())]).collect();
+        let ops: Vec<[String; 4]> = requests.iter().filter(|j| matches!(j.get("op").str(), "answer" | "enter") && j.get("text").str() != "ready").map(|j| [j.get("op").str().into(), j.get("text").str().into(), j.get("title").str().into(), unb64(j.get("data").str())]).collect();
         self.out = (sent.len(), told.len());
         let nothing = new.is_empty() && ops.is_empty();
         let said = format!("{new:?} {ops:?}");
@@ -540,7 +550,14 @@ impl World {
             if say.is_none() && marks.is_empty() && (has("Yes") || has("No")) {
                 return wrong("a yes or no that nobody pressed");
             }
-            if marks.iter().any(|(name, yes)| !has(&format!("{}, {name}", word(*yes)))) || b.lines().filter(|l| l.starts_with("Yes, ") || l.starts_with("No, ")).count() != marks.len() {
+            // One line for all where all have the same answer, and else one for each.
+            let same = marks.first().map(|m| m.1).filter(|yes| marks.len() == c.each.len() && marks.iter().all(|m| m.1 == *yes));
+            let lines: Vec<String> = match same {
+                Some(yes) => vec![format!("{} to all: {}", word(yes), text(yes))],
+                None => marks.iter().map(|(name, yes)| format!("{}, {name}", word(*yes))).collect(),
+            };
+            let answers = b.lines().filter(|l| ["Yes, ", "No, ", "Yes to all", "No to all"].iter().any(|s| l.starts_with(s))).count();
+            if lines.iter().any(|l| !has(l)) || answers != lines.len() {
                 return wrong("other answers to several things than were marked");
             }
             for w in words.iter().map(|w| &self.words[*w]) {
@@ -554,6 +571,11 @@ impl World {
         }
         if let Some(w) = self.words.iter().find(|w| (w.card != id || w.is != Is::Here) && said.contains(&w.word)) {
             return wrong(&format!("{} is of another card, or was sent or taken back before", w.word));
+        }
+        // What ph refused waits again, with its words and its answer.
+        if !self.takes {
+            *self.did.entry("refused").or_default() += 1;
+            return Ok(());
         }
         words.iter().for_each(|w| self.words[*w].is = Is::Sent);
         c.each.iter_mut().filter(|e| e.1.is_some()).for_each(|e| e.2 = true);
