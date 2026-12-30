@@ -2243,6 +2243,7 @@ impl App {
                 Some(next) => next.into(),
                 None => asks::keys(&keys),
             };
+            let says = if self.lit.is_some() { says.replace("press C-a C-a Enter", "press Enter").replace("press C-a Enter", "press Enter") } else { says };
             (asks::keys(&says), keys, ink)
         })
     }
