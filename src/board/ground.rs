@@ -1,25 +1,36 @@
 //! The board without a terminal, for checks: the real App, its real loop and the real store.py, with made-up cards. The terminal is a stand-in that
 //! gives the keys and says it is gone once they are through, so that `run` comes back. Time stands still but for the pauses of the board, which are
-//! jumped over (src/clock.rs). ph is a socket that keeps what it is told, and nothing here starts `open`, `pbpaste` or the real ph. Not here: the
-//! thread `waiting`, which asks ph each 4 seconds, and the pictures of the page, which nobody reads.
+//! jumped over (src/clock.rs). ph is a socket that answers as the real one does (ground/ph.rs), and nothing here starts `open`, `pbpaste` or the
+//! real ph. Not here: the thread `waiting`, which asks ph each 4 seconds, and the pictures of the page, which nobody reads.
 //!
 //! `cargo test -- --test-threads=1`, since the first check sets the environment. The board has one clock and one folder for a process, so within one
 //! the checks go one after the other. For more at once start the program several times, each with its own filter. The time of day is the real one,
 //! with what was jumped over: no check may count on it.
 #![allow(dead_code)] // Each way in uses its own part of it.
 use super::*;
+pub use ph::How;
+use ph::Ph;
 use std::ffi::OsStr;
 use std::os::unix::fs::PermissionsExt;
 use std::sync::{Mutex, MutexGuard, OnceLock};
 
+mod ph;
+
 /// So long the board goes on after a key. A page opens in 190 ms, and then a card must have stood for 300 before the next key answers it (STOOD).
 const PAUSE: u64 = 700;
+/// The signs of ph for a C-a that is on and one that is over. For a letter after it the sign is its number.
+const LIT_UP: u32 = 1;
+const DARK: u32 = 0;
+/// So long ph waits for that letter.
+const GLOWS: Duration = Duration::from_secs(5);
 
 /// The terminal: what is still to be typed, and until when it stays.
 pub struct Tty {
     keys: VecDeque<In>,
     end: Instant,
     size: Size,
+    /// When C-a came. ph keeps it and what follows for itself, and says by signs of its own what the board may have of it.
+    prefix: Option<Instant>,
     pending: Arc<AtomicUsize>,
     /// Something was at work at the last look, and for how many looks of a millisecond.
     worked: bool,
@@ -42,13 +53,34 @@ impl Tty {
     }
     /// One at a time, as somebody types.
     pub fn events(&mut self) -> Vec<In> {
-        self.keys.pop_front().into_iter().collect()
+        let Some(k) = self.keys.pop_front() else { return Vec::new() };
+        if !asks::one() {
+            return vec![k];
+        }
+        let letters = place_of_ours().ph.lock().unwrap().letters.clone();
+        let sign = |n: u32| if letters.is_empty() { Vec::new() } else { vec![In::Key(format!("\x1b[9{n:03}~"))] };
+        match (self.prefix.take(), &k) {
+            (None, In::Key(c)) if c == "\x01" => {
+                self.prefix = Some(Instant::now());
+                sign(LIT_UP)
+            }
+            // What follows and is no letter of the board is a command of ph, and never comes here.
+            (Some(_), In::Key(c)) => sign(c.chars().next().filter(|l| c.chars().count() == 1 && letters.contains(*l)).map_or(DARK, u32::from)),
+            (prefix, _) => {
+                self.prefix = prefix;
+                vec![k]
+            }
+        }
     }
     pub fn lend(&mut self, command: &str) -> std::io::Result<std::process::ExitStatus> {
         self.lent.push(command.into());
         Ok(Default::default())
     }
     pub fn wait(&mut self, ms: i32) -> bool {
+        if self.keys.is_empty() && self.prefix.is_some_and(|t| t.elapsed() >= GLOWS) {
+            self.prefix = None;
+            self.keys.push_back(In::Key(format!("\x1b[9{DARK:03}~")));
+        }
         if !self.keys.is_empty() {
             return true;
         }
@@ -71,8 +103,7 @@ impl Tty {
 /// The folder of this process, and ph's socket in it.
 struct Place {
     at: PathBuf,
-    told: Arc<Mutex<Vec<String>>>,
-    says: Arc<Mutex<String>>,
+    ph: Arc<Mutex<Ph>>,
 }
 
 fn place_of_ours() -> &'static Place {
@@ -105,20 +136,22 @@ fn place_of_ours() -> &'static Place {
                 std::env::set_var(k, v);
             }
         }
-        let (told, says) = (Arc::new(Mutex::new(Vec::new())), Arc::new(Mutex::new(String::from("{\"ok\":true,\"text\":\"\"}"))));
-        let (t, s, l) = (told.clone(), says.clone(), std::os::unix::net::UnixListener::bind(at.join("s")).expect("the path of the socket is too long"));
+        let ph = Arc::new(Mutex::new(Ph::new(&at)));
+        let (p, l) = (ph.clone(), std::os::unix::net::UnixListener::bind(at.join("s")).expect("the path of the socket is too long"));
         std::thread::spawn(move || {
             use std::io::Read;
             for mut c in l.incoming().flatten() {
                 let (mut head, mut all) = ([0; 5], Vec::new());
                 if c.read_exact(&mut head).is_ok() && (&mut c).take(u32::from_be_bytes([head[1], head[2], head[3], head[4]]).into()).read_to_end(&mut all).is_ok() {
-                    t.lock().unwrap().push(String::from_utf8_lossy(&all).into_owned());
-                    let r = s.lock().unwrap().clone();
-                    let _ = c.write_all(&[b"J".as_slice(), &(r.len() as u32).to_be_bytes(), r.as_bytes()].concat());
+                    // Where it says nothing the connection just ends. The board would wait 3 s for the real one, and does the same after both.
+                    let said = p.lock().unwrap().hears(&String::from_utf8_lossy(&all));
+                    if let Some(r) = said {
+                        let _ = c.write_all(&[b"J".as_slice(), &(r.len() as u32).to_be_bytes(), r.as_bytes()].concat());
+                    }
                 }
             }
         });
-        Place { at, told, says }
+        Place { at, ph }
     })
 }
 
@@ -257,20 +290,32 @@ pub fn made(a: App, w: std::thread::JoinHandle<()>, p: std::thread::JoinHandle<(
 impl Ground {
     /// `cards` puts up those that are there at the start.
     pub fn new(cols: usize, rows: usize, cards: impl FnOnce()) -> Ground {
+        Ground::beside(true, cols, rows, cards)
+    }
+    /// The same beside an older ph, which knows no IDs and takes no letters: there store.py sends what is answered.
+    pub fn beside_an_old_ph(cols: usize, rows: usize, cards: impl FnOnce()) -> Ground {
+        Ground::beside(false, cols, rows, cards)
+    }
+    fn beside(new: bool, cols: usize, rows: usize, cards: impl FnOnce()) -> Ground {
         static ONE: Mutex<()> = Mutex::new(());
         let one = ONE.lock().unwrap_or_else(|e| e.into_inner());
         let p = place_of_ours();
         let (dir, size) = (p.at.join("p/board"), Size { cols, rows, cell: (16, 33) });
         let _ = std::fs::remove_dir_all(p.at.join("p"));
-        for f in ["notes", "asks.json", "ls.json", "tells"] {
+        for f in ["notes", "asks.json", "ls.json", "tells", "answers.json"] {
             let _ = std::fs::remove_file(p.at.join(f));
         }
         std::fs::create_dir_all(&dir).unwrap();
-        p.told.lock().unwrap().clear();
+        p.ph.lock().unwrap().begins(new);
+        asks::ONE.store(false, Relaxed);
+        // SAFETY: the last board has gone with its helpers, so nobody else reads the environment now.
+        unsafe {
+            if new { std::env::set_var("PH_ANSWERS", p.at.join("answers.json")) } else { std::env::remove_var("PH_ANSWERS") }
+        }
         // One that fell behind the last board is not the fault of this one.
         clock::fell();
         cards();
-        let tty = Tty { keys: VecDeque::new(), end: Instant::now(), size, pending: Default::default(), worked: false, slept: 0, out: String::new(), lent: Vec::new() };
+        let tty = Tty { keys: VecDeque::new(), end: Instant::now(), size, prefix: None, pending: Default::default(), worked: false, slept: 0, out: String::new(), lent: Vec::new() };
         super::run(tty, store_py(), dir.clone(), size).unwrap_or_else(|e| panic!("{}", hide(&e)));
         let (mut a, writes) = MADE.take().unwrap();
         a.tty.pending = a.pending.clone();
@@ -338,16 +383,33 @@ impl Ground {
     pub fn sent(&self) -> String {
         std::fs::read_to_string(place_of_ours().at.join("notes")).unwrap_or_default()
     }
-    /// All that ph was told through its socket, and what it answers from here on.
+    /// All that ph was told through its socket.
     pub fn told(&self) -> Vec<String> {
-        place_of_ours().told.lock().unwrap().clone()
+        place_of_ours().ph.lock().unwrap().told.clone()
     }
+    /// What ph does with the next so many answers. After them it takes each again.
+    pub fn ph(&self, how: How, times: usize) {
+        place_of_ours().ph.lock().unwrap().how = (how, times);
+    }
+    /// By a reply as it stands in JSON: it takes all from here on, or refuses all for that reason.
     pub fn ph_says(&self, json: &str) {
-        *place_of_ours().says.lock().unwrap() = json.into();
+        let j = json::parse(json).expect("the check itself: that is no JSON");
+        self.ph(if j.get("ok").yes() { How::Takes } else { How::Refuses(j.get("err").str().into()) }, usize::MAX);
+    }
+    /// ph comes to what it was too late for.
+    pub fn ph_goes_on(&mut self) {
+        place_of_ours().ph.lock().unwrap().goes_on();
+        self.rest(2500);
+    }
+    /// What becomes of the last answer that ph has, as `read`, `entered` or `not known`, and why.
+    pub fn becomes(&mut self, state: &str, why: &str) {
+        place_of_ours().ph.lock().unwrap().becomes(state, why);
+        self.rest(2500);
     }
     /// What Claude Code asks, as ph writes it down: a list in JSON.
     pub fn asks(&mut self, json: &str) {
         std::fs::write(place_of_ours().at.join("asks.json"), json).unwrap();
+        place_of_ours().ph.lock().unwrap().looks();
         self.rest(1300);
     }
 }
@@ -355,6 +417,11 @@ impl Ground {
 impl Drop for Ground {
     fn drop(&mut self) {
         (self.a.jobs, self.a.pressed) = (None, None);
+        // One that still tries would else do so beside the next board.
+        for _ in (0..30_000).take_while(|_| clock::waits()) {
+            std::thread::sleep(Duration::from_millis(1));
+            clock::over(40, false);
+        }
         for w in self.writes.drain(..) {
             // A helper may still sleep before it tries again, and the board that let time go on is gone.
             while !w.is_finished() {
@@ -363,7 +430,6 @@ impl Drop for Ground {
             }
             let _ = w.join();
         }
-        self.ph_says("{\"ok\":true,\"text\":\"\"}");
         let _ = std::fs::remove_dir_all(&self.a.tmp);
     }
 }
@@ -380,7 +446,6 @@ fn a_yes_goes_out_with_its_comment_only_behind_c_a() {
     assert_eq!(g.card("lamp").get("answer").get("whole").arr()[0].get("text").str(), "only on Sunday");
     g.key("y");
     assert_eq!(g.sent(), "", "a y alone sends nothing");
-    // ph takes the first C-a of the two, and the board gets one.
     g.key("\x01");
     g.key("y");
     g.rest(1300);
@@ -396,4 +461,51 @@ fn a_new_card_and_another_size() {
     g.resize(60, 30);
     g.key("\x1b[B");
     assert_eq!((g.state("screen"), g.state("id")), ("overview".into(), "c1".into()), "{}", g.words());
+}
+
+/// What can happen to an answer on its way to ph. It arrives once, or not and then the card says so, and one more key sends it.
+#[test]
+fn an_answer_that_ph_does_not_take_at_once() {
+    let yes = |g: &mut Ground| {
+        ["g", "\r", "\x01", "y"].iter().for_each(|k| g.key(k));
+        g.rest(5000);
+    };
+    let there = |g: &Ground| (g.sent().matches("Yes: It moves to the window.").count(), g.card("lamp").get("state").str().to_string());
+    // What ph does, how often the phantom has the yes then, what its row says, and how often it has it once ph takes it.
+    let table = [
+        (How::Takes, 1, "it has arrived", 1),
+        (How::Silent, 1, "it has arrived", 1),
+        (How::Refuses("cannot write the file".into()), 0, "not sent, send it again", 1),
+        (How::Lost, 0, "it may have gone out already", 1),
+        (How::Late, 0, "it may have gone out already", 1),
+        (How::NoProof, 1, "your yes didn't arrive as yours", 2),
+    ];
+    for (how, times, says, then) in table {
+        let mut g = Ground::new(100, 55, || card("lamp", &[], ""));
+        g.ph(how.clone(), usize::MAX);
+        yes(&mut g);
+        if how == How::NoProof {
+            g.becomes("read", ph::NO_PROOF);
+        }
+        assert!(g.words().contains(says), "{how:?}: {}", g.words());
+        let open = says != "it has arrived";
+        assert_eq!(there(&g), (times, if open { "open" } else { "progress" }.into()), "{how:?}: {}", g.words());
+        g.ph(How::Takes, usize::MAX);
+        // One that comes late was a key in this very board, so nobody has to press once more.
+        if how == How::Late {
+            g.ph_goes_on();
+        } else if open {
+            yes(&mut g);
+        }
+        assert_eq!(there(&g), (then, "progress".into()), "{how:?}, once ph takes it: {}", g.words());
+    }
+}
+
+#[test]
+fn an_answer_beside_an_old_ph() {
+    let mut g = Ground::beside_an_old_ph(100, 55, || card("lamp", &[], ""));
+    ["\r", "\x01", "y"].iter().for_each(|k| g.key(k));
+    g.rest(1300);
+    assert!(g.sent().matches("Yes: It moves to the window.").count() == 1 && g.card("lamp").get("state").str() == "progress", "{}", g.words());
+    assert!(!g.told().iter().any(|t| t.contains("\"op\":\"floor\"")), "{:?}", g.told());
 }

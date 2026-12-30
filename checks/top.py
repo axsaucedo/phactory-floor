@@ -53,7 +53,7 @@ r = add('also', '--before', 'nobody'); ok('and before one that is not there is r
 r = add('also', '--blocks', '--place', '99'); h.settle(1500); got = opened(); ok('a blocking one at the end is the last of its section, and above Open', got.index('h6') + 1 == got.index('also') == got.index('o2') - 1, got)
 holds = {e['id'] for e in hand.entries(d) if e['holds']}; store = [l.split()[2] for l in hand.store(d, 'ls').stdout.split('\n') if l[:1].isdigit()]; store = store[:5] + [i for i in store[5:] if i in holds] + [i for i in store[5:] if i not in holds]; hand.until(h, lambda: False, 1); seen = opened(); ok('and board ls says the same order as the screen, which puts what is blocking first below the five', store[:len(seen)] == seen and len(seen) > 14, (store, seen))
 h.kill(); h = hand.Hand(d, 65, 24); h.does('g', 600); n = lambda: int((re.search(r'^(\d+) more below', words(), re.M) or [0, 0])[1]); all = len([e for e in hand.entries(d) if e['state'] == 'open']); first = n(); h.shot(d / 'below.png')
-ok('on a small screen the foot says how many more wait below', 0 < first < all, (first, all)); seen = [first]
+ok('on a small screen a row says how many more wait below', 0 < first < all, (first, all)); h.does('G', 900); ok('and at the end of the list none, also where some are folded', n() == 0 and 'more' in words(), (n(), words())); h.does('g', 900); seen = [first]
 for _ in range(30):
     if n(): h.does('\x1b[6~', 500); seen.append(n())
 ok('a click on it, which sends PageDown, shows the next ones each time, until none is left', len(seen) > 2 and seen[-1] == 0 and seen == sorted(set(seen), reverse=True), seen); h.does('G', 900); ok('and none at the end', n() == 0, words())

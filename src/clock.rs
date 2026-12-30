@@ -20,9 +20,10 @@ mod still {
     /// The helpers that are at work and not asleep.
     static BUSY: AtomicUsize = AtomicUsize::new(0);
     static FELL: AtomicBool = AtomicBool::new(false);
-    /// Until when the others sleep: nobody jumps past that.
-    static ASLEEP: Mutex<Vec<Instant>> = Mutex::new(Vec::new());
+    /// Until when the others sleep: nobody jumps past that. And whether the board counts that one as on its way to a file meanwhile.
+    static ASLEEP: Mutex<Vec<(Instant, bool)>> = Mutex::new(Vec::new());
     thread_local!(static COUNTED: Cell<bool> = const { Cell::new(false) });
+    thread_local!(static HOLDS: Cell<bool> = const { Cell::new(false) });
 
     #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
     pub struct Instant(std::time::Instant);
@@ -96,7 +97,8 @@ mod still {
 
     pub fn sleep(d: Duration) {
         let (until, counted) = (Instant::now() + d, COUNTED.get());
-        ASLEEP.lock().unwrap().push(until);
+        let one = (until, HOLDS.get());
+        ASLEEP.lock().unwrap().push(one);
         if counted {
             end();
         }
@@ -107,7 +109,7 @@ mod still {
             begin();
         }
         let mut all = ASLEEP.lock().unwrap();
-        if let Some(i) = all.iter().position(|t| *t == until) {
+        if let Some(i) = all.iter().position(|t| *t == one) {
             all.remove(i);
         }
     }
@@ -115,13 +117,22 @@ mod still {
     pub fn busy() -> bool {
         BUSY.load(SeqCst) > 0
     }
+    /// This helper keeps `pending` of the board up until it is done, also while it sleeps.
+    pub fn holds() {
+        HOLDS.set(true);
+    }
+    /// How many of those sleep.
     pub fn asleep() -> usize {
-        ASLEEP.lock().unwrap().len()
+        ASLEEP.lock().unwrap().iter().filter(|t| t.1).count()
+    }
+    /// Whether any helper is at work or asleep.
+    pub fn waits() -> bool {
+        busy() || !ASLEEP.lock().unwrap().is_empty()
     }
 
     /// The board waits so long for a key, and nobody sleeps through it. `works` is that something else is at work.
     pub fn over(ms: i32, works: bool) {
-        let next = ASLEEP.lock().unwrap().iter().min().map(|t| t.saturating_duration_since(Instant::now()));
+        let next = ASLEEP.lock().unwrap().iter().min().map(|t| t.0.saturating_duration_since(Instant::now()));
         // A movement in steps of a few milliseconds is for eyes, so here it has fewer pictures.
         let far = Duration::from_millis(ms.max(40) as u64).min(next.unwrap_or(Duration::MAX));
         if works || busy() || far.is_zero() {
