@@ -67,19 +67,44 @@ def ph(*a, quiet=False):
 def one_line(s): return re.sub(r'[\x00-\x1f\x7f-\x9f]', '', ' '.join(str(s).split()))   # it ends in a terminal
 
 # ---- the pages
-def load(id):
-    f = WORK / f'{id}.md'
-    if not re.fullmatch(f'[{SIGNS}]{{3}}', id) or not f.exists(): refuse(f'there is no work {id}. ph work lists it')
-    head, _, rest = f.read_text().partition('\n\n'); w = dict(l.split(': ', 1) if ': ' in l else (l.rstrip(':'), '') for l in head.split('\n')); w = {k: w.get(k, '') for k in HEAD} | {'id': id}   # an older page also has a state and a step, which are looked up now
+class Unread(Exception): pass
+def read(id):
+    """A page, with where its piece is by it. Unread says why nothing can be done with it, and only for the faults of a page that are named here: one of our own is seen."""
+    if not re.fullmatch(f'[{SIGNS}]{{3}}', id): raise Unread('its name is no ID')
+    try: text = (WORK / f'{id}.md').read_text()
+    except OSError as e: raise Unread(e.strerror)
+    except UnicodeDecodeError as e: raise Unread(f'byte {e.start + 1} is no letter')
+    head, _, rest = text.partition('\n\n'); w = dict(l.split(': ', 1) if ': ' in l else (l.rstrip(':'), '') for l in head.split('\n')); w = {k: w.get(k, '') for k in HEAD} | {'id': id}   # an older page also has a state and a step, which are looked up now
     w['state'] = 'dropped' if w['replaced by'] else 'done' if w['ended'] else 'going' if w['session'] else 'next'
     pieces, _, reports = rest.partition('## Reports\n'); w['pieces'] = [(m[1] == 'x', m[2], m[3] or '') for m in re.finditer(r'^- \[(.)\] (.*?)(?:\. Proof: (.*))?$', pieces, re.M)]; lines = reports.strip('\n').split('\n'); n = next((i for i, l in enumerate(lines) if not l.startswith('- ')), len(lines)); w['reports'] = [l[2:] for l in lines[:n]]
     # What somebody wrote on the page by hand is theirs, and stands behind the reports from then on.
-    w['own'] = '\n'.join([l for l in head.split('\n') if re.split(r': |:$', l)[0] not in (*HEAD, 'state', 'step', 'checked')] + [l for l in pieces.split('\n') if l.strip() and not l.startswith('## Pieces, each') and not re.match(r'- \[.\] ', l)] + lines[n:]).strip('\n'); return w
+    w['own'] = '\n'.join([l for l in head.split('\n') if re.split(r': |:$', l)[0] not in (*HEAD, 'state', 'step', 'checked')] + [l for l in pieces.split('\n') if l.strip() and not l.startswith('## Pieces, each') and not re.match(r'- \[.\] ', l)] + lines[n:]).strip('\n')
+    if not w['steps'].split() or not set(w['steps'].split()) <= set(STEPS): raise Unread('it does not say its steps')
+    for k, number in (('order', int), ('started', when)):
+        try: w[k] and (k == 'order' or w['state'] == 'going') and number(w[k])   # the start is only counted from while it goes on
+        except ValueError: raise Unread(f'"{one_line(w[k])[:20]}" is no {"number" if k == "order" else "time"}, at {k}')
+    return w
+def load(id):
+    if not re.fullmatch(f'[{SIGNS}]{{3}}', id) or not (WORK / f'{id}.md').exists(): refuse(f'there is no work {id}. ph work lists it')
+    try: return read(id)
+    except Unread as e: refuse(f'the page of {id} cannot be read: {e}. No program changes it, so put {WORK / id}.md right by hand')
 def save(w):
     text = '\n'.join(f'{k}: {one_line(w[k])}'.rstrip() for k in HEAD if w.get(k) not in ('', None)) + '\n\n## Pieces, each with its check\n\n'
     text += '\n'.join(f"- [{'x' if d else ' '}] {what}" + (f'. Proof: {p}' if p else '') for d, what, p in w['pieces']) + '\n\n## Reports\n\n' + '\n'.join(f'- {r}' for r in w['reports']) + '\n' + (f"\n{w['own']}\n" if w.get('own') else '')
     WORK.mkdir(parents=True, exist_ok=True); f = WORK / f"{w['id']}.md"; new = f.with_suffix('.new'); new.write_text(text); new.replace(f)
-def all_work(): return [load(f.stem) for f in sorted(WORK.glob('???.md'))]
+UNREAD = {}
+def all_work():
+    """Every piece whose page can be read. The others hold up none of them, and are in UNREAD with why."""
+    out = []
+    for f in sorted(WORK.glob('???.md')):
+        try: out.append(read(f.stem))
+        except Unread as e: UNREAD[f.stem] = str(e)
+    return out
+def says_unread(id, *words):
+    """Whether a page that cannot be read has one of these in it. What can be seen of it still counts, so that nobody takes its yes or its card for free."""
+    try: text = (WORK / f'{id}.md').read_text(errors='replace')
+    except OSError: return False
+    return any(re.search(rf'(?<!\w){re.escape(x)}(?!\w)', text) for x in words)
 def report(w, word, text): w['reports'].append(f'{stamp()} {word}: {one_line(text)}')
 BROKEN = set()
 def cards():
@@ -225,7 +250,7 @@ def last_word(w):
 def is_at(w, p, all):
     """Whether the session P is at this one of its pieces: yes, no, or nothing if it does not say. What it asks counts before what it says it is doing."""
     open = [x['id'] for x in all if x['session'] == w['session'] and x['state'] in OPEN]; said = []
-    for text in (p.get('needs'), p.get('about')): said = said or [i for i in open if re.search(rf'\b{i}\b', text or '')]
+    for text in (p.get('needs'), p.get('about')): said = said or [i for i in [*open, *UNREAD] if re.search(rf'\b{i}\b', text or '')]
     return w['id'] in said if said else True if open == [w['id']] else None
 def standing(w, panes, floor, all):
     """Where it is, and by what. The first source that says something counts, and the order is in .github/adrs/002."""
@@ -325,7 +350,8 @@ def from_card(short):
     comment = f" The host user wrote beside the yes: \"{one_line(' / '.join(said))}\". If the comment changes what is to be done, ask the phantom before you begin." if said else ''; waits = bool(said) and c.get('kind') == 'permission'
     there = lambda pane: pane and pane in (sessions() or {}); written = one_line(' / '.join(said)); tell = []
     for id in str(c.get('work') or '').split():
-        w = load(id)
+        try: w = read(id) if (WORK / f'{id}.md').exists() else load(id)
+        except Unread as e: print(f'the page of {id} cannot be read: {e}. The yes stands on card {short} and nobody else was told of it: put {WORK / id}.md right by hand, and tell its session'); continue
         if w['state'] not in OPEN: print(f"{id} is {w['state']}, and the yes changes nothing there"); continue
         report(w, 'answered', f'{words} ({src})'); save(w); pane = w['session']; print(f'{id} has the answer')
         if waits: print(f'it waits for you, since a comment stands beside the yes: "{written}". Then: ph work give {id} {pane or "PANE"}'); continue
@@ -350,6 +376,7 @@ def leave(w, why):
     is_of = lambda c, x: names(c, x) or x['source'] == f"card {c.get('short')}"
     for c in cards():
         if c.get('state') != 'progress' or not is_of(c, w) or any(x['state'] in OPEN and is_of(c, x) for x in all_work() if x['id'] != w['id']): continue
+        if at := [i for i in UNREAD if i in str(c.get('work') or '').split() or says_unread(i, c.get('short') or c['id'])]: print(f"card {c['short']} stays: {at[0]} may need it, and its page cannot be read"); continue
         a = answer(c)
         if any(not x.get('sent') for k in ('comments', 'whole') for x in a.get(k) or []): print(f"card {c['short']} stays: something is written on it and not sent"); continue
         r = subprocess.run([sys.executable, str(pathlib.Path(__file__).with_name('store.py')), 'end', c['short'], one_line(why)], capture_output=True, text=True, env={**os.environ, 'BOARD_DIR': str(BOARD)}); print(f"card {c['short']} " + ('has gone too' if r.returncode == 0 else 'stays: ' + r.stderr.strip()))
@@ -415,9 +442,13 @@ def rows():
     for r in out: r['ready'] = r['is'] == 'next' and (not r['after'] or r['after'] in ended)
     return sorted(out, key=lambda r: (PLACES.index(r['is']), int(r['order'] or 0)))
 def broken(): return [f'card {n} cannot be read, so whether a piece waits on it is unknown' for n in sorted(BROKEN)]
+def unread():
+    """A line for each page that cannot be read, as the floor takes them: it shows them under unknown."""
+    return [{**dict.fromkeys(HEAD, ''), 'id': id, 'title': 'Its page cannot be read', 'state': '', 'step': '', 'checked': '', 'is': 'unknown', 'by': why, 'at': False, 'card': '', 'end': '', 'took': 0, 'rest': 0, 'last': '', 'ready': False} for id, why in sorted(UNREAD.items()) if re.fullmatch(f'[{SIGNS}]{{3}}', id)]
 def show(as_json=False):
     rs = rows()
-    if as_json: return print(json.dumps(rs, ensure_ascii=False, indent=1))
+    if as_json: return print(json.dumps(rs + unread(), ensure_ascii=False, indent=1))
+    if UNREAD: print(f"missing here, since {'its page' if len(UNREAD) == 1 else 'their pages'} cannot be read: {', '.join(sorted(UNREAD))}. ph work check says why")
     for l in broken(): print(l)
     n = lambda p: sum(r['is'] == p for r in rs); print(', '.join(f'{n(p)} {p}' for p in PLACES[:-2] if n(p)) or 'no work is open'); was = ''
     for r in rs:
@@ -438,6 +469,7 @@ def page(id):
         for t, text in sorted(said, key=lambda s: s[0]): print(f'  - {stamp(t)} {one_line(text)}')
 def check(whole=False):
     bad, perhaps, all = [], [], all_work(); skips = WORK / 'skipped.txt'; skipped = skips.read_text() if skips.exists() else ''; known = {w['source'] for w in all} | {m for w in all for r in w['reports'] for m in re.findall(r'\(((?:ledger|card|log|note) [^)]*)\)', r)}
+    bad += [f"{id}: its page cannot be read: {why}. Put {WORK / id}.md right by hand" for id, why in sorted(UNREAD.items())]
     for w in all:
         if why := source(w['source']) or says(w['yes'], w['source']): bad.append(f"{w['id']}: {why}")
         if w['state'] == 'done' and (why := proof(w['proof'])): bad.append(f"{w['id']}: {why}")
@@ -445,7 +477,7 @@ def check(whole=False):
     for m in re.finditer(r'^- (\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) UTC: the host user answered (.*(?:\n(?!- ).*)*)', LEDGER.read_text() if LEDGER.exists() else '', re.M):
         card = re.search(r'Phactory Floor, (\w{3}) ', m[2])
         if m[1][:10] < first_day or not re.search(r'(?:\\n|\n)\s*Yes\b', m[2]): continue
-        if f'ledger {m[1]}' not in known and f'ledger {m[1]}' not in skipped and not (card and f'card {card[1]}' in known): bad.append(f"ledger {m[1]}: a yes{' on card ' + card[1] if card else ''} without a piece of work, and no line why not")
+        if f'ledger {m[1]}' not in known and f'ledger {m[1]}' not in skipped and not (card and f'card {card[1]}' in known) and not any(says_unread(i, f'ledger {m[1]}', *([f'card {card[1]}'] if card else [])) for i in UNREAD): bad.append(f"ledger {m[1]}: a yes{' on card ' + card[1] if card else ''} without a piece of work, and no line why not")
     # An ok in their own words, on a card, on a page or in the chat. Which of them are a yes only somebody who reads them can say.
     OK = r'\b(yes|ye?p|yeah|ok|okay|approved?|agreed?|lgtm|do it|go ahead|looks? good|sounds good|let\'?s (?:do|go))\b'; mark = lambda s, text: s not in known and s not in skipped and perhaps.append(f'{s}: perhaps a yes, "{one_line(text)[:90]}"')
     for m in re.finditer(r'^- (\d{4}-\d\d-)(\d\d \d\d:\d\d) UTC, (?:the host user|he) said: (.*)', LOG.read_text() if LOG.exists() else '', re.M):
