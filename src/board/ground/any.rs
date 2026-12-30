@@ -186,6 +186,8 @@ struct World {
     escaped: bool,
     /// The last key may have begun a command of the reader, as f does, which wants one more.
     half: bool,
+    /// Whether the last click was on a button that answers.
+    button: bool,
     takes: bool,
     asked: usize,
     /// How much has gone out so far.
@@ -242,7 +244,7 @@ impl World {
         let mut cards = Vec::<Card>::new();
         let g = Ground::new(100, 55, || cards = [0, 3, 1].into_iter().zip(NAMES).map(|(kind, name)| Card::put(name, kind, 0, &["--place", "99"])).collect());
         let order = cards.iter().map(|c| c.id.clone()).collect();
-        World { g, cards, order, words: Vec::new(), typed: Vec::new(), escaped: false, half: false, takes: true, asked: 0, out: (0, 0), did: HashMap::new() }
+        World { g, cards, order, words: Vec::new(), typed: Vec::new(), escaped: false, half: false, button: false, takes: true, asked: 0, out: (0, 0), did: HashMap::new() }
     }
 
     fn at(&self) -> Where {
@@ -317,6 +319,7 @@ impl World {
                 // Into a comment that is typed it would put the next words between the letters of others. There it goes to the way back.
                 let (x, y) = if was.typing { (1, 0) } else { (x * s.cols / 100, y * s.rows / 100) };
                 let (x, y) = ((x * s.cell.0 + 4) as f64, (y * s.cell.1 + 9) as f64);
+                self.button = self.button(x, y);
                 self.g.comes(In::Mouse(0, x, y, true));
                 self.g.comes(In::Mouse(0, x, y, false));
             }
@@ -336,6 +339,17 @@ impl World {
             return Err(format!("calm: from {was:?} to {now:?} without a key, by {d:?}"));
         }
         self.holds()
+    }
+
+    /// Whether a button that answers is drawn here: Yes, No and Send in the head, a yes and a no for each of several things, and the keys at the foot.
+    fn button(&self, x: f64, y: f64) -> bool {
+        let (a, high) = (&self.g.a, self.g.a.size.cell.1 as f64);
+        let at = |id: &u32, row: usize| a.seen.get(id).into_iter().flatten().any(|(top, left, what)| {
+            let head = row < HEAD as usize && ["\"Yes\"", "\"No\"", "\"Send\""].iter().any(|w| what.ends_with(w));
+            let one = ["\"yes\"", "\"no\""].iter().any(|w| what.ends_with(w));
+            (head || one) && (y - row as f64 * high - top - 12.0).abs() < 40.0 && (left - 50.0..left + 100.0).contains(&x)
+        });
+        y >= (a.size.rows - 1) as f64 * high || a.last.iter().enumerate().any(|(row, r)| at(&r.0, row))
     }
 
     fn types(&mut self, n: usize) {
@@ -623,7 +637,8 @@ impl World {
         let nothing = new.is_empty() && ops.is_empty();
         let said = format!("{new:?} {ops:?}");
         let mut id = was.id.clone();
-        if matches!(d, Do::Click(..)) {
+        // A click beside the buttons answers and marks nothing.
+        if matches!(d, Do::Click(..)) && self.button {
             // Which button was under it is the board's to say. What goes out has to be whole all the same.
             let yes = |s: &str| new.iter().any(|b| b.lines().skip(1).any(|l| l.starts_with(s))) || ops.iter().any(|o| o[1] == s.to_lowercase());
             if let Some(c) = self.cards.iter().find(|c| said.contains(&c.title)) {
