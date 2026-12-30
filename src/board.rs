@@ -1120,7 +1120,7 @@ impl App {
                     let long = if loud { long + m.one(&says, 11.5, self.theme.lead[2], true, (end - long, y + 1.0 * u), 200.0 * u, ch, true) + 10.0 * u } else { long };
                     let sign = if e.short.is_empty() { e.project.clone() } else { format!("#{}", e.short) };
                     let at = if sign.is_empty() { x } else { x + m.one(&sign, 11.5, self.theme.lead[1], true, (x, y + 1.0 * u), 120.0 * u, ch, false) + 9.0 * u };
-                    m.one(&e.title, 13.0, WHITE, true, (at, y + 1.0 * u), end - long - at, ch, false);
+                    m.one(&e.headline(), 13.0, WHITE, true, (at, y + 1.0 * u), end - long - at, ch, false);
                     rows.push(Listed { e: i, y, high: ch, title: (at, y + ch / 2.0, 13.0) });
                     y += ch;
                     continue;
@@ -1187,9 +1187,9 @@ impl App {
                 let ink = SOFT;
                 let mid = if under.is_empty() { (y + ch, 15.5) } else { (y + 10.0 * u, 15.0) };
                 if under.is_empty() {
-                    m.one(&e.title, 15.5, ink, e.holds, (x, y), wide, ch * 2.0, false);
+                    m.one(&e.headline(), 15.5, ink, e.holds, (x, y), wide, ch * 2.0, false);
                 } else {
-                    m.one(&e.title, 15.0, ink, e.holds, (x, y + 1.0 * u), wide, 18.0 * u, false);
+                    m.one(&e.headline(), 15.0, ink, e.holds, (x, y + 1.0 * u), wide, 18.0 * u, false);
                     m.one(&under.join("   \u{b7}   "), 11.0, if new > 0 { loud } else { DIM }, false, (x, y + 18.0 * u), if narrow { below - x - 8.0 * u } else { wide }, 13.0 * u, false);
                 }
                 rows.push(Listed { e: i, y, high: ch * 2.0, title: (x, mid.0, mid.1) });
@@ -1255,7 +1255,7 @@ impl App {
             let word = if e.checked.is_empty() { e.step.clone() } else { format!("{}, {} checked", e.step, e.checked) };
             m.one(&word, 11.5, blue, true, (at + 6.0 * u, line), right - taken - at - 18.0 * u, one, false);
         }
-        let title = m.words(&e.title, 15.5, WHITE, true, (x, line + 17.0 * u), right - x, 18.5 * u, false);
+        let title = m.words(&e.headline(), 15.5, WHITE, true, (x, line + 17.0 * u), right - x, 18.5 * u, false);
         // The last line ends with the two answers, or with the one that was given.
         let mut end = right;
         if let Some((says, new)) = e.answered().filter(|s| !s.1 || e.all_said().is_none()) {
@@ -1492,10 +1492,10 @@ impl App {
         let wide = self.beside_title(&mut m, e);
         let mut alone = None;
         if title.is_none() {
-            m.one(&e.title, self.large(), WHITE, true, (left + 4.0 * u, 3.0 * u), wide, 26.0 * u, false);
+            m.one(&e.headline(), self.large(), WHITE, true, (left + 4.0 * u, 3.0 * u), wide, 26.0 * u, false);
         } else {
             let mut t = self.blank();
-            let long = (t.one(&e.title, self.large(), WHITE, true, (0.0, 0.0), wide, 26.0 * u, false) + 2.0).min(w) as usize;
+            let long = (t.one(&e.headline(), self.large(), WHITE, true, (0.0, 0.0), wide, 26.0 * u, false) + 2.0).min(w) as usize;
             let (all, high) = (w as usize, (26.0 * u) as usize);
             let px = compose(all, high, &[(&t, 0.0, 0.0, high as f64)]);
             let light = (0..high).flat_map(|y| px[y * all * 4..][..long * 4].chunks_exact(4)).map(|p| p[3] as f32 / 255.0).collect();
@@ -1581,7 +1581,7 @@ impl App {
     fn title_is_cut(&self, e: &Entry) -> bool {
         let mut m = self.blank();
         let wide = self.beside_title(&mut m, e);
-        m.one(&e.title, self.large(), WHITE, true, (0.0, 0.0), 1e6, 26.0 * self.size.unit(), false) > wide
+        m.one(&e.headline(), self.large(), WHITE, true, (0.0, 0.0), 1e6, 26.0 * self.size.unit(), false) > wide
     }
 
     // ---- an entry as a page ----
@@ -1611,7 +1611,8 @@ impl App {
         let mut m = self.blank();
         let (x0, x1, pink) = (34.0 * u, w - 30.0 * u, self.theme.lead[2]);
         let mut y = 12.0 * u;
-        if let Some(t) = asks.filter(|t| *t != e.title).or_else(|| self.title_is_cut(e).then_some(&e.title)) {
+        let title = e.headline();
+        if let Some(t) = asks.filter(|t| *t != title).or_else(|| self.title_is_cut(e).then_some(&title)) {
             y = m.words(t, 16.0, WHITE, true, (x0, y), x1 - x0, 21.0 * u, false) + 5.0 * u;
         }
         for (word, does, yes) in [("Yes", &e.yes, true), ("No", &e.no, false)].into_iter().filter(|x| !(x.2 && e.in_tab)) {
@@ -2015,7 +2016,7 @@ impl App {
     /// How the screen is laid out, and the cards on it.
     fn on_screen(&mut self) -> (String, Vec<(String, String, String, i64)>) {
         let size = format!("{} {} {} {} {:?}", self.size.cols, self.size.rows, self.left, self.pace.rows, self.size.cell);
-        let is = |e: &Entry, y: i64| (e.id.clone(), e.asked_as.clone(), e.title.clone(), y);
+        let is = |e: &Entry, y: i64| (e.id.clone(), e.asked_as.clone(), e.told(), y);
         if self.helping {
             return ("the keys".into(), Vec::new());
         }
@@ -2229,11 +2230,11 @@ impl App {
             self.files = files;
             self.list();
         }
-        while let Ok((written, all)) = self.lists.try_recv() {
         let menus = menus::all();
         if menus != self.menus {
             (self.menus, self.asks_due) = (menus, true);
         }
+        while let Ok((written, all)) = self.lists.try_recv() {
             // One wrote meanwhile: this list does not have it.
             if written == self.written { (self.news, self.read_at) = (json::parse(&all), written) } else { self.list() }
         }
@@ -2264,8 +2265,8 @@ impl App {
         let (new, mut old): (Vec<Entry>, Vec<Entry>) = match self.news.take() {
             Some(all) => {
                 let mut new = in_order(&all, &self.dir);
-                for e in &mut new {
                 self.said_there = new.iter().filter(|e| !e.by.is_empty()).map(|e| (e.go.clone(), e.by.clone(), e.message.clone())).collect();
+                for e in &mut new {
                     if let Some(old) = before.iter().find(|o| o.id == e.id && !o.ask) {
                         e.keep(old);
                         if self.unsaved.contains_key(&e.id) || self.away.contains_key(&e.id) {
@@ -2294,8 +2295,8 @@ impl App {
             asks::wait_card(e, menu);
         }
         let mut cards = self.ask_cards();
-        cards.extend(new);
         self.sign(&mut cards);
+        cards.extend(new);
         for e in cards.iter_mut().filter(|e| e.ask) {
             if let Some(old) = old.iter_mut().find(|o| o.id == e.id) {
                 // A yes that was sent is to that question only: when the same is asked once more, it takes another.
@@ -2365,7 +2366,7 @@ impl App {
         }
         self.forget();
         self.come_back();
-        let fresh = self.entries.iter().filter(|e| e.group() < 3 && !was.iter().any(|w| w.0 == e.id && w.1 < 3)).map(|e| format!("new: {}", e.title)).next();
+        let fresh = self.entries.iter().filter(|e| e.group() < 3 && !was.iter().any(|w| w.0 == e.id && w.1 < 3)).map(|e| format!("new: {}", e.told())).next();
         let place = |id: &str| self.entries.iter().position(|e| e.id == id);
         let still = was.get(self.sel).and_then(|w| place(&w.0));
         self.on.moved |= still.is_none();
@@ -3258,7 +3259,7 @@ impl App {
                 // As the pill on its card says it, also in the Top 5.
                 let tag = if e.group() == 0 { format!(" {}", e.tag().to_lowercase()) } else { String::new() };
                 let group = format!("{}{tag}{}", ["Top 5", "blocking", "open", "in progress", "to read"][e.group()], e.mine().map_or(String::new(), |m| format!(", {m}")));
-                out += &format!("{} {:3} {group}, {}: {} ({} comments, {} not sent{})\n", if i == self.sel { ">" } else { " " }, e.short, e.label(), e.title, e.notes.len() + e.whole.len(), e.drafts(), e.score_says().map_or(String::new(), |s| format!(", {s}")));
+                out += &format!("{} {:3} {group}, {}: {} ({} comments, {} not sent{})\n", if i == self.sel { ">" } else { " " }, e.short, e.label(), e.told(), e.notes.len() + e.whole.len(), e.drafts(), e.score_says().map_or(String::new(), |s| format!(", {s}")));
             }
             for g in 1..LIST {
                 let more = (0..self.entries.len()).filter(|i| self.entries[*i].group() == g && self.hidden(*i)).count();
@@ -3276,7 +3277,7 @@ impl App {
         if o.foot().contains(" COMMENT") {
             out += "a comment is open for typing\n";
         }
-        out += &format!("entry {} {}, {}: {}\nat part {} of {}, line {line}\n", e.short, e.id, e.label(), e.title, p + 1, e.parts.len());
+        out += &format!("entry {} {}, {}: {}\nat part {} of {}, line {line}\n", e.short, e.id, e.label(), e.told(), p + 1, e.parts.len());
         out += &e.score_says().map_or(String::new(), |s| s + "\n");
         for (i, (name, file)) in e.parts.iter().enumerate() {
             out += &format!("part {}: {name}\n", i + 1);
