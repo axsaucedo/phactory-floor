@@ -4,7 +4,7 @@
 //!
 //! `cargo test played -- --test-threads=1` plays all of it twice. It writes what it saw into tmp/played.txt, so a change that is wanted is taken over by
 //! `cp tmp/played.txt checks/played.txt`, and git shows what became different. A new recording is new lines at the left edge.
-use super::ground::{Ground, as_it_was, card, ended, fix, hide, sessions, store, store_py, tells};
+use super::ground::{Ground, How, as_it_was, card, ended, fix, hide, sessions, store, store_py, tells};
 use super::*;
 
 /// A word of a line, and whether it stood in quotes.
@@ -97,7 +97,18 @@ fn came(g: &Ground, ids: &[String]) -> Vec<(String, String)> {
         now += &a.get("whole").arr().iter().map(|n| format!("\n{}, on the whole: {:?}", out(n), n.get("text").str())).collect::<String>();
         all.push((format!("card {id}"), now));
     }
-    let ph: Vec<String> = g.told().iter().filter_map(|t| json::parse(t)).filter(|t| t.get("text").str() != "ready").map(|t| ["op", "pane", "name", "title", "text", "data"].map(|k| t.get(k).str().to_string()).join(" | ")).collect();
+    // The ID of an answer is another one each time, so it is a number here: the same number is the same answer once more.
+    let told: Vec<J> = g.told().iter().filter_map(|t| json::parse(t)).filter(|t| t.get("text").str() != "ready").collect();
+    let mut named: Vec<&str> = Vec::new();
+    let mut ph = Vec::new();
+    for t in &told {
+        let id = t.get("id").str();
+        if !id.is_empty() && !named.contains(&id) {
+            named.push(id);
+        }
+        let number = named.iter().position(|n| *n == id).map_or("without an ID".into(), |i| format!("answer {}", i + 1));
+        ph.push(format!("{number} | {}", ["op", "pane", "name", "title", "text", "data"].map(|k| t.get(k).str()).join(" | ")));
+    }
     all.extend([("to the phantom".into(), g.sent()), ("to ph".into(), ph.join("\n")), ("to a session".into(), tells())]);
     let pages: Vec<PathBuf> = std::fs::read_dir(g.a.dir.with_file_name("work")).into_iter().flatten().flatten().map(|f| f.path()).filter(|f| f.extension().is_some_and(|e| e == "md")).collect();
     all.push(("the work".into(), if pages.is_empty() { String::new() } else { work(g) }));
@@ -148,7 +159,12 @@ fn played() -> String {
             "keys" => w[1..].iter().for_each(|(k, quoted)| if *quoted { g.types(k) } else { g.key(key(k)) }),
             "size" => g.resize(number(1), number(2)),
             "wait" => g.rest(number(1) as u64),
-            "ph" => g.ph_says(text(1)),
+            "ph" => match text(1) {
+                "goes-on" => g.ph_goes_on(),
+                "becomes" => g.becomes(text(2), text(3)),
+                "refuses" => g.ph(How::Refuses(text(2).into()), usize::MAX),
+                how => g.ph(match how { "takes" => How::Takes, "silent" => How::Silent, "lost" => How::Lost, "late" => How::Late, "no-proof" => How::NoProof, _ => panic!("ph does no {how}") }, usize::MAX),
+            },
             "asks" => g.asks(text(1)),
             "file" => std::fs::write(g.a.dir.join(text(1)), text(2)).unwrap(),
             "look" => out += &g.words().lines().skip(1).map(|l| format!("    > {}\n", no_times(l))).collect::<String>(),

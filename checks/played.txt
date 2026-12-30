@@ -100,11 +100,11 @@ look
 == an answer that is entered in a session, which ph refuses first
 card key --title "The sign goes out: may it?" --kind review --step Verification --yes "" --no "" --enter shop "yes, hang it out" "no, leave it"
 start 65 47
-ph '{"ok":false,"err":"a half written line is in that tab"}'
+ph refuses "a half written line is in that tab"
 keys enter C "not on Sunday" enter
 keys C-a y
 wait 3000
-ph '{"ok":true,"text":"taken"}'
+ph takes
 keys g enter C-a enter
 wait 3000
 
@@ -137,3 +137,66 @@ card card --title "Hang the lanterns up again?" --yes "They hang again." --gives
 start 100 40
 sessions phantom
 keys enter C-a y
+
+== ph hears nothing of a yes, and then comes a no
+card lamp --yes "The red one is bought." --no "The place stays empty."
+start 100 40
+ph lost
+keys enter C "only on Sunday" enter
+keys C-a y
+look
+ph takes
+keys g enter C-a n
+
+== ph hears nothing of a yes, and it is pressed once more
+card lamp --yes "The red one is bought." --no "The place stays empty."
+start 100 40
+ph lost
+keys enter C-a y
+ph takes
+keys g enter C-a y
+
+== ph takes a yes and doesn't say so
+card lamp --yes "The red one is bought." --no "The place stays empty."
+start 100 40
+ph silent
+keys enter C "only on Sunday" enter
+keys C-a y
+
+== ph takes a yes late, and a comment was written since
+card lamp --yes "The red one is bought." --no "The place stays empty."
+start 100 40
+ph late
+keys enter C-a y
+keys g enter C "and a shade" enter
+ph goes-on
+ph takes
+keys C-a enter
+
+== ph has seen no key for a yes
+card lamp --yes "The red one is bought." --no "The place stays empty."
+start 100 40
+ph no-proof
+keys enter C "only on Sunday" enter
+keys C-a y
+ph becomes read "without proof that you typed it"
+look
+ph takes
+keys g enter C-a y
+
+== ph can't write its file
+card lamp --yes "The red one is bought." --no "The place stays empty."
+start 100 40
+ph refuses "cannot write the file"
+keys enter C "only on Sunday" enter
+keys C-a y
+look
+ph takes
+keys g enter C-a enter
+
+== a session doesn't have the yes after all
+card key --title "The sign goes out: may it?" --kind review --step Verification --yes "" --no "" --enter shop "yes, hang it out" "no, leave it"
+start 65 47
+keys enter C-a y
+ph becomes "not known" "ph stopped while it was typed"
+look
