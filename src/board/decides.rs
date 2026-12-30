@@ -266,6 +266,9 @@ fn a_question_of_a_session_gets_its_own_answer() {
             assert_eq!(g.a.entries[0].title, *title);
             g.a.decide(0, yes);
             g.rest(1500);
+            // An answer goes to the question alone: nothing is entered in the session, and the phantom hears of none.
+            let other: Vec<J> = g.told().iter().filter_map(|t| json::parse(t)).filter(|t| matches!(t.get("op").str(), "enter" | "floor") && t.get("text").str() != "ready").collect();
+            assert!(other.is_empty() && g.sent().is_empty(), "{title} {yes}: {:?} {}", g.told(), g.sent());
             let got: Vec<J> = g.told().iter().filter_map(|t| json::parse(t)).filter(|t| t.get("op").str() == "answer" && t.get("name").str() == q.get("code").str()).collect();
             match want {
                 Some(w) => assert!(!got.is_empty() && got.iter().all(|t| t.get("text").str() == *w && t.get("data").str() == b64(q.get("text").str().as_bytes())), "{title} {yes}: {:?}", g.told()),
