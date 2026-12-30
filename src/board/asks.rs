@@ -600,6 +600,16 @@ pub(super) fn still(why: &str) -> bool {
     why == "the keys were pressed, and the question still stands on its screen"
 }
 
+/// ph refused it since another session is in that pane by now. Once more would be refused too, until the phantom asks anew.
+pub(super) const OTHER: &str = "another session is in that pane now, so tell the phantom";
+/// And then it can go to that one.
+pub(super) const ANEW: &str = "not sent: another session is there, asked anew. Your answer is kept, send it again";
+
+/// What they can do about an answer that was not sent, on its row.
+pub(super) fn again(why: &str) -> &'static str {
+    if why.contains(OTHER) { "tell the phantom" } else { "send it again" }
+}
+
 /// What became of an answer that was on its way.
 pub(super) enum Reply {
     /// The words for a session.
@@ -1037,13 +1047,14 @@ impl App {
         if !why.starts_with(SILENT) && !why.starts_with("ph does not answer") {
             *self.tries.entry(id.into()).or_insert(0) += 1;
         }
-        self.says = format!("not sent: {why}. Your words are kept, send it again");
+        let other = why.starts_with("another session than the one that asked");
+        self.says = if other { format!("not sent: {OTHER}. Your answer is kept") } else { format!("not sent: {why}. Your words are kept, send it again") };
         self.refused = Some((id.into(), self.says.clone()));
         if let Some(e) = self.entries.iter_mut().find(|e| e.id == id) {
             let back = |t: &mut Option<f64>| if t.is_some() && *t == at { *t = None };
             e.notes.iter_mut().chain(&mut e.whole).for_each(|n| back(&mut n.sent));
             e.said.iter_mut().chain(e.each.iter_mut().filter_map(|q| q.said.as_mut())).for_each(|s| back(&mut s.1));
-            (e.wrote, e.away, e.failed) = (0.0, false, true);
+            (e.wrote, e.away, e.failed) = (0.0, false, Some(again(&self.says)));
             let mark = was.as_ref().map_or_else(|| mark(e), |w| w.mark.clone());
             if let Some(w) = was {
                 (e.state, e.holds) = w.was;

@@ -146,7 +146,7 @@ pub struct Entry {
     stuck: bool,
     away: bool,
     /// It did not go out.
-    failed: bool,
+    failed: Option<&'static str>,
     /// Its question is over, and it is only here for the words on it, or for what became of the answer.
     over: bool,
     /// It was refused, and its session went on. And why their answer to it did not get in.
@@ -188,7 +188,7 @@ impl Entry {
             how: String::new(),
             stuck: false,
             away: false,
-            failed: false,
+            failed: None,
             over: j.get("over").yes(),
             past: false,
             in_tab: false,
@@ -223,8 +223,8 @@ impl Entry {
     /// What has their answer says so, and when, and does not look as if it still waited for one.
     fn mine(&self) -> Option<String> {
         let on = if self.work_id.is_empty() { ", the phantom is on it" } else { "" };
-        if self.failed {
-            return Some("not sent, send it again".into());
+        if let Some(what) = self.failed {
+            return Some(format!("not sent, {what}"));
         }
         if self.away {
             return Some(format!("{}, {}", if now() - self.wrote > 3.0 { "ph has not confirmed yet, it is tried again" } else { "sending" }, clock(self.wrote)));
@@ -2265,7 +2265,7 @@ impl App {
         for mut o in old.into_iter().filter(|o| !there.contains(&o.id) && (reads.as_ref() == Some(&o.id) || o.unsent() > 0 || !o.failed_as.is_empty() || self.away.contains_key(&o.id) || self.given.contains_key(&o.id) || failed.as_ref().is_some_and(|f| f.0 == o.id))) {
             // An answer that did not get in is said on its card, also when ph has let go of the question.
             if let Some(f) = failed.as_ref().filter(|f| f.0 == o.id) {
-                o.failed_as = f.1.trim_start_matches("not sent: ").split(". Your words are kept").next().unwrap_or("").into();
+                o.failed_as = f.1.trim_start_matches("not sent: ").split(". Your ").next().unwrap_or("").into();
             }
             (o.holds, o.state) = (false, "open".into());
             // The page of a card keeps its form while it is read, and what is in no file has all of its page in it.
@@ -2279,7 +2279,7 @@ impl App {
         }
         let wrote = asks::wrote(&self.dir);
         for e in &mut cards {
-            e.failed = !e.over && self.refused.as_ref().is_some_and(|r| r.0 == e.id && r.1.starts_with("not sent"));
+            e.failed = self.refused.as_ref().filter(|r| !e.over && r.0 == e.id && r.1.starts_with("not sent")).map(|r| asks::again(&r.1));
             if let Some(at) = self.away.get(&e.id) {
                 (e.state, e.holds, e.wrote, e.away) = ("progress".into(), false, at.at, true);
             }
@@ -2301,7 +2301,6 @@ impl App {
         self.show_given(&mut cards);
         sorted(&mut cards, &self.dir);
         self.entries = cards;
-        self.know_whose(reads.as_deref());
         // The questions of sessions are in no file, so store.py hears here which of them wait.
         let rows: Vec<String> = self.entries.iter().filter(|e| e.top > 0 && !e.past_asking() && (e.ask || e.parts.is_empty())).map(|e| e.id.clone()).collect();
         if self.rows.as_ref() != Some(&rows) {
@@ -2358,19 +2357,32 @@ impl App {
     }
 
     /// An answer is for the session that was in the pane when its card or row came here, and never for one that came since. Only what is
-    /// asked anew is for the one that is there now, and what they read (READS) only with other words, since then its page is a new one.
-    fn know_whose(&mut self, reads: Option<&str>) {
+    /// asked anew is for the one that is there now, and what they read only with other words, since then its page is a new one.
+    /// True if a card says something else by that.
+    fn know_whose(&mut self) -> bool {
         let now = SESSIONS.lock().unwrap();
-        for e in self.entries.iter().filter(|e| !e.go.is_empty() && !e.over) {
-            let mark = asks::mark(e);
-            if self.whose.get(&e.id).is_some_and(|w| w.0 == e.asked_as && (w.1 == mark || reads == Some(&e.id))) {
+        let reads = self.open.as_ref().filter(|_| self.entry).map(|o| &o.id);
+        let mut new = false;
+        for e in self.entries.iter_mut().filter(|e| !e.go.is_empty() && !e.over) {
+            let (mark, was) = (asks::mark(e), self.whose.get(&e.id).filter(|w| w.0 == e.asked_as));
+            if was.is_some_and(|w| w.1 == mark || reads == Some(&e.id)) {
                 continue;
             }
-            match now.iter().find(|p| p.0 == e.go) {
-                Some(p) => self.whose.insert(e.id.clone(), (e.asked_as.clone(), mark, p.1.clone())),
-                None => self.whose.remove(&e.id),
+            let Some(p) = now.iter().find(|p| p.0 == e.go) else {
+                self.whose.remove(&e.id);
+                continue;
             };
+            // What was refused before can go to this one, with a key of theirs.
+            if let Some(r) = self.refused.as_mut().filter(|r| r.0 == e.id && r.1.contains(asks::OTHER) && was.is_some_and(|w| w.2 != p.1)) {
+                r.1 = asks::ANEW.into();
+                (e.failed, new) = (Some(asks::again(&r.1)), true);
+            }
+            self.whose.insert(e.id.clone(), (e.asked_as.clone(), mark, p.1.clone()));
         }
+        if new {
+            self.over = None;
+        }
+        new
     }
     /// The ID of that session, or nothing if ph named none.
     fn whose(&self, id: &str) -> String {
@@ -3303,7 +3315,7 @@ impl App {
         *seen = Instant::now();
         // ph's word that one C-a is enough can come after the card is drawn.
         let one = std::mem::replace(&mut self.one, asks::one()) != asks::one();
-        let new = self.watch() | self.asked_for() | one;
+        let new = self.watch() | self.know_whose() | self.asked_for() | one;
         if new {
             self.draw();
         }
