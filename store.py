@@ -9,8 +9,8 @@
        --kind    review, decision or permission. A review has a --step: Research, ADRs or Verification, and --checked "2 of 4" says how much of a
                  Verification is proven.
        --guess   how long agents work after a yes, or 0 if it starts no work. A new card needs it, and it stands beside the robot in hours. --later
-                 MINUTES is what may follow after another yes, and shows from 60 minutes up. A card that you change keeps both,
-                 unless you give them.
+                 MINUTES is what may follow after another yes, and shows from 60 minutes up. A card that is open or in progress keeps both,
+                 unless you give them. One that is settled needs its --guess again.
        --place   a new card needs its place: --place N, --before ID or --after ID. An open card that you change keeps its place.
        --ask     one of several things to approve. They can be answered by one yes, or each by itself.
        --ways "2" the overview has a numbered list, and a yes takes this number. A comment beside the yes goes along with it, and counts where it says
@@ -235,8 +235,9 @@ def add(v):
     if a.work and not (DIR.parent / 'work' / f'{a.work}.md').exists(): refuse(f'there is no work {a.work}. ph work lists it')
     if a.gives and (go or a.work): refuse('--gives makes a new piece of work out of the yes: a card that enters its answer in a session, or that has its --work, needs none')
     was = json.loads(f.read_text()) if f.exists() else {}
-    if not was and a.guess is None: refuse('--guess MINUTES is missing: how long agents work after a yes, or 0 if it starts no work')
-    guess = was.get('guess', 0) if a.guess is None else a.guess; score = was.get('score')
+    mine = was if was.get('state') != 'done' else {}   # one that is settled comes up as another question, with its own minutes
+    if not mine and a.guess is None: refuse('--guess MINUTES is missing: how long agents work after a yes, or 0 if it starts no work')
+    guess = mine.get('guess', 0) if a.guess is None else a.guess; score = mine.get('score')
     if a.later is not None and a.later < 60 and a.later != 0: refuse('--later shows from 60 minutes up: give 60 or more, or 0 for none')
     if (a.guess, a.later) != (None, None): now, later = score or (guess / 60, 0); score = scored([now if a.guess is None else guess / 60, later if a.later is None else a.later / 60])
     if bool(a.gives) != bool(a.ends.strip()) or a.gives and not guess: refuse('--gives PANE and --ends "WHERE IT ENDS" go together, with a --guess above 0')

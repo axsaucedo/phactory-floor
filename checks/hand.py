@@ -29,8 +29,9 @@ def env(d, extra=None):
     return {**e, 'BOARD_METRICS': '/usr/bin/false', 'PATH': f'{b}:{e["PATH"]}', 'BOARD_DIR': str(d), 'TMPDIR': str(t), 'METRICS_DATA': str(TMP / 'metrics-data'), **(extra or {})}
 
 def store(d, *a, inp='', place='99', guess='60', **extra):
-    """A command of the phantom, or of the board itself. Never through the real ph. A new card goes behind the others, if it says no place, and has a guess."""
-    if a[0] == 'add' and guess and '--guess' not in a and not (d / f'{a[1]}.json').exists(): a += ('--guess', guess)
+    """A command of the phantom, or of the board itself. Never through the real ph. A new card goes behind the others, if it says no place, and has a guess, also one that was settled."""
+    f = d / f'{a[1]}.json' if a[0] == 'add' else None
+    if f and guess and '--guess' not in a and (not f.exists() or json.loads(f.read_text())['state'] == 'done'): a += ('--guess', guess)
     if a[0] == 'add' and place and not {'--place', '--before', '--after'} & set(a): a += ('--place', place)
     return subprocess.run([str(BOARD), *a], input=inp, capture_output=True, text=True, env=env(d, extra))
 def entries(d): return json.loads(store(d, 'cards').stdout)

@@ -23,6 +23,11 @@ has = lambda id: (file(id)['score'], file(id)['guess']); short, mark = file('lam
 page = d.parent / 'new.md'; page.write_text('The lamp is a red one now.\n'); new = lambda guess: hand.store(d, 'add', 'lamp', '--project', 'shop', '--title', 'What becomes of the lamp?', '--kind', 'decision', '--yes', 'It is bought.', '--no', 'The place stays empty.', '--new', str(page), guess=guess); hand.store(d, 'back', 'lamp'); r = new(None); ok('so does one that comes back', not r.returncode and has('lamp') == ([4, 1], 240), (r.stderr, file('lamp')))
 add('lamp', guess='30'); one = has('lamp'); add('lamp', later='90'); two = has('lamp'); r = add('lamp', guess='240', later='60'); ok('one of the two that is given changes only that one', one == ([.5, 1], 30) and two == ([.5, 1.5], 30) and has('lamp') == ([4, 1], 240), (one, two, r.stderr))
 add('lamp', later='0'); ok('0 takes the later part away', has('lamp') == ([4, 0], 240), file('lamp')); add('lamp', later='60')
+# One that is settled is another question when it comes up again.
+hand.store(d, 'end', 'lamp', 'bought'); was = (d / 'lamp.json').read_text(); r = [add('lamp'), new(None), add('lamp', later='60')]
+ok('one that is settled needs its own --guess when it comes up again, and stays as it is without', all(x.returncode == 1 and '--guess MINUTES is missing' in x.stderr for x in r) and (d / 'lamp.json').read_text() == was, [x.stderr for x in r])
+r = add('lamp', guess='30'); ok('and keeps nothing of the old minutes, its later part too', not r.returncode and has('lamp') == ([.5, 0], 30) and file('lamp')['short'] == short, (r.stderr, file('lamp')))
+r = add('lamp', guess='240', later='60'); assert not r.returncode, r.stderr
 hand.store(d, 'score', 'door', '1', '0.5'); asked = file('door')['asked']; hand.store(d, 'score', 'door', '1', '0.4'); ok('score sets it alone, and the card is not asked anew', has('door') == ([1, 0.4], 60) and file('door')['asked'] == asked, file('door'))
 ls = hand.store(d, 'ls').stdout; ok('board ls says it in words', all(w in ls for w in ('lamp? (score 4, later 1)', 'bell? (score 0.2, later 6)', 'door? (score 1)', 'sign? (score 0)', 'wall? (score 12, later 2.5)')), ls)
 # Those from before: one with only a score, and one without.
