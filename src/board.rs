@@ -433,6 +433,16 @@ impl Entry {
             }
         }
     }
+    /// The answers in this record that are something else on the card by now, each with its name: another one, or None where they took it away. That is
+    /// what they want, whatever ph has, so nothing is booked over it. A question that is over, or that was asked again, takes no answer any more.
+    fn unlike(&self, record: &J) -> Vec<(&str, Option<bool>)> {
+        if self.over || record.get("asked_as").str() != self.asked_as || record.get("sent").num().unwrap_or(0.0) < self.asked {
+            return Vec::new();
+        }
+        let each = self.each.iter().zip(record.get("each").arr()).map(|(q, k)| (q.name.as_str(), q.said, q.was, k));
+        let all = each.chain([("", self.said, self.was, record.get("yes"))]).map(|(name, said, was, k)| (name, said.map(|s| s.0).or(was), picked(k)));
+        all.filter(|(_, now, old)| old.is_some() && now != old).map(|(name, now, _)| (name, now)).collect()
+    }
     /// The card as it goes out where ph has RECORD. With a new yes or no all words go along, also those that ph may have: they can narrow it, and any
     /// program can write that ph has them.
     fn without(&self, record: &J) -> Entry {
@@ -724,6 +734,12 @@ fn drop_typed(dir: &Path, id: &str) {
 struct Doubt {
     record: String,
     away: Option<Away>,
+}
+impl Doubt {
+    /// Whether an answer in it is something else on its card by now.
+    fn unlike(&self, e: &Entry) -> bool {
+        json::parse(&self.record).is_some_and(|j| !e.unlike(&j).is_empty())
+    }
 }
 /// What goes out behind it: the card as E, on top of RECORD. That one CAME, or nobody knows. AGAIN is that nothing is new, so RECORD itself goes once more.
 struct Behind {
@@ -1936,7 +1952,7 @@ impl App {
             });
         }
         if en.doubt {
-            return Some((format!("{}{DOUBT}", en.unsure()), if en.early().is_some() { "C-a C-a answers" } else { "C-a C-a Enter sends" }.into(), pink));
+            return Some((format!("{}{DOUBT}", en.unsure()), if en.early().is_some() || en.drafts() == 0 { "C-a C-a answers" } else { "C-a C-a Enter sends" }.into(), pink));
         }
         let new = en.drafts();
         if new > 0 {
@@ -2588,10 +2604,10 @@ impl App {
         true
     }
 
-    /// Which cards are in doubt: only as long as there is something on them that a key would send.
+    /// Which cards are in doubt: only as long as there is something on them that a key would send, or something that ph may have and they took away.
     fn doubted(&mut self) {
         for e in &mut self.entries {
-            e.doubt = self.doubts.contains_key(&e.id) && (e.drafts() > 0 || e.early().is_some());
+            e.doubt = self.doubts.get(&e.id).is_some_and(|d| e.drafts() > 0 || e.early().is_some() || d.unlike(e));
         }
     }
 
@@ -2705,6 +2721,12 @@ impl App {
             return self.ask_send(was);
         }
         let mut enters = None;
+        // Only they can say what counts in place of an answer that may be with ph and that they took away.
+        let record = self.doubts.get(&self.entries[was].id).and_then(|d| json::parse(&d.record));
+        let taken = record.and_then(|j| self.entries[was].unlike(&j).into_iter().find(|q| q.1.is_none()).map(|q| q.0.to_string()));
+        if let Some(name) = taken {
+            return self.stays_here(was, format!("your answer to {name} may have gone out already. Press y or n for it once more"));
+        }
         if self.entries[was].drafts() == 0 {
             self.says = if self.entries[was].early().is_some() { "that answer is from before: answer it once more" } else { "nothing new to send" }.into();
             return;

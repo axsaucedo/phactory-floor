@@ -980,7 +980,8 @@ impl App {
     /// Nothing of it is on its way any more: what is still not sent is what the disk keeps of it.
     fn has(&mut self, id: &str) {
         match self.entries.iter().position(|e| e.id == id) {
-            Some(e) if self.entries[e].ask || self.entries[e].drafts() > 0 => drop(self.save(e)),
+            // What they took away meanwhile is only in this file, and store.py has it still.
+            Some(e) if self.entries[e].ask || self.entries[e].drafts() > 0 || super::typed(&self.dir, id, "json").exists() => drop(self.save(e)),
             Some(_) => {
                 self.unsaved.remove(id);
                 super::drop_typed(&self.dir, id);
@@ -1075,12 +1076,14 @@ impl App {
     }
 
     /// ph has taken what it was silent about. It was a key of theirs in this Floor, so it is written down now, and what they wrote since stays a draft.
+    /// While they have picked something else, the card stays in doubt, and their next key says what it takes the place of.
     pub(super) fn turned_up(&mut self) {
         if self.doubts.values().all(|d| d.away.is_none()) {
             return;
         }
         let Some(there) = Answers::there() else { return };
-        let ids: Vec<String> = self.doubts.iter().filter(|(id, d)| d.away.as_ref().is_some_and(|a| there.has(&a.name)) && !self.away.contains_key(*id)).map(|d| d.0.clone()).collect();
+        let other = |id: &String, d: &super::Doubt| self.entries.iter().any(|e| e.id == *id && d.unlike(e));
+        let ids: Vec<String> = self.doubts.iter().filter(|(id, d)| d.away.as_ref().is_some_and(|a| there.has(&a.name)) && !self.away.contains_key(*id) && !other(id, d)).map(|d| d.0.clone()).collect();
         for id in ids {
             let Some(super::Doubt { record, away: Some(mut away) }) = self.doubts.remove(&id) else { continue };
             let j = json::parse(&record).unwrap_or(J::Null);
