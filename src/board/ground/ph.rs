@@ -171,7 +171,8 @@ impl Ph {
     }
 
     pub fn becomes(&mut self, state: &str, why: &str) {
-        let a = self.answers.last_mut().expect("the check itself: ph has no answer yet");
+        let phantom = ["arrived", "read"].contains(&state);
+        let a = self.answers.iter_mut().rfind(|a| a.pane.is_empty() == phantom).expect("the check itself: ph has no such answer yet");
         (a.state, a.why) = (state.into(), why.into());
         self.write();
     }

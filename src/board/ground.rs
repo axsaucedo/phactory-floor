@@ -401,7 +401,7 @@ impl Ground {
         place_of_ours().ph.lock().unwrap().goes_on();
         self.rest(2500);
     }
-    /// What becomes of the last answer that ph has, as `read`, `entered` or `not known`, and why.
+    /// What becomes of the last answer for the phantom, `read`, or of the last one for a session, as `not known` or `done`, and why.
     pub fn becomes(&mut self, state: &str, why: &str) {
         place_of_ours().ph.lock().unwrap().becomes(state, why);
         self.rest(2500);
