@@ -164,7 +164,9 @@ impl Open {
                 Some(p) => {
                     // The next part has a heading over it, but not the question that stands above the page.
                     let end = starts.get(p + 1).map_or(whole - 2, |next| next - if above == Some(p + 1) { 2 } else { 3 });
-                    written(&name, (starts[p] + c.line.max(1) - 1).min(end.max(starts[p])), &c.text, &c.quote)
+                    // One on the heading of the part is kept on its line 1.
+                    let heading = entry.parts.len() > 1 && c.line <= 1 && c.quote == entry.parts[p].0;
+                    written(&name, if heading { starts[p] - 2 } else { (starts[p] + c.line.max(1) - 1).min(end.max(starts[p])) }, &c.text, &c.quote)
                 }
                 None => written(&c.part, c.line, &c.text, &c.quote),
             });
@@ -242,9 +244,9 @@ impl Open {
         if line >= self.whole {
             return None;
         }
-        let p = self.starts.partition_point(|s| *s <= line).max(1) - 1;
-        // What stands above the page has no lines in it.
-        let p = if self.asks.as_ref().is_some_and(|a| a.0 == p) { p - 1 } else { p };
+        // A part begins with its heading, 2 lines above its text. What stands above the page has no lines in it.
+        let begins = |p: usize| if p == 0 { 0 } else { self.starts[p] - 2 };
+        let p = (0..self.starts.len()).rfind(|p| self.asks.as_ref().is_none_or(|a| a.0 != *p) && begins(*p) <= line).unwrap_or(0);
         Some((p, (line + 1).saturating_sub(self.starts[p]).max(1)))
     }
 
