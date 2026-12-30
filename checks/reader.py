@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """A second reader tries to break the sending at the key (checks/at_key.py). Each case plays alone: python3 checks/reader.py CASE. What is red here is a fault that was found."""
-import json, os, pathlib, random, re, shutil, signal, subprocess, sys, time
+import json, os, random, re, shutil, subprocess, sys, time
 import hand, at_key
 from at_key import Floor
 YES = 'Yes: It is bought.'

@@ -129,7 +129,7 @@ def by_hand(name):
     if name == 'arrows':
         h.does('\r', 700); h.does(UP); a = at(); h.does(DOWN); b = at(); h.does(LEFT); c = at(); ok('Up at the top of a card goes to the answers, Down to No, and Left back to Yes', (a, b, c) == ('yes', 'no', 'yes'), (a, b, c)); h.does('\r', 900); ok('Enter sends it at once', soon(lambda: said(d, 'lamp'), ('yes', True)) and 'Yes: The red one is bought.' in note(), (said(d, 'lamp'), note()))
         anew('lamp'); h.does('\r', 700); h.does(UP + RIGHT); b = at(); h.does(DOWN); ok('Right goes to No too, and Down on to the page', (b, at()) == ('no', 'page'), (b, at()))
-        h.does('G'); h.does('k' * 20); l = h.state()['line']; h.does(UP); ok('in the middle of a page Up is the page\'s own', at() == 'page', at()); h.does(RIGHT); ok('and Right goes to the answers from anywhere', at() == 'yes', at()); h.does(RIGHT); h.does('\r', 900); ok('it is sent, with what the answer does', soon(lambda: 'No: The place stays empty.' in note() and said(d, 'lamp') == ('no', True), True), note())
+        h.does('G'); h.does('k' * 20); h.does(UP); ok('in the middle of a page Up is the page\'s own', at() == 'page', at()); h.does(RIGHT); ok('and Right goes to the answers from anywhere', at() == 'yes', at()); h.does(RIGHT); h.does('\r', 900); ok('it is sent, with what the answer does', soon(lambda: 'No: The place stays empty.' in note() and said(d, 'lamp') == ('no', True), True), note())
         h.does('G'); h.does('g'); h.does('jjj'); i = h.state().get('id')
         walk(h, 'lamp')
         h.does('\x01y'); ok('an answer that was sent stays', said(d, 'lamp') == ('no', True), said(d, 'lamp'))
@@ -169,7 +169,7 @@ def by_hand(name):
         walk(h, 'three')
         ok('asked anew it has no answers', each(d) == [], each(d)); h.does('\r', 700); h.does('\x01n', 900); ok('and No to all is one line', soon(lambda: 'No to all: None goes.' in note(), True) and 'No, ' not in note().split('No to all')[-1], note())
     if name == 'pressed':
-        wrote = lambda yes, *c: hand.store(d, 'save', 'lamp', inp=json.dumps({'comments': [], 'whole': [{'text': x} for x in c], 'yes': yes})); drops = lambda: note().split('On the Phactory Floor')[-1]
+        wrote = lambda yes, *c: hand.store(d, 'save', 'lamp', inp=json.dumps({'comments': [], 'whole': [{'text': x} for x in c], 'yes': yes}))
         on = lambda: [h.does('j') for _ in range(9) if h.state().get('id') != 'lamp'] and None
         def fresh():
             h.kill(); return hand.Hand(d, 65, 47)

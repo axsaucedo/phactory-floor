@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The board where ph itself puts it: beside the phantom, in a ph of our own, with a stand-in for Claude Code that never thinks. PH=/path/of/a/ph
 beside.py takes another ph than the one in PATH. A comment goes on the board with real keys, and has to stand in the file that ph hands to the phantom."""
-import json, os, shutil, subprocess, sys, time
+import json, os, subprocess, sys, time
 import hand, house
 house.PH = os.environ.get('PH', house.PH); P = house.P; bad = []
 def ok(what, good, more=''):

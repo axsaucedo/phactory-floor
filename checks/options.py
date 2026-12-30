@@ -2,7 +2,7 @@
 """What a session asks at its start is a card with Yes and No, as every card. After a restart Claude Code asks how it goes on: Yes is the summary, which it recommends,
 and No the whole session. The same question in several sessions is one card. Where every answer changes a setting for good there is no Yes and no No: Enter goes to its tab.
 options.py FILE writes pictures beside FILE."""
-import base64, json, os, shutil, subprocess, sys, time
+import base64, json, os, shutil, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 import hand
 until = hand.until; A = '\x01'; bad = []

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """What Claude Code asks itself, on a card of its own: it begins right behind the first five, opens before it is answered, shows all of the text, and only a key there answers it.
 A socket of ours stands in for ph, and keeps what it is told and by which process."""
-import base64, json, os, re, shutil, socket, struct, sys, threading, time
+import base64, json, os, re, sys, time
 import hand, answers
 bad = []
 def ok(what, good, more=''):

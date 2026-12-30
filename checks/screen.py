@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The Phactory Work as a second screen of the floor, with made-up work and real keys: w opens it, Enter a piece, a comment there reaches the phantom once with
 its ID, and Backspace alone leads back. screen.py [PICTURE] also draws it, at 65 and at 169 columns."""
-import json, os, pathlib, shutil, subprocess, sys, time
+import json, os, shutil, subprocess, sys, time
 import hand
 bad = []
 def ok(what, good, more=''):
