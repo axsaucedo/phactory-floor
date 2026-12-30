@@ -823,7 +823,8 @@ impl App {
                     // The foot stands on whichever card is open, so on another one it has to say whose answer that was.
                     let title = if open.as_ref() == Some(&e.id) { String::new() } else { format!("{}: ", e.told()) };
                     self.says = title + &failed(&e.go, &why);
-                    e.failed_as = why;
+                    // Also where it failed before a list was laid over the cards: so the list that comes now does not call it new.
+                    (e.given, e.failed_as) = (true, why);
                 }
             }
         }

@@ -681,7 +681,7 @@ fn an_answer_that_ph_is_not_sure_of_names_its_card() {
 /// An answer to a question of a session had no effect, and by then the next card is open.
 #[test]
 fn an_answer_without_effect_names_its_question() {
-    for (why, says) in [("the keys were pressed, and the question still stands on its screen", "shop still asks the same after your answer: look in its tab first"), ("the session was closed", "your answer did not get in: the session was closed")] {
+    for (why, says, soon) in [("the keys were pressed, and the question still stands on its screen", "shop still asks the same after your answer: look in its tab first"), ("the session was closed", "your answer did not get in: the session was closed")].into_iter().flat_map(|c| [(c.0, c.1, false), (c.0, c.1, true)]) {
         let mut g = Ground::new(100, 55, || card("door", &["--title", "May the door be green?"], ""));
         g.asks("[{\"code\":\"a1\",\"pane\":\"shop\",\"name\":\"the shop\",\"folder\":\"/x/shop\",\"asks\":\"go on?\",\"since\":1000,\"text\":\"Say it\",\"kind\":\"dialog\",\"yes\":\"Enter\",\"no\":\"Escape\"}]");
         let i = g.a.entries.iter().position(|e| e.ask).expect("the check itself: the question is not there");
@@ -692,6 +692,10 @@ fn an_answer_without_effect_names_its_question() {
         g.a.show(door, 0);
         g.rest(500);
         assert_eq!((g.state("screen"), g.state("id")), ("entry".into(), "door".into()), "the check itself: {}", g.words());
+        // As if no list had come since ph took the answer: it failed within a second, or they were writing.
+        if soon {
+            g.a.entries.iter_mut().filter(|e| e.ask).for_each(|e| e.given = false);
+        }
         g.becomes("no effect", why);
         assert_eq!((g.state("screen"), g.state("id")), ("entry".into(), "door".into()), "{}", g.words());
         assert_eq!(g.a.says, format!("{title}: {says}"), "{}", g.words());
