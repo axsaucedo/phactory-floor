@@ -10,6 +10,8 @@ mod decides;
 mod ground;
 mod menus;
 mod pace;
+#[cfg(test)]
+mod played;
 mod row;
 mod work;
 

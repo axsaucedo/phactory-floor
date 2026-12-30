@@ -1,0 +1,130 @@
+# What a person did, and set in behind it all that came of it (src/board/played.rs). All cards are made up.
+
+== a comment of 2 lines, one on the whole, and both go out together
+card look --title "How is the shop lit?" --page "The lamps are old.\n\nThe lamps are old.\n\nThe red one is slow to light up.\n"
+card logo --title "Which lantern becomes the sign?" --page "Lantern 2 has the blue glass, and it hangs well.\n"
+start 100 40
+keys g
+keys enter
+keys G k k
+keys enter "why is it slow? o y n q" new-line "is it the engine?" enter
+keys C "go on." enter
+keys y
+keys C-a O
+keys C-a y
+keys back
+
+== a page behind a link, and Tab round the card
+card logo --title "Which lantern becomes the sign?" --page "Take [the one](other.md) or [the other](third.md).\n\nmore of it\n"
+start 100 40
+file other.md "# The one\n\nIt is here.\n"
+keys enter
+keys tab tab tab tab
+keys g g down enter
+keys back
+keys g g enter "abc" back enter
+keys shift-tab
+keys back
+keys back
+
+== a card changes, and is settled, while somebody writes on it
+card logo --title "Which lantern becomes the sign?" --page "Lantern 2 has the blue glass, and it hangs well.\n"
+card lamp --title "Which lamp comes next?"
+start 100 40
+keys j
+card late --title "And which lamp after that?"
+keys g enter enter "half a th"
+file logo.md "Another text stands here now.\n\nIt was changed.\n"
+wait 2500
+keys "ought" enter
+end logo "taken back"
+keys C-a y
+keys back
+
+== the window changes while somebody writes
+card look --title "How is the shop lit?" --page "The lamps are old.\n\nThe red one is slow to light up.\n"
+start 100 55
+keys enter enter "before"
+size 70 30
+keys " o after" enter
+size 40 12
+size 200 60
+
+== the arrows lead to the answers, and only Enter sends one
+card lamp --yes "The red one is bought." --no "The place stays empty."
+start 65 47
+keys y n o
+keys enter up
+keys down
+keys left
+keys right enter
+keys enter
+keys C-a y
+
+== a card for 3 things
+card three --yes "All three go out." --no "All three stay here." --ask "The shop opens" --ask "The page is pushed" --ask "The sign is hung"
+start 65 47
+keys enter up down down
+keys C-a y
+keys C-a y
+keys C-a y
+keys C-a enter
+keys enter up down down down right enter
+keys C-a y
+keys C-a enter
+
+== one answer for all 3
+card three --yes "All three go out." --no "All three stay here." --ask "The shop opens" --ask "The page is pushed" --ask "The sign is hung"
+start 65 47
+keys enter C-a n
+
+== an answer that is only in the file isn't sent
+card lamp --yes "The red one is bought." --no "The place stays empty."
+save lamp --page '{"comments": [], "whole": [{"text": "is it dark there?", "at": 1}], "yes": {"is": "yes", "at": 1, "sent": null}}'
+start 65 47
+keys enter
+keys C-a enter
+
+== an answer that is entered in a session, which ph refuses first
+card key --title "The sign goes out: may it?" --kind review --step Verification --yes "" --no "" --enter shop "yes, hang it out" "no, leave it"
+start 65 47
+ph '{"ok":false,"err":"a half written line is in that tab"}'
+keys enter C "not on Sunday" enter
+keys C-a y
+wait 3000
+ph '{"ok":true,"text":"taken"}'
+keys g enter C-a enter
+wait 3000
+
+== a question of a session, a no with words
+card lamp
+start 100 55
+asks '[{"code":"a1","pane":"shop","name":"the shop","folder":"/x/shop","asks":"go on?","about":"New lamps","since":1000,"text":"tool: Bash\nfolder: /x/shop\ncommand: gh repo edit me/lamps --visibility public"}]'
+keys G enter
+keys C "ask me again on Monday" enter
+keys C-a n
+wait 3000
+asks "[]"
+
+== a yes makes its piece of work, with the comment
+sessions painter
+card card --title "Paint the lanterns blue?" --yes "All twelve lanterns are painted blue." --gives painter --ends "all twelve are blue, with a picture" --guess 40 --kind review --step Verification
+start 100 40
+keys enter C "yes, but only the left wing" enter
+keys C-a y
+heard "tell|phantom|"
+
+== a no makes none
+sessions painter
+card card --title "Paint the door green?" --yes "It is painted green." --gives painter --ends "the door is green, with a picture" --guess 40 --kind review --step Verification
+start 100 40
+keys enter C-a n
+wait 3000
+
+== the session has gone
+sessions painter
+card card --title "Hang the lanterns up again?" --yes "They hang again." --gives painter --ends "all of them hang, with a picture" --guess 40 --kind review --step Verification
+start 100 40
+sessions phantom
+keys enter C-a y
+heard "tell|phantom|"
