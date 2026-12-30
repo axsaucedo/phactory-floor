@@ -29,6 +29,8 @@ pub struct Open {
     notes: PathBuf,
     /// The comments as we know them.
     known: String,
+    /// When those were written that were on their way as the page was opened.
+    away: Vec<f64>,
 }
 
 /// Links lead from the folder of the part, and the page is in another one. A picture is copied beside the page, since the
@@ -178,7 +180,8 @@ impl Open {
             ..With::default()
         };
         let r = Reader::open(page.clone(), Some(notes.clone()), line.unwrap_or(1), size, with)?;
-        Ok(Open { e, id: entry.id.clone(), text, r, size, closed: false, starts, whole, asks: question(entry, dir), up: if line.unwrap_or(1) > 1 { i64::MAX } else { 0 }, page, notes, known })
+        let away = entry.notes.iter().chain(&entry.whole).filter(|n| n.sent.is_some()).map(|n| n.at).collect();
+        Ok(Open { e, id: entry.id.clone(), text, r, size, closed: false, starts, whole, asks: question(entry, dir), up: if line.unwrap_or(1) > 1 { i64::MAX } else { 0 }, page, notes, known, away })
     }
 
     /// The words of the reader's last row, without its colours, which may change within a word.
@@ -256,8 +259,10 @@ impl Open {
                 None => entry.whole.push(Note { at: time(&was_whole, "", &text), part: String::new(), line: 0, quote: String::new(), text, sent: None }),
             }
         }
-        entry.notes.extend(was.into_iter().filter(|n| n.sent.is_some()));
-        entry.whole.extend(was_whole.into_iter().filter(|n| n.sent.is_some()));
+        // One that was on its way when the page was opened is not in its file, also when ph has refused it since.
+        let stays = |n: &Note| n.sent.is_some() || self.away.contains(&n.at);
+        entry.notes.extend(was.into_iter().filter(stays));
+        entry.whole.extend(was_whole.into_iter().filter(stays));
         self.known = file;
         true
     }
