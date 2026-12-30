@@ -1197,6 +1197,8 @@ impl App {
             let Some(why) = self.states.wrong(&w.1).filter(|_| !is_row(id) && !self.entries.iter().any(|e| e.id == id)) else { continue };
             let Some(j) = std::fs::read_to_string(self.dir.join(format!("{id}.answer.json"))).ok().and_then(|t| json::parse(&format!("{{\"answer\":{t}}}"))) else { continue };
             let mut e = Entry::read(&j);
+            // It is in no list now, so its title comes from its own file.
+            e.title = std::fs::read_to_string(self.dir.join(format!("{id}.json"))).ok().and_then(|t| json::parse(&t)).map_or("a settled card".into(), |c| c.get("title").str().into());
             let last = e.notes.iter().chain(&e.whole).filter_map(|n| n.sent).fold(0.0, f64::max);
             if self.returns.contains(m) {
                 continue;
@@ -1209,7 +1211,7 @@ impl App {
                     e.came_unproved();
                     let _ = super::write_typed(&self.dir, id, "unproved", &e.unproved);
                     self.unproved.insert(id.into(), e.unproved.clone());
-                    self.says = e.no_proof().unwrap_or(std::mem::take(&mut self.says));
+                    self.says = e.came_back().unwrap_or(std::mem::take(&mut self.says));
                 }
                 self.returns.insert(m.clone());
                 self.job(Job::Again(id.into(), m.clone(), w.1.clone()));
@@ -1278,6 +1280,8 @@ impl App {
             format!("not sent: {why}. Your words are kept, send it again")
         };
         self.refused = Some((id.into(), self.says.clone()));
+        // The line at the foot stands on whichever card is open, and a key that it names would answer that one. The card itself says the key.
+        let open = self.entry && self.open.as_ref().is_some_and(|o| o.id == id);
         if let Some(e) = self.entries.iter_mut().find(|e| e.id == id) {
             let back = |t: &mut Option<f64>| if t.is_some() && *t == at { *t = None };
             e.notes.iter_mut().chain(&mut e.whole).for_each(|n| back(&mut n.sent));
@@ -1301,7 +1305,7 @@ impl App {
             if unproved(&why) {
                 let _ = super::write_typed(&self.dir, id, "unproved", &e.unproved);
                 self.unproved.insert(id.into(), e.unproved.clone());
-                self.says = e.no_proof().unwrap_or(std::mem::take(&mut self.says));
+                self.says = if open { e.no_proof() } else { e.no_proof().and_then(|_| e.came_back()) }.unwrap_or(std::mem::take(&mut self.says));
             }
             if e.ask {
                 let _ = strike(&self.dir, &mark);
