@@ -601,6 +601,7 @@ fn a_card_that_comes_back_is_not_taken_for_the_open_one() {
     g.becomes("read", ph::NO_PROOF);
     assert_eq!((g.state("screen"), g.state("id")), ("entry".into(), other.into()), "{}", g.words());
     assert_eq!(g.a.says, format!("{title}: your yes didn't arrive as yours"), "{}", g.words());
+    g.key("\x7f");
     assert!(g.words().contains("your yes didn't arrive as yours, press y once more"), "its own row has the key: {}", g.words());
 }
 
@@ -642,6 +643,7 @@ fn a_card_whose_answer_does_not_get_in_is_not_taken_for_the_open_one() {
         g.rest(9000);
         assert_eq!((g.state("screen"), g.state("id")), ("entry".into(), other.into()), "{}", g.words());
         assert_eq!(g.a.says, format!("{title}: {}. Your words are kept", if refused { "not sent, cannot write the file" } else { "ph did not answer, it may have gone out already" }), "{}", g.words());
+        g.key("\x7f");
         assert!(g.words().contains(if refused { "not sent, send it again" } else { "it may have gone out already, press once more" }), "its own row has the key: {}", g.words());
     }
 }
