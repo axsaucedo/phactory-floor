@@ -86,7 +86,7 @@ def by_hand(name):
         sock = pathlib.Path(f'/tmp/floor-session-{os.getpid()}.s'); srv = hand.Ph(sock)
         def as_ph(j):   # it types nothing into another session than the one that is named
             if j['op'] == 'answer' and j['text'] != 'ready': now['attic'] = 'attic-2'
-            other = j['op'] == 'enter' and j.get('session') and j['session'] != now[j['pane']]; srv.reply = {'ok': False, 'err': f'another session than the one that asked is in pane {j["pane"]} now; nothing was typed'} if other else {'ok': True, 'text': 'taken'}
+            other = j['op'] == 'enter' and j.get('session') and j['session'] != now[j['pane']]; return {'ok': False, 'err': f'another session than the one that asked is in pane {j["pane"]} now; nothing was typed'} if other else {'ok': True, 'text': 'taken'}
         srv.then = as_ph; h = hand.Hand(d, 65, 47, PH_NOTES=str(d / 'sent-to-the-phantom.txt'), PH_BIN=str(ph), PH_ASKS=str(f), PH_SOCK=str(sock)); sees()
         ent = lambda pane: [g[1].get('session', 'none') for g in srv.got if g[1]['op'] == 'enter' and g[1].get('pane') == pane]; back = lambda title, what='tell the phantom': soon(lambda: any(title in l and f'not sent, {what}' in l for l in shown().split('\n')), True, h); bar = lambda: h.state().get('bar', '').replace('_', ' ')
         opens('key'); now['shop'] = 'shop-2'; sees(); h.does('\x01y', 900); ok('a yes names the session that was there when its card came, and not the one that came while it was read', ent('shop') == ['shop-1'], ent('shop'))
