@@ -305,8 +305,8 @@ pub fn as_it_was(name: &str, sep: &str, make: impl Fn(&dyn Fn(usize) -> bool) ->
         let text = if part.is_some() { pieces(&text, sep, &|_| true) } else { text };
         assert_eq!(private(&text), None, "this line has a home folder or the number of the process in it, so nothing was written");
         std::fs::write(Path::new(env!("CARGO_MANIFEST_DIR")).join(f), text).unwrap();
-        // One that is as it was needs no second time.
-        if differ(&was, f).is_none() {
+        // One that is as it was at the first time needs no second. One that is so only at the second changes by itself.
+        if *f == files[0] && differ(&was, f).is_none() {
             return;
         }
     }
