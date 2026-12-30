@@ -70,13 +70,13 @@ def letters():
         h.does(c, 80)
     h.does('\r', 200); h.does('\x7f', 100); t = time.time(); came = hand.until(h, lambda: 'Who brings the ladder?' in (d / '.shown.txt').read_text(), 30); took = round((time.time() - t) * 1000)
     kept = hand.until(h, lambda: [c['text'] for c in hand.entry(d, 'logo')['answer']['comments']] == [text], 30); h.kill(); return took if came and kept else 30000
-# And an answer goes before the drafts of another card, behind what was written on its own.
+# And an answer goes before the drafts of another card, behind what was written on its own. The first saving lasts until the answer is given.
 def before_drafts():
-    d = board('before'); slow = d.parent / 'slow'; slow.mkdir(); f = slow / 'python3'; f.write_text(f'#!/bin/sh\ncase "$2" in save|send) echo "$2 $3" >> {slow}/did;; esac\n[ "$2 $3" = "save logo" ] && sleep 4\nexec {sys.executable} "$@"\n'); f.chmod(0o755)
+    d = board('before'); slow = d.parent / 'slow'; slow.mkdir(); f = slow / 'python3'; f.write_text(f'#!/bin/sh\ncase "$2" in save|send) echo "$2 $3" >> {slow}/did;; esac\nn=0; [ "$2 $3" = "save logo" ] && while [ ! -e {slow}/go ] && [ $n -lt 600 ]; do sleep 0.05; n=$((n+1)); done\nexec {sys.executable} "$@"\n'); f.chmod(0o755)
     (d / 'late.json').write_text(json.dumps({**json.loads((d / 'logo.json').read_text()), 'id': 'late', 'title': 'Who brings the ladder?'})); h = hand.Hand(d, 100, 40, pictures=False, PATH=f'{slow}:{hand.env(d)["PATH"]}')
     h.to('logo'); h.does('\r', 600); h.does('\r', 200)
     for c in 'too small': h.does(c, 40)
-    h.does('\r', 150); h.does('\x7f', 300); h.to('late'); h.does('\r', 500); h.does('C', 200); h.does('the long one', 100); h.does('\r', 200); h.does('\x01y', 200); did = lambda: (slow / 'did').read_text().split('\n')
+    h.does('\r', 150); h.does('\x7f', 300); h.to('late'); h.does('\r', 500); h.does('C', 200); h.does('the long one', 100); h.does('\r', 200); h.does('\x01y', 200); (slow / 'go').touch(); did = lambda: (slow / 'did').read_text().split('\n')
     there = hand.until(h, lambda: 'send late' in did() and [c['text'] for c in hand.entry(d, 'logo')['answer']['comments']] == ['too small'], 60); said = hand.entry(d, 'late')['answer']; h.kill(); all = did()
     return 0 if there and all[:all.index('send late')].count('save logo') == 1 and all[all.index('send late') - 1] == 'save late' and [bool(c['sent']) for c in said['whole']] == [True] else ' '.join(all)
 # The Floor ends in the middle, right after the last letter or right after a send. What was written and marked is there at the next start, once, as not sent.
