@@ -113,7 +113,7 @@ def cards():
         if f.name.endswith('.answer.json'): continue
         try: c = json.loads(f.read_text())
         except (OSError, ValueError): c = None
-        out.append(c) if isinstance(c, dict) else BROKEN.add(f.name)
+        out.append(c) if isinstance(c, dict) and c.get('id') else BROKEN.add(f.name)
     return out
 def answer(c):
     """What was answered on a card. {} is a card without an answer, and None is one that cannot be read: then nobody knows what they said or wrote there."""
@@ -203,7 +203,9 @@ def branches(repo):
 def built(w):
     """What git says of its branches: a word, and what it goes by."""
     said = []
-    for repo, name in (b.rsplit(' ', 1) for b in w['branch'].split(' | ') if b):
+    for b in (b for b in w['branch'].split(' | ') if b):
+        repo, _, name = b.rpartition(' ')
+        if not repo: return 'unknown', f'its page names no repository for the branch {name}'
         there = branches(repo)
         if there is None: return 'unknown', f'{repo} cannot be read, or has no main'
         if name not in there: return 'unknown', f'there is no branch {name} in {repo}'
@@ -358,7 +360,7 @@ def from_card(short):
     comment = f" The host user wrote beside the yes: \"{one_line(' / '.join(said))}\". If the comment changes what is to be done, ask the phantom before you begin." if said else ''; waits = bool(said) and c.get('kind') == 'permission'
     there = lambda pane: pane and pane in (sessions() or {}); written = one_line(' / '.join(said)); tell = []
     for id in str(c.get('work') or '').split():
-        try: w = read(id) if (WORK / f'{id}.md').exists() else load(id)
+        try: w = read(id)
         except Unread as e: print(f'the page of {id} cannot be read: {e}. The yes stands on card {short} and nobody else was told of it: put {WORK / id}.md right by hand, and tell its session'); continue
         if w['state'] not in OPEN: print(f"{id} is {w['state']}, and the yes changes nothing there"); continue
         report(w, 'answered', f'{words} ({src})'); save(w); pane = w['session']; print(f'{id} has the answer')
