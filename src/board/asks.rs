@@ -1179,10 +1179,19 @@ impl App {
         let pending = self.pending.clone();
         std::thread::spawn(move || {
             let line = format!("To your question that I have just answered with {}: {words}", if yes { "yes" } else { "no" });
+            let start = now();
             let end = Instant::now() + Duration::from_secs(4);
             while enter(&pane, &pane, yes, &title, &line, "").is_err() {
                 if Instant::now() > end {
-                    let _ = jobs.send(Job::Tell(String::new(), String::new(), format!("On the Phactory Floor, on the question \"{title}\" (session {pane}, answered with {}), the owner says:\n    {words}\n    The session could not take these words, so please give them to it.\n", if yes { "yes" } else { "no" })));
+                    let text = format!("On the Phactory Floor, on the question \"{title}\" (session {pane}, answered with {}), the owner says:\n    {words}\n    The session could not take these words, so please give them to it.\n", if yes { "yes" } else { "no" });
+                    let mut h = std::collections::hash_map::DefaultHasher::new();
+                    std::hash::Hash::hash(&(&pane, &text, start.to_bits()), &mut h);
+                    // From this process, since ph takes nothing else for a key of theirs. If it does not take them, they still go into its file.
+                    if known() && floor(&text, &format!("r{:016x}", std::hash::Hasher::finish(&h))).is_ok() {
+                        pending.fetch_sub(1, Relaxed);
+                    } else {
+                        let _ = jobs.send(Job::Tell(String::new(), String::new(), text));
+                    }
                     return;
                 }
                 std::thread::sleep(Duration::from_millis(400));
