@@ -1282,6 +1282,10 @@ impl App {
         self.refused = Some((id.into(), self.says.clone()));
         // The line at the foot stands on whichever card is open, and a key that it names would answer that one. The card itself says the key.
         let open = self.entry && self.open.as_ref().is_some_and(|o| o.id == id);
+        if silent && !open {
+            let title = self.entries.iter().find(|e| e.id == id).map_or(String::new(), |e| format!("{}: ", e.told()));
+            self.says = format!("{title}{SILENT}, {}. Your words are kept", super::DOUBT.split(", ").next().unwrap_or_default());
+        }
         if let Some(e) = self.entries.iter_mut().find(|e| e.id == id) {
             let back = |t: &mut Option<f64>| if t.is_some() && *t == at { *t = None };
             e.notes.iter_mut().chain(&mut e.whole).for_each(|n| back(&mut n.sent));
