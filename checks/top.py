@@ -35,7 +35,7 @@ h.does('jjjjj'); h.shot(d / 'lines.png'); h.does('\t', 600); h.shot(d / 'cards.p
 h.does('G' + '\t'); got = walk(); ok('and in the next one', got == T + H + O, got)
 h.kill(); h = hand.Hand(d, 65, 47); got = walk(); ok('a new start remembers it', got == T + H + O, got)
 h.does('g' + 'j' * 16); a = S('id'); h.does('\t'); ok('closed again, one stands on the last that is shown', (a, S('id')) == ('o9', 'o7'), (a, S('id')))
-h.does('g\r', 700); hand.until(h, lambda: S('screen') == 'entry'); h.does('\x01y', 900); ok('one of the Top 5 that is answered leaves it, and the others move up', hand.until(h, lambda: order() == T[1:] + ['h1'] and hand.entry(d, 'o8')['state'] == 'progress' and S('id') == 'o4'), (order(), h.state()))
+h.does('g\r', 700); hand.until(h, lambda: S('screen') == 'entry'); h.does('\x01y', 900); ok('one of the Top 5 that is answered leaves it, and the others move up', hand.until(h, gone := lambda: order() == T[1:] + ['h1'] and hand.entry(d, 'o8')['state'] == 'progress' and S('id') == 'o4') and (h.settle(), gone())[1], (order(), h.state()))
 hand.store(d, 'end', 'o4'); ok('one that is ended too', order() == T[2:] + ['h1', 'h0'] and len(all_order()) == len(set(all_order())) == 15, all_order())
 # The order is that of the phantom, and no card stands somewhere by its age.
 def opened(): state = {e['id']: e['state'] for e in hand.entries(d)}; return [i for i in walk() if state.get(i) == 'open']
