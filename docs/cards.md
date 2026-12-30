@@ -149,7 +149,7 @@ A review with `--step Verification`, titled "New to try: WHAT". Yes means that a
 ## Commands
 
 ```sh
-board add ID --place 3 --project NAME --kind decision --title "QUESTION?" --yes "WHAT THEN HAPPENS" --no "WHAT THEN HAPPENS" --summary "OVERVIEW" --file "Details=/WHOLE/PATH.md"
+board add ID --place 3 --guess 30 --project NAME --kind decision --title "QUESTION?" --yes "WHAT THEN HAPPENS" --no "WHAT THEN HAPPENS" --summary "OVERVIEW" --file "Details=/WHOLE/PATH.md"
 board top ID 3        # move it
 board end ID "WHY"    # it is settled
 board back ID         # bring it back after a comment
@@ -159,7 +159,7 @@ board ls
 - Each `--file "NAME=/WHOLE/PATH.md"` adds a page with details. A text after `<` is optional: 1 sentence for what the title leaves out.
 - `--kind` is `review` (with `--step Research`, `ADRs` or `Verification`), `decision` or `permission`. Publishing, deleting, money and settings are a `permission`.
 - A new card says its place: `--place N`, `--before ID` or `--after ID`.
-- `--gives PANE --ends "WHERE IT ENDS" --guess MINUTES`, always all 3: a yes becomes a piece of work for that session.
+- `--guess MINUTES` on every card: the agent time after a yes. With `--gives PANE --ends "WHERE IT ENDS"`, the yes becomes that session's piece of work.
 - `--holds PANE` only if `ph ls` shows that session as blocked. Leave it out for a session that has finished.
 - `board --help` has every option.
 
