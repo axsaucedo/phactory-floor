@@ -495,7 +495,7 @@ fn utc(t: f64) -> String {
 /// All panes and all that waits, as `ph ls` and `ph waiting` have them, and whether anybody looks at ph. It is asked over its socket, which starts no program. A ph that
 /// says it in another way is asked by the 2 commands.
 fn from_ph() -> Option<(Vec<J>, Vec<J>, bool)> {
-    let known = asks::request("{\"op\":\"state\",\"v\":5}", 5).ok().and_then(|t| json::parse(&t)).filter(|s| matches!((s.get("tabs"), s.get("waiting")), (J::Arr(_), J::Arr(_))));
+    let known = asks::request("{\"op\":\"state\",\"v\":5}", 10).ok().and_then(|t| json::parse(&t)).filter(|s| matches!((s.get("tabs"), s.get("waiting")), (J::Arr(_), J::Arr(_))) && s.get("tabs").arr().iter().flat_map(|t| t.get("panes").arr()).all(|p| matches!((p.get("name"), p.get("shown")), (J::Str(_), J::Str(_)))));
     let Some(s) = known else {
         let ask = |a: &[&str]| ph().args(a).stdout(std::process::Stdio::piped()).output().ok().filter(|o| o.status.success()).and_then(|o| json::parse(&String::from_utf8_lossy(&o.stdout)));
         // The sessions first: a question that came between the two is not given to one that came after it.
@@ -565,14 +565,15 @@ fn waiting(dir: PathBuf, store: PathBuf) {
             if read.is_none_or(|(at, was)| at.elapsed().as_secs() >= if looking && was != now { 11 } else { 60 }) {
                 let mut c = std::process::Command::new(python());
                 c.arg(store.with_file_name("work.py")).args(["ls", "--json"]).env("PH_DIR", phantom.parent().unwrap_or(&phantom)).stderr(std::process::Stdio::null());
-                if let Some(new_work) = c.output().ok().filter(|o| o.status.success()).map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).filter(|w| *w != work) {
+                let new_work = c.output().ok().filter(|o| o.status.success()).map(|o| String::from_utf8_lossy(&o.stdout).into_owned());
+                // As it was before the reading: what changed meanwhile is read once more, and so is one that failed.
+                read = Some((Instant::now(), if new_work.is_some() { now } else { !now }));
+                if let Some(new_work) = new_work.filter(|w| *w != work) {
                     let new = dir.join(".work.new");
                     if std::fs::write(&new, &new_work).is_ok() && std::fs::rename(&new, dir.join(".work")).is_ok() {
                         work = new_work;
                     }
                 }
-                // As it was before the reading: what changed meanwhile is read once more.
-                read = Some((Instant::now(), now));
             }
         }
         std::thread::sleep(Duration::from_secs(4));
