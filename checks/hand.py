@@ -10,6 +10,8 @@ BOARD = ROOT / 'bin' / 'board'
 # All that a check starts has this home, with one made-up session in it: a real ph reads the whole history of the agents that it finds there.
 HOME, SESSION = TMP / 'home', '00000000-0000-4000-8000-00000000000a'
 os.environ['HOME'] = str(HOME); [os.environ.pop(k, None) for k in ('CLAUDE_CONFIG_DIR', 'CODEX_HOME', 'COPILOT_HOME', 'ZDOTDIR')]
+# python3 may be a script that looks for the real one at each start, as that of pyenv does: what we start finds the real one first.
+os.environ['PATH'] = f'{os.path.dirname(sys.executable)}:{os.environ["PATH"]}'
 if not (made := HOME / '.claude/projects/-shop' / f'{SESSION}.jsonl').exists():
     made.parent.mkdir(parents=True, exist_ok=True); new = made.with_suffix(f'.{os.getpid()}'); new.write_text(json.dumps({'type': 'user', 'sessionId': SESSION, 'cwd': '/shop', 'timestamp': '2026-01-01T10:00:00.000Z', 'message': {'role': 'user', 'content': 'Which lantern becomes the sign?'}}) + '\n'); new.replace(made)
 ANSWERS = b'\x1b[6;33;16t\x1b_Gi=1;OK\x1b\\\x1b[?62;22c'   # a cell of 16 by 33 pixels, and pictures are shown
