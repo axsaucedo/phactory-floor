@@ -31,6 +31,22 @@ test: build ## all checks, side by side, in terminals and a ph of their own. ph 
 	[ $$bad = 0 ] || { bad=0; for r in $$(cd $(HERE)/tmp/checks && ls | sed -n 's/\.red$$//p'); do echo "-- $$r once more, alone"; $(MAKE) --no-print-directory suite-$$r || bad=1; done; }; echo "$$(( $$(date +%s) - s )) seconds"; exit $$bad
 suite-%:
 	@s=$$(date +%s); python3 $(HERE)/checks/$*.py > $(HERE)/tmp/checks/$*.log 2>&1; bad=$$?; echo "== $* $$(( $$(date +%s) - s )) s$$([ $$bad = 0 ] || { touch $(HERE)/tmp/checks/$*.red; echo ', RED'; })"; [ $$bad = 0 ] || grep -v '^ok' $(HERE)/tmp/checks/$*.log; exit $$bad
+# test-all is test and the rest: the selection through ph's real shader, for which PH_SOURCE names a checkout of ph with its tmp/venv, and speed. What measures time comes last and alone.
+# Not in it: through.py and docs/film.py draw pictures for a person and cannot be red. hand, house, demo and day are what the checks use. A file in checks that is in no list counts as not run.
+# The numbers of speed are for a person too: it is red only if a key gives no picture. What is not run is as bad as what is red.
+.PHONY: test-all
+TIMED := at_once
+NO_SUITES := hand house demo day through measure shader
+test-all: ## test, the shader of ph and speed: all that there is, and how many passed
+	@cd "$$HERE" && mkdir -p tmp/checks && { for w in ph git; do command -v $$w > /dev/null || echo "!! $$w is not on this Mac"; done; python3 -c 'import PIL' || echo "!! python3 has no Pillow"; \
+	$(MAKE) --no-print-directory test JOBS=4 ONLY="$(filter-out $(TIMED),$(SUITES))" || echo "!! test is red"; \
+	p="$${PH_SOURCE:-$$(dirname "$$(git rev-parse --path-format=absolute --git-common-dir)")/../phactory}"; s=$$(date +%s); \
+	if [ -f "$$p/tools/shadercheck.py" ] && [ -x "$$p/tmp/venv/bin/python" ]; then PH_SOURCE="$$p" "$$p/tmp/venv/bin/python" checks/shader.py > tmp/checks/shader.log 2>&1 && r= || r=', RED'; echo "== shader $$(( $$(date +%s) - s )) s$$r"; [ -z "$$r" ] || grep -v '^ok' tmp/checks/shader.log; \
+	else echo "!! no checkout of ph with tools/shadercheck.py and tmp/venv: make test-all PH_SOURCE=FOLDER names one"; fi; \
+	$(MAKE) --no-print-directory test JOBS=1 ONLY="$(TIMED)" || echo "!! what measures time is red"; \
+	s=$$(date +%s); $(MAKE) --no-print-directory speed > tmp/checks/speed.log 2>&1 && ! grep 'no key gave a picture' tmp/checks/speed.log && r= || r=', RED'; cat tmp/checks/speed.log; echo "== speed $$(( $$(date +%s) - s )) s$$r"; } 2>&1 | tee tmp/checks/all.txt; \
+	awk -v all="$(sort $(SUITES) $(filter-out $(NO_SUITES),$(notdir $(basename $(wildcard $(HERE)/checks/*.py))))) shader speed" '/^== /{is[$$2] = /, RED$$/ ? 1 : 2} /^!! /{bad = 1} END{n = split(all, a, " "); for (i = 1; i <= n; i++) {k = is[a[i]] + 0; c[k]++; if (k < 2) w[k] = w[k] " " a[i]}; \
+	printf "test-all: %d passed, %d failed%s, %d did not run%s\n", c[2], c[1], w[1], c[0], w[0]; exit bad || c[2] < n}' tmp/checks/all.txt
 lint: ## clippy, no warning allowed
 	@cargo clippy --release --quiet --manifest-path $(HERE)/Cargo.toml -- -D warnings
 speed: build ## from a key to the finished picture, on a calm Mac

@@ -58,6 +58,6 @@ It puts up the cards with `bin/board add`, and that page tells it how. The cards
 
 ## How it is checked
 
-`make test` plays the floor with real keys in terminals of its own, and in a `ph` of its own, so `ph` has to be installed. It never reaches the one that you use. `make lint` is clippy without a warning, and `make speed` measures the time from a key to the finished picture. Why it is as it is: [adrs](adrs/README.md).
+`make test` plays the floor with real keys in terminals of its own, and in a `ph` of its own, so `ph` has to be installed. It never reaches the one that you use. `make test-all` plays that, the shader of a checkout of ph (`PH_SOURCE=FOLDER`) and `make speed`, and says how many passed. `make lint` is clippy without a warning, and `make speed` measures the time from a key to the finished picture. Why it is as it is: [adrs](adrs/README.md).
 
 Apache-2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE).
