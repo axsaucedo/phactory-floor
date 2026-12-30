@@ -2,7 +2,9 @@
 //! an answer has an ID from the board and comes once. If it comes again, ph says how far the first one is, and does nothing.
 //!
 //! Not here: whether the board's own process asks and whether a key was pressed there just now (`NoProof` plays that), what ph checks on a screen, and
-//! that it says by itself after 40 s that nothing came of an answer. A check says that with `becomes`.
+//! that it says by itself after 40 s that nothing came of an answer. A check says that with `becomes`. Not here either, so only the long suites have it:
+//! a session that is at work and gets its answer next, an answer to a session that is not in its pane any more, a C-a that is pressed twice and so goes
+//! to the board, and that ph keeps only its last 50 answers in the list.
 use crate::json::{self, J, quote};
 use md_editor::term::b64;
 use std::path::{Path, PathBuf};
