@@ -595,7 +595,7 @@ pub(super) fn ready() {
 }
 
 /// ph takes the letters that the board names, and hands them over after one C-a. Known by its reply, which has those letters and nothing else, and then for good.
-static ONE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+pub(super) static ONE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 pub(super) fn one() -> bool {
     ONE.load(std::sync::atomic::Ordering::Relaxed)
 }
@@ -1300,6 +1300,8 @@ impl App {
         self.pending.fetch_add(1, Relaxed);
         let (pending, pane, session) = (self.pending.clone(), a.pane.clone(), a.session.clone());
         clock::spawn(move || {
+            #[cfg(test)]
+            clock::holds();
             let line = format!("To your question that I have just answered with {}: {words}", if yes { "yes" } else { "no" });
             let start = now();
             let end = Instant::now() + Duration::from_secs(4);
