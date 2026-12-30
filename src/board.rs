@@ -2886,7 +2886,11 @@ impl App {
         }
         self.asks_due = false;
         let seen = self.entry || self.mark_seen();
-        let was: Vec<(String, usize, f64)> = self.entries.iter().map(|e| (e.id.clone(), e.group(), e.asked)).collect();
+        let was: Vec<(String, usize, f64)> = {
+            // An answer to a session that had no effect brings its question back, and the foot has just said why. So that is no new one.
+            let back = |e: &Entry| e.given && !e.failed_as.is_empty();
+            self.entries.iter().map(|e| (e.id.clone(), if back(e) { 0 } else { e.group() }, e.asked)).collect()
+        };
         let over = self.open.as_ref().and_then(|o| self.entries.get(o.e)).is_some_and(|e| e.over);
         let before = std::mem::take(&mut self.entries);
         // The card that is open stays until they close it, also when its question is over.
