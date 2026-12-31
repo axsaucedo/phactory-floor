@@ -21,7 +21,7 @@ def walk(h, id): h.to(id, whole=True)
 def cards(a):
     """In every n-th card of a floor: a y or an n, none of it in the list, then at its top, on each part, and on a page that a link leads to. Each time the card waits anew."""
     folder, n, of = a; d = hand.TMP / 'answers' / f'all{n}' / 'board'; shutil.rmtree(d.parent, ignore_errors=True); d.parent.mkdir(parents=True); shutil.copytree(folder, d)
-    (d / '.wide').write_text('0123'); (d / '.view').write_text('cards'); ids = [e['id'] for e in hand.entries(d) if e['state'] == 'open']; out = []; h = hand.Hand(d, 65, 47); turn = 0
+    (d / '.wide').write_text('all'); (d / '.view').write_text('cards'); ids = [e['id'] for e in hand.entries(d) if e['state'] == 'open']; out = []; h = hand.Hand(d, 65, 47); turn = 0
     for i, id in enumerate(ids):
         if i % of != n: continue
         e = hand.entry(d, id); bad = []; card = (d / f'{id}.json').read_bytes(); away = False

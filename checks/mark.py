@@ -10,7 +10,7 @@ def ok(what, good, more=''):
     if not good: bad.append(what)
 class Floor:
     def __init__(self, name, ids, blocks=()):
-        d = self.d = hand.TMP / f'mark-{name}' / 'board'; shutil.rmtree(d.parent, ignore_errors=True); d.mkdir(parents=True); (d / '.wide').write_text('0123'); (d / '.view').write_text('cards')
+        d = self.d = hand.TMP / f'mark-{name}' / 'board'; shutil.rmtree(d.parent, ignore_errors=True); d.mkdir(parents=True); (d / '.wide').write_text('all'); (d / '.view').write_text('cards')
         for id in ids: self.add(id, *(['--blocks'] if id in blocks else []))
         self.h = hand.Hand(d, 65, 47); self.st = self.h.state; until(self.h, lambda: self.st().get('entries') == str(len(ids))); self.h.does('g', 400)
     def add(self, id, *a, title=None): r = hand.store(self.d, 'add', id, '--project', 'shop', '--title', title or f'What becomes of {id}?', '--kind', 'permission', '--yes', 'It is done.', '--no', 'It is not.', '--summary', 'The shop has room for one more, for an hour of work.', *a); assert not r.returncode, r.stderr

@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 import hand
 LIMIT = 100
 # What was pressed before, and the key that is measured.
-KEYS = {'down in the list': ([], 'j'), 'open a card': ([], '\r'), 'yes in the list': ([], 'y'), 'no in the list': ([], 'n'), 'send in the list': (['\r', '\r', 'ab', '\r', '\x7f'], 'o'), 'all of a section': (['jjjjj'], '\t'), 'lines for cards': ([], 'v'), 'the work': ([], 'w'),
+KEYS = {'down in the list': ([], 'j'), 'open a card': ([], '\r'), 'yes in the list': ([], 'y'), 'no in the list': ([], 'n'), 'send in the list': (['\r', '\r', 'ab', '\r', '\x7f'], 'o'), 'all that is in progress': (['G'], '\t'), 'lines for cards': ([], 'v'), 'the work': ([], 'w'),
     'down on a card': (['\r'], 'j'), 'half a page down': (['\r'], '\x04'), 'Tab on a card': (['\r'], '\t'), 'the buttons light': (['\r'], '\x01'), 'yes on a card': (['\r'], '\x01y'), 'a comment begins': (['\r'], '\r'), 'a letter of a comment': (['\r', '\r', 'ab'], 'c'), 'a comment ends': (['\r', '\r', 'ab'], '\r'),
     'yes with a comment': (['\r', '\r', 'ab', '\r'], '\x01y'), 'send a comment': (['\r', '\r', 'ab', '\r'], '\x01\r'), 'send and the next one': (['\r', '\r', 'ab', '\r'], '\x01O'), 'back to the list': (['\r'], '\x7f'), 'a search begins': (['\r'], '/'), 'a click on a card': ([], '\x1b[<0;500;160M\x1b[<0;500;160m')}
 def first(h, key):
@@ -19,8 +19,8 @@ def plain(name):
     before, key = KEYS[name]; took = []
     for i in range(3):
         d = board(f'{list(KEYS).index(name)}')
-        if name == 'all of a section':   # Tab is for those under the first five
-            for n in range(8): (d / f'more{n}.json').write_text(json.dumps({**json.loads((d / 'logo.json').read_text()), 'id': f'more{n}'}))
+        if name == 'all that is in progress':   # Tab is there for more than five of them
+            for n in range(8): (d / f'more{n}.json').write_text(json.dumps({**json.loads((d / 'logo.json').read_text()), 'id': f'more{n}', 'state': 'progress'}))
         h = hand.Hand(d, 100, 40, pictures=False)
         for k in before: h.does(k, 300)
         took.append(first(h, key)); h.settle(200); s = h.state(); h.kill()

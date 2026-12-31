@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""One order over all that waits. Its first five are the Top 5, under them stands what holds up work, then what is open: five of each, and all of them
+"""One order over all that waits. Its first five are the Top 5, under them stands what holds up work, then what is open, and all of it is always shown. What is in progress shows five, and all
 with Tab. Each stands in one place only, and when one is answered the next one is up in the same drawing."""
 import json, os, re, shutil, sys, time
 import hand
@@ -11,6 +11,7 @@ now = time.time()
 def card(id, n, **k): (d / f'{id}.md').write_text('It is made up.\n'); (d / f'{id}.json').write_text(json.dumps({'id': id, 'project': 'shop', 'title': f'What becomes of {id}?', 'asked': now - 9000 + n, 'holds': False, 'state': 'open', 'kind': 'decision', 'step': '', 'yes': 'It is done.', 'parts': [{'name': 'The question', 'file': f'{id}.md'}], **k}))
 for n in range(7): card(f'h{n}', n, holds=True)
 for n in range(9): card(f'o{n}', 20 + n)
+P = [f'p{n}' for n in range(7)]; [card(p, 40 + n, state='progress') for n, p in enumerate(P)]
 top = lambda *a: hand.store(d, 'top', *a); all_order = lambda: [e['id'] for e in hand.entries(d) if e['state'] == 'open']; order = lambda: all_order()[:5]
 for n, id in enumerate(('o3', 'h2', 'o4', 'o5', 'h1'), 1): top(id, str(n))
 ok('they stand in the order in which they were put there', order() == ['o3', 'h2', 'o4', 'o5', 'h1'], order())
@@ -29,14 +30,16 @@ def walk():
         if not hand.until(h, lambda: S('id') != got[-1], 10): return got
         got.append(S('id'))
     h.does('j', 120); return got if S('id') == last else got + [S('id')]
-got = walk(); ok('each stands once, the Top 5 first, then all that is blocking, and five of the others', got == T + H + O[:5], got)
-h.does('g', 120); h.does('G', 200); ok('G goes to the last that is shown', S('id') == 'o7', S('id'))
-words = lambda: (d / '.shown.txt').read_text(); ok('it says how many more there are', words().count('and 1 more') == 1, words())
-h.does('g\t', 600); ok('Tab does nothing in the Top 5', S('id') == 'o8' and words().count('and 1 more') == 1, (S('id'), words()))
-h.does('jjjjj'); h.shot(d / 'lines.png'); h.does('\t', 600); h.shot(d / 'cards.png'); ok('Tab in Blocking makes cards of its lines', (d / 'lines.png').read_bytes() != (d / 'cards.png').read_bytes()); got = walk(); ok('and shows the same', got == T + H + O[:5], got)
-h.does('G' + '\t'); got = walk(); ok('and in the next one', got == T + H + O, got)
-h.kill(); h = hand.Hand(d, 65, 47); got = walk(); ok('a new start remembers it', got == T + H + O, got)
-h.does('g' + 'j' * 16); a = S('id'); h.does('\t'); ok('closed again, one stands on the last that is shown', (a, S('id')) == ('o9', 'o7'), (a, S('id')))
+W = T + H + O; got = walk(); ok('each stands once, the Top 5 first, then all that is blocking, then all that is open, and five of what is in progress', got == W + P[:5], got)
+words = lambda: (d / '.shown.txt').read_text(); more = lambda: re.findall(r'and \d+ more', words()); ok('only what is in progress says how many more there are', more() == ['and 2 more'], words())
+h.does('G', 400); ok('G goes to the last that is shown', hand.until(h, lambda: S('id') == P[4], 5), S('id')); ok('there Tab is at the foot', 'tab_show_all' in S('keys'), h.state())
+for n, name in ((0, 'the Top 5'), (5, 'Blocking'), (11, 'Open')):
+    h.does('g' + 'j' * n, 300); hand.until(h, lambda: S('id') == W[n], 5); foot = S('keys'); h.does('\t', 600); ok(f'Tab does nothing in {name}, and is not at the foot', S('id') == W[n] and more() == ['and 2 more'] and 'tab' not in foot, (S('id'), foot, words()))
+h.does('G' + '\t', 400); got = walk(); ok('in what is in progress it shows all', got == W + P and not more(), got)
+h.kill(); h = hand.Hand(d, 65, 47); got = walk(); ok('a new start remembers it', got == W + P, got)
+h.does('G', 400); a = S('id'); h.does('\t', 400); ok('closed again, one stands on the last that is shown', (a, S('id')) == (P[6], P[4]), (a, S('id')))
+h.kill(); (d / '.wide').write_text('012'); h = hand.Hand(d, 65, 47); got = walk(); ok('what an older Floor kept hides nothing that waits', got == W + P[:5], got)
+h.does('v', 600); got = walk(); ok('as lines all that waits is there too', got == W + P[:5], got); h.does('v', 600)
 h.does('g\r', 700); hand.until(h, lambda: S('screen') == 'entry'); h.does('\x01y', 900); ok('one of the Top 5 that is answered leaves it, and the others move up', hand.until(h, gone := lambda: order() == T[1:] + ['h1'] and hand.entry(d, 'o8')['state'] == 'progress' and S('id') == 'o4') and (h.settle(), gone())[1], (order(), h.state()))
 hand.store(d, 'end', 'o4'); ok('one that is ended too', order() == T[2:] + ['h1', 'h0'] and len(all_order()) == len(set(all_order())) == 15, all_order())
 # The order is that of the phantom, and no card stands somewhere by its age.
@@ -44,10 +47,7 @@ def opened(): state = {e['id']: e['state'] for e in hand.entries(d)}; return [i 
 def rest(): return [i for i in opened() if i not in order() and i[0] != 'h']   # what stands under Open
 def add(id, *a, **k): return hand.store(d, 'add', id, '--project', 'shop', '--title', f'What becomes of {id}?', '--kind', 'permission', '--summary', 'It is made up, and a yes costs nothing. A no costs nothing either.', '--yes', 'It is done.', '--no', 'It is not.', *a, inp='It is made up, all of it.', **k)
 soon = lambda want: hand.until(h, lambda: rest() == want, 9)
-h.does('g', 600)
-for _ in range(30):
-    if S('id') != 'o0': h.does('j', 120)
-h.does('\t', 600); top('o2', '6'); ok('the phantom puts one before the others', soon(['o2', 'o0', 'o1', 'o6', 'o7', 'o9']), rest())
+h.does('g', 600); top('o2', '6'); ok('the phantom puts one before the others', soon(['o2', 'o0', 'o1', 'o6', 'o7', 'o9']), rest())
 r = add('new', place=''); ok('a new card without a place is refused, and hears what is missing', r.returncode and '--before' in r.stderr and 'new' not in all_order(), r.stderr)
 r = add('new', '--after', 'o2'); h.settle(1500); ok('with one it stands there', rest()[:3] == ['o2', 'new', 'o0'], (r.stderr, rest()))
 was = all_order(); r = add('new', place=''); ok('one that is changed stays where it is', not r.returncode and all_order() == was, (r.stderr, all_order()))
@@ -59,7 +59,7 @@ h.kill(); h = hand.Hand(d, 65, 24); h.does('g', 900); LAST = 22
 def empty(y): return not any(h.images[i][2].strip(b'\0') for i, *_ in h.rows.get(y, []) if i in h.images)
 def end(): return next((n for n in range(LAST) if not empty(LAST - n)), LAST)
 ends = [end()]; h.shot(d / 'below.png')
-for _ in range(40): h.does('\x1b[<65;320;600M', 150); ends.append(end())
+for _ in range(80): h.does('\x1b[<65;320;600M', 100); ends.append(end())
 ok('at each step of the wheel the list goes on to the last row above its keys', len(h.images) > 9 and max(ends) <= 2, ends); ok('and no row counts what is below', not re.search(r'more below|cards? below', words()), words())
 h.does('g', 900); seen = [int(S('row'))]
 for _ in range(30):

@@ -74,14 +74,14 @@ def link(name):
 
 # What cannot be done says so, in place of nothing. Keys, what is in the way (a folder where the setting is kept, or a ph that does not find the tab), and what the line says.
 FAILS = {'t in the list, and ph does not find the tab': (['g', 't'], '', 'no_pane_shop'), 't on a card, and ph does not find the tab': (['g', '\r', 't'], '', 'no_pane_shop'),
-    'v, and it cannot be kept': (['v'], '.view', 'not_kept_for_the_next_start'), 'Tab, and it cannot be kept': (['jjjjj', '\t'], '.wide', 'not_kept_for_the_next_start'), 'p, and it cannot be kept': (['p'], '.pace', 'not_kept_for_the_next_start'),
+    'v, and it cannot be kept': (['v'], '.view', 'not_kept_for_the_next_start'), 'Tab, and it cannot be kept': (['G', '\t'], '.wide', 'not_kept_for_the_next_start'), 'p, and it cannot be kept': (['p'], '.pace', 'not_kept_for_the_next_start'),
     'p once more, with no metrics for the strip, and it cannot be kept': (['p', 'j', 'p'], '.pace', 'not_kept_for_the_next_start')}
 def fails(name):
     keys, kept, words = FAILS[name]; d = hand.TMP / 'keys' / str(zlib.crc32(name.encode())) / 'board'; shutil.rmtree(d.parent, ignore_errors=True); subprocess.run([sys.executable, str(hand.HERE / 'demo.py'), str(d)], check=True)
     ph = d.parent / 'ph'; ph.write_text('#!/bin/sh\ncase "$1" in ls) echo \'[{"pane":"shop","state":"blocked","needs":"x"}]\';; waiting) echo "[]";; focus) echo "ph: no pane $2" >&2; exit 1;; esac\n'); ph.chmod(0o755)
     if kept: (d / kept).mkdir()
     else: r = hand.store(d, 'add', 'sign', '--title', 'Shall the sign be hung?', '--project', 'shop', '--kind', 'permission', '--enter', 'shop', 'yes, hang it', 'no, wait', '--summary', 'The shop has a new sign. A yes costs an hour, a no costs nothing.', inp='The sign is there, and the hooks too.', PH_BIN=str(ph)); assert not r.returncode, r.stderr; hand.store(d, 'top', 'sign', '1')
-    if kept == '.wide': [(d / f'more{n}.json').write_text(hand.json.dumps({**hand.json.loads((d / 'logo.json').read_text()), 'id': f'more{n}'})) for n in range(8)]   # Tab is for a section with more than five
+    if kept == '.wide': [(d / f'more{n}.json').write_text(hand.json.dumps({**hand.json.loads((d / 'logo.json').read_text()), 'id': f'more{n}', 'state': 'progress'})) for n in range(8)]   # Tab is there for more than five in progress
     h = hand.Hand(d, 100, 40, pictures=False, PH_BIN=str(ph))
     for x in keys: h.does(x, 700)   # t counts for a card that has stood for a moment
     good = hand.until(h, lambda: words in h.state().get('bar', ''), 9); s = h.state(); h.kill(); return name, good, s

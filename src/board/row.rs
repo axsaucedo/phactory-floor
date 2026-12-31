@@ -147,7 +147,7 @@ impl App {
         } else if self.at_work {
             &[("j  k", "down, up"), ("enter", "open: its words, cards and checks"), ("tab", "the next workstream, and all"), ("q", "back to the Floor")]
         } else {
-            &[("j  k", "down, up"), ("enter", "open, and there answer it"), ("tab", "all of a section, or five"), ("v", "cards or lines"), ("p", "the pace at the top, or not"), ("t", "to the tab of its session"), ("q", if self.beside { "to the phantom" } else { "close" })]
+            &[("j  k", "down, up"), ("enter", "open, and there answer it"), ("tab", "all that is in progress, or five"), ("v", "cards or lines"), ("p", "the pace at the top, or not"), ("t", "to the tab of its session"), ("q", if self.beside { "to the phantom" } else { "close" })]
         };
         let (lead, soft) = (self.theme.lead[1], SOFT);
         let c_a = super::asks::keys;

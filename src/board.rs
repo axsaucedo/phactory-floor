@@ -87,6 +87,8 @@ impl Note {
 
 /// How many groups the list has: the Top 5, what is blocking, what is open and what is in progress.
 const LIST: usize = 4;
+/// The section of what has their answer, the last one of the list.
+const PROGRESS: usize = 3;
 /// A piece of the Phactory Work. It stands on the screen of its own.
 const WORK: usize = LIST;
 /// So many rows a section shows while it is closed.
@@ -278,7 +280,7 @@ impl Entry {
         match self.state.as_str() {
             "work" => WORK,
             _ if self.stuck => 2,
-            "progress" => 3,
+            "progress" => PROGRESS,
             _ if (1..=FEW).contains(&self.top) => 0,
             _ if self.holds => 1,
             _ => 2,
@@ -1210,8 +1212,8 @@ struct App {
     sel: usize,
     /// Cards, or lines: the key v, and kept for the next start.
     cards: bool,
-    /// Which sections show all of their rows: Tab, and kept for the next start.
-    wide: [bool; LIST],
+    /// Whether all that is in progress is shown: Tab, and kept for the next start. What waits for them is always all there.
+    wide: bool,
     /// The work is on the screen and not the floor, and which entry was chosen on the other one.
     at_work: bool,
     /// The one workstream that is shown of it, by Tab. Empty is all.
@@ -1452,7 +1454,7 @@ pub fn run(mut tty: Tty, store: PathBuf, dir: PathBuf, size: Size) -> Result<(),
     tty.write("\x1b[2J");
     let mut a = App {
         pace, tty, size, left: 0, theme, dir, entries, pics: HashMap::new(), picked: Default::default(), next: 1, stamp: 0, tmp, old: Vec::new(), out: String::new(), after: String::new(), last: Vec::new(), made: false, uid: Cell::new(1),
-        at_work: false, tag: String::new(), other: String::new(), lit: None, named: (String::new(), asks::letters()), one: false, ids: String::new(), card_foot: None, linked: false, over: None, over_hits: Vec::new(), sel: 0, cards, wide: std::array::from_fn(|g| kept.contains(&g.to_string())), otop: 0.0, otop_to: 0, list_top: 0, osel: 0.0, foot: None, typed: Typed::default(), line: (String::new(), None), head: None, yes: HashMap::new(), bare: None, open: None, at: At::Page, spare: (None, None), entry: false, trans: None, places: HashMap::new(), says: String::new(), moved: Instant::now(),
+        at_work: false, tag: String::new(), other: String::new(), lit: None, named: (String::new(), asks::letters()), one: false, ids: String::new(), card_foot: None, linked: false, over: None, over_hits: Vec::new(), sel: 0, cards, wide: kept.trim() == "all", otop: 0.0, otop_to: 0, list_top: 0, osel: 0.0, foot: None, typed: Typed::default(), line: (String::new(), None), head: None, yes: HashMap::new(), bare: None, open: None, at: At::Page, spare: (None, None), entry: false, trans: None, places: HashMap::new(), says: String::new(), moved: Instant::now(),
         jobs: Some(jobs), cut_rows, row_words: HashMap::new(), pending, errs, unsaved: HashMap::new(), own: Default::default(), theirs: HashMap::new(), lists, away: HashMap::new(), doubts, unproved, returns: Default::default(), replies: (rep_tx, rep_rx), later: HashMap::new(), states: asks::Answers::default(), given: HashMap::new(), tries: HashMap::new(), whose: HashMap::new(), written: 0, files: 0, news: None, read_at: 0, asks: Vec::new(), asks_due: false, menus: Vec::new(), said_there: Vec::new(), answered: Vec::new(), words: Vec::new(), asked: String::new(), rows: None, wholes: Default::default(), enters, refused: None,
         graph: std::env::var("PH_GRAPH").ok().filter(|g| !g.trim().is_empty()), metrics: None, can: can(), slow: (0, None), row_was: String::new(), helping: false, asked_from: String::new(), beside: std::env::var_os("PH_NOTES").is_some(), state_file: std::env::var_os("BOARD_STATE").map(PathBuf::from), shown: String::new(),
         on: OnScreen { place: String::new(), cards: Vec::new(), since: Instant::now(), up: 0, pointer: None, quiet: Instant::now(), moved: false }, pointer: None, pressed: Some(press_tx),
@@ -1580,7 +1582,7 @@ impl App {
         }
         // What is chosen is never out of sight.
         if self.hidden(self.sel) && self.entries[self.sel].group() < LIST {
-            self.wide[self.entries[self.sel].group()] = true;
+            self.wide = true;
         }
         let (u, w, ch) = self.dims();
         let mut m = self.blank();
@@ -1614,22 +1616,6 @@ impl App {
             let colour = &if g == 0 { self.theme.lead[0] } else { *colour };
             for (i, e) in self.entries.iter().enumerate().filter(|(i, e)| e.group() == g && !self.hidden(*i)) {
                 let colour = if e.holds { &ORANGE } else { colour };
-                if self.lines(g) {
-                    if rows.last().is_none_or(|r: &Listed| self.entries[r.e].group() != g) {
-                        m.ground(Rect { x: left, y: y - 1.0 * u, w: right - left, h: count(g) as f64 * ch + 5.0 * u }, (self.theme.lead[0], 0.08), ORANGE, 9.0 * u);
-                    }
-                    let (x, end) = (left + 12.0 * u, right - 12.0 * u);
-                    let long = self.aged(&mut m, e, 11.5, ORANGE, (end, y + 1.0 * u), ch) + 10.0 * u;
-                    let loud = e.drafts() > 0 || e.no_proof().is_some();
-                    let says = if let Some(says) = e.no_proof() { says.split(", ").next().unwrap_or("").into() } else if loud { e.answered().map_or(format!("{} to send", e.drafts()), |a| a.0) } else { String::new() };
-                    let long = if loud { long + m.one(&says, 11.5, self.theme.lead[2], true, (end - long, y + 1.0 * u), 200.0 * u, ch, true) + 10.0 * u } else { long };
-                    let sign = if e.short.is_empty() { e.project.clone() } else { format!("#{}", e.short) };
-                    let at = if sign.is_empty() { x } else { x + m.one(&sign, 11.5, self.theme.lead[1], true, (x, y + 1.0 * u), 120.0 * u, ch, false) + 9.0 * u };
-                    m.one(&e.headline(), 13.0, WHITE, true, (at, y + 1.0 * u), end - long - at, ch, false);
-                    rows.push(Listed { e: i, y, high: ch, title: (at, y + ch / 2.0, 13.0) });
-                    y += ch;
-                    continue;
-                }
                 if self.cards {
                     let high = self.card(&mut m, e, *colour, y, &mut |r, k| hits.push((r, i, k)));
                     rows.push(Listed { e: i, y, high, title: (left + 12.0 * u, y + 32.2 * u, 15.5) });
@@ -1700,11 +1686,11 @@ impl App {
                 rows.push(Listed { e: i, y, high: ch * 2.0, title: (x, mid.0, mid.1) });
                 y += ch * 2.0;
             }
-            // How many more there are, and the way to them and back.
-            if g > 0 && count(g) > FEW && !self.lines(g) {
+            // Only of what is in progress: how many more there are, and the way to them and back.
+            if g == PROGRESS && count(g) > FEW {
                 let first = self.first(g);
                 let unsent = (first + FEW..first + count(g)).filter(|i| self.hidden(*i) && self.entries[*i].drafts() > 0).count();
-                let says = if self.wide[g] { if g == 1 && self.cards { "one line each".into() } else { format!("only {FEW}") } } else if unsent > 0 { format!("and {} more, {unsent} of them not sent", count(g) - FEW) } else { format!("and {} more", count(g) - FEW) };
+                let says = if self.wide { format!("only {FEW}") } else if unsent > 0 { format!("and {} more, {unsent} of them not sent", count(g) - FEW) } else { format!("and {} more", count(g) - FEW) };
                 let long = m.one(&says, 12.5, if unsent > 0 { self.theme.lead[2] } else { self.theme.lead[1] }, true, (left + 14.0 * u, y), w, ch * 2.0, false);
                 m.one("tab", 11.0, DIM, false, (left + 26.0 * u + long, y), w, ch * 2.0, false);
                 hits.push((Rect { x: left, y, w: right - left, h: ch * 2.0 }, first + FEW - 1, "\t"));
@@ -1841,8 +1827,7 @@ impl App {
     fn foot_row(&mut self) -> u32 {
         let mut items: Vec<Key> = if self.chosen().is_some() { vec![("enter", "open".into(), "\r", 6)] } else { Vec::new() };
         if let Some(wide) = self.folds() {
-            let one = self.cards && self.entries[self.sel].group() == 1;
-            items.insert(0, ("tab", if wide { if one { "as lines" } else { "only 5" } } else if one { "as cards" } else { "show all" }.into(), "\t", 4));
+            items.insert(0, ("tab", if wide { "only 5" } else { "show all" }.into(), "\t", 4));
         }
         if self.at_work && self.ordered() {
             items.push(("tab", if self.tag.is_empty() { "1 workstream" } else { "the next workstream" }.into(), "\t", 4));
@@ -3464,7 +3449,7 @@ impl App {
         // Showing the work can move them.
         let Some(i) = self.entries.iter().position(|e| e.short == id) else { return true };
         if self.hidden(i) {
-            self.wide[self.entries[i].group()] = true;
+            self.wide = true;
             self.over = None;
         }
         self.sel = i;
@@ -3539,25 +3524,21 @@ impl App {
     fn first(&self, g: usize) -> usize {
         self.entries.iter().position(|e| e.group() == g).unwrap_or(0)
     }
-    /// What is blocking is one line each until Tab opens it: all of it is seen, and it stays short.
-    fn lines(&self, g: usize) -> bool {
-        g == 1 && self.cards && !self.wide[1]
-    }
-    /// Whether it is behind "and N more".
+    /// Whether it is behind "and N more". Nothing that waits for them ever is.
     fn hidden(&self, i: usize) -> bool {
         let work = self.entries.get(i).is_some_and(|e| e.group() == WORK);
         if self.at_work || work {
             return self.at_work != work || !self.tagged(i);
         }
-        self.entries.get(i).map(Entry::group).is_some_and(|g| g > 0 && g < LIST && !self.wide[g] && !self.lines(g) && i >= self.first(g) + FEW)
+        !self.wide && self.entries.get(i).is_some_and(|e| e.group() == PROGRESS) && i >= self.first(PROGRESS) + FEW
     }
-    /// Whether the section one is in shows all, if it has more than a few.
+    /// Whether all that is in progress is shown, if one is there and it is more than a few.
     fn folds(&self) -> Option<bool> {
         if self.at_work {
             return None;
         }
-        let g = self.entries.get(self.sel)?.group();
-        (g > 0 && g < LIST && (g == 1 && self.cards || self.entries.iter().filter(|e| e.group() == g).count() > FEW)).then(|| self.wide[g])
+        let there = |e: &&Entry| e.group() == PROGRESS;
+        (self.entries.get(self.sel).is_some_and(|e| there(&e)) && self.entries.iter().filter(there).count() > FEW).then_some(self.wide)
     }
 
     /// The entry that is chosen. None where the screen is empty, also when the other one, the Floor or the Work, has some.
@@ -3583,17 +3564,15 @@ impl App {
                 self.remember(".view", if self.cards { "cards" } else { "lines" });
             }
             "\t" | "\x1b[Z" if self.at_work => self.next_tag(k == "\t"),
-            // The section one is in shows all of its rows, or few again.
+            // What is in progress shows all of its rows, or few again.
             "\t" => {
                 if let Some(wide) = self.folds() {
-                    let g = self.entries[self.sel].group();
-                    self.wide[g] = !wide;
+                    self.wide = !wide;
                     if wide {
-                        self.sel = self.sel.min(self.first(g) + FEW - 1);
+                        self.sel = self.sel.min(self.first(PROGRESS) + FEW - 1);
                     }
                     self.over = None;
-                    let kept: String = (0..LIST).filter(|g| self.wide[*g]).map(|g| g.to_string()).collect();
-                    self.remember(".wide", &kept);
+                    self.remember(".wide", if wide { "few" } else { "all" });
                 }
             }
             // Half a screen or a whole one, and the entry that is there.
