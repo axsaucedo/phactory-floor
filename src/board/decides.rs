@@ -242,39 +242,61 @@ fn an_answer_goes_to_its_own_card_and_the_mark_to_the_next() {
 }
 
 /// The list goes on to the last row above the keys, and a click on the Yes or No of a card answers it only where all of the card is on the screen. Each place
-/// of the list is played, by the wheel, with each such button that is in view.
+/// of the list is played, by the wheel, with each such button of a card that is cut, also where only a part of the button is in view, and with 1 whole card.
 #[test]
 fn a_click_answers_only_a_card_that_is_whole() {
-    let cards = || (0..9).for_each(|i| card(&format!("c{i}"), &["--title", &format!("Is it {i}?{}", " The shop opens again in a week, and nobody has looked at it since.".repeat(i % 3)), "--place", &(i + 1).to_string()], ""));
-    let (mut whole, mut above, mut below) = (0, 0, 0);
+    let cards = || (0..14).for_each(|i| card(&format!("c{i}"), &["--title", &format!("Is it {i}?{}", " The shop opens again in a week, and nobody has looked at it since.".repeat(i % 3)), "--place", &(i + 1).to_string()], ""));
+    let click = |g: &mut Ground, at: (f64, f64)| {
+        g.comes(In::Mouse(0, at.0, at.1, true));
+        g.comes(In::Mouse(0, at.0, at.1, false));
+    };
+    // Each button in view: its card, the sign, the middle of what one sees of it, whether all of the card is in view, and whether it is cut at the top.
+    let buttons = |g: &Ground| -> Vec<(String, &'static str, (f64, f64), bool, bool)> {
+        let ch = g.a.size.cell.1 as f64;
+        let (from, to) = (g.a.otop_to as f64 * ch, (g.a.otop_to + g.a.size.rows as i64 - 1) as f64 * ch);
+        let seen = |r: &Rect| (r.y.max(from), (r.y + r.h).min(to));
+        let there = g.a.over_hits.iter().filter(|h| matches!(h.2, "y" | "n") && seen(&h.0).1 - seen(&h.0).0 > 2.0);
+        there.map(|h| {
+            let l = g.a.over.as_ref().unwrap().1.iter().find(|l| l.e == h.1).unwrap();
+            let at = (h.0.x + h.0.w / 2.0 + (g.a.left * g.a.size.cell.0) as f64, (seen(&h.0).0 + seen(&h.0).1) / 2.0 - from + g.a.pace.rows as f64 * ch);
+            (g.a.entries[h.1].id.clone(), h.2, at, l.y >= from && l.y + l.high <= to, l.y < from)
+        }).collect()
+    };
+    let (mut above, mut below) = (0, 0);
     for down in 0..14 {
-        for n in 0.. {
-            let mut g = Ground::new(100, 40, cards);
+        let mut g = Ground::new(100, 40, cards);
+        let there = |g: &mut Ground| {
+            g.key("g");
             for _ in 0..down {
                 g.comes(In::Mouse(65, 300.0, 700.0, true));
             }
+            g.rest(1500);
             assert_eq!(g.a.otop_to, down, "the check itself: the list is too short");
+        };
+        there(&mut g);
+        let all = buttons(&g);
+        for (id, k, at, _, top) in all.iter().filter(|b| !b.3) {
+            click(&mut g, *at);
             g.rest(1500);
-            let ch = g.a.size.cell.1 as f64;
-            let (from, to) = (down as f64 * ch, (down + g.a.size.rows as i64 - 1) as f64 * ch);
-            let place = |i: usize| g.a.over.as_ref().unwrap().1.iter().find(|l| l.e == i).map(|l| (l.y >= from && l.y + l.high <= to, l.y < from)).unwrap();
-            let mut there: Vec<_> = g.a.over_hits.iter().filter(|h| matches!(h.2, "y" | "n") && h.0.y >= from && h.0.y + h.0.h <= to).map(|h| (h.0, h.1, h.2)).collect();
-            // Each of a card that is cut, and of the whole ones the Yes of the first and of the last.
-            let ends = [there.iter().find(|h| place(h.1).0).map(|h| h.1), there.iter().rfind(|h| place(h.1).0).map(|h| h.1)];
-            there.retain(|h| !place(h.1).0 || h.2 == "y" && ends.contains(&Some(h.1)));
-            let Some(&(r, i, k)) = there.get(n) else { break };
-            let (all, over) = place(i);
-            let id = g.a.entries[i].id.clone();
-            let (x, y) = (r.x + r.w / 2.0 + (g.a.left * g.a.size.cell.0) as f64, r.y + r.h / 2.0 - from + g.a.pace.rows as f64 * ch);
-            g.comes(In::Mouse(0, x, y, true));
-            g.comes(In::Mouse(0, x, y, false));
-            g.rest(1500);
-            let (sent, open) = (g.sent().contains(&format!("Is it {}?", &id[1..])), g.state("screen") == "entry" && g.state("id") == id);
-            assert_eq!((sent, open), (all, !all), "{down} rows down, {k} of {id}, which is {}", if all { "whole" } else { "cut" });
-            *if all { &mut whole } else if over { &mut above } else { &mut below } += 1;
+            assert_eq!((g.sent().as_str(), g.state("screen").as_str(), &g.state("id")), ("", "entry", id), "{down} rows down, {k} of {id}, which is cut");
+            *if *top { &mut above } else { &mut below } += 1;
+            g.key("\x7f");
+            there(&mut g);
         }
+        // Right behind a key that moves the list no click answers, whatever has come under the pointer.
+        let (id, _, at, ..) = if down % 2 == 0 { all.iter().find(|b| b.3 && b.1 == "y") } else { all.iter().rfind(|b| b.3 && b.1 == "y") }.unwrap();
+        g.a.tty.keys.extend([In::Key("G".into()), In::Mouse(0, at.0, at.1, true), In::Mouse(0, at.0, at.1, false)]);
+        g.rest(1500);
+        assert_eq!(g.sent(), "", "{down} rows down, a click while the list moves");
+        if g.state("screen") == "entry" {
+            g.key("\x7f");
+        }
+        there(&mut g);
+        click(&mut g, *at);
+        g.rest(1500);
+        assert!(g.sent().contains(&format!("Is it {}?", &id[1..])), "{down} rows down, Yes of {id}, which is whole: {}", g.sent());
     }
-    assert!(whole > 9 && above > 3, "the check itself: {whole} whole, {above} cut at the top, {below} at the bottom");
+    assert!(above > 3 && below > 3, "the check itself: {above} cut at the top, {below} at the bottom");
 }
 
 /// What a session asks: the title, what one can do, and which answer ph gets for a yes and a no.
