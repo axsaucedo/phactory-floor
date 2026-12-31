@@ -842,7 +842,22 @@ the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;
  1568  1372  23.0 bold #68de96 "Yes"
  1568  1442  21.0 bold #8f8aa3 "○"
  1568  1472  23.0 bold #ff5e87 "No"
- 1617   673  28.0 bold #00b0ff "2 more cards below"
+ 1623    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1629    84  23.0 bold #00b0ff "#aab"
+ 1629   156  23.0 bold #ff5e87 "Permission"
+ 1629  1383  23.0 bold #ffffff "0.2"
+ 1629  1478  23.0 #8f8aa3 "11 h"
+ 1631  1436  box #00b0ff round 2 6x4
+ 1632  1437  box #00b0ff round 0 3x6
+ 1637  1428  box #00b0ff round 6 22x18
+ 1643  1433  hole round 2 4x5
+ 1643  1441  hole round 2 4x5
+ 1663    84  31.0 bold #ffffff "Is the shop open on day 6?"
+ 1700    84  23.0 #a08ed6 "shop"
+ 1700  1342  21.0 bold #8f8aa3 "○"
+ 1700  1372  23.0 bold #68de96 "Yes"
+ 1700  1442  21.0 bold #8f8aa3 "○"
+ 1700  1472  23.0 bold #ff5e87 "No"
  1749     0  box #2a2340 round 0 1600x2
  1749    60  23.0 bold #00b0ff "tab"
  1749   107  23.0 #8f8aa3 "only 5"
@@ -867,7 +882,6 @@ the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;
   > > a9b open, Permission: Is the shop open on day 5? (0 comments, 0 not sent, score 0.2)
   >   aab open, Permission: Is the shop open on day 6? (0 comments, 0 not sent, score 0.2)
   >   abb open, Permission: Is the shop open on day 7? (0 comments, 0 not sent, score 0.2)
-  > 2 more below the screen
 
 ==== the list: as lines
    18    60  46.0 bold #ffffff "φactory Floor" in 3 colours
@@ -1304,7 +1318,22 @@ the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;
  1568  1372  23.0 bold #68de96 "Yes"
  1568  1442  21.0 bold #8f8aa3 "○"
  1568  1472  23.0 bold #ff5e87 "No"
- 1617   673  28.0 bold #00b0ff "2 more cards below"
+ 1623    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1629    84  23.0 bold #00b0ff "#aab"
+ 1629   156  23.0 bold #ff5e87 "Permission"
+ 1629  1383  23.0 bold #ffffff "0.2"
+ 1629  1478  23.0 #8f8aa3 "11 h"
+ 1631  1436  box #00b0ff round 2 6x4
+ 1632  1437  box #00b0ff round 0 3x6
+ 1637  1428  box #00b0ff round 6 22x18
+ 1643  1433  hole round 2 4x5
+ 1643  1441  hole round 2 4x5
+ 1663    84  31.0 bold #ffffff "Is the shop open on day 6?"
+ 1700    84  23.0 #a08ed6 "shop"
+ 1700  1342  21.0 bold #8f8aa3 "○"
+ 1700  1372  23.0 bold #68de96 "Yes"
+ 1700  1442  21.0 bold #8f8aa3 "○"
+ 1700  1472  23.0 bold #ff5e87 "No"
  1749     0  box #2a2340 round 0 1600x2
  1749    60  23.0 bold #00b0ff "enter"
  1749   129  23.0 #8f8aa3 "open"
@@ -1327,7 +1356,6 @@ the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;
   >   a9b open, Permission: Is the shop open on day 5? (0 comments, 0 not sent, score 0.2)
   >   aab open, Permission: Is the shop open on day 6? (0 comments, 0 not sent, score 0.2)
   >   abb open, Permission: Is the shop open on day 7? (0 comments, 0 not sent, score 0.2)
-  > 2 more below the screen
 
 ==== the list: help
 ^[2;4H^[38;2;255;255;255mOn the Floor^[0m^[4;4H^[38;2;0;176;255mj  k       ^[38;2;236;233;246mdown, up^[0m^[5;4H^[38;2;0;176;255menter      ^[38;2;236;233;246mopen, and there answer it^[0m^[6;4H^[38;2;0;176;255mtab        ^[38;2;236;233;246mall of a section, or five^[0m^[7;4H^[38;2;0;176;255mv          ^[38;2;236;233;246mcards or lines^[0m^[8;4H^[38;2;0;176;255mp          ^[38;2;236;233;246mthe pace at the top, or not^[0m^[9;4H^[38;2;0;176;255mt          ^[38;2;236;233;246mto the tab of its session^[0m^[10;4H^[38;2;0;176;255mq          ^[38;2;236;233;246mto the phantom^[0m^[54;4H^[38;2;0;176;255many key    ^[38;2;236;233;246mleads back^[0mthe row of keys: ^[0m  ^[38;2;0;176;255mf^[38;2;236;233;246m Floor ^[0m   ^[38;2;0;176;255mw^[38;2;236;233;246m Work ^[0m  ^[48;2;176;112;255m^[38;2;20;14;36m ? Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
@@ -1449,7 +1477,19 @@ the row of keys: ^[0m  ^[38;2;0;176;255mf^[38;2;236;233;246m Floor ^[0m  ^[48;2;
   776   732  23.0 bold #68de96 "Yes"
   776   802  21.0 bold #8f8aa3 "○"
   776   832  23.0 bold #ff5e87 "No"
-  825   352  28.0 bold #00b0ff "8 more cards below"
+  855    60  21.0 bold #ff9e42 "BLOCKING"
+  855   183  21.0 #ff9e42 "1"
+  871   216  box #2a2340 round 0 684x2
+  889    60  card #b070ff at 0.08, line #ff9e42, round 18 840x43
+  893    84  23.0 bold #00b0ff "#acb"
+  893   156  26.0 bold #ffffff "May the key be copied?"
+  893   763  23.0 bold #ffffff "1"
+  893   834  23.0 #ff9e42 "13 h"
+  896   792  box #00b0ff round 2 6x4
+  897   794  box #00b0ff round 0 3x6
+  902   784  box #00b0ff round 6 22x18
+  908   789  hole round 2 4x5
+  908   797  hole round 2 4x5
   924     0  box #2a2340 round 0 960x2
   924    60  23.0 bold #00b0ff "enter"
   924   129  23.0 #8f8aa3 "open"
@@ -1472,7 +1512,6 @@ the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;
   >   a9b open, Permission: Is the shop open on day 5? (0 comments, 0 not sent, score 0.2)
   >   aab open, Permission: Is the shop open on day 6? (0 comments, 0 not sent, score 0.2)
   >   abb open, Permission: Is the shop open on day 7? (0 comments, 0 not sent, score 0.2)
-  > 8 more below the screen
 
 ==== the list on 160 x 70
    18    60  46.0 bold #ffffff "φactory Floor" in 3 colours
@@ -1909,7 +1948,22 @@ the row of keys: ^[0m                         ^[48;2;176;112;255m^[38;2;20;14;36
  1568  1372  23.0 bold #68de96 "Yes"
  1568  1442  21.0 bold #8f8aa3 "○"
  1568  1472  23.0 bold #ff5e87 "No"
- 1617   673  28.0 bold #00b0ff "2 more cards below"
+ 1623    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1629    84  23.0 bold #00b0ff "#aab"
+ 1629   156  23.0 bold #ff5e87 "Permission"
+ 1629  1383  23.0 bold #ffffff "0.2"
+ 1629  1478  23.0 #8f8aa3 "11 h"
+ 1631  1436  box #00b0ff round 2 6x4
+ 1632  1437  box #00b0ff round 0 3x6
+ 1637  1428  box #00b0ff round 6 22x18
+ 1643  1433  hole round 2 4x5
+ 1643  1441  hole round 2 4x5
+ 1663    84  31.0 bold #ffffff "Is the shop open on day 6?"
+ 1700    84  23.0 #a08ed6 "shop"
+ 1700  1342  21.0 bold #8f8aa3 "○"
+ 1700  1372  23.0 bold #68de96 "Yes"
+ 1700  1442  21.0 bold #8f8aa3 "○"
+ 1700  1472  23.0 bold #ff5e87 "No"
  1749     0  box #2a2340 round 0 1600x2
  1749    60  23.0 bold #00b0ff "enter"
  1749   129  23.0 #8f8aa3 "open"
@@ -1932,7 +1986,6 @@ the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;
   >   a9b open, Permission: Is the shop open on day 5? (0 comments, 0 not sent, score 0.2)
   >   aab open, Permission: Is the shop open on day 6? (0 comments, 0 not sent, score 0.2)
   >   abb open, Permission: Is the shop open on day 7? (0 comments, 0 not sent, score 0.2)
-  > 2 more below the screen
 
 ######## a card
 
