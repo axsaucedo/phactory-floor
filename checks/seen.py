@@ -59,8 +59,8 @@ def ahead():
 def clicks():
     for ms in (100, 400, 700):
         f = Floor(f'clicks-{ms}', list('abcdef')); at = f.nos()[1]; f.h.send(click(*at)); f.h.take(ms, until=b'never'); f.h.send(click(*at)); said, s = end(f); ok(f'a second click on the same place after {ms} ms answers no other card', said == {'b'}, (said, s))
-    f = Floor('clicks-on', list('abcdef')); all = f.nos(); f.h.send(click(*all[1])); f.h.take(500, until=b'never'); x, y = all[2]; f.h.send(f'\x1b[<35;{x};{y - 9}M' + click(x, y)); ok('one on another card counts, once the pointer has moved there', f.answered(2) and f.said() == {'b', 'd'}, (f.said(), f.st()))
-    f.h.take(1500, until=b'never'); f.h.send(click(x, y)); ok('and one on the same place after a calm moment', f.answered(3) and f.said() == {'b', 'd', 'e'}, (f.said(), f.st())); f.h.kill()
+    f = Floor('clicks-on', list('abcdef')); all = f.nos(); f.h.send(click(*all[1])); f.answered(1); f.h.settle(500); x, y = all[2]; f.h.send(f'\x1b[<35;{x};{y - 9}M' + click(x, y)); ok('one on another card counts, once the pointer has moved there', f.answered(2) and f.said() == {'b', 'd'}, (f.said(), f.st()))
+    f.h.settle(1500); f.h.send(click(x, y)); ok('and one on the same place after a calm moment', f.answered(3) and f.said() == {'b', 'd', 'e'}, (f.said(), f.st())); f.h.kill()
 def session():
     """The question of a session that waits, and of an agent. ph is a stand-in."""
     d = hand.TMP / 'seen-session' / 'board'; shutil.rmtree(d.parent, ignore_errors=True); d.mkdir(parents=True); rows, ls, asks, ph = (d.parent / n for n in ('rows.json', 'ls.json', 'asks.json', 'ph')); ls.write_text('[]'); ph.write_text(f'#!/bin/sh\n[ "$1" = waiting ] && cat {rows}; [ "$1" = ls ] && cat {ls}; exit 0\n'); ph.chmod(0o755)
@@ -95,7 +95,7 @@ def neighbour():
     def writes(n=0):
         while on: n += 1; f.add('f', title=f'What becomes of f, for the {n}th time?'); time.sleep(.5)
     t = threading.Thread(target=writes); t.start(); shows(f, 'for the 2th time'); f.h.take(900, until=b'never'); f.h.send(click(*at)); ok('a click on a card that stands still goes while another one changes', f.answered(1) and f.said() == {'b'}, (f.said(), f.st()))
-    f.to('c'); f.h.send('\r'); f.h.take(900, until=b'never'); f.h.send(A + 'y'); ok('and a yes on an open one', f.answered(2) and f.said() == {'b', 'c'}, (f.said(), f.st())); on = False; t.join(); f.h.kill()
+    f.to('c'); f.h.send('\r'); hand.until(f.h, lambda: f.st().get('screen') == 'entry'); f.h.take(900, until=b'never'); f.h.send(A + 'y'); ok('and a yes on an open one', f.answered(2) and f.said() == {'b', 'c'}, (f.said(), f.st())); on = False; t.join(); f.h.kill()
 def wheel():
     f = Floor('wheel', list('abc')); f.add('b', *[w for q in ('One', 'Two', 'Three', 'Four', 'Five') for w in ('--ask', f'{q} of the lamps')]); f.h.settle(2500); f.to('b'); f.h.does('\r', 900); f.h.settle(1500); x, y = 950, 317; each = lambda: [bool(q) for q in hand.entry(f.d, 'b')['answer'].get('each') or []]
     f.h.does(click(x, y), 1200); first = each(); f.h.does(click(x, y), 1200); f.h.send(f'\x1b[<65;{x};{y}M' + click(x, y)); f.h.settle(1500); ok('a click on one of several questions is for the one that is shown there', any(first) and (each() == first or not any(each())), (first, each(), f.st())); f.h.kill()
