@@ -25,6 +25,7 @@ keys C "go on." enter
 keys y
     state: screen=entry id=look at=page home=1 part=3 line=0 editing=0 drafts=2 comments=2 pick=nothing lit=0 refused=0 leads=none up=0 bar=Nothing_was_answered:_C-a,_and_then_y,_n_or_Enter keys=C-a_answer|enter_comment|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
 keys C-a O
+    state: screen=entry id=look at=page home=1 part=3 line=0 editing=0 drafts=2 comments=2 pick=nothing lit=0 refused=0 leads=none up=0 bar=2_not_sent_yet keys=C-a_answer|enter_comment|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
 keys C-a y
     state: screen=overview id=logo row=0 entries=2 list=0 bar=sent:_yes,_with_2_comments keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
     the list: logo look
