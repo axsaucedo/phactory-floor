@@ -118,6 +118,7 @@ The Phactory Floor stands in ph beside the phantom. It shows what needs the host
   - On the Floor, `w` shows 2 lines for each piece in that order, and Tab goes through the workstreams. Its page has its cards with their answers, looked up each time by the ID that a card names, so the piece keeps nothing of them. Rejected: a kanban, since the panel has room for 2 of its 6 columns. `checks/order.py`.
   - Without `work/priority.md` all is as before. `pages` in `store.py` is the one place that knows where a page can be, so the pages may move before a Floor starts or after.
   - The list and the files of the weeks may be public to others than the pages. Of a page that git ignores they have only the ID, and `clean` removes only what the main branch of `origin` has exactly as it is here. `checks/pieces.py`.
+- **Each question names its piece, once there is an order of all work.** `--work` has 1 ID, or 1 for each `--ask`, and a yes or a no reaches only the piece of its question. A card without one is refused, except one that makes a new piece, one on which a session waits, and one that enters its answer in a session. Cards with a piece stand among themselves in the order of their pieces. The others keep their places. `checks/order.py`.
 - **A card names its pieces,** one or several, and `ph work ID` prints the file with all its cards and their answers.
 - The screen is the list of the floor in a second mode, so moving, opening, comments and the way back are the same. `checks/screen.py`.
 

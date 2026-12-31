@@ -370,14 +370,21 @@ def from_card(short):
     sent = lambda x: x and x.get('sent'); each = (a.get('each') or [])[:len(c.get('asks') or [])]
     if c.get('asks') and not (len(each) == len(c['asks']) and all(map(sent, each))): return   # it goes on once each has its answer
     yes = [n for n, x in zip(c['asks'], each) if x.get('is') != 'no'] if c.get('asks') else [c.get('yes') or c.get('enter')] if sent(a.get('yes')) and a['yes'].get('is') != 'no' else []
-    if not yes: return
-    said = [x['text'] for k in ('comments', 'whole') for x in a.get(k) or [] if sent(x) and x['sent'] >= c.get('asked', 0)]; words, src = ' ... '.join(yes + said), f'card {short}'
+    its = str(c.get('work') or '').split(); alone = dict.fromkeys(its)
+    # With a piece for each question, each hears only what was said to its own.
+    if len(its) > 1 and len(its) == len(each): alone = {i: [(n, x.get('is')) for n, x, p in zip(c['asks'], each, its) if p == i] for i in its}
+    elif its and not yes and sent(a.get('yes') or (each or [None])[0]): alone = {its[0]: [(c.get('no') or c['title'], 'no')]}
+    if not yes and not its: return
+    said = [x['text'] for k in ('comments', 'whole') for x in a.get(k) or [] if sent(x) and x['sent'] >= c.get('asked', 0)]; words, src, yes0 = ' ... '.join(yes + said), f'card {short}', yes
     comment = f" The host user wrote beside the yes: \"{one_line(' / '.join(said))}\". If the comment changes what is to be done, ask the phantom before you begin." if said else ''; waits = bool(said) and c.get('kind') == 'permission'
     there = lambda pane: pane and pane in (sessions() or {}); written = one_line(' / '.join(said)); tell = []
-    for id in str(c.get('work') or '').split():
+    for id, own in alone.items():
+        yes = [n for n, is_ in own if is_ != 'no'] if own else yes0; words = ' ... '.join(yes + said)
         try: w = read(id)
         except Unread as e: print(f'the page of {id} cannot be read: {e}. The yes stands on card {short} and nobody else was told of it: put {path(id)} right by hand, and tell its session'); continue
         if w['state'] not in OPEN: print(f"{id} is {w['state']}, and the yes changes nothing there"); continue
+        if not yes:
+            report(w, 'answered', f"no: {' ... '.join([n for n, _ in own or []] + said)} ({src})"); save(w); print(f'{id} has a no' + ('' if w['session'] else f". If it's off: ph work end {id} \"no: {src}\" phantom")); continue
         report(w, 'answered', f'{words} ({src})'); w['yes'] or w.update({'yes': words, 'source': src, 'yes at': said_at(src)}); save(w); pane = w['session']; print(f'{id} has the answer')
         if waits: print(f'it waits for you, since a comment stands beside the yes: "{written}". Then: ph work give {id} {pane or "PANE"}'); continue
         if not there(pane): print(f"no session has it: {pane or 'none'} is not there"); continue

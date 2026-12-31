@@ -159,7 +159,7 @@ board ls
 - Each `--file "NAME=/WHOLE/PATH.md"` adds a page with details. A text after `<` is optional: 1 sentence for what the title leaves out.
 - `--kind` is `review` (with `--step Research`, `ADRs` or `Verification`), `decision` or `permission`. Publishing, deleting, money and settings are a `permission`.
 - A new card says its place: `--place N`, `--before ID` or `--after ID`.
-- `--guess MINUTES` on every card: the agent time after a yes. With `--gives PANE --ends "WHERE IT ENDS"`, the yes becomes that session's piece of work.
+- `--guess MINUTES` on every card: the agent time after a yes. `--work ID` names the piece of work that the card is about, or 1 ID for each `--ask`, in their order. Once there's an order of all work, a card without it is refused, and the cards stand in the order of their pieces. With `--gives PANE --ends "WHERE IT ENDS"`, the yes becomes that session's piece of work.
 - `--holds PANE` only if `ph ls` shows that session as blocked. Leave it out for a session that has finished.
 - `board --help` has every option.
 

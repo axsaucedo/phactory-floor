@@ -226,6 +226,9 @@ def go_on(es):
     over = [e for e in es if e.get('go') and not e.get('stays') and e['state'] != 'done' and e['go'] not in still and time.time() - e['asked'] > 15 and not unsent(e['id'])]
     for e in over: end(e['id'], 'the session goes on')
     return all_of_them() if over else es
+def places():
+    """The place of each piece in the one order of all work, or nothing where there is none."""
+    f = DIR.parent / 'work/priority.md'; return {i: int(n) for n, i in re.findall(r'^(\d+)\. (\w{3}) ', f.read_text(errors='replace'), re.M)} if f.exists() else {}
 def order(rows=None):
     """The one order of all that waits for the host user, an ID in each line of .order: the open cards, and the questions of sessions, which the floor names.
     Whatever has no place yet begins right behind the first five. What waits no more is not in it, so what comes after it has moved up. The floor makes its
@@ -234,7 +237,12 @@ def order(rows=None):
     # The first time, by the places that the cards had, in the order in which they stood on the screen.
     had = f.read_text(errors='replace').split() if f.exists() else sorted((i for i in cards if cards[i].get('top')), key=lambda i: (0 if cards[i]['top'] <= TOP else 1 if cards[i]['holds'] else 2, cards[i]['top']))
     here = [i for i in had if i in cards or f'{i}.json' in BAD or (not (DIR / f'{i}.json').exists() if rows is None else i in rows)]
-    here[TOP:TOP] = [i for i in [*cards, *(rows or [])] if i not in here]; put(f, ''.join(i + '\n' for i in here)); return here
+    here[TOP:TOP] = [i for i in [*cards, *(rows or [])] if i not in here]
+    # The cards stand among themselves as their pieces do. What holds up a session, and what names no piece, keeps the place that it has.
+    if at := places():
+        place = {i: min(at[w] for w in str(cards[i].get('work')).split() if w in at) for i in here if i in cards and not cards[i].get('holds') and {*str(cards[i].get('work') or '').split()} & {*at}}
+        slots = [n for n, i in enumerate(here) if i in place]; [here.__setitem__(n, i) for n, i in zip(slots, sorted((here[n] for n in slots), key=place.get))]
+    put(f, ''.join(i + '\n' for i in here)); return here
 def listed(rows=None):
     """ROWS are the questions of sessions that the floor has in its list. One that it has from ph itself is a list in JSON: its ID, its panes and its questions."""
     asks = [json.loads(r) for r in rows or [] if r[:1] == '[']; sure = rows is not None; rows = [r if r[:1] != '[' else json.loads(r)[0] for r in rows] if sure else None
@@ -279,7 +287,10 @@ def add(v, given=''):
     if a.kind == 'decision' and not (a.ways or a.ask or a.new) and all(re.search(rf'^\s*{n}\. ', a.summary, re.M) for n in (1, 2)): refuse('its overview has a numbered list. If they choose one, say with --ways "N" which one a yes takes. If they approve several, each is an --ask')
     if len(a.ask) == 1 or len(a.ask) > 6: refuse('--ask is for 2 to 6 things that one card asks for')
     if a.step not in (*STEPS, '') or a.kind == 'review' and not a.step: refuse('--step is Research, ADRs or Verification, and a review needs one')
-    if a.work and a.work not in pages(DIR.parent / 'work'): refuse(f'there is no work {a.work}. ph work lists it')
+    its, there = a.work.split(), pages(DIR.parent / 'work'); a.work = ' '.join(its)
+    if none := [i for i in its if i not in there]: refuse(f'there is no work {none[0]}. ph work lists it')
+    if len(its) > 1 and len(its) != len(a.ask): refuse(f'--work names 1 piece, or 1 for each --ask in their order. There are {len(its)} for {len(a.ask)} --ask')
+    if not (its or a.gives or a.holds or go) and places(): refuse('--work ID is missing: which piece of work it is about, or 1 for each --ask. A new thought gets its piece first: ph work add "TITLE" TAG')
     if a.gives and (go or a.work): refuse('--gives makes a new piece of work out of the yes: a card that enters its answer in a session, or that has its --work, needs none')
     was = json.loads(f.read_text()) if f.exists() else {}
     mine = was if was.get('state') != 'done' else {}   # one that is settled comes up as another question, with its own minutes
@@ -330,7 +341,7 @@ def where(a, was):
     return here.index(by) + (1 if a.before else 2)
 def stand(id, n):
     """At this place in the one order, and the others close up. Behind the last one if there are not so many."""
-    here = [i for i in order() if i != id]; here.insert(n - 1, id); put(DIR / '.order', ''.join(i + '\n' for i in here)); return here.index(id) + 1
+    here = [i for i in order() if i != id]; here.insert(n - 1, id); put(DIR / '.order', ''.join(i + '\n' for i in here)); return order().index(id) + 1   # a card with a piece goes to the place of that
 def number(n): return int(n) if re.fullmatch(r'[1-9]\d*', n) else refuse('a place is a number, 1 or more')
 def top(id, n):
     if id not in order(): refuse(f'{id} is not open')
