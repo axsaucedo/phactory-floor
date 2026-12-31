@@ -5,7 +5,10 @@ import base64, fcntl, json, os, pathlib, pty, re, select, signal, socket, struct
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent
-TMP = ROOT / 'tmp' / 'checks' / pathlib.Path(sys.argv[0]).stem   # one for each suite, since they run side by side
+# A suite that is long is played in pieces, as words.py 1. The number is taken off here, and what the piece starts itself gets it too.
+if sys.argv[1:] and sys.argv[1].isdigit(): os.environ['FLOOR_PIECE'] = sys.argv.pop(1)
+PIECE = int(os.environ.get('FLOOR_PIECE', 0))   # 0 is the whole suite
+TMP = ROOT / 'tmp' / 'checks' / (pathlib.Path(sys.argv[0]).stem + (f'-{PIECE}' if PIECE else ''))   # one for each suite and piece, since they run side by side
 BOARD = ROOT / 'bin' / 'board'
 # All that a check starts has this home, with one made-up session in it: a real ph reads the whole history of the agents that it finds there.
 HOME, SESSION = TMP / 'home', '00000000-0000-4000-8000-00000000000a'
