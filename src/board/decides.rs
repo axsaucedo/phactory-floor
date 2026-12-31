@@ -263,10 +263,15 @@ fn a_click_answers_only_a_card_that_is_whole() {
         }).collect()
     };
     let (mut above, mut below) = (0, 0);
-    for down in 0..14 {
+    // One further down G moves nothing any more.
+    for down in 0..13 {
         let mut g = Ground::new(100, 40, cards);
         let there = |g: &mut Ground| {
             g.key("g");
+            // g shows the first card, and what stands above it can still be out of view.
+            for _ in 0..4 {
+                g.comes(In::Mouse(64, 300.0, 700.0, true));
+            }
             for _ in 0..down {
                 g.comes(In::Mouse(65, 300.0, 700.0, true));
             }
