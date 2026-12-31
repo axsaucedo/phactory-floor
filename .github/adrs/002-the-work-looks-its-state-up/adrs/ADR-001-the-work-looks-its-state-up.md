@@ -39,7 +39,7 @@ The first line that fits says where a piece is.
 
 In the one order of all work, on the Floor and on the page of a piece everybody reads only 6 states, made of these in 1 place (`in_words` in `work.py`):
 
-- **Running WHO:** its session is at work on it. Also what is to be ended, until its proof is in, whoever had it: those are the host user's words.
+- **Running WHO:** its session is at work on it. Also what is to be ended, until its proof is in, whoever had it: that is the phantom's wording, with the host user's yes.
 - **Waits for WHAT:** a test run, a merge, or another piece by its ID, also one that nobody has begun.
 - **You:** with the card or the session that asks, and without either if it has no yes and no card yet.
 - **Ready:** it has its yes, and nobody has it.
