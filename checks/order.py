@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The one order of all work on the Floor, with made-up pieces: 2 lines for each in the order of work/priority.md, Tab for 1 workstream after the other, and the
 cards of a piece on its page. order.py [PICTURE] also draws both. Without the program only what the Floor gets is played, and it says so."""
-import json, os, re, shutil, subprocess, sys, time
+import atexit, json, os, pathlib, re, shutil, subprocess, sys, time
 import hand
 bad = []
 def ok(what, good, more=''):
@@ -29,6 +29,7 @@ for name, each, says in (('all of them', ['yes', 'yes'], 'Your yes to all 2, '),
 (d / 'small-bell.answer.json').write_text('{'); g = subprocess.run([sys.executable, str(hand.ROOT / 'store.py'), 'cards'], capture_output=True, text=True, env={**env, 'BOARD_DIR': str(d)}); ok('an answer that cannot be read holds up no page', g.returncode == 0 and '`k3k`' in page('c2c') and 'cannot be read' in page('c2c'), (g.stderr[-300:], page('c2c'))); (d / 'small-bell.answer.json').unlink()
 # ---- each question names its piece
 for f in (*d.glob('*.json'), d / '.order'): f.unlink(missing_ok=True)
+sock = pathlib.Path(f'/tmp/floor-order-{os.getpid()}.s'); knows = hand.Ph(sock); env['PH_SOCK'] = str(sock); atexit.register(sock.unlink, missing_ok=True)   # ph says whether they typed an answer
 told = D / 'told'; ph.write_text(f'#!/bin/sh\n[ "$1" = ls ] && cat {ls} && exit\n[ "$1" = waiting ] && echo "[]" && exit\n[ "$1" = tell ] && echo "$2|$3" >> {told}\nexit 0\n'); told.write_text('')
 def add(id, *a): return hand.store(d, 'add', id, '--project', 'yard', '--title', f'Shall the {id} ring?', '--kind', 'permission', '--summary', 'The bell is new, and it is loud enough for the whole yard.', '--guess', '10', *a, PH_BIN=str(ph), PH_DIR=str(P))
 two = ('--ask', 'A small shelf', '--ask', 'A loud bell', '--yes', 'What has a yes is made.', '--no', 'All stays as it is.'); r = add('lost', '--yes', 'It rings.', '--no', 'It is still.'); ok('refused: a card that names no piece', r.returncode == 1 and '--work ID is missing' in r.stderr, r)
@@ -36,11 +37,11 @@ r = add('few', *two, '--work', 'b2b c2c a2a'); ok('refused: 3 pieces for 2 quest
 for id, i in (('last', 'd2d'), ('third', 'a2a'), ('box', fill[3])): r = add(id, '--yes', 'It rings.', '--no', 'It is still.', '--work', i); assert r.returncode == 0, r.stderr
 r = add('both', *two, '--work', 'b2b c2c'); stood = lambda: (d / '.order').read_text().split(); ok('the cards stand in the order of their pieces, by the higher one of 2', r.returncode == 0 and stood() == ['both', 'box', 'third', 'last'], (r.stderr, stood()))
 text = (W / 'priority.md').read_text(); (W / 'priority.md').write_text(text.replace('34. d2d', '0. d2d')); hand.store(d, 'cards'); ok('a piece that moves takes its card with it', stood() == ['last', 'both', 'box', 'third'], stood()); (W / 'priority.md').write_text(text)
-def answered(id, is_, each): e = json.loads((d / f'{id}.json').read_text()); (d / f'{id}.answer.json').write_text(json.dumps({'yes': is_ and {'is': is_, 'sent': now + 60}, 'each': [{'is': x, 'sent': now + 60} for x in each], 'comments': [], 'whole': []})); return subprocess.run([sys.executable, str(hand.ROOT / 'work.py'), 'card', e['short']], capture_output=True, text=True, env=env)
+def answered(id, is_, each): e = json.loads((d / f'{id}.json').read_text()); (d / f'{id}.answer.json').write_text(json.dumps({'yes': is_ and {'is': is_, 'sent': now + 60}, 'each': [{'is': x, 'sent': now + 60} for x in each], 'comments': [], 'whole': []})); hand.typed(knows, d, id); return subprocess.run([sys.executable, str(hand.ROOT / 'work.py'), 'card', e['short']], capture_output=True, text=True, env=env)
 r = answered('both', None, ['yes', 'no']); b, c = (W / 'shop/b2b.md').read_text(), (W / 'yard/c2c.md').read_text(); ok('a yes goes only to the piece of its question, and so does a no', 'answered: A small shelf (card' in b and 'loud bell' not in b and 'answered: no: A loud bell (card' in c and 'small shelf' not in c and '\nyes:' not in c, (r, b, c))
 ok('only the session of the yes is told, and only of that', told.read_text().startswith('smith|') and 'A small shelf' in told.read_text() and 'loud bell' not in told.read_text(), told.read_text()); ok('and it says how a piece ends that is off', 'ph work end c2c "no: card' in r.stdout, r)
 was = (W / 'yard/a2a.md').read_text(); e = json.loads((d / 'third.json').read_text()); r = subprocess.run([sys.executable, str(hand.ROOT / 'work.py'), 'card', e['short']], capture_output=True, text=True, env=env); ok('a card without an answer writes nothing', (W / 'yard/a2a.md').read_text() == was, r)
-(d / 'third.answer.json').write_text(json.dumps({'yes': {'is': 'no', 'sent': now + 60}, 'each': [], 'comments': [], 'whole': []})); r = hand.store(d, 'goes-on', 'third', str(now + 60), PH_BIN=str(ph), PH_DIR=str(P), PH_NOTES=str(D / 'sent.txt')); ok('a no to a card with 1 question reaches its piece, as the Floor sends it', 'answered: no: It is still.' in (W / 'yard/a2a.md').read_text(), (r, (W / 'yard/a2a.md').read_text()))
+(d / 'third.answer.json').write_text(json.dumps({'yes': {'is': 'no', 'sent': now + 60}, 'each': [], 'comments': [], 'whole': []})); hand.typed(knows, d, 'third'); r = hand.store(d, 'goes-on', 'third', str(now + 60), PH_SOCK=str(sock), PH_BIN=str(ph), PH_DIR=str(P), PH_NOTES=str(D / 'sent.txt')); ok('a no to a card with 1 question reaches its piece, as the Floor sends it', 'answered: no: It is still.' in (W / 'yard/a2a.md').read_text(), (r, (W / 'yard/a2a.md').read_text()))
 r = answered('last', 'yes', []); ok('a yes to such a card as before', 'answered: It rings. (card' in (W / 'shop/d2d.md').read_text(), r)
 # ---- the smaller ones
 r = add('dead', '--yes', 'It rings.', '--no', 'It is still.', '--work', 'e2e'); ok('refused: a card about a piece that has ended', r.returncode == 1 and 'e2e has ended' in r.stderr, r)
