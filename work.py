@@ -315,7 +315,7 @@ def standing(w, panes, floor, all):
     if not who: return 'next', ''
     if after: return after
     if fresh: return 'at work', who
-    if at is False and p.get('state') == 'working': return 'stands still', f'{who} is at another piece'
+    if at is False: return 'stands still', f'{who} is at another piece'
     log = [t for t, _ in log_of(who) if t <= NOW]; m = round((NOW - max(log)) / 60) if log else None
     if m is None: return 'unknown', f'ph has no word on when {who} went to rest'
     if at and m <= 20: return 'at work', who   # it has just ended a turn, and says that it is at this one
