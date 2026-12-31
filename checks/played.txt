@@ -1,0 +1,597 @@
+# What a person did, and set in behind it all that came of it (src/board/played.rs). All cards are made up.
+
+== a comment of 2 lines, one on the whole, and both go out together
+card look --title "How is the shop lit?" --page "The lamps are old.\n\nThe lamps are old.\n\nThe red one is slow to light up.\n"
+card logo --title "Which lantern becomes the sign?" --page "Lantern 2 has the blue glass, and it hangs well.\n"
+start 100 40
+    state: screen=overview id=look row=0 entries=2 list=0 bar= keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
+    the list: look logo
+    card look: open, yes: -
+    card logo: open, yes: -
+keys g
+keys enter
+    state: screen=entry id=look at=page home=1 part=1 line=1 editing=0 drafts=0 comments=0 pick=nothing lit=0 refused=0 leads=none up=0 bar= keys=C-a_answer|enter_comment|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
+keys G k k
+    state: screen=entry id=look at=page home=1 part=2 line=3 editing=0 drafts=0 comments=0 pick=nothing lit=0 refused=0 leads=none up=0 bar= keys=C-a_answer|enter_comment|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
+keys enter "why is it slow? o y n q" new-line "is it the engine?" enter
+    state: screen=entry id=look at=page home=1 part=2 line=5 editing=0 drafts=1 comments=1 pick=nothing lit=0 refused=0 leads=none up=0 bar=1_not_sent_yet keys=C-a_answer|enter_comment|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
+    card look: open, yes: -
+      not sent, line 3 of look.md, on "The lamps are old.": "why is it slow? o y n q\nis it the engine?"
+keys C "go on." enter
+    state: screen=entry id=look at=page home=1 part=3 line=0 editing=0 drafts=2 comments=2 pick=nothing lit=0 refused=0 leads=none up=0 bar=2_not_sent_yet keys=C-a_answer|enter_comment|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
+    card look: open, yes: -
+      not sent, line 3 of look.md, on "The lamps are old.": "why is it slow? o y n q\nis it the engine?"
+      not sent, on the whole: "go on."
+keys y
+    state: screen=entry id=look at=page home=1 part=3 line=0 editing=0 drafts=2 comments=2 pick=nothing lit=0 refused=0 leads=none up=0 bar=Nothing_was_answered:_C-a,_and_then_y,_n_or_Enter keys=C-a_answer|enter_comment|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
+keys C-a O
+    state: screen=entry id=look at=page home=1 part=3 line=0 editing=0 drafts=2 comments=2 pick=nothing lit=0 refused=0 leads=none up=0 bar=2_not_sent_yet keys=C-a_answer|enter_comment|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
+keys C-a y
+    state: screen=overview id=logo row=0 entries=2 list=0 bar=sent:_yes,_with_2_comments keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
+    the list: logo look
+    card look: progress, yes: yes sent
+      sent, line 3 of look.md, on "The lamps are old.": "why is it slow? o y n q\nis it the engine?"
+      sent, on the whole: "go on."
+    to the phantom: On the Phactory Floor, a0b "How is the shop lit?" (shop, entry look), the owner says:
+          Yes: It moves to the window.
+          The question, line 3, on "The lamps are old.": why is it slow? o y n q
+          is it the engine?
+          On the whole: go on.
+    to ph: answer 1 | floor |  |  |  | On the Phactory Floor, a0b "How is the shop lit?" (shop, entry look), the owner says:
+          Yes: It moves to the window.
+          The question, line 3, on "The lamps are old.": why is it slow? o y n q
+          is it the engine?
+          On the whole: go on. |
+keys back
+    state: screen=overview id=logo row=0 entries=2 list=0 bar= keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
+
+== a page behind a link, and Tab round the card
+card logo --title "Which lantern becomes the sign?" --page "Take [the one](other.md) or [the other](third.md).\n\nmore of it\n"
+start 100 40
+    state: screen=overview id=logo row=0 entries=1 list=0 bar= keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
+    the list: logo
+    card logo: open, yes: -
+file other.md "# The one\n\nIt is here.\n"
+keys enter
+    state: screen=entry id=logo at=page home=1 part=1 line=1 editing=0 drafts=0 comments=0 pick=nothing lit=0 refused=0 leads=none up=0 bar= keys=C-a_answer|enter_comment|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
+keys tab tab tab tab
+    state: screen=entry id=logo at=part2 home=1 part=2 line=1 editing=0 drafts=0 comments=0 pick=nothing lit=0 refused=0 leads=none up=4 bar= keys=C-a_answer|enter_comment|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
+keys g g down enter
+    state: screen=entry id=logo at=page home=0 part=1 line=1 editing=0 drafts=0 comments=0 pick=nothing lit=0 refused=0 leads=none up=0 bar= keys=C-a_answer|enter_comment|C_on_all_of_it|tab_yes,_no|other.md pace=0 drawn=0 words=
+keys back
+    state: screen=entry id=logo at=page home=1 part=2 line=1 editing=0 drafts=0 comments=0 pick=nothing lit=0 refused=0 leads=none up=0 bar= keys=C-a_answer|enter_comment|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
+keys g g enter "abc" back enter
+    state: screen=entry id=logo at=page home=1 part=1 line=1 editing=0 drafts=1 comments=1 pick=nothing lit=0 refused=0 leads=none up=0 bar=1_not_sent_yet keys=C-a_answer|enter_comment|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
+    card logo: open, yes: -
+      not sent, line 1 of logo.summary.md, on "Summary": "ab"
+keys shift-tab
+    state: screen=entry id=logo at=send home=1 part=1 line=1 editing=0 drafts=1 comments=1 pick=nothing lit=0 refused=0 leads=none up=0 bar=Enter_sends_it_to_the_phantom keys=C-a_answer|enter_send|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
+keys back
+    state: screen=overview id=logo row=0 entries=1 list=0 bar= keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
+keys back
+
+== a card changes, and is settled, while somebody writes on it
+card logo --title "Which lantern becomes the sign?" --page "Lantern 2 has the blue glass, and it hangs well.\n"
+card lamp --title "Which lamp comes next?"
+start 100 40
+    state: screen=overview id=logo row=0 entries=2 list=0 bar= keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
+    the list: logo lamp
+    card logo: open, yes: -
+    card lamp: open, yes: -
+keys j
+    state: screen=overview id=lamp row=1 entries=2 list=0 bar= keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
+card late --title "And which lamp after that?"
+    state: screen=overview id=lamp row=1 entries=3 list=0 bar=new:_And_which_lamp_after_that? keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
+    the list: logo lamp late
+    card late: open, yes: -
+keys g enter enter "half a th"
+    state: screen=entry id=logo at=page home=1 part=1 line=1 editing=1 drafts=1 comments=1 pick=nothing lit=0 refused=0 leads=Enter up=0 bar=Enter_ends_the_comment,_then_C-a_answers keys= pace=0 drawn=0 words=
+    card logo: open, yes: -
+      not sent, line 1 of logo.summary.md, on "Summary": "half a th"
+file logo.md "Another text stands here now.\n\nIt was changed.\n"
+wait 2500
+keys "ought" enter
+    state: screen=entry id=logo at=page home=1 part=1 line=1 editing=0 drafts=1 comments=1 pick=nothing lit=0 refused=0 leads=none up=4 bar=this_entry_has_changed keys=C-a_answer|enter_comment|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
+    card logo: open, yes: -
+      not sent, line 1 of logo.summary.md, on "Summary": "half a thought"
+end logo "taken back"
+    state: screen=entry id=logo at=page home=1 part=1 line=1 editing=0 drafts=1 comments=1 pick=nothing lit=0 refused=0 leads=none up=4 bar=This_question_is_over._The_card_stays_until_your_words_are_sent_or_taken_away keys=C-a_send|enter_comment|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
+    the list: lamp late logo
+    card logo: settled, yes: -
+      not sent, line 1 of logo.summary.md, on "Summary": "half a thought"
+keys C-a y
+keys back
+    state: screen=overview id=logo row=2 entries=3 list=0 bar= keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
+
+== a card comes while the cursor is moved in the text
+card logo --title "Which lantern becomes the sign?" --page "Lantern 2 has the blue glass, and it hangs well.\n"
+start 100 40
+    state: screen=overview id=logo row=0 entries=1 list=0 bar= keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
+    the list: logo
+    card logo: open, yes: -
+keys enter e
+    state: screen=entry id=logo at=page home=1 part=1 line=1 editing=0 drafts=0 comments=0 pick=nothing lit=0 refused=0 leads=none up=0 bar= keys=C-a_answer|enter_comment|escape_back_to_reading|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
+card late --title "And which lamp after that?"
+    state: screen=entry id=logo at=page home=1 part=1 line=1 editing=0 drafts=0 comments=0 pick=nothing lit=0 refused=0 leads=none up=0 bar=new:_And_which_lamp_after_that? keys=C-a_answer|enter_comment|escape_back_to_reading|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
+    the list: logo late
+    card late: open, yes: -
+keys esc enter "half a th"
+    state: screen=entry id=logo at=page home=1 part=1 line=1 editing=1 drafts=1 comments=1 pick=nothing lit=0 refused=0 leads=Enter up=0 bar=Enter_ends_the_comment,_then_C-a_answers keys= pace=0 drawn=0 words=
+    card logo: open, yes: -
+      not sent, line 1 of logo.summary.md, on "Summary": "half a th"
+card third --title "And which lamp comes third?"
+    card third: open, yes: -
+keys "ought" enter
+    state: screen=entry id=logo at=page home=1 part=1 line=1 editing=0 drafts=1 comments=1 pick=nothing lit=0 refused=0 leads=none up=0 bar=new:_And_which_lamp_comes_third? keys=C-a_answer|enter_comment|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
+    the list: logo late third
+    card logo: open, yes: -
+      not sent, line 1 of logo.summary.md, on "Summary": "half a thought"
+keys back
+    state: screen=overview id=logo row=0 entries=3 list=0 bar= keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
+look
+    > the list
+    > > a0b Top 5 open, Permission: Which lantern becomes the sign? (1 comment, 1 not sent, score 1)
+    >   a2b Top 5 open, Permission: And which lamp after that? (0 comments, 0 not sent, score 1)
+    >   a3b Top 5 open, Permission: And which lamp comes third? (0 comments, 0 not sent, score 1)
+
+== the window changes while somebody writes
+card look --title "How is the shop lit?" --page "The lamps are old.\n\nThe red one is slow to light up.\n"
+start 100 55
+    state: screen=overview id=look row=0 entries=1 list=0 bar= keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
+    the list: look
+    card look: open, yes: -
+keys enter enter "before"
+    state: screen=entry id=look at=page home=1 part=1 line=1 editing=1 drafts=1 comments=1 pick=nothing lit=0 refused=0 leads=Enter up=0 bar=Enter_ends_the_comment,_then_C-a_answers keys= pace=0 drawn=0 words=
+    card look: open, yes: -
+      not sent, line 1 of look.summary.md, on "Summary": "before"
+size 70 30
+keys " o after" enter
+    state: screen=entry id=look at=page home=1 part=1 line=1 editing=0 drafts=1 comments=1 pick=nothing lit=0 refused=0 leads=none up=0 bar=1_not_sent_yet keys=C-a_answer|enter_comment|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
+    card look: open, yes: -
+      not sent, line 1 of look.summary.md, on "Summary": "before o after"
+size 40 12
+    state: screen=entry id=look at=page home=1 part=1 line=1 editing=0 drafts=1 comments=1 pick=nothing lit=0 refused=0 leads=none up=0 bar=1_not_sent_yet keys=C-a_answer|enter_comment pace=0 drawn=0 words=
+size 200 60
+    state: screen=entry id=look at=page home=1 part=1 line=1 editing=0 drafts=1 comments=1 pick=nothing lit=0 refused=0 leads=none up=0 bar=1_not_sent_yet keys=C-a_answer|enter_comment|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
+
+== the arrows lead to the answers, and only Enter sends one
+card lamp --yes "The red one is bought." --no "The place stays empty."
+start 65 47
+    state: screen=overview id=lamp row=0 entries=1 list=0 bar= keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
+    the list: lamp
+    card lamp: open, yes: -
+keys y n o
+    state: screen=overview id=lamp row=0 entries=1 list=0 bar=Enter_opens_the_card,_and_there_it_is_answered keys=enter_open|v_lines pace=0 drawn=0 words=
+keys enter up
+    state: screen=entry id=lamp at=yes home=1 part=1 line=1 editing=0 drafts=0 comments=0 pick=nothing lit=0 refused=0 leads=none up=0 bar= keys=C-a_answer|enter_send_yes|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
+keys down
+    state: screen=entry id=lamp at=no home=1 part=1 line=1 editing=0 drafts=0 comments=0 pick=nothing lit=0 refused=0 leads=none up=0 bar= keys=C-a_answer|enter_send_no|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
+keys left
+    state: screen=entry id=lamp at=yes home=1 part=1 line=1 editing=0 drafts=0 comments=0 pick=nothing lit=0 refused=0 leads=none up=0 bar= keys=C-a_answer|enter_send_yes|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
+keys right enter
+    state: screen=overview id=lamp row=0 entries=1 list=0 bar=sent:_no keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
+    card lamp: progress, yes: no sent
+    to the phantom: On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
+          No: The place stays empty.
+    to ph: answer 1 | floor |  |  |  | On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
+          No: The place stays empty. |
+keys enter
+    state: screen=entry id=lamp at=page home=1 part=1 line=1 editing=0 drafts=0 comments=0 pick=no lit=0 refused=0 leads=none up=0 bar=No,_sent_00:00 keys=enter_comment|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
+keys C-a y
+
+== a card for 3 things
+card three --yes "All three go out." --no "All three stay here." --ask "The shop opens" --ask "The page is pushed" --ask "The sign is hung"
+start 65 47
+    state: screen=overview id=three row=0 entries=1 list=0 bar= keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
+    the list: three
+    card three: open, yes: -
+keys enter up down down
+    state: screen=entry id=three at=yes0 home=1 part=1 line=1 editing=0 drafts=0 comments=0 pick=nothing lit=0 refused=0 leads=none up=0 bar= keys=C-a_answer|enter_mark_yes|arrows_one_by_one|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
+keys C-a y
+    state: screen=entry id=three at=yes0 home=1 part=1 line=1 editing=0 drafts=1 comments=0 pick=nothing lit=0 refused=0 leads=none up=0 bar=1_of_3_answered keys=C-a_answer|enter_unmark_yes|arrows_one_by_one|C_on_all_of_it pace=0 drawn=0 words=
+    card three: open, yes: -, yes not sent, -, -
+keys C-a y
+    state: screen=entry id=three at=yes0 home=1 part=1 line=1 editing=0 drafts=0 comments=0 pick=nothing lit=0 refused=0 leads=none up=0 bar= keys=C-a_answer|enter_mark_yes|arrows_one_by_one|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
+    card three: open, yes: -, -, -, -
+keys C-a y
+    state: screen=entry id=three at=yes0 home=1 part=1 line=1 editing=0 drafts=1 comments=0 pick=nothing lit=0 refused=0 leads=none up=0 bar=1_of_3_answered keys=C-a_answer|enter_unmark_yes|arrows_one_by_one|C_on_all_of_it pace=0 drawn=0 words=
+    card three: open, yes: -, yes not sent, -, -
+keys C-a enter
+    state: screen=overview id=three row=0 entries=1 list=0 bar=sent:_1_of_3_answers keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
+    card three: open, yes: -, yes sent, -, -
+    to the phantom: On the Phactory Floor, a0b "May the lantern move?" (shop, entry three), the owner says:
+          Yes, The shop opens
+    to ph: answer 1 | floor |  |  |  | On the Phactory Floor, a0b "May the lantern move?" (shop, entry three), the owner says:
+          Yes, The shop opens |
+keys enter up down down down right enter
+    state: screen=entry id=three at=no1 home=1 part=1 line=1 editing=0 drafts=1 comments=0 pick=nothing lit=0 refused=0 leads=none up=0 bar=2_of_3_answered keys=C-a_answer|enter_unmark_no|arrows_one_by_one|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
+    card three: open, yes: -, yes sent, no not sent, -
+keys C-a y
+    state: screen=entry id=three at=no1 home=1 part=1 line=1 editing=0 drafts=1 comments=0 pick=nothing lit=0 refused=0 leads=none up=0 bar=2_of_3_answered keys=C-a_answer|enter_mark_no|arrows_one_by_one|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
+    card three: open, yes: -, yes sent, yes not sent, -
+keys C-a enter
+    state: screen=overview id=three row=0 entries=1 list=0 bar=sent:_1_of_3_answers keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
+    card three: open, yes: -, yes sent, yes sent, -
+    to the phantom: On the Phactory Floor, a0b "May the lantern move?" (shop, entry three), the owner says:
+          Yes, The page is pushed
+    to ph: answer 2 | floor |  |  |  | On the Phactory Floor, a0b "May the lantern move?" (shop, entry three), the owner says:
+          Yes, The page is pushed |
+
+== one answer for all 3
+card three --yes "All three go out." --no "All three stay here." --ask "The shop opens" --ask "The page is pushed" --ask "The sign is hung"
+start 65 47
+    state: screen=overview id=three row=0 entries=1 list=0 bar= keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
+    the list: three
+    card three: open, yes: -
+keys enter C-a n
+    state: screen=overview id=three row=0 entries=1 list=0 bar=sent:_no_to_all_3 keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
+    card three: progress, yes: -, no sent, no sent, no sent
+    to the phantom: On the Phactory Floor, a0b "May the lantern move?" (shop, entry three), the owner says:
+          No to all: All three stay here.
+    to ph: answer 1 | floor |  |  |  | On the Phactory Floor, a0b "May the lantern move?" (shop, entry three), the owner says:
+          No to all: All three stay here. |
+
+== an answer that is only in the file isn't sent
+card lamp --yes "The red one is bought." --no "The place stays empty."
+save lamp --page '{"comments": [], "whole": [{"text": "is it dark there?", "at": 1}], "yes": {"is": "yes", "at": 1, "sent": null}}'
+start 65 47
+    state: screen=overview id=lamp row=0 entries=1 list=0 bar= keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
+    the list: lamp
+    card lamp: open, yes: yes not sent
+      not sent, on the whole: "is it dark there?"
+keys enter
+    state: screen=entry id=lamp at=page home=1 part=1 line=1 editing=0 drafts=1 comments=1 pick=nothing lit=0 refused=0 leads=none up=0 bar=1_not_sent_yet._Yes_from_before:_answer_it_again keys=C-a_answer|enter_comment|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
+keys C-a enter
+    state: screen=overview id=lamp row=0 entries=1 list=0 bar=sent:_1_comment keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
+    card lamp: progress, yes: yes not sent
+      sent, on the whole: "is it dark there?"
+    to the phantom: On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
+          On the whole: is it dark there?
+    to ph: answer 1 | floor |  |  |  | On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
+          On the whole: is it dark there? |
+look
+    > the list
+    > > a0b in progress, you answered 00:00, it has arrived, Yes from before: answer it again, Permission: May the lantern move? (1 comment, 0 not sent, score 1)
+
+== an answer that is entered in a session, which ph refuses first
+card key --title "The sign goes out: may it?" --kind review --step Verification --yes "" --no "" --enter shop "yes, hang it out" "no, leave it"
+start 65 47
+    state: screen=overview id=key row=0 entries=1 list=0 bar= keys=enter_open|t_its_tab|v_lines|q_to_the_phantom pace=0 drawn=0 words=
+    the list: key
+    card key: open, yes: -
+ph refuses "a half written line is in that tab"
+keys enter C "not on Sunday" enter
+    state: screen=entry id=key at=page home=1 part=2 line=0 editing=0 drafts=1 comments=1 pick=nothing lit=0 refused=0 leads=none up=0 bar=1_not_sent_yet keys=C-a_answer|enter_comment|t_its_tab|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
+    card key: open, yes: -
+      not sent, on the whole: "not on Sunday"
+keys C-a y
+    state: screen=overview id=key row=0 entries=1 list=0 bar=The_sign_goes_out:_may_it?:_not_sent,_a_half_written_line_is_in_that_tab;_nothing_was_typed._Your_words_are_kept keys=enter_open|v_lines pace=0 drawn=0 words=
+    card key: open, yes: yes not sent
+      not sent, on the whole: "not on Sunday"
+    to ph: answer 1 | enter | shop | a0b | The sign goes out: may it? | yes | eWVzLCBoYW5nIGl0IG91dApBbmQgYSBjb21tZW50IGJlc2lkZSBpdCwgd2hpY2ggY291bnRzIHdoZXJlIGl0IHNheXMgc29tZXRoaW5nIGVsc2U6IG5vdCBvbiBTdW5kYXk=
+wait 3000
+ph takes
+keys g enter C-a enter
+    state: screen=overview id=key row=0 entries=1 list=0 bar=sent:_yes,_with_1_comment keys=enter_open|t_its_tab|v_lines|q_to_the_phantom pace=0 drawn=0 words=
+    card key: progress, yes: yes sent
+      sent, on the whole: "not on Sunday"
+    to the phantom: On the Phactory Floor, a0b "The sign goes out: may it?" (shop, entry key), the owner says:
+          Yes: yes, hang it out
+          On the whole: not on Sunday
+    to ph: answer 2 | enter | shop | a0b | The sign goes out: may it? | yes | eWVzLCBoYW5nIGl0IG91dApBbmQgYSBjb21tZW50IGJlc2lkZSBpdCwgd2hpY2ggY291bnRzIHdoZXJlIGl0IHNheXMgc29tZXRoaW5nIGVsc2U6IG5vdCBvbiBTdW5kYXk=
+      answer 3 | floor |  |  |  | On the Phactory Floor, a0b "The sign goes out: may it?" (shop, entry key), the owner says:
+          Yes: yes, hang it out
+          On the whole: not on Sunday |
+wait 3000
+
+== a question of a session, a no with words
+card lamp
+start 100 55
+    state: screen=overview id=lamp row=0 entries=1 list=0 bar= keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
+    the list: lamp
+    card lamp: open, yes: -
+asks '[{"code":"a1","pane":"shop","name":"the shop","folder":"/x/shop","asks":"go on?","about":"New lamps","since":1000,"text":"tool: Bash\nfolder: /x/shop\ncommand: gh repo edit me/lamps --visibility public"}]'
+    state: screen=overview id=lamp row=0 entries=2 list=0 bar=new:_shop:_make_me/lamps_public? keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
+    the list: lamp ask-a1-1000
+keys G enter
+    state: screen=entry id=ask-a1-1000 at=page home=1 part=1 line=1 editing=0 drafts=0 comments=0 pick=nothing lit=0 refused=0 leads=none up=0 bar= keys=C-a_answer|enter_comment|t_its_tab|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
+keys C "ask me again on Monday" enter
+    state: screen=entry id=ask-a1-1000 at=page home=1 part=3 line=0 editing=0 drafts=1 comments=1 pick=nothing lit=0 refused=0 leads=none up=0 bar=1_not_sent_yet keys=C-a_answer|enter_comment|t_its_tab|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
+keys C-a n
+    state: screen=overview id=lamp row=0 entries=2 list=0 bar=the_shop_has_your_no keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
+    to ph: answer 1 | answer |  | a1 | ask me again on Monday | no | dG9vbDogQmFzaApmb2xkZXI6IC94L3Nob3AKY29tbWFuZDogZ2ggcmVwbyBlZGl0IG1lL2xhbXBzIC0tdmlzaWJpbGl0eSBwdWJsaWM=
+wait 3000
+asks "[]"
+
+== a yes makes its piece of work, with the comment
+sessions painter
+card card --title "Paint the lanterns blue?" --yes "All twelve lanterns are painted blue." --gives painter --ends "all twelve are blue, with a picture" --guess 40 --kind review --step Verification
+start 100 40
+    state: screen=overview id=card row=0 entries=1 list=0 bar= keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
+    the list: card
+    card card: open, yes: -
+keys enter C "yes, but only the left wing" enter
+    state: screen=entry id=card at=page home=1 part=2 line=0 editing=0 drafts=1 comments=1 pick=nothing lit=0 refused=0 leads=none up=0 bar=1_not_sent_yet keys=C-a_answer|enter_comment|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
+    card card: open, yes: -
+      not sent, on the whole: "yes, but only the left wing"
+keys C-a y
+    state: screen=overview id=card row=0 entries=1 list=0 bar=sent:_yes,_with_1_comment keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
+    card card: progress, yes: yes sent
+      sent, on the whole: "yes, but only the left wing"
+    to the phantom: On the Phactory Floor, a1b "Paint the lanterns blue?" (shop, entry card), the owner says:
+          Yes: All twelve lanterns are painted blue.
+          On the whole: yes, but only the left wing
+    to ph: answer 1 | floor |  |  |  | On the Phactory Floor, a1b "Paint the lanterns blue?" (shop, entry card), the owner says:
+          Yes: All twelve lanterns are painted blue.
+          On the whole: yes, but only the left wing |
+    to a session: tell|painter|From the phantom, a piece of work for you, ???: Paint the lanterns blue? The host user wrote beside the yes: "yes, but only the left wing". If the comment changes what is to be done, ask the phantom before you begin. It ends when: all twelve are blue, with a picture. Its page: GROUND/p/work/???.md , and ph work ??? prints it with its cards and their answers. Once you have a branch, say it once, in its folder: ph work ??? branch. Report with: ph work ??? going, review, question, stuck or done, and your words behind it; ph work ??? piece "WHAT: ITS CHECK" for what you build, and ph work ??? checked N "PROOF" once a piece has passed its check against the real thing.|
+      tell|phantom|ph work, by the yes on card a1b: ??? is made; ??? is with painter|
+    the work: title: Paint the lanterns blue?
+      state: going
+      step: Verification
+      is: at work
+      by: painter
+      session: painter
+      ends: all twelve are blue, with a picture
+      yes: All twelve lanterns are painted blue. ... yes, but only the left wing
+      source: card a1b
+
+== a no makes none
+sessions painter
+card card --title "Paint the door green?" --yes "It is painted green." --gives painter --ends "the door is green, with a picture" --guess 40 --kind review --step Verification
+start 100 40
+    state: screen=overview id=card row=0 entries=1 list=0 bar= keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
+    the list: card
+    card card: open, yes: -
+keys enter C-a n
+    state: screen=overview id=card row=0 entries=1 list=0 bar=sent:_no keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
+    card card: progress, yes: no sent
+    to the phantom: On the Phactory Floor, a1b "Paint the door green?" (shop, entry card), the owner says:
+          No: It stays.
+    to ph: answer 1 | floor |  |  |  | On the Phactory Floor, a1b "Paint the door green?" (shop, entry card), the owner says:
+          No: It stays. |
+
+== the session has gone
+sessions painter
+card card --title "Hang the lanterns up again?" --yes "They hang again." --gives painter --ends "all of them hang, with a picture" --guess 40 --kind review --step Verification
+start 100 40
+    state: screen=overview id=card row=0 entries=1 list=0 bar= keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
+    the list: card
+    card card: open, yes: -
+sessions phantom
+keys enter C-a y
+    state: screen=overview id=card row=0 entries=1 list=0 bar=sent:_yes keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
+    card card: progress, yes: yes sent
+    to the phantom: On the Phactory Floor, a1b "Hang the lanterns up again?" (shop, entry card), the owner says:
+          Yes: They hang again.
+    to ph: answer 1 | floor |  |  |  | On the Phactory Floor, a1b "Hang the lanterns up again?" (shop, entry card), the owner says:
+          Yes: They hang again. |
+    to a session: tell|phantom|ph work, by the yes on card a1b: ??? is made; no session has it: painter is not there|
+    the work: title: Hang the lanterns up again?
+      state: next
+      step: Verification
+      is: next
+      ends: all of them hang, with a picture
+      yes: They hang again.
+      source: card a1b
+
+== ph hears nothing of a yes, and then comes a no
+card lamp --yes "The red one is bought." --no "The place stays empty."
+start 100 40
+    state: screen=overview id=lamp row=0 entries=1 list=0 bar= keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
+    the list: lamp
+    card lamp: open, yes: -
+ph lost
+keys enter C "only on Sunday" enter
+    state: screen=entry id=lamp at=page home=1 part=2 line=0 editing=0 drafts=1 comments=1 pick=nothing lit=0 refused=0 leads=none up=0 bar=1_not_sent_yet keys=C-a_answer|enter_comment|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
+    card lamp: open, yes: -
+      not sent, on the whole: "only on Sunday"
+keys C-a y
+    state: screen=overview id=lamp row=0 entries=1 list=0 bar=May_the_lantern_move?:_ph_did_not_answer,_it_may_have_gone_out_already._Your_words_are_kept keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
+    card lamp: open, yes: yes not sent
+      not sent, on the whole: "only on Sunday"
+    to ph: answer 1 | floor |  |  |  | On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
+          Yes: The red one is bought.
+          On the whole: only on Sunday | 
+      answer 1 | floor |  |  |  | On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
+          Yes: The red one is bought.
+          On the whole: only on Sunday | 
+      answer 1 | floor |  |  |  | On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
+          Yes: The red one is bought.
+          On the whole: only on Sunday |
+look
+    > the list
+    > > a0b Top 5 open, it may have gone out already, press once more, Permission: May the lantern move? (1 comment, 2 not sent, score 1)
+ph takes
+keys g enter C-a n
+    state: screen=overview id=lamp row=0 entries=1 list=0 bar=sent:_no,_with_1_comment keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
+    card lamp: progress, yes: no sent
+      sent, on the whole: "only on Sunday"
+    to the phantom: On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
+          No, in place of the yes of 00:00, if that one came: The place stays empty.
+          On the whole: only on Sunday
+    to ph: answer 2 | floor |  |  |  | On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
+          No, in place of the yes of 00:00, if that one came: The place stays empty.
+          On the whole: only on Sunday |
+
+== ph hears nothing of a yes, and it is pressed once more
+card lamp --yes "The red one is bought." --no "The place stays empty."
+start 100 40
+    state: screen=overview id=lamp row=0 entries=1 list=0 bar= keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
+    the list: lamp
+    card lamp: open, yes: -
+ph lost
+keys enter C-a y
+    state: screen=overview id=lamp row=0 entries=1 list=0 bar=May_the_lantern_move?:_ph_did_not_answer,_it_may_have_gone_out_already._Your_words_are_kept keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
+    card lamp: open, yes: yes not sent
+    to ph: answer 1 | floor |  |  |  | On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
+          Yes: The red one is bought. | 
+      answer 1 | floor |  |  |  | On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
+          Yes: The red one is bought. | 
+      answer 1 | floor |  |  |  | On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
+          Yes: The red one is bought. |
+ph takes
+keys g enter C-a y
+    state: screen=overview id=lamp row=0 entries=1 list=0 bar=sent:_yes keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
+    card lamp: progress, yes: yes sent
+    to the phantom: On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
+          Yes: The red one is bought.
+    to ph: answer 1 | floor |  |  |  | On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
+          Yes: The red one is bought. |
+
+== ph takes a yes and doesn't say so
+card lamp --yes "The red one is bought." --no "The place stays empty."
+start 100 40
+    state: screen=overview id=lamp row=0 entries=1 list=0 bar= keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
+    the list: lamp
+    card lamp: open, yes: -
+ph silent
+keys enter C "only on Sunday" enter
+    state: screen=entry id=lamp at=page home=1 part=2 line=0 editing=0 drafts=1 comments=1 pick=nothing lit=0 refused=0 leads=none up=0 bar=1_not_sent_yet keys=C-a_answer|enter_comment|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
+    card lamp: open, yes: -
+      not sent, on the whole: "only on Sunday"
+keys C-a y
+    state: screen=overview id=lamp row=0 entries=1 list=0 bar=sent:_yes,_with_1_comment keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
+    card lamp: progress, yes: yes sent
+      sent, on the whole: "only on Sunday"
+    to the phantom: On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
+          Yes: The red one is bought.
+          On the whole: only on Sunday
+    to ph: answer 1 | floor |  |  |  | On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
+          Yes: The red one is bought.
+          On the whole: only on Sunday | 
+      answer 1 | floor |  |  |  | On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
+          Yes: The red one is bought.
+          On the whole: only on Sunday | 
+      answer 1 | floor |  |  |  | On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
+          Yes: The red one is bought.
+          On the whole: only on Sunday |
+
+== ph takes a yes late, and a comment was written since
+card lamp --yes "The red one is bought." --no "The place stays empty."
+start 100 40
+    state: screen=overview id=lamp row=0 entries=1 list=0 bar= keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
+    the list: lamp
+    card lamp: open, yes: -
+ph late
+keys enter C-a y
+    state: screen=overview id=lamp row=0 entries=1 list=0 bar=May_the_lantern_move?:_ph_did_not_answer,_it_may_have_gone_out_already._Your_words_are_kept keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
+    card lamp: open, yes: yes not sent
+    to ph: answer 1 | floor |  |  |  | On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
+          Yes: The red one is bought. | 
+      answer 1 | floor |  |  |  | On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
+          Yes: The red one is bought. | 
+      answer 1 | floor |  |  |  | On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
+          Yes: The red one is bought. |
+keys g enter C "and a shade" enter
+    state: screen=entry id=lamp at=page home=1 part=2 line=0 editing=0 drafts=2 comments=1 pick=yes lit=0 refused=1 leads=none up=0 bar=ph_did_not_answer:_it_may_have_gone_out_already,_press_once_more._Your_words_are_kept keys=C-a_answer|enter_comment|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
+    card lamp: open, yes: yes not sent
+      not sent, on the whole: "and a shade"
+ph goes-on
+    state: screen=entry id=lamp at=page home=1 part=2 line=0 editing=0 drafts=1 comments=1 pick=yes lit=0 refused=0 leads=none up=0 bar=sent:_yes keys=C-a_send|enter_comment|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
+    card lamp: progress, yes: yes sent
+      not sent, on the whole: "and a shade"
+    to the phantom: On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
+          Yes: The red one is bought.
+ph takes
+keys C-a enter
+    state: screen=overview id=lamp row=0 entries=1 list=0 bar=sent:_1_comment keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
+    card lamp: progress, yes: yes sent
+      sent, on the whole: "and a shade"
+    to the phantom: On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
+          On the whole: and a shade
+    to ph: answer 2 | floor |  |  |  | On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
+          On the whole: and a shade |
+
+== ph has seen no key for a yes
+card lamp --yes "The red one is bought." --no "The place stays empty."
+start 100 40
+    state: screen=overview id=lamp row=0 entries=1 list=0 bar= keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
+    the list: lamp
+    card lamp: open, yes: -
+ph no-proof
+keys enter C "only on Sunday" enter
+    state: screen=entry id=lamp at=page home=1 part=2 line=0 editing=0 drafts=1 comments=1 pick=nothing lit=0 refused=0 leads=none up=0 bar=1_not_sent_yet keys=C-a_answer|enter_comment|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
+    card lamp: open, yes: -
+      not sent, on the whole: "only on Sunday"
+keys C-a y
+    state: screen=overview id=lamp row=0 entries=1 list=0 bar=sent:_yes,_with_1_comment keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
+    card lamp: progress, yes: yes sent
+      sent, on the whole: "only on Sunday"
+    to the phantom: On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
+          Yes: The red one is bought.
+          On the whole: only on Sunday
+    to ph: answer 1 | floor |  |  |  | On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
+          Yes: The red one is bought.
+          On the whole: only on Sunday |
+ph becomes read "without proof that you typed it"
+    state: screen=overview id=lamp row=0 entries=1 list=0 bar=May_the_lantern_move?:_your_yes_didn't_arrive_as_yours keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
+    card lamp: open, yes: yes not sent
+      not sent, on the whole: "only on Sunday"
+look
+    > the list
+    > > a0b Top 5 open, your yes didn't arrive as yours, press y once more, Permission: May the lantern move? (1 comment, 2 not sent, score 1)
+ph takes
+keys g enter C-a y
+    state: screen=overview id=lamp row=0 entries=1 list=0 bar=sent:_yes,_with_1_comment keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
+    card lamp: progress, yes: yes sent
+      sent, on the whole: "only on Sunday"
+    to the phantom: On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
+          Yes: The red one is bought.
+          On the whole: only on Sunday
+    to ph: answer 2 | floor |  |  |  | On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
+          Yes: The red one is bought.
+          On the whole: only on Sunday |
+
+== ph can't write its file
+card lamp --yes "The red one is bought." --no "The place stays empty."
+start 100 40
+    state: screen=overview id=lamp row=0 entries=1 list=0 bar= keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
+    the list: lamp
+    card lamp: open, yes: -
+ph refuses "cannot write the file"
+keys enter C "only on Sunday" enter
+    state: screen=entry id=lamp at=page home=1 part=2 line=0 editing=0 drafts=1 comments=1 pick=nothing lit=0 refused=0 leads=none up=0 bar=1_not_sent_yet keys=C-a_answer|enter_comment|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
+    card lamp: open, yes: -
+      not sent, on the whole: "only on Sunday"
+keys C-a y
+    state: screen=overview id=lamp row=0 entries=1 list=0 bar=May_the_lantern_move?:_not_sent,_cannot_write_the_file;_nothing_was_sent._Your_words_are_kept keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
+    card lamp: open, yes: yes not sent
+      not sent, on the whole: "only on Sunday"
+    to ph: answer 1 | floor |  |  |  | On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
+          Yes: The red one is bought.
+          On the whole: only on Sunday |
+look
+    > the list
+    > > a0b Top 5 open, not sent, send it again, Permission: May the lantern move? (1 comment, 2 not sent, score 1)
+ph takes
+keys g enter C-a enter
+    state: screen=overview id=lamp row=0 entries=1 list=0 bar=sent:_yes,_with_1_comment keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
+    card lamp: progress, yes: yes sent
+      sent, on the whole: "only on Sunday"
+    to the phantom: On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
+          Yes: The red one is bought.
+          On the whole: only on Sunday
+    to ph: answer 2 | floor |  |  |  | On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
+          Yes: The red one is bought.
+          On the whole: only on Sunday |
+
+== a session doesn't have the yes after all
+card key --title "The sign goes out: may it?" --kind review --step Verification --yes "" --no "" --enter shop "yes, hang it out" "no, leave it"
+start 65 47
+    state: screen=overview id=key row=0 entries=1 list=0 bar= keys=enter_open|t_its_tab|v_lines|q_to_the_phantom pace=0 drawn=0 words=
+    the list: key
+    card key: open, yes: -
+keys enter C-a y
+    state: screen=overview id=key row=0 entries=1 list=0 bar=sent:_yes keys=enter_open|t_its_tab|v_lines|q_to_the_phantom pace=0 drawn=0 words=
+    card key: progress, yes: yes sent
+    to the phantom: On the Phactory Floor, a0b "The sign goes out: may it?" (shop, entry key), the owner says:
+          Yes: yes, hang it out
+    to ph: answer 1 | enter | shop | a0b | The sign goes out: may it? | yes | eWVzLCBoYW5nIGl0IG91dA==
+      answer 2 | floor |  |  |  | On the Phactory Floor, a0b "The sign goes out: may it?" (shop, entry key), the owner says:
+          Yes: yes, hang it out |
+ph becomes "not known" "ph stopped while it was typed"
+    state: screen=overview id=key row=0 entries=1 list=0 bar=The_sign_goes_out:_may_it?:_you_answered_00:00,_ph_does_not_know_whether_shop_has_it keys=enter_open|v_lines pace=0 drawn=0 words=
+look
+    > the list
+    > > a0b open, you answered 00:00, ph does not know whether shop has it, t looks, Review: Verification: The sign goes out: may it? (0 comments, 0 not sent, score 1)

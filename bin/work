@@ -1,3 +1,11 @@
 #!/bin/sh
-# ph work, by the plugin in plugin/work.
-exec python3 "$(cd "$(dirname "$0")/.." && pwd)/work.py" "$@"
+# ph work, by the plugin in plugin/work. With work/priority.md the order is that of pieces.py, and work.py has what sessions and the Floor say to it.
+here=$(cd "$(dirname "$0")/.." && pwd)
+if [ -f "${PH_WORK:-${PH_DIR:-$HOME/.ph}/phantom/work}/priority.md" ]; then
+  case "$1" in
+    ls|card|give|yes|approved|check|skip) ;;
+    [a-z0-9][a-z0-9][a-z0-9]) case "$1" in add|end|all) exec python3 "$here/pieces.py" "$@" ;; esac; [ -d "${PH_WORK:-${PH_DIR:-$HOME/.ph}/phantom/work}/$1" ] && exec python3 "$here/pieces.py" "$@" ;;
+    *) exec python3 "$here/pieces.py" "$@" ;;
+  esac
+fi
+exec python3 "$here/work.py" "$@"

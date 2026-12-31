@@ -36,26 +36,23 @@ You need [Rust](https://rustup.rs), `git`, Python 3 and a Mac with [Ghostty](htt
 
 ## With ph
 
-Type this in this folder, in a pane of ph:
+ph brings a floor along. `ph set panel=floor`, in a pane of ph, puts it beside the phantom, and you need no clone for that. To have the one of this folder there, which may be newer, type this in this folder, in a pane of ph:
 
 ```sh
 make build
-ph set panel=$PWD/bin/board    # the floor stands beside the phantom
+ph set panel=$PWD/bin/board    # this floor stands beside the phantom
 make plugin                    # the command ph work, for the accepted work
+ph close phantom               # it starts anew, in the same talk, and is told of the floor
 ph phantom                     # go there
 ```
 
-`C-l` or a click goes over to the floor, and `q` goes back to the phantom. Then tell the phantom of the floor, since ph does not. This prints the sentence to paste there:
+`C-l` or a click goes over to the floor, and `q` goes back to the phantom. For a first card, tell the phantom: "Put up a card when something needs me." It does so with `bin/board add`, as [docs/cards.md](docs/cards.md) says. The cards are files in `~/.ph/phantom/floor`, and the accepted work is a page for each piece in `~/.ph/phantom/work`, with the order of all in its `priority.md`, if there is one.
 
-```sh
-echo "Read $PWD/docs/cards.md and put up a card when something needs me."
-```
-
-It puts up the cards with `bin/board add`, and that page tells it how. The cards are files in `~/.ph/phantom/board`, and the accepted work is a page for each piece in `~/.ph/phantom/work`.
+`ph set panel=on` puts the page of the phantom's tasks back in place of the floor, and `rm -r ~/.ph/plugins/work` takes the command `ph work` away. The cards stay.
 
 ## What is missing
 
-- It is not a plugin that ph can add by itself yet.
+- `ph plugins add` cannot fetch it. It comes with ph, or from a clone as above.
 - Questions of Codex and Copilot do not reach the floor as cards yet, those of Claude Code do.
 - A program that runs as you can change the cards. A yes that is only in a file is therefore not sent: it wants your key again.
 

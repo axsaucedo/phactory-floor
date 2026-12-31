@@ -516,7 +516,7 @@ fn ask_again(json: &str, secs: u64) -> Result<String, String> {
         if !how.as_ref().is_err_and(|e| e.starts_with(SILENT)) {
             break;
         }
-        std::thread::sleep(Duration::from_millis(500));
+        clock::sleep(Duration::from_millis(500));
         how = request(json, secs);
     }
     how
@@ -595,7 +595,7 @@ pub(super) fn ready() {
 }
 
 /// ph takes the letters that the board names, and hands them over after one C-a. Known by its reply, which has those letters and nothing else, and then for good.
-static ONE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+pub(super) static ONE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 pub(super) fn one() -> bool {
     ONE.load(std::sync::atomic::Ordering::Relaxed)
 }
@@ -615,6 +615,8 @@ pub(super) fn letters() -> Option<mpsc::Sender<String>> {
             if request(&format!("{{\"op\":\"answer\",\"text\":\"ready\",\"v\":5,\"data\":\"{}\"}}", b64(&l)), 3).is_ok_and(|t| !t.is_empty() && t.chars().all(|c| l.contains(c))) && !ONE.swap(true, std::sync::atomic::Ordering::Relaxed) {
                 super::FRESH.store(true, std::sync::atomic::Ordering::Relaxed);
             }
+            #[cfg(test)]
+            clock::end();
         }
     });
     Some(to)
@@ -780,6 +782,19 @@ pub(super) fn about(e: &mut Entry, was: &str) {
     }
 }
 
+/// By which 2 Floors know the same comment: each has a time of its own for it, and one may say already which earlier question it was on.
+pub(super) fn word(n: &Note) -> (String, String) {
+    (n.part.clone(), own_words(&n.text).into())
+}
+/// A comment without the earlier question that stands before it.
+pub fn own_words(text: &str) -> &str {
+    text.strip_prefix(EARLIER).and_then(|t| t.split_once("\": ")).map_or(text, |t| t.1).trim()
+}
+/// Those of a card that are not sent.
+pub(super) fn row_words(e: &Entry) -> Vec<(String, String)> {
+    e.notes.iter().chain(&e.whole).filter(|n| n.sent.is_none()).map(word).collect()
+}
+
 /// Their comments on such a page as one line, since that is what a session gets. Those on an earlier question come last.
 pub(super) fn comments(e: &Entry) -> String {
     let flat = |s: &str| s.split_whitespace().collect::<Vec<_>>().join(" ");
@@ -803,6 +818,7 @@ impl App {
         }
         let states = Answers::read();
         let mut changed = false;
+        let open = self.open.as_ref().filter(|_| self.entry).map(|o| o.id.clone());
         for (id, g) in std::mem::take(&mut self.given) {
             let late = now() - g.at > MINUTE;
             let done = g.ids.iter().all(|i| states.done(i));
@@ -817,8 +833,11 @@ impl App {
                 self.answered.retain(|a| !g.same.contains(a));
                 *self.tries.entry(id.clone()).or_insert(0) += 1;
                 if let Some(e) = self.entries.iter_mut().find(|e| e.id == id) {
-                    self.says = failed(&e.go, &why);
-                    e.failed_as = why;
+                    // The foot stands on whichever card is open, so on another one it has to say whose answer that was.
+                    let title = if open.as_ref() == Some(&e.id) { String::new() } else { format!("{}: ", e.told()) };
+                    self.says = title + &failed(&e.go, &why);
+                    // Also where it failed before a list was laid over the cards: so the list that comes now does not call it new.
+                    (e.given, e.failed_as) = (true, why);
                 }
             }
         }
@@ -925,6 +944,8 @@ impl App {
     /// The answer goes to ph with the very text of each question, right after their key here. What they wrote goes to the
     /// session along with it, and without an answer to the phantom, while the question stays.
     pub(super) fn ask_send(&mut self, was: usize) {
+        // What another Floor has sent or taken away meanwhile does not go out from here.
+        self.take_row(was, false);
         let e = &self.entries[was];
         let (id, title, pane, words) = (e.id.clone(), e.title.clone(), e.go.clone(), comments(e));
         let refuse = |app: &mut App, why: String| {
@@ -964,7 +985,7 @@ impl App {
             }
             let to = self.replies.0.clone();
             let (name, session) = (self.name(was, &line), self.whose(&id));
-            std::thread::spawn(move || drop(to.send(Reply::Entered(id, name.clone(), enter(&pane, &session, &pane, yes, &title, &line, &name)))));
+            clock::spawn(move || drop(to.send(Reply::Entered(id, name.clone(), enter(&pane, &session, &pane, yes, &title, &line, &name)))));
             let at = now();
             let what = self.entries[was].going();
             self.sent_words(was, at);
@@ -978,7 +999,7 @@ impl App {
         let to = self.replies.0.clone();
         // The same card comes again with other sessions, and their answer is another one.
         let name = self.name(was, &format!("{} {}", if yes { "yes" } else { "no" }, its.iter().map(|a| a.id()).collect::<Vec<_>>().join(" ")));
-        std::thread::spawn(move || {
+        clock::spawn(move || {
             let word = if yes { "yes" } else { "no" };
             let (done, bad) = hand_in(its, &name, yes, if yes { "" } else { &words });
             let _ = to.send(Reply::Asks { id, done, bad, yes, words, title, what: word.into() });
@@ -1016,7 +1037,7 @@ impl App {
                 match (how, self.later.remove(&id)) {
                     // A card is in a file, and only what is sent is written there as sent.
                     (Ok(how), Some(job)) => {
-                        self.says = how;
+                        self.says = self.at_foot(&id, how);
                         if let Some(m) = mark {
                             let _ = write_down(&self.dir, &m, now(), &name);
                         }
@@ -1026,7 +1047,7 @@ impl App {
                         self.job(job);
                     }
                     (Ok(how), None) => {
-                        self.says = how;
+                        self.says = self.at_foot(&id, how);
                         self.away.remove(&id);
                         self.has(&id);
                         if let Some(m) = mark {
@@ -1104,6 +1125,16 @@ impl App {
         true
     }
 
+    /// What ph said of an answer, for the line at the foot. That one stands on whichever card is open, and t there leads to the tab of that card. So what
+    /// asks for a look at the tab has the title of its card and no key, but for on the card itself.
+    fn at_foot(&self, id: &str, how: String) -> String {
+        let open = self.entry && self.open.as_ref().is_some_and(|o| o.id == id);
+        match self.entries.iter().find(|e| e.id == id) {
+            Some(e) if !open && how.contains(", t looks") => format!("{}: {}", e.told(), how.replacen(", t looks", "", 1)),
+            _ => how,
+        }
+    }
+
     /// Nothing of it is on its way any more: what is still not sent is what the disk keeps of it.
     fn has(&mut self, id: &str) {
         match self.entries.iter().position(|e| e.id == id) {
@@ -1113,7 +1144,10 @@ impl App {
                 self.unsaved.remove(id);
                 super::drop_typed(&self.dir, id);
             }
-            None if is_row(id) => super::drop_typed(&self.dir, id),
+            None if is_row(id) => {
+                self.row_words.remove(id);
+                super::drop_typed(&self.dir, id);
+            }
             None => {}
         }
     }
@@ -1143,8 +1177,8 @@ impl App {
         let Some(jobs) = self.jobs.clone() else { return };
         // It is on its way only after the wait: meanwhile the board still hears what a second Floor writes.
         let pending = self.pending.clone();
-        std::thread::spawn(move || {
-            std::thread::sleep(Duration::from_secs(3));
+        clock::spawn(move || {
+            clock::sleep(Duration::from_secs(3));
             pending.fetch_add(1, Relaxed);
             let _ = jobs.send(Job::Send(id, record));
         });
@@ -1197,19 +1231,21 @@ impl App {
             let Some(why) = self.states.wrong(&w.1).filter(|_| !is_row(id) && !self.entries.iter().any(|e| e.id == id)) else { continue };
             let Some(j) = std::fs::read_to_string(self.dir.join(format!("{id}.answer.json"))).ok().and_then(|t| json::parse(&format!("{{\"answer\":{t}}}"))) else { continue };
             let mut e = Entry::read(&j);
+            // It is in no list now, so its title comes from its own file.
+            e.title = std::fs::read_to_string(self.dir.join(format!("{id}.json"))).ok().and_then(|t| json::parse(&t)).map_or("a settled card".into(), |c| c.get("title").str().into());
             let last = e.notes.iter().chain(&e.whole).filter_map(|n| n.sent).fold(0.0, f64::max);
             if self.returns.contains(m) {
                 continue;
             }
             if last > 0.0 && last >= e.said.and_then(|s| s.1).unwrap_or(0.0) {
-                self.says = format!("not sent: {why}. Your words are kept, send it again");
-                self.refused = Some((id.into(), self.says.clone()));
+                self.says = format!("{}: not sent, {why}. Your words are kept", e.told());
+                self.refused = Some((id.into(), format!("not sent: {why}. Your words are kept, send it again")));
                 if unproved(&why) {
                     e.notes.iter_mut().chain(&mut e.whole).filter(|n| n.sent == Some(last)).for_each(|n| n.sent = None);
                     e.came_unproved();
                     let _ = super::write_typed(&self.dir, id, "unproved", &e.unproved);
                     self.unproved.insert(id.into(), e.unproved.clone());
-                    self.says = e.no_proof().unwrap_or(std::mem::take(&mut self.says));
+                    self.says = e.came_back().unwrap_or(std::mem::take(&mut self.says));
                 }
                 self.returns.insert(m.clone());
                 self.job(Job::Again(id.into(), m.clone(), w.1.clone()));
@@ -1278,11 +1314,24 @@ impl App {
             format!("not sent: {why}. Your words are kept, send it again")
         };
         self.refused = Some((id.into(), self.says.clone()));
+        // The line at the foot stands on whichever card is open, and a key that it names would answer that one. The card itself says the key.
+        let open = self.entry && self.open.as_ref().is_some_and(|o| o.id == id);
+        let send_again = again(&self.says);
+        if !open {
+            let title = self.entries.iter().find(|e| e.id == id).map_or(String::new(), |e| format!("{}: ", e.told()));
+            self.says = title + &if silent {
+                format!("{SILENT}, {}. Your words are kept", super::DOUBT.split(", ").next().unwrap_or_default())
+            } else if other {
+                format!("not sent, {OTHER}. Your answer is kept")
+            } else {
+                format!("not sent, {why}. Your words are kept")
+            };
+        }
         if let Some(e) = self.entries.iter_mut().find(|e| e.id == id) {
             let back = |t: &mut Option<f64>| if t.is_some() && *t == at { *t = None };
             e.notes.iter_mut().chain(&mut e.whole).for_each(|n| back(&mut n.sent));
             e.said.iter_mut().chain(e.each.iter_mut().filter_map(|q| q.said.as_mut())).for_each(|s| back(&mut s.1));
-            (e.wrote, e.away, e.failed) = (0.0, false, (!silent).then(|| again(&self.says)));
+            (e.wrote, e.away, e.failed) = (0.0, false, (!silent).then_some(send_again));
             let mark = was.as_ref().map_or_else(|| mark(e), |w| w.mark.clone());
             let filed = was.as_ref().is_some_and(|w| w.filed);
             if let Some(w) = was {
@@ -1301,7 +1350,7 @@ impl App {
             if unproved(&why) {
                 let _ = super::write_typed(&self.dir, id, "unproved", &e.unproved);
                 self.unproved.insert(id.into(), e.unproved.clone());
-                self.says = e.no_proof().unwrap_or(std::mem::take(&mut self.says));
+                self.says = if open { e.no_proof() } else { e.no_proof().and_then(|_| e.came_back()) }.unwrap_or(std::mem::take(&mut self.says));
             }
             if e.ask {
                 let _ = strike(&self.dir, &mark);
@@ -1324,7 +1373,9 @@ impl App {
         let Some(jobs) = self.jobs.clone() else { return };
         self.pending.fetch_add(1, Relaxed);
         let (pending, pane, session) = (self.pending.clone(), a.pane.clone(), a.session.clone());
-        std::thread::spawn(move || {
+        clock::spawn(move || {
+            #[cfg(test)]
+            clock::holds();
             let line = format!("To your question that I have just answered with {}: {words}", if yes { "yes" } else { "no" });
             let start = now();
             let end = Instant::now() + Duration::from_secs(4);
@@ -1336,14 +1387,18 @@ impl App {
                     // From this process, since ph takes nothing else for a key of theirs. If it does not take them, they still go into its file.
                     if known() && floor(&text, &format!("r{:016x}", std::hash::Hasher::finish(&h))).is_ok() {
                         pending.fetch_sub(1, Relaxed);
+                        #[cfg(test)]
+                        clock::news();
                     } else {
                         let _ = jobs.send(Job::Tell(String::new(), String::new(), text));
                     }
                     return;
                 }
-                std::thread::sleep(Duration::from_millis(400));
+                clock::sleep(Duration::from_millis(400));
             }
             pending.fetch_sub(1, Relaxed);
+            #[cfg(test)]
+            clock::news();
         });
     }
 

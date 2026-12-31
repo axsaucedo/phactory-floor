@@ -90,7 +90,15 @@ def known():
     """The three signs that questions of sessions have had, the oldest first: a line in .shorts has the signs, what is asked as a number without its words, and
     the ID of the entry. Of several lines for the same the last one counts."""
     return [l.split(' ', 2) for l in words_of(DIR / '.shorts').splitlines() if l.count(' ') > 1]
-def taken(): return {e.get('short') for e in all_of_them()} | {*bad_shorts()} | {f.stem for f in (DIR.parent / 'work').glob('???.md')} | {k[0] for k in known()}   # one pool for cards, work and questions
+def pages(work):
+    """Every page of ph work by its ID: in the folder of its workstream, in that of the day on which it ended, or right in work as before there were any."""
+    out = {}   # the open ones are looked for first, so that one which ends meanwhile is not missed
+    for at in ('*/???.md', '???.md', 'done/*/???.md'): [out.setdefault(p.stem, p) for p in sorted(work.glob(at))]
+    return out
+def ever(work):
+    """The IDs that pieces of work have or had. Of those that ended long ago only a line is left, in the file of their week."""
+    return {*pages(work)} | {i for p in (work / 'done').glob('*.md') for i in re.findall(r'^- (\w{3}) ', p.read_text(errors='replace'), re.M)}
+def taken(): return {e.get('short') for e in all_of_them()} | {*bad_shorts()} | ever(DIR.parent / 'work') | {k[0] for k in known()}   # one pool for cards, work and questions
 def a_new_one(taken):
     """With a digit in it, it is never a word. Empty if none is left, and then the next list looks again."""
     s = random.choice([s for s in (a + b + c for a in SIGNS for b in SIGNS for c in SIGNS) if s not in taken and any(x.isdigit() for x in s)] or ['']); s and taken.add(s); return s
@@ -148,10 +156,10 @@ def works():
     """The accepted work as ph work has it (the floor writes it down), each piece as a page to read and comment on. It stands on a screen of its own."""
     try: rows = json.loads((DIR / '.work').read_text())
     except (OSError, ValueError): return []
-    out = []
+    out, there = [], pages(DIR.parent / 'work')
     for n, w in enumerate(rows):
         if w['is'] == 'dropped' or w['is'] == 'done' and w['ended'][:10] != time.strftime('%Y-%m-%d', time.gmtime()): continue
-        if not (p := DIR.parent / 'work' / f"{w['id']}.md").exists(): continue
+        if not (p := there.get(w['id'])): continue
         _, _, rest = words_of(p).partition('\n\n')
         facts = [('Your words', f"\"{w['yes']}\", {w['yes at']}, {w['source']}" if w['yes'] else ''), ('It ends when', w['ends']), ('Now', w['is'] + (f": {w['by']}" if w.get('by') else '')), ('Step', w['step'] + (f", {w['checked']} checked" if w['checked'] else '')), ('Its branch', w.get('branch')), ('Its page', f"[{w['page']}]({w['page']})" if w['page'].startswith(('/', 'http')) else w['page']), ('With', w['session']), ('Work', f"{w['took']} min, and {w['rest']} min of rest" if w['started'] and not w['imported'] else ''), ('After', w['after']), ('Found in', w['found in']), ('Proof', w['proof'] + (f", seen by {w['seen by']}" if w['proof'] else '')), ('Why it took so long, or so short', w['why'])]
         id = f"work-{w['id']}"; put(DIR / '.tasks' / f'{id}.md', f"# {w['title']}\n\n`{w['id']}` \u00b7 {w['project']}\n\n" + '\n'.join(f'- **{k}:** {v}' for k, v in facts if v) + '\n\n' + re.sub(r'## (?:Pieces, each with its check|Reports)\n\s*(?=##|\Z)', '', rest))
@@ -261,7 +269,7 @@ def add(v, given=''):
     if a.kind == 'decision' and not (a.ways or a.ask or a.new) and all(re.search(rf'^\s*{n}\. ', a.summary, re.M) for n in (1, 2)): refuse('its overview has a numbered list. If they choose one, say with --ways "N" which one a yes takes. If they approve several, each is an --ask')
     if len(a.ask) == 1 or len(a.ask) > 6: refuse('--ask is for 2 to 6 things that one card asks for')
     if a.step not in (*STEPS, '') or a.kind == 'review' and not a.step: refuse('--step is Research, ADRs or Verification, and a review needs one')
-    if a.work and not (DIR.parent / 'work' / f'{a.work}.md').exists(): refuse(f'there is no work {a.work}. ph work lists it')
+    if a.work and a.work not in pages(DIR.parent / 'work'): refuse(f'there is no work {a.work}. ph work lists it')
     if a.gives and (go or a.work): refuse('--gives makes a new piece of work out of the yes: a card that enters its answer in a session, or that has its --work, needs none')
     was = json.loads(f.read_text()) if f.exists() else {}
     mine = was if was.get('state') != 'done' else {}   # one that is settled comes up as another question, with its own minutes
@@ -364,10 +372,10 @@ def book(id, keys):
     asked = e.get('asked', 0) <= now; same = asked and keys['asked_as'] == asked_as(id); had = a.get('each') or []; past = a.get('past', [])
     if not booked:
         for k in ('comments', 'whole'):
-            new = [{**c, 'sent': now} for c in keys[k]]; left = [c for c in a[k] if not c.get('sent')]; is_ = lambda c: [c.get(w) for w in ('part', 'line', 'quote', 'text')]
+            new = [{**c, 'sent': now} for c in keys[k]]; left = [c for c in a[k] if not c.get('sent')]; is_ = lambda c: [c.get(w) for w in ('part', 'quote', 'text')]   # its line can be another one since
             for c in new:
-                n = next((n for n, d in enumerate(left) if is_(d) == is_(c)), None)
-                if n is not None: left.pop(n)
+                fits = [n for n, d in enumerate(left) if is_(d) == is_(c)]   # of 2 that say the same on the same words, the one on this line or the nearest
+                if fits: left.pop(min(fits, key=lambda n: abs(left[n].get('line', 0) - c.get('line', 0))))
             a[k] = [c for c in a[k] if c.get('sent')] + new + left
         picked = lambda k: {'at': now, 'sent': now, 'is': k}
         if same:
@@ -428,10 +436,14 @@ def again(id):
         if c and c.get('sent') and c['sent'] == last: c['sent'] = None
     dump(file(id, '.answer'), a); d = json.loads(file(id).read_text()); d['state'] == 'done' or dump(file(id), {**d, 'state': 'open'})
 
-def goes_on(id):
-    """A yes that was just sent goes into the accepted work by itself: a new piece for the session that the card names, or the next step of the one it is about."""
+def goes_on(id, at=''):
+    """A yes that was just sent goes into the accepted work by itself: a new piece for the session that the card names, or the next step of the one it is about.
+    AT is when it was sent: if the card was asked anew meanwhile no work begins by it, and the phantom hears of it."""
     e = load(id); a = e['answer']; said = [x for x in [a['yes'], *(a.get('each') or [])] if x and x.get('sent')]
-    if not (e.get('gives') or e.get('work')) or not os.environ.get('PH_NOTES') or not any(x.get('is') != 'no' for x in said): return
+    if not (e.get('gives') or e.get('work')) or not os.environ.get('PH_NOTES'): return
+    if not any(x.get('is') != 'no' for x in said):
+        if any(str(x.get('sent')) == at and x.get('is', 'no') != 'no' for x in a.get('past') or []): subprocess.run([os.environ.get('PH_BIN', 'ph'), 'tell', 'phantom', f'The card {e["short"]} was asked anew before its yes was in the accepted work, so nothing began by that yes. Look whether it still counts'], capture_output=True)
+        return
     try: r = subprocess.run([sys.executable, str(pathlib.Path(__file__).with_name('work.py')), 'card', e['short']], capture_output=True, text=True, timeout=60, env={**os.environ, 'WORK_BOARD': str(DIR)}); line = '; '.join((r.stdout if r.returncode == 0 else r.stderr).split('\n')).strip('; ')
     except subprocess.TimeoutExpired: line = 'nothing came back for a minute'
     if line: subprocess.run([os.environ.get('PH_BIN', 'ph'), 'tell', 'phantom', f'ph work, by the yes on card {e["short"]}: {line}'], capture_output=True)
@@ -459,9 +471,27 @@ def given():
     try: return sys.stdin.read()
     finally: signal.alarm(0)
 
+def moved():
+    """The folder gets its new name, whole and at once, and the old name leads to it. No file is opened. Who writes at that moment has the lock, and who waits for it, also a second Floor, goes on in the same folder."""
+    old = DIR.with_name('board')
+    while old.is_dir() or DIR.is_dir():
+        try: lock = open((DIR if DIR.is_dir() else old) / '.lock', 'w')
+        except FileNotFoundError: continue   # it was moved in this very moment
+        with lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            if old.is_dir() and not old.is_symlink():
+                if os.path.lexists(DIR): refuse(f'{old} and {DIR} are both there. Nothing was moved: look at what is in them')
+                old.rename(DIR)
+            # A power cut can come between the two: then the next start does this.
+            if DIR.is_dir() and not os.path.lexists(old): old.symlink_to(DIR.name)
+        return
+
 def main():
-    cmd, *a = sys.argv[1:] or ['help']; DIR.mkdir(parents=True, exist_ok=True)
-    if cmd == 'goes-on' and a: return goes_on(a[0])
+    cmd, *a = sys.argv[1:] or ['help']
+    if cmd == 'moved': return moved()
+    # Between the two steps of moved() the old name is not there: a new folder of that name would stand in the way of the link.
+    if not DIR.is_dir() and not (DIR.name == 'board' and DIR.with_name('floor').is_dir()): DIR.mkdir(parents=True, exist_ok=True)
+    if cmd == 'goes-on' and a: return goes_on(*a[:2])
     text = given() if cmd in ('save', 'tell', 'send', 'unsent', 'add') else ''
     with open(DIR / '.lock', 'w') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
@@ -485,7 +515,7 @@ def main():
         elif cmd == 'ls': show()
         else: sys.exit(__doc__)
     # By itself: it writes to sessions, and that takes as long as they are busy. The next answer must not wait for it, since ph looks for its key.
-    if cmd == 'send' and [answer_of(a[0]).get(k) for k in ('yes', 'each')] != [before.get(k) for k in ('yes', 'each')]: subprocess.Popen([sys.executable, os.path.abspath(__file__), 'goes-on', a[0]], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    if cmd == 'send' and [answer_of(a[0]).get(k) for k in ('yes', 'each')] != [before.get(k) for k in ('yes', 'each')]: subprocess.Popen([sys.executable, os.path.abspath(__file__), 'goes-on', a[0], str(keys.get('sent', ''))], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 
 if __name__ == '__main__':
     try: main()

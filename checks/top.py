@@ -52,12 +52,20 @@ was = all_order(); r = add('new', place=''); ok('one that is changed stays where
 r = add('also', '--before', 'nobody'); ok('and before one that is not there is refused', r.returncode and 'also' not in all_order(), r.stderr)
 r = add('also', '--blocks', '--place', '99'); h.settle(1500); got = opened(); ok('a blocking one at the end is the last of its section, and above Open', got.index('h6') + 1 == got.index('also') == got.index('o2') - 1, got)
 holds = {e['id'] for e in hand.entries(d) if e['holds']}; store = [l.split()[2] for l in hand.store(d, 'ls').stdout.split('\n') if l[:1].isdigit()]; store = store[:5] + [i for i in store[5:] if i in holds] + [i for i in store[5:] if i not in holds]; hand.until(h, lambda: False, 1); seen = opened(); ok('and board ls says the same order as the screen, which puts what is blocking first below the five', store[:len(seen)] == seen and len(seen) > 14, (store, seen))
-h.kill(); h = hand.Hand(d, 65, 24); h.does('g', 600); n = lambda: int((re.search(r'^(\d+) more below', words(), re.M) or [0, 0])[1]); all = len([e for e in hand.entries(d) if e['state'] == 'open']); first = n(); h.shot(d / 'below.png')
-ok('on a small screen a row says how many more wait below', 0 < first < all, (first, all)); h.does('G', 900); ok('and at the end of the list none, also where some are folded', n() == 0, (n(), words())); h.does('g', 900); seen = [first]
+# The list goes on to the last row above its keys: no row counts what comes below, and no place of it leaves an empty end. Between 2 sections there are up to 2 empty rows.
+h.kill(); h = hand.Hand(d, 65, 24); h.does('g', 900); LAST = 22
+def empty(y): return not any(h.images[i][2].strip(b'\0') for i, *_ in h.rows.get(y, []) if i in h.images)
+def end(): return next((n for n in range(LAST) if not empty(LAST - n)), LAST)
+ends = [end()]; h.shot(d / 'below.png')
+for _ in range(40): h.does('\x1b[<65;320;600M', 150); ends.append(end())
+ok('at each step of the wheel the list goes on to the last row above its keys', len(h.images) > 9 and max(ends) <= 2, ends); ok('and no row counts what is below', not re.search(r'more below|cards? below', words()), words())
+h.does('g', 900); seen = [int(S('row'))]
 for _ in range(30):
-    if n(): h.does('\x1b[6~', 500); seen.append(n())
-ok('a click on it, which sends PageDown, shows the next ones each time, until none is left', len(seen) > 2 and seen[-1] == 0 and seen == sorted(set(seen), reverse=True), seen); h.does('G', 900); ok('and none at the end', n() == 0, words())
-h.does('gg', 900); was = n(); up = int(h.state().get('pace', 0) or 0); h.does(f'\x1b[<0;{32 * 16};{21 * 33 + 10}M', 900); ok('a click on the row that says it does the same', 0 < n() < was, (was, n(), words()))
+    h.does('\x1b[6~', 500); seen.append(int(S('row')))
+    if seen[-1] == seen[-2]: break
+h.does('G', 900); ok('PageDown goes on by a screen each time, to the last one', len(seen) > 3 and seen[:-1] == sorted(set(seen)) and seen[-1] == int(S('row')), (seen, S('row')))
+for _ in range(30): h.does('\x1b[5~', 300)
+ok('and PageUp back to the first', S('row') == '0', S('row'))
 h.kill()
 # Seven cards, and the first one is answered: at no moment do fewer than five stand on top. Then a question on the screen of a session: it begins right
 # behind them, and moves up like a card. Two floors one after the other say the same.
