@@ -938,7 +938,9 @@ impl App {
         if !self.wholes.remove(&id) {
             self.wholes.insert(id);
         }
+        // Its page is made anew right behind this key, and not at the next full second.
         self.asks_due = true;
+        super::FRESH.store(true, std::sync::atomic::Ordering::Relaxed);
     }
 
     /// The answer goes to ph with the very text of each question, right after their key here. What they wrote goes to the
