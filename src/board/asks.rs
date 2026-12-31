@@ -1164,9 +1164,11 @@ impl App {
             self.not_sent(&id, NO_PROOF.into());
             // Its session has it all the same, under a name of its own, so the next key sends only the message, and that under a new one.
             let j = json::parse(&record).unwrap_or(J::Null);
-            if let Some(i) = self.entries.iter().position(|e| e.id == id).filter(|_| j.get("tell").str() != name) {
-                let (e, text) = (&self.entries[i], j.get("text").str());
-                let record = e.record(&name, &self.name_with(i, text, &e.allows()), &mark, text, at, j.get("old").str(), j.get("came").yes());
+            let tell = j.get("tell").str();
+            if let Some(i) = self.entries.iter().position(|e| e.id == id).filter(|_| tell != name) {
+                // All else stays as it went out, also where they have written something on the card since.
+                let allows = tell.find('.').map_or("", |at| &tell[at..]);
+                let record = record.replace(&json::quote(tell), &json::quote(&self.name_with(i, j.get("text").str(), allows)));
                 let _ = super::write_typed(&self.dir, &id, "doubt", &record);
                 self.doubts.insert(id, super::Doubt { record, away: None });
             }
