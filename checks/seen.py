@@ -59,7 +59,7 @@ def ahead():
 def clicks():
     for ms in (100, 400, 700):
         f = Floor(f'clicks-{ms}', list('abcdef')); at = f.nos()[1]; f.h.send(click(*at)); f.h.take(ms, until=b'never'); f.h.send(click(*at)); said, s = end(f); ok(f'a second click on the same place after {ms} ms answers no other card', said == {'b'}, (said, s))
-    f = Floor('clicks-on', list('abcdef')); all = f.nos(); f.h.send(click(*all[1])); f.answered(1); f.h.settle(500); x, y = all[2]; f.h.send(f'\x1b[<35;{x};{y - 9}M' + click(x, y)); ok('one on another card counts, once the pointer has moved there', f.answered(2) and f.said() == {'b', 'd'}, (f.said(), f.st()))
+    f = Floor('clicks-on', list('abcdef')); all = f.nos(); f.h.send(click(*all[1])); f.answered(1); f.h.take(350, until=b'never'); x, y = all[2]; f.h.send(f'\x1b[<35;{x};{y - 9}M' + click(x, y)); ok('one on another card counts, once the pointer has moved there', f.answered(2) and f.said() == {'b', 'd'}, (f.said(), f.st()))
     f.h.settle(1500); f.h.send(click(x, y)); ok('and one on the same place after a calm moment', f.answered(3) and f.said() == {'b', 'd', 'e'}, (f.said(), f.st())); f.h.kill()
 def session():
     """The question of a session that waits, and of an agent. ph is a stand-in."""
