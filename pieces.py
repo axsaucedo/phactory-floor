@@ -94,10 +94,8 @@ def runs(ids, all, its, parent):
 def standing(all):
     """Where each one stands, as work.py looks it up for the Floor too, so that the list and the Floor never say two things."""
     os.environ['WORK_BOARD'] = str(store.DIR); import work
-    say = {'waits for the host user': 'waits for you', 'next': 'ready'}; out = {}
-    for r in work.rows() + work.unread():
-        out[r['id']] = f'after {r["after"]}' if r['is'] == 'next' and not r['ready'] else say.get(r['is'], r['is']) + (f', {r["by"]}' if r['by'] else '')
-    return {i: out.get(i, 'unknown') for i in all}
+    out = {r['id']: r['says'] for r in work.rows() + work.unread()}
+    return {i: out.get(i, 'Stopped, its page cannot be read') for i in all}
 def show(ids, all, only=None):
     if not ids: return print('No work yet. Tell the phantom what you want, and it gets a place here.')
     rows = [(n, i) for n, i in enumerate(ids, 1) if (n <= 30 if only in (None, 'cards') else only == 'all' or all[i].parent.name == only)]; is_, here = standing(all), private(all.values())

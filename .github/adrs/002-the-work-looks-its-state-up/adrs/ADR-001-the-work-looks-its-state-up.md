@@ -37,6 +37,15 @@ The first line that fits says where a piece is.
 13. **waits for another piece:** the one it comes after is open.
 14. **stands still:** its session rests, also for a minute only, or is at another piece.
 
+Everybody reads only 6 states, made of these in 1 place (`in_words` in `work.py`):
+
+- **Running WHO:** its session is at work on it. Also what is to be ended, until its proof is in.
+- **Waits for WHAT:** a test run, a merge, or another piece by its ID, also one that nobody has begun.
+- **You:** with the card or the session that asks, and without either if it has no yes and no card yet.
+- **Ready:** it has its yes, and nobody has it.
+- **Stopped, WHY:** it had begun and nobody is on it. Also where nobody can tell, with what could not be looked up.
+- **Done:** it leaves the list, and its page stays.
+
 So what is true now counts before what was said once, and a piece that is held up never looks like one at work. `ph work check` names pieces that wait for each other.
 
 A source that is needed for a line and cannot be read gives **unknown**, with the reason, and no later line is looked at. A card that cannot be read is named at the top of the list, since any piece may be on it. A page that cannot be read hides no other piece: the list names it, `ph work check` says why, no command changes it, its ID stays taken, and what comes after it isn't ready. An answer that cannot be read is never taken for none: the step is unknown, its card stays when the piece ends, and a yes there makes no piece before the file is put right. `checks/unread.py` plays each kind.

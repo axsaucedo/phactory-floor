@@ -69,7 +69,7 @@ r = by_day('paint the gate', 'log 2026-12-28 10:10'); k = r.stdout.split()[0] if
 LOG.write_text(LOG.read_text() + '- 2026-12-28 10:30 UTC, the host user said: ok, a bench too\n'); (P / 'phantom/log/2026-12-28.md').write_text('- 2026-12-28 10:30 UTC, the host user said: ok, a bench too\n')
 r = work('check', '--all'); ok('a line that is there twice while its day moves counts once', r.stdout.count('log 2026-12-28 10:30') == 1, r.stdout)
 r = work('check'); ok('both sources hold when all is checked', f'{g}:' not in r.stdout and f'{k}:' not in r.stdout, r.stdout); [(W / f'{x}.md').unlink(missing_ok=True) for x in (g, k)]; shutil.rmtree(P / 'phantom/log'); LOG.write_text(whole)
-S = work(*less('--title'), '--title', 'The lamp').stdout.split()[0]; state('cart', 'idle'); work('give', S, 'cart'); later(30); ok('what stands still is in check too', f'{S}: stands still' in work('check').stdout, work('check').stdout); work('drop', S, 'card a2b')
+S = work(*less('--title'), '--title', 'The lamp').stdout.split()[0]; state('cart', 'idle'); work('give', S, 'cart'); later(30); ok('what stands still is in check too', f'{S}: Stopped, ' in work('check').stdout, work('check').stdout); work('drop', S, 'card a2b')
 state('cart', 'working'); now = {p['pane']: p for p in json.loads(ls.read_text())}
 O = work(*less('--title'), '--title', 'The shelf').stdout.split()[0]; now['cart']['about'] = f'{O}: planes the door'; ls.write_text(json.dumps(list(now.values()))); r = work('check').stdout; ok('one under next that a session says it is at is named', f'{O}: stands under next, and cart is at it' in r, r); work('drop', O, 'card a2b')
 def card(id, title, *a, state='progress'):

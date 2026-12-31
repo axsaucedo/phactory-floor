@@ -316,6 +316,12 @@ def standing(w, panes, floor, all):
     log = [t for t, _ in log_of(who) if t <= NOW]; m = round((NOW - max(log)) / 60) if log else None
     if m is None: return 'unknown', f'ph has no word on when {who} went to rest'
     return 'stands still', f'{who} rests for ' + (f'{m} min' if m < 60 else f'{m // 60} h')
+def in_words(r):
+    """The 6 states that everybody reads: Running, Waits for, You, Ready, Stopped and Done. What has no yes yet is a You without a card, what still needs its end is
+    Running, and what nobody can tell is Stopped with the reason: nobody is known to be on it."""
+    is_, by = r['is'], r['by']
+    return {'at work': f'Running {by}', 'to be ended': ' '.join(['Running', r['session']]).strip() + ', its proof is still to come', 'waits for the host user': f'You, {by}', 'needs a card': 'You', 'waits for a test run': f'Waits for a test run, {by}',
+        'waits for a merge': f'Waits for a merge, {by}', 'waits for another piece': f'Waits for {by}', 'next': 'Ready' if r['ready'] else f"Waits for {r['after']}", 'done': 'Done', 'dropped': 'Dropped'}.get(is_, f'Stopped, {by}')
 def ending(w):
     """The command that ends it, with what can be looked up filled in."""
     git, by = built(w); return f"ph work end {w['id']} {shlex.quote(by) if git == 'merged' else 'PROOF'} WHO"
@@ -498,13 +504,13 @@ def looked_up(all, floor):
         yield {**{k: w[k] for k in HEAD}, 'project': w['project'] or w.get('folder', ''), 'state': w['state'], 'step': step, 'checked': f"{n} of {len(w['pieces'])}" if w['pieces'] and step == STEPS['V'] else '', 'is': where, 'by': by, 'at': bool(w['state'] in OPEN and (p := (panes or {}).get(w['session'])) and is_at(w, p, all)), 'card': by[5:] if by.startswith('card ') else '', 'end': ending(w) if where == 'to be ended' else '', 'took': t[0], 'rest': t[1], 'last': one_line((w['reports'] or [''])[-1])[17:]}
 def rows():
     out = list(looked_up(all_work(), cards())); ended = {r['id'] for r in out if r['state'] not in OPEN}
-    for r in out: r['ready'] = r['is'] == 'next' and (not r['after'] or r['after'] in ended)
+    for r in out: r['ready'] = r['is'] == 'next' and (not r['after'] or r['after'] in ended); r['says'] = in_words(r)
     f = WORK / 'priority.md'; at = {i: n for n, i in enumerate(re.findall(r'^\d+\. (\w{3}) ', f.read_text(errors='replace'), re.M))} if f.exists() else {}
     return sorted(out, key=lambda r: (PLACES.index(r['is']), at.get(r['id'], len(at)) if at else int(r['order'] or 0)))
 def broken(): return [f'card {n} cannot be read, so ' + ('what was answered there' if n.endswith('.answer.json') else 'whether a piece waits on it') + ' is unknown' for n in sorted(BROKEN)]
 def unread():
     """A line for each page that cannot be read, as the floor takes them: it shows them under unknown."""
-    return [{**dict.fromkeys(HEAD, ''), 'id': id, 'title': 'Its page cannot be read', 'state': '', 'step': '', 'checked': '', 'is': 'unknown', 'by': why, 'at': False, 'card': '', 'end': '', 'took': 0, 'rest': 0, 'last': '', 'ready': False} for id, why in sorted(UNREAD.items()) if re.fullmatch(f'[{SIGNS}]{{3}}', id)]
+    return [{**dict.fromkeys(HEAD, ''), 'id': id, 'title': 'Its page cannot be read', 'state': '', 'step': '', 'checked': '', 'is': 'unknown', 'by': why, 'says': f'Stopped, {why}', 'at': False, 'card': '', 'end': '', 'took': 0, 'rest': 0, 'last': '', 'ready': False} for id, why in sorted(UNREAD.items()) if re.fullmatch(f'[{SIGNS}]{{3}}', id)]
 def show(as_json=False):
     rs = rows()
     if as_json:
@@ -524,8 +530,8 @@ def show(as_json=False):
         if r['end']: print(f"       {r['end']}")
 def page(id):
     """The file as it is, and then what is looked up: where it stands, and its cards with all that was answered on them."""
-    w = load(id); print(path(id).read_text().rstrip()); floor = cards(); r = next(r for r in looked_up(all_work(), floor) if r['id'] == id)
-    print(f"\n## Looked up now\n\n- {r['is']}{': ' + r['by'] if r['by'] else ''}\n- step: {r['step']}"); r['end'] and print(f"- to end it: {r['end']}")
+    w = load(id); print(path(id).read_text().rstrip()); floor = cards(); r = next(r for r in rows() if r['id'] == id)
+    print(f"\n## Looked up now\n\n- {r['says']}\n- step: {r['step']}"); r['end'] and print(f"- to end it: {r['end']}")
     for l in broken(): print(f'- {l}')
     mine = cards_of(w, floor); print('\n## Its cards\n' if mine else '\nIt has no cards.')
     for c in mine:
@@ -555,7 +561,7 @@ def check(whole=False):
     for c in cards():
         a = answer(c) or {}; hit = next((x['text'] for k in ('comments', 'whole', 'before') for x in a.get(k) or [] if x.get('sent') and stamp(x['sent'])[:10] >= first_day and re.search(OK, x['text'], re.I)), None)
         if hit and c.get('short'): mark(f"card {c['short']}", hit)
-    bad += [f"{r['id']}: {r['is']}, {r['title']} ({r['by']})" + (f". {r['end']}" if r['end'] else '') for r in rows() if r['is'] in ('to be ended', 'stands still', 'unknown')] + broken()
+    bad += [f"{r['id']}: {r['says']}, {r['title']}" + (f". {r['end']}" if r['end'] else '') for r in rows() if r['is'] in ('to be ended', 'stands still', 'unknown')] + broken()
     to = {r['id']: r['by'] for r in rows() if r['is'] == 'waits for another piece'}   # each piece waits for 1 other, so a ring is found by walking on
     for i in to:
         ring = [i]

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The one order of all work on the Floor, with made-up pieces: 2 lines for each in the order of work/priority.md, Tab for 1 workstream after the other, and the
 cards of a piece on its page. order.py [PICTURE] also draws both. Without the program only what the Floor gets is played, and it says so."""
-import json, os, shutil, subprocess, sys, time
+import json, os, re, shutil, subprocess, sys, time
 import hand
 bad = []
 def ok(what, good, more=''):
@@ -60,17 +60,18 @@ r = add('shelf', '--yes', 'The long one stands there.', '--no', 'There is none.'
 SHELF = json.loads((d / 'shelf.json').read_text())['short']
 h = hand.Hand(d, 65, 47, PH_BIN=str(ph), PH_NOTES=str(D / 'sent.txt'), PH_DIR=str(P)); st, words = h.state, lambda: (d / '.shown.txt').read_text() if (d / '.shown.txt').exists() else ''; until = lambda f: hand.until(h, f, 20); ids = lambda: [l.split()[1 + (l[0] == '>')] for l in words().split('\n') if ' #' in l and ': ' in l]
 try:
-    until(lambda: st().get('screen') == 'overview'); h.does('w', 700); ok('w shows all in their order, under 3 headings and what is done', until(lambda: ids() == [*ORDER, 'e2e']) and [l for l in words().split('\n') if l in ('Curated', 'Rough', 'Piled', 'Done today')] == ['Curated', 'Rough', 'Done today'], words())
-    ok('each says where it stands', f'1 b2b A shelf for the lamps #shop: waits for you, card {SHELF}' in words() and '34 d2d Prices with their tax #shop: after b2b' in words(), words())
+    until(lambda: st().get('screen') == 'overview'); h.does('w', 700); ok('w shows all in their order, under 2 headings, and what is done has left it', until(lambda: ids() == ORDER) and [l for l in words().split('\n') if l in ('Curated', 'Rough', 'Piled', 'Done today')] == ['Curated', 'Rough'], words())
+    ok('each says where it stands', f'1 b2b A shelf for the lamps #shop: You, card {SHELF}' in words() and '34 d2d Prices with their tax #shop: Waits for b2b' in words(), words())
+    ok('the first line counts what is open, what runs and what is for you', re.search(r'^34 open, \d+ running, \d+ for you$', words(), re.M), words()[:80])
     if len(sys.argv) > 1: h.settle(600); h.shot(sys.argv[1] + '-list.png')
     ok('the foot names Tab', 'tab_1_workstream' in st().get('keys', ''), st())
-    h.does('\t', 500); ok('Tab shows the first workstream alone, and the places stay', until(lambda: ids() == fill), words()); h.does('\t', 500); ok('then the next one', until(lambda: ids() == ['b2b', 'd2d', 'e2e']) and '34 d2d' in words() and st().get('id') == 'work-b2b', (words(), st()))
+    h.does('\t', 500); ok('Tab shows the first workstream alone, and the places stay', until(lambda: ids() == fill), words()); h.does('\t', 500); ok('then the next one', until(lambda: ids() == ['b2b', 'd2d']) and '34 d2d' in words() and st().get('id') == 'work-b2b', (words(), st()))
     if len(sys.argv) > 1: h.settle(600); h.shot(sys.argv[1] + '-tag.png')
-    h.does('j', 300); h.does('j', 300); ok('j goes only through what is shown', st().get('id') == 'work-e2e', st()); h.does('\t', 500); ok('what was chosen and is not there leaves the first one', until(lambda: ids() == ['c2c', 'a2a']) and st().get('id') == 'work-c2c', (words(), st()))
+    h.does('j', 300); ok('j goes only through what is shown', st().get('id') == 'work-d2d', st()); h.does('\t', 500); ok('what was chosen and is not there leaves the first one', until(lambda: ids() == ['c2c', 'a2a']) and st().get('id') == 'work-c2c', (words(), st()))
     h.does('\r', 800); ok('Enter opens the piece, with its cards', until(lambda: st().get('screen') == 'entry' and st().get('id') == 'work-c2c'), st())
     if len(sys.argv) > 1: h.settle(900); h.shot(sys.argv[1] + '-piece.png')
-    h.does('\x7f', 700); h.does('\t', 500); ok('behind the last one all are there again', until(lambda: ids() == [*ORDER, 'e2e']), words()); h.does('\x1b[Z', 500); ok('Shift Tab goes the other way', until(lambda: ids() == ['c2c', 'a2a']), words())
-    [p.rename(W / 'shop' / p.name) for p in (W / 'yard').glob('???.md')]; ok('a workstream whose last piece has gone elsewhere shows all again', until(lambda: ids() == [*ORDER, 'e2e']) and st().get('screen') == 'work', words())
+    h.does('\x7f', 700); h.does('\t', 500); ok('behind the last one all are there again', until(lambda: ids() == ORDER), words()); h.does('\x1b[Z', 500); ok('Shift Tab goes the other way', until(lambda: ids() == ['c2c', 'a2a']), words())
+    [p.rename(W / 'shop' / p.name) for p in (W / 'yard').glob('???.md')]; ok('a workstream whose last piece has gone elsewhere shows all again', until(lambda: ids() == ORDER) and st().get('screen') == 'work', words())
     n = d / '.open.n'; n.write_text('b2b\n'); n.rename(d / '.open'); ok('a piece that is opened by its ID is found, also from another workstream', until(lambda: st().get('id') == 'work-b2b' and st().get('screen') == 'entry'), st())
 finally: h.kill()
 print('failed:', ', '.join(bad) or 'none'); sys.exit(bool(bad))

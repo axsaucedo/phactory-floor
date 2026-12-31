@@ -25,6 +25,8 @@ pub(super) struct Work {
     is: String,
     /// What says so: a card, a session, a branch.
     by: String,
+    /// Both in the words that everybody reads: Running, Waits for, You, Ready, Stopped or Done, and the rest of it.
+    says: String,
     steps: Vec<String>,
     step: String,
     checked: String,
@@ -60,7 +62,7 @@ impl Work {
     pub fn read(j: &J) -> Work {
         let s = |k: &str| j.get(k).str().to_string();
         let n = |k: &str| j.get(k).num().unwrap_or_else(|| j.get(k).str().parse().unwrap_or(0.0)) as i64;
-        Work { place: n("place"), tag: s("tag"), is: s("is"), by: s("by"), steps: s("steps").split_whitespace().map(String::from).collect(), step: s("step"), checked: s("checked"), after: s("after"), card: s("card"), session: s("session"), at: j.get("at").yes(), last: s("last"), took: n("took"), ready: j.get("ready").yes(), imported: !s("imported").is_empty() }
+        Work { place: n("place"), tag: s("tag"), is: s("is"), by: s("by"), says: s("says"), steps: s("steps").split_whitespace().map(String::from).collect(), step: s("step"), checked: s("checked"), after: s("after"), card: s("card"), session: s("session"), at: j.get("at").yes(), last: s("last"), took: n("took"), ready: j.get("ready").yes(), imported: !s("imported").is_empty() }
     }
     /// A state that is not among them stands under unknown, so that no piece is lost unseen.
     fn group(&self) -> usize {
@@ -96,15 +98,6 @@ impl Work {
             _ => self.by.clone(),
         }
     }
-    /// Where it stands, in words, for the list that has no groups.
-    fn stands(&self) -> String {
-        match (self.is.as_str(), self.by.as_str()) {
-            ("next", _) => self.now(),
-            ("waits for the host user", by) => format!("waits for you, {by}"),
-            (is, "") => is.into(),
-            (is, by) => format!("{is}, {by}"),
-        }
-    }
     fn times(&self) -> String {
         if matches!(self.is.as_str(), "next" | "needs a card") || self.imported { String::new() } else { time(self.took) }
     }
@@ -129,6 +122,11 @@ impl App {
     }
 
     fn sum(&self) -> String {
+        if self.ordered() {
+            let all: Vec<&str> = self.entries.iter().filter_map(|e| e.work.as_ref()).map(|w| w.says.as_str()).collect();
+            let of = |word: &str| all.iter().filter(|s| s.starts_with(word)).count();
+            return format!("{} open, {} running, {} for you", all.len(), of("Running"), of("You"));
+        }
         let n = |g: usize| self.pieces(g).len();
         let mut a = format!("{} open", (0..DONE).map(n).sum::<usize>());
         for (g, word) in [(0, "for you"), (1, "to be ended"), (3, "still")] {
@@ -222,7 +220,7 @@ impl App {
 
     /// The pieces that are shown, in their order, each with the heading it stands under.
     fn in_order(&self) -> Vec<(usize, &Entry, &Work, &'static str)> {
-        let under = |w: &Work| if w.group() == DONE { "Done today" } else { match w.place { ..=30 => "Curated", 31..=60 => "Rough", _ => "Piled" } };
+        let under = |w: &Work| match w.place { ..=30 => "Curated", 31..=60 => "Rough", _ => "Piled" };
         self.entries.iter().enumerate().filter(|(i, _)| self.tagged(*i)).filter_map(|(i, e)| e.work.as_ref().map(|w| (i, e, w, under(w)))).collect()
     }
 
@@ -239,21 +237,18 @@ impl App {
                 y += ch * 2.0;
                 was = under;
             }
-            let quiet = p.group() == DONE;
-            let ink = match p.is.as_str() {
-                "waits for the host user" => ORANGE,
-                "at work" => GREEN,
-                "next" if p.ready => blue,
+            let ink = match p.says.split([' ', ',']).next() {
+                Some("You") => ORANGE,
+                Some("Running") => GREEN,
+                Some("Ready") => blue,
                 _ => DIM,
             };
-            if !quiet {
-                m.one(&p.place.to_string(), 12.5, DIM, false, (left + 20.0 * u, y), 30.0 * u, ch, true);
-            }
+            m.one(&p.place.to_string(), 12.5, DIM, false, (left + 20.0 * u, y), 30.0 * u, ch, true);
             m.one(&e.short, 12.5, blue, true, (left + 29.0 * u, y), 36.0 * u, ch, false);
             let x = left + 66.0 * u;
-            m.one(&e.title, 13.5, if quiet { SOFT } else { WHITE }, !quiet, (x, y), right - x, ch, false);
+            m.one(&e.title, 13.5, WHITE, true, (x, y), right - x, ch, false);
             let long = if p.tag.is_empty() { 0.0 } else { m.one(&format!("#{}", p.tag), 11.5, lead, false, (x, y + ch), right - x, ch, false) + 9.0 * u };
-            m.one(&p.stands(), 11.5, ink, false, (x + long, y + ch), right - x - long, ch, false);
+            m.one(&p.says, 11.5, ink, false, (x + long, y + ch), right - x - long, ch, false);
             rows.push(Listed { e: i, y, high: ch * 2.0, title: (x, y + ch / 2.0, 13.5) });
             y += ch * 2.0;
         }
@@ -291,7 +286,7 @@ impl App {
                     out += &format!("{under}\n");
                     was = under;
                 }
-                out += &format!("{} {} {} {} #{}: {}\n", if i == self.sel { ">" } else { " " }, p.place, e.short, e.title, p.tag, p.stands());
+                out += &format!("{} {} {} {} #{}: {}\n", if i == self.sel { ">" } else { " " }, p.place, e.short, e.title, p.tag, p.says);
             }
             return out;
         }
