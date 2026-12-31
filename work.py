@@ -43,7 +43,7 @@ Of the phantom alone:
                                 under next though a session says it is at it. Sentences that are only perhaps a yes are counted; check --all lists them
   ph work skip SOURCE "WHY"     that yes needs no piece, or it was none"""
 import argparse, fcntl, functools, gzip, json, os, pathlib, random, re, shlex, subprocess, sys, time, zlib
-from store import ever, pages
+from store import ever, kept_here, pages
 
 PH = pathlib.Path(os.environ.get('PH_DIR') or pathlib.Path.home() / '.ph'); BOARDS = pathlib.Path(os.environ.get('WORK_BOARD') or next((p for p in (PH / 'phantom/floor', PH / 'phantom/board') if p.is_dir()), PH / 'phantom/floor'))
 WORK, BOARD, LEDGER, LOG = BOARDS.parent / 'work', BOARDS, PH / 'mandate-ledger.md', PH / 'phantom/log.md'
@@ -138,9 +138,11 @@ def names(c, w): return w['id'] in str(c.get('work') or '').split() or c.get('sh
 def cards_of(w, floor):
     """All its cards, the newest last: those that name it, that were put to it by hand, or that a yes of it comes from."""
     from_it = set(re.findall(r'\bcard (\w{3})\b', ' '.join([w['source'], *re.findall(r'\((card \w{3})\)', '\n'.join(w['reports']))]))); return sorted((c for c in floor if names(c, w) or c.get('short') in from_it), key=lambda c: c.get('asked') or 0)
-def yes_on(c):
-    """When they said yes on a card as it is asked now, or nothing. One that asks several things has it once each is answered."""
+def yes_on(c, id=None):
+    """When they said yes on a card as it is asked now, or nothing. One that asks several things has it once each is answered. With a piece for each only the
+    questions of this one count."""
     a = answer(c) or {}; all = (a.get('each') or [])[:len(c['asks'])] if c.get('asks') else [a.get('yes')]
+    if all and all_sent(all) and len(its := str(c.get('work') or '').split()) == len(c.get('asks') or []) == len(all) > 1 and id in its: return max((x['sent'] for x, i in zip(all, its) if i == id and x.get('is') != 'no'), default=None)
     return max(x['sent'] for x in all) if all and len(all) >= len(c.get('asks') or [1]) and all_sent(all) and any(x.get('is') != 'no' for x in all) else None
 def all_sent(xs): return all(x and x.get('sent') for x in xs)
 def step_of(w, floor):
@@ -149,7 +151,7 @@ def step_of(w, floor):
     for c in cards_of(w, floor):
         if names(c, w) and c.get('step') in STEPS.values():
             if answer(c) is None: return 'unknown'
-            t = yes_on(c); seen.append((stamp(t or c.get('asked') or 0), c['step'], bool(t)))
+            t = yes_on(c, w['id']); seen.append((stamp(t or c.get('asked') or 0), c['step'], bool(t)))
     seen += [(m[1], m[3], m[4] != ',') for r in w['reports'] if (m := re.match(r'(.{16}) (step: )?(Research|ADRs|Verification)( approved:|,)', r))]
     seen = sorted((s for s in seen if s[1][0] in mine), key=lambda s: (s[0], mine.index(s[1][0]), s[2]))   # in the same minute the later step is the newer word
     return STEPS[mine[min(mine.index(seen[-1][1][0]) + seen[-1][2], len(mine) - 1)] if seen else mine[0]]
@@ -377,20 +379,25 @@ def from_card(short):
     if not yes and not (its and (each if c.get('asks') else sent(a.get('yes')))): return   # no answer is no no
     said = [x['text'] for k in ('comments', 'whole') for x in a.get(k) or [] if sent(x) and x['sent'] >= c.get('asked', 0)]; words, src, yes0 = ' ... '.join(yes + said), f'card {short}', yes
     comment = f" The host user wrote beside the yes: \"{one_line(' / '.join(said))}\". If the comment changes what is to be done, ask the phantom before you begin." if said else ''; waits = bool(said) and c.get('kind') == 'permission'
+    quiet = c['id'] in kept_here([c], BOARD)
     there = lambda pane: pane and pane in (sessions() or {}); written = one_line(' / '.join(said)); tell = []
     for id, own in alone.items():
         yes = [n for n, is_ in own if is_ != 'no'] if own else yes0; words = ' ... '.join(yes + said)
         try: w = read(id)
         except Unread as e: print(f'the page of {id} cannot be read: {e}. The yes stands on card {short} and nobody else was told of it: put {path(id)} right by hand, and tell its session'); continue
         if w['state'] not in OPEN: print(f"{id} is {w['state']}, and the yes changes nothing there"); continue
+        off = [n for n, is_ in own or [] if is_ == 'no']
+        if quiet: words = 'yes' + (' and no' if off else '')   # git keeps the card on this machine, and the page of the piece may go further
+        elif yes and off: words = f"{' ... '.join(yes)} ... no: {' ... '.join([*off, *said])}"
         if not yes:
-            report(w, 'answered', f"no: {' ... '.join([n for n, _ in own or []] + said)} ({src})"); save(w); print(f'{id} has a no' + ('' if w['session'] else f". If it's off: ph work end {id} \"no: {src}\" phantom")); continue
+            report(w, 'answered', f"no ({src})" if quiet else f"no: {' ... '.join(off + said)} ({src})"); save(w); print(f'{id} has a no' + ('' if w['session'] else f". If it's off: ph work end {id} \"no: {src}\" phantom")); continue
         report(w, 'answered', f'{words} ({src})'); w['yes'] or w.update({'yes': words, 'source': src, 'yes at': said_at(src)}); save(w); pane = w['session']; print(f'{id} has the answer')
         if waits: print(f'it waits for you, since a comment stands beside the yes: "{written}". Then: ph work give {id} {pane or "PANE"}'); continue
         if not there(pane): print(f"no session has it: {pane or 'none'} is not there"); continue
-        tell.append((pane, f"From the phantom, the host user said yes on card {short} to your piece {id}, {w['title']}: {' and '.join(yes)}{'' if yes[-1].endswith('.') else '.'}{comment} It stands at {step_of(w, cards())} now, and ph work {id} prints its page and its cards."))
+        tell.append((pane, f"From the phantom, the host user said yes on card {short} to your piece {id}, {w['title']}: {' and '.join(yes)}{'' if yes[-1].endswith('.') else '.'}{comment}{' The card asked about other pieces too, and the comment may be about those.' if comment and len(its) > 1 else ''} It stands at {step_of(w, cards())} now, and ph work {id} prints its page and its cards."))
     for pane, text in tell: ph('tell', pane, text); print(f'{pane} was told')   # after all writing, since the first word to ph lets others write
     if c.get('work'): return
+    if quiet and (WORK / 'priority.md').exists(): return print(f'no piece is made, since git keeps the card on this machine and a new page would not stay here. Make it with ph work add "TITLE" TAG --here, and then: ph work give ID {c["gives"]}')
     begins = {'Research': 'A', 'ADRs': 'V'}.get(c.get('step'), 'V'); w, _ = made(['--title', c['title'], '--project', c['project'], '--yes', words, '--source', src, '--ends', c['ends'], '--steps', 'RAV' if c.get('step') in ('Research', 'ADRs') else 'V', '--begins', begins])
     save(w); in_the_order(); id, pane = w['id'], c['gives']; print(f'{id} is made')
     if waits: return print(f'it waits for you, since a comment stands beside the yes: "{written}". Then: ph work give {id} {pane or "PANE"}')

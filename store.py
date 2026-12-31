@@ -151,13 +151,14 @@ def project_of(pane):
     try: rows = json.loads((DIR / '.work').read_text())
     except (OSError, ValueError): return ''
     return next((w['project'] for w in rows if w['session'] == pane and w.get('at')), '')
-def kept_here(all):
-    """The IDs of the cards that git keeps on this machine. A page of the Floor may go further than they do. Where git gives no answer it is all of them."""
-    all = list(all)
-    try: r = subprocess.run(['git', '-C', str(DIR), 'check-ignore', '--no-index', '-z', '--stdin'], input='\0'.join(f"{e['id']}{x}" for e in all for x in ('.json', '.md')), capture_output=True, text=True, timeout=20, env={**os.environ, 'LC_ALL': 'C'})
+def kept_here(all, at=None):
+    """The IDs of the cards that git keeps on this machine. A page of the Floor may go further than they do, but not where git keeps the whole
+    folder here. Where git gives no answer it is all of them."""
+    all, at = list(all), pathlib.Path(at or DIR).resolve()
+    try: r = subprocess.run(['git', '-C', str(at), 'check-ignore', '--no-index', '-z', '--stdin'], input='\0'.join([str(at), *(f"{e['id']}{x}" for e in all for x in ('.json', '.md'))]), capture_output=True, text=True, timeout=20, env={**os.environ, 'LC_ALL': 'C'})
     except (OSError, subprocess.TimeoutExpired): return {e['id'] for e in all}
     if r.returncode not in (0, 1): return set() if 'not a git repository' in r.stderr else {e['id'] for e in all}
-    return {p.rsplit('.', 1)[0] for p in r.stdout.split('\0') if p}
+    gone = r.stdout.split('\0'); return set() if str(at) in gone else {p.rsplit('.', 1)[0] for p in gone if p}
 def its_cards(w, all):
     """The cards of a piece, the older first: their IDs, their titles, and what became of each. They are those that name it, and those that its page names. They are
     looked up each time, and the piece keeps nothing of them. What is picked and not sent is no answer."""
@@ -294,8 +295,10 @@ def add(v, given=''):
     if a.kind == 'decision' and not (a.ways or a.ask or a.new) and all(re.search(rf'^\s*{n}\. ', a.summary, re.M) for n in (1, 2)): refuse('its overview has a numbered list. If they choose one, say with --ways "N" which one a yes takes. If they approve several, each is an --ask')
     if len(a.ask) == 1 or len(a.ask) > 6: refuse('--ask is for 2 to 6 things that one card asks for')
     if a.step not in (*STEPS, '') or a.kind == 'review' and not a.step: refuse('--step is Research, ADRs or Verification, and a review needs one')
-    its, there = a.work.split(), pages(DIR.parent / 'work'); a.work = ' '.join(its)
+    had = str(json.loads(f.read_text()).get('work') or '').split() if f.exists() and not (a.work or a.gives) else []   # one that comes up again is about the same
+    its, there = a.work.split() or (had if len(had) in (1, len(a.ask)) else []), pages(DIR.parent / 'work'); a.work = ' '.join(its)
     if none := [i for i in its if i not in there]: refuse(f'there is no work {none[0]}. ph work lists it')
+    if over := [i for i in its if i not in had and re.search(r'^ended: \S', there[i].read_text(errors='replace').split('\n\n')[0], re.M)]: refuse(f'{over[0]} has ended, so an answer would change nothing there. ph work add makes a new piece')
     if len(its) > 1 and len(its) != len(a.ask): refuse(f'--work names 1 piece, or 1 for each --ask in their order. There are {len(its)} for {len(a.ask)} --ask')
     if not (its or a.gives or a.holds or a.blocks or go) and places(): refuse('--work ID is missing: which piece of work it is about, or 1 for each --ask. A new thought gets its piece first: ph work add "TITLE" TAG')
     if a.gives and (go or a.work): refuse('--gives makes a new piece of work out of the yes: a card that enters its answer in a session, or that has its --work, needs none')
@@ -352,6 +355,8 @@ def stand(id, n):
 def number(n): return int(n) if re.fullmatch(r'[1-9]\d*', n) else refuse('a place is a number, 1 or more')
 def top(id, n):
     if id not in order(): refuse(f'{id} is not open')
+    e = json.loads(file(id).read_text()) if file(id).exists() else {}
+    if its := [i for i in str(e.get('work') or '').split() if i in places() and not e.get('holds')]: refuse(f'it stands where its piece does. ph work move {its[0]} PLACE moves both')
     stand(id, number(n)); show(open_only=True)
 def back(id, n=''):
     """What has their answer waits for them again: a card, or the question of a session by its three signs or its pane."""
