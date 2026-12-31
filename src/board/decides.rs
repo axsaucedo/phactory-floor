@@ -245,7 +245,7 @@ fn an_answer_goes_to_its_own_card_and_the_mark_to_the_next() {
 /// of the list is played, by the wheel, with each such button of a card that is cut, also where only a part of the button is in view, and with 1 whole card.
 #[test]
 fn a_click_answers_only_a_card_that_is_whole() {
-    let cards = || (0..14).for_each(|i| card(&format!("c{i}"), &["--title", &format!("Is it {i}?{}", " The shop opens again in a week, and nobody has looked at it since.".repeat(i % 3)), "--place", &(i + 1).to_string()], ""));
+    let cards = || (0..14).for_each(|i| card(&format!("c{i}"), &["--title", &format!("Is it {i}?{}", " The shop opens again in a week.".repeat(i % 3)), "--place", &(i + 1).to_string()], ""));
     let click = |g: &mut Ground, at: (f64, f64)| {
         g.comes(In::Mouse(0, at.0, at.1, true));
         g.comes(In::Mouse(0, at.0, at.1, false));
@@ -263,9 +263,15 @@ fn a_click_answers_only_a_card_that_is_whole() {
         }).collect()
     };
     let (mut above, mut below) = (0, 0);
-    // One further down G moves nothing any more.
-    for down in 0..13 {
-        let mut g = Ground::new(100, 40, cards);
+    // At the end of the list G moves nothing any more, so the last place is one before it.
+    let mut g = Ground::new(60, 30, cards);
+    g.key("G");
+    g.rest(1500);
+    let end = g.a.otop_to.min(13);
+    assert!(end > 9, "the check itself: the list has only {end} places");
+    drop(g);
+    for down in 0..end {
+        let mut g = Ground::new(60, 30, cards);
         let there = |g: &mut Ground| {
             g.key("g");
             // g shows the first card, and what stands above it can still be out of view.
