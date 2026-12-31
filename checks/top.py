@@ -22,11 +22,13 @@ was = all_order(); card('o9', 30); ok('one that has no place yet begins right be
 T = ['o8', 'o4', 'o3', 'h2', 'o5']; H = ['h1', 'h0', 'h3', 'h4', 'h5', 'h6']; O = ['o0', 'o1', 'o2', 'o6', 'o7', 'o9']   # one order: its first five, then what is left of the blocking ones, then the rest
 h = hand.Hand(d, 65, 47); S = lambda k: h.state().get(k)
 def walk():
-    h.does('g'); got = [S('id')]
-    while True:
+    """Each row, from the first to the last. Each key is waited for: on a full Mac the picture comes late, and what has not moved yet is not the end."""
+    h.does('G', 400); hand.until(h, lambda: S('row') != '0', 5); h.settle(400); last = S('id'); h.does('g', 200); hand.until(h, lambda: S('row') == '0', 10); got = [S('id')]
+    while got[-1] != last:
         h.does('j', 120)
-        if S('id') == got[-1]: return got
+        if not hand.until(h, lambda: S('id') != got[-1], 10): return got
         got.append(S('id'))
+    h.does('j', 120); return got if S('id') == last else got + [S('id')]
 got = walk(); ok('each stands once, the Top 5 first, then all that is blocking, and five of the others', got == T + H + O[:5], got)
 h.does('g', 120); h.does('G', 200); ok('G goes to the last that is shown', S('id') == 'o7', S('id'))
 words = lambda: (d / '.shown.txt').read_text(); ok('it says how many more there are', words().count('and 1 more') == 1, words())
