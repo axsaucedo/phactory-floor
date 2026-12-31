@@ -167,7 +167,8 @@ def log(day='????-??-??'):
     return '\n'.join([*(f.read_text(errors='replace').rstrip('\n') for f in sorted((LOG.parent / 'log').glob(f'{day}.md'))), last])
 def on(m):
     """The day files where such a time can stand, and what its line begins with. A time without its month, from before they had one, is looked for in each."""
-    return log((m[1] or '????-??-') + m[2][:2]), rf'^- ({m[1] or r"\d{4}-\d\d-"}{m[2]}) UTC'
+    month = m[1] or r'\d{4}-\d\d-'   # not in the braces: the Python of macOS, 3.9, reads no backslash there
+    return log((m[1] or '????-??-') + m[2][:2]), rf'^- ({month}{m[2]}) UTC'
 def dated(s):
     """A time in the log with its month, since log 28 14:08 is there again a month later."""
     return f'log {said_at(s)}' if re.match(r'log \d\d ', s) and not source(s) else s
