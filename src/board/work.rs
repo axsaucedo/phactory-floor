@@ -62,8 +62,10 @@ impl Work {
         let n = |k: &str| j.get(k).num().unwrap_or_else(|| j.get(k).str().parse().unwrap_or(0.0)) as i64;
         Work { place: n("place"), tag: s("tag"), is: s("is"), by: s("by"), steps: s("steps").split_whitespace().map(String::from).collect(), step: s("step"), checked: s("checked"), after: s("after"), card: s("card"), session: s("session"), at: j.get("at").yes(), last: s("last"), took: n("took"), ready: j.get("ready").yes(), imported: !s("imported").is_empty() }
     }
+    /// A state that is not among them stands under unknown, so that no piece is lost unseen.
     fn group(&self) -> usize {
-        GROUPS.iter().position(|g| g.0 == self.is).unwrap_or(GROUPS.len())
+        let at = |is: &str| GROUPS.iter().position(|g| g.0 == is);
+        at(&self.is).or(at("unknown")).unwrap_or(DONE)
     }
     /// Its own steps with how each stands. The present one is written out, the others are letters.
     fn marks(&self) -> Vec<(Mark, String)> {
@@ -71,7 +73,7 @@ impl Work {
         let mark = |(i, s): (usize, &String)| match self.is.as_str() {
             "done" => (Mark::Done, s.clone()),
             _ if i < now => (Mark::Done, s.clone()),
-            "next" if i > now || now == 0 || i == now => (Mark::ToCome, s.clone()),
+            "next" | "needs a card" => (Mark::ToCome, s.clone()),
             _ if i > now => (Mark::ToCome, s.clone()),
             is => {
                 let word = if self.checked.is_empty() { self.step.clone() } else { format!("V, {} checked", self.checked) };
@@ -104,7 +106,7 @@ impl Work {
         }
     }
     fn times(&self) -> String {
-        if self.is == "next" || self.imported { String::new() } else { time(self.took) }
+        if matches!(self.is.as_str(), "next" | "needs a card") || self.imported { String::new() } else { time(self.took) }
     }
 }
 
@@ -157,7 +159,8 @@ impl App {
             if all.is_empty() {
                 continue;
             }
-            let ink = [ORANGE, self.theme.lead[2], self.theme.lead[2], self.theme.lead[2], DIM, blue, self.theme.lead[0], DIM][g];
+            let inks: [_; GROUPS.len()] = [ORANGE, self.theme.lead[2], self.theme.lead[2], self.theme.lead[2], DIM, blue, self.theme.lead[0], DIM, DIM]; // one for each, or it is not built
+            let ink = inks[g];
             let long = m.one(&name.to_uppercase(), 10.5, ink, true, (left, y + ch * 0.9), w, ch, false) + 8.0 * u;
             let long = long + m.one(&all.len().to_string(), 10.5, ink, false, (left + long, y + ch * 0.9), w, ch, false) + 12.0 * u;
             m.fill(Rect { x: left + long, y: y + ch * 1.4, w: right - left - long, h: u }, LINE, 0.0);
