@@ -151,12 +151,19 @@ def project_of(pane):
     try: rows = json.loads((DIR / '.work').read_text())
     except (OSError, ValueError): return ''
     return next((w['project'] for w in rows if w['session'] == pane and w.get('at')), '')
+def kept_here(all):
+    """The IDs of the cards that git keeps on this machine. A page of the Floor may go further than they do. Where git gives no answer it is all of them."""
+    all = list(all)
+    try: r = subprocess.run(['git', '-C', str(DIR), 'check-ignore', '--no-index', '-z', '--stdin'], input='\0'.join(f"{e['id']}{x}" for e in all for x in ('.json', '.md')), capture_output=True, text=True, timeout=20, env={**os.environ, 'LC_ALL': 'C'})
+    except (OSError, subprocess.TimeoutExpired): return {e['id'] for e in all}
+    if r.returncode not in (0, 1): return set() if 'not a git repository' in r.stderr else {e['id'] for e in all}
+    return {p.rsplit('.', 1)[0] for p in r.stdout.split('\0') if p}
 def its_cards(w, all):
     """The cards of a piece, the older first: their IDs, their titles, and what became of each. They are those that name it, and those that its page names. They are
-    looked up each time, and the piece keeps nothing of them."""
+    looked up each time, and the piece keeps nothing of them. What is picked and not sent is no answer."""
     for e in sorted((e for e in all if w['id'] in str(e.get('work') or '').split() or e.get('short') and e['short'] in (w.get('cards') or '').split()), key=lambda e: e.get('asked') or 0):
         try:
-            a = answer_of(e['id']); said = [x for x in [a['yes'], *(a.get('each') or [])] if x and x.get('is')]; many = [f"{n} {x['is'] if x and x.get('is') else 'open'}" for n, x in enumerate(a.get('each') or [], 1)]
+            a = answer_of(e['id']); said = [x for x in [a['yes'], *(a.get('each') or [])] if x and x.get('is') and x.get('sent')]; many = [f"{n} {x['is'] if x in said else 'open'}" for n, x in enumerate(a.get('each') or [], 1)]
             says = 'Your ' + (', '.join(many) if len({x['is'] for x in said}) > 1 or len(said) < len(many) else said[0]['is'] + (f' to all {len(many)}' if len(many) > 1 else '')) if said else {'open': 'Waits for you', 'done': 'Done'}.get(e.get('state'), 'In progress')
             if at := max((x.get('sent') or 0 for x in said), default=0): says += time.strftime(', %Y-%m-%d %H:%M', time.gmtime(at))
         except (OSError, ValueError, TypeError, KeyError, AttributeError): says = 'Your answer cannot be read'
@@ -166,7 +173,7 @@ def works():
     """The accepted work as ph work has it (the floor writes it down), each piece as a page to read and comment on. It stands on a screen of its own."""
     try: rows = json.loads((DIR / '.work').read_text())
     except (OSError, ValueError): return []
-    out, there, cards = [], pages(DIR.parent / 'work'), all_of_them()
+    out, there, cards = [], pages(DIR.parent / 'work'), all_of_them(); here = kept_here(c for c in [*cards] if c.get('work') or any(w.get('cards') for w in rows)) if cards else set(); cards = [{**c, 'title': 'It stays on this Mac.'} if c['id'] in here else c for c in cards]
     for n, w in enumerate(rows):
         if w['is'] == 'dropped' or w['is'] == 'done' and w['ended'][:10] != time.strftime('%Y-%m-%d', time.gmtime()): continue
         if not (p := there.get(w['id'])): continue
@@ -290,7 +297,7 @@ def add(v, given=''):
     its, there = a.work.split(), pages(DIR.parent / 'work'); a.work = ' '.join(its)
     if none := [i for i in its if i not in there]: refuse(f'there is no work {none[0]}. ph work lists it')
     if len(its) > 1 and len(its) != len(a.ask): refuse(f'--work names 1 piece, or 1 for each --ask in their order. There are {len(its)} for {len(a.ask)} --ask')
-    if not (its or a.gives or a.holds or go) and places(): refuse('--work ID is missing: which piece of work it is about, or 1 for each --ask. A new thought gets its piece first: ph work add "TITLE" TAG')
+    if not (its or a.gives or a.holds or a.blocks or go) and places(): refuse('--work ID is missing: which piece of work it is about, or 1 for each --ask. A new thought gets its piece first: ph work add "TITLE" TAG')
     if a.gives and (go or a.work): refuse('--gives makes a new piece of work out of the yes: a card that enters its answer in a session, or that has its --work, needs none')
     was = json.loads(f.read_text()) if f.exists() else {}
     mine = was if was.get('state') != 'done' else {}   # one that is settled comes up as another question, with its own minutes
@@ -462,12 +469,12 @@ def goes_on(id, at=''):
     AT is when it was sent: if the card was asked anew meanwhile no work begins by it, and the phantom hears of it."""
     e = load(id); a = e['answer']; said = [x for x in [a['yes'], *(a.get('each') or [])] if x and x.get('sent')]
     if not (e.get('gives') or e.get('work')) or not os.environ.get('PH_NOTES'): return
-    if not any(x.get('is') != 'no' for x in said):
+    if not any(x.get('is') != 'no' for x in said) and not (said and e.get('work')):   # a no is written on the page of its piece
         if any(str(x.get('sent')) == at and x.get('is', 'no') != 'no' for x in a.get('past') or []): subprocess.run([os.environ.get('PH_BIN', 'ph'), 'tell', 'phantom', f'The card {e["short"]} was asked anew before its yes was in the accepted work, so nothing began by that yes. Look whether it still counts'], capture_output=True)
         return
     try: r = subprocess.run([sys.executable, str(pathlib.Path(__file__).with_name('work.py')), 'card', e['short']], capture_output=True, text=True, timeout=60, env={**os.environ, 'WORK_BOARD': str(DIR)}); line = '; '.join((r.stdout if r.returncode == 0 else r.stderr).split('\n')).strip('; ')
     except subprocess.TimeoutExpired: line = 'nothing came back for a minute'
-    if line: subprocess.run([os.environ.get('PH_BIN', 'ph'), 'tell', 'phantom', f'ph work, by the yes on card {e["short"]}: {line}'], capture_output=True)
+    if line: subprocess.run([os.environ.get('PH_BIN', 'ph'), 'tell', 'phantom', f'ph work, by the {"yes" if any(x.get("is") != "no" for x in said) else "no"} on card {e["short"]}: {line}'], capture_output=True)
 
 def words(score):
     """As the picture of a card says it (src/board/bot.rs)."""

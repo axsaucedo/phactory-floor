@@ -40,6 +40,7 @@ def private(paths):
     r = subprocess.run(['git', '-C', str(WORK), 'check-ignore', '--no-index', '-z', '--stdin'], input='\0'.join(map(str, paths)), capture_output=True, text=True, env={**os.environ, 'LC_ALL': 'C'})
     if r.returncode not in (0, 1) and 'not a git repository' not in r.stderr: refuse(f'git does not say which pages stay on this Mac: {one_line(r.stderr)[:200]}')
     return {pathlib.Path(p) for p in r.stdout.split('\0') if p}
+def floors(): return [x for x in ('board', 'floor') if not (WORK.parent / x).is_symlink()]   # after the change of its name the old one is a link, and git says nothing of what is behind a link
 def keep_here(id):
     """The line for git comes before the file, since what is there may be on GitHub within seconds. The Floor makes a copy of each page in its own folder, which goes there too."""
     top = subprocess.run(['git', '-C', str(WORK), 'rev-parse', '--show-toplevel'], capture_output=True, text=True).stdout.strip(); f = pathlib.Path(top or '/nowhere') / '.gitignore'
@@ -151,7 +152,8 @@ if __name__ == '__main__':
         if tag not in tags: refuse(f'there is no workstream {tag}. There are: {", ".join(tags) or "none"}. A new one is a folder in {WORK}, made by hand')
         if not (title := one_line(a.title)): refuse('a piece needs a title')
         id = store.a_new_one(store.taken() | {*all} | ended()) or refuse('no ID is left'); f = WORK / tag / f'{id}.md'; a.here and keep_here(id)
-        if len(private([f, *(WORK.parent / x / '.pages' / f'work-{id}.md' for x in ('board', 'floor'))])) != (3 if a.here else 0): refuse(f'git does not keep {id} as it should, so nothing was made')
+        its = [f, *(WORK.parent / x / '.pages' / f'work-{id}.md' for x in floors())]
+        if len(private(its)) != (len(its) if a.here else 0): refuse(f'git does not keep {id} as it should, so nothing was made')
         store.put(f, f'id: {id}\ntitle: {title}\n\n## Pieces, each with its check\n\n## Reports\n\n'); all[id] = f; ids.insert(n, id); write(ids, all); print(f'{told(ids, id)}. Its file: {f}')
     elif cmd == 'move':
         if len(v) != 2 or v[0] not in all: refuse('move takes the ID of an open piece and its PLACE')

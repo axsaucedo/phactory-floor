@@ -374,7 +374,7 @@ def from_card(short):
     # With a piece for each question, each hears only what was said to its own.
     if len(its) > 1 and len(its) == len(each): alone = {i: [(n, x.get('is')) for n, x, p in zip(c['asks'], each, its) if p == i] for i in its}
     elif its and not yes and sent(a.get('yes') or (each or [None])[0]): alone = {its[0]: [(c.get('no') or c['title'], 'no')]}
-    if not yes and not its: return
+    if not yes and not (its and (each if c.get('asks') else sent(a.get('yes')))): return   # no answer is no no
     said = [x['text'] for k in ('comments', 'whole') for x in a.get(k) or [] if sent(x) and x['sent'] >= c.get('asked', 0)]; words, src, yes0 = ' ... '.join(yes + said), f'card {short}', yes
     comment = f" The host user wrote beside the yes: \"{one_line(' / '.join(said))}\". If the comment changes what is to be done, ask the phantom before you begin." if said else ''; waits = bool(said) and c.get('kind') == 'permission'
     there = lambda pane: pane and pane in (sessions() or {}); written = one_line(' / '.join(said)); tell = []
