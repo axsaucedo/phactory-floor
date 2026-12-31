@@ -32,7 +32,7 @@ old.unlink(); board(p); ok('after a power cut between the two steps the next sta
 if shop:
     # Somebody writes while the Floor starts, and somebody else waits behind them with the old path in hand.
     p = home('busy'); old, new = p / 'board', p / 'floor'; lock = open(old / '.lock', 'w'); fcntl.flock(lock, fcntl.LOCK_EX)
-    add = subprocess.Popen([str(hand.BOARD), 'add', 'late', '--project', 'shop', '--title', 'May the late lamp stay?', '--kind', 'decision', '--summary', 'It is late. A yes costs nothing, a no costs an hour.', '--yes', 'It stays.', '--no', 'It goes.'], env=env(p), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    add = subprocess.Popen([str(hand.BOARD), 'add', 'late', '--project', 'shop', '--title', 'May the late lamp stay?', '--kind', 'decision', '--guess', '0', '--summary', 'It is late. A yes costs nothing, a no costs an hour.', '--yes', 'It stays.', '--no', 'It goes.'], env=env(p), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     time.sleep(1); start = subprocess.Popen([str(hand.BOARD)], env=env(p), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, text=True); time.sleep(1)
     ok('while somebody writes the folder is not moved', old.is_dir() and not old.is_symlink() and start.poll() is None); (old / 'half.txt').write_text('whole'); lock.close()
     ok('then it is', start.communicate(timeout=30)[0].strip() == str(new)); said = add.communicate(timeout=30)[0]; ok('and both that were written are in it', add.returncode == 0 and (new / 'late.json').exists() and (new / 'half.txt').read_text() == 'whole' and old.is_symlink(), said)
