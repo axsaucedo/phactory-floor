@@ -150,8 +150,9 @@ def new_id(more=()):
 
 # ---- what can be looked up again
 def log(day='????-??-??'):
-    """Their words: the older days, a file each in log/, and then log.md with the last ones."""
-    return '\n'.join(f.read_text(errors='replace').rstrip('\n') for f in [*sorted((LOG.parent / 'log').glob(f'{day}.md')), LOG] if f.exists())
+    """Their words: the older days, a file each in log/, and then log.md with the last ones. log.md is read first: a day that moves meanwhile is then there twice and not missed."""
+    last = LOG.read_text(errors='replace') if LOG.exists() else ''
+    return '\n'.join([*(f.read_text(errors='replace').rstrip('\n') for f in sorted((LOG.parent / 'log').glob(f'{day}.md'))), last])
 def on(m):
     """The day files where such a time can stand, and what its line begins with. A time without its month, from before they had one, is looked for in each."""
     return log((m[1] or '????-??-') + m[2][:2]), rf'^- ({m[1] or r"\d{4}-\d\d-"}{m[2]}) UTC'
@@ -162,7 +163,7 @@ def source(s):
     """Why this source of a yes does not hold, or nothing."""
     if m := re.fullmatch(r'ledger (\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)', s): return None if LEDGER.exists() and f'- {m[1]} UTC' in LEDGER.read_text(errors='replace') else f'{s} is not there'
     if m := re.fullmatch(r'card (\w{3})', s): c = next((c for c in cards() if c.get('short') == m[1]), None); return f'{s} is not there' if not c else f'the answer on {s} cannot be read' if answer(c) is None else None
-    if m := re.fullmatch(r'log (\d{4}-\d\d-)?(\d\d \d\d:\d\d)', s): text, at = on(m); return None if re.search(at, text, re.M) else f'{s} is not there'
+    if m := re.fullmatch(r'log (\d{4}-\d\d-)?(\d\d \d\d:\d\d)', s): text, at = on(m); days = {x[1] for x in re.finditer(at, text, re.M)}; return f'{s} is not there' if not days else f'{s} is there on {len(days)} days, say its month: ' + ' or '.join(f'log {d}' for d in sorted(days)) if len(days) > 1 else None
     if m := re.fullmatch(r'note (.+):(\d+)', s):
         f = PH / 'notes' / os.path.expanduser(m[1]); return None if f.is_file() and len(f.read_text(errors='replace').split('\n')) >= int(m[2]) else f'{s} is not there'
     return 'a source is as: ledger 2026-12-28 14:08:09, card dm7, log 2026-12-28 14:08, or note FILE:LINE'
@@ -514,6 +515,7 @@ def check(whole=False):
     for w in all:
         if w['state'] == 'next' and (n := next((n for n, p in (sessions() or {}).items() if p.get('state') == 'working' and re.search(rf'\b{w["id"]}\b', p.get('about') or '')), None)): bad.append(f"{w['id']}: stands under next, and {n} is at it: ph work give {w['id']} {n}")
     print('\n'.join(bad) or f'{len(all)} pieces: each source and each proof is there, and each yes in the ledger has its piece')
+    perhaps = list(dict.fromkeys(perhaps))
     if perhaps: print('\n'.join(['', *perhaps]) if whole else f'\n{len(perhaps)} sentences are perhaps a yes: ph work check --all lists them')
     sys.exit(bool(bad))
 def skip(src, why=''):
