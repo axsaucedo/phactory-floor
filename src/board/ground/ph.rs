@@ -39,6 +39,8 @@ struct Answer {
     words: String,
     state: String,
     why: String,
+    /// Whether it has seen their key for it.
+    typed: bool,
 }
 
 pub struct Ph {
@@ -66,8 +68,11 @@ impl Ph {
 
     /// One request, and the reply to it in JSON. None where it says nothing.
     pub fn hears(&mut self, request: &str) -> Option<String> {
-        self.told.push(request.into());
         let r = json::parse(request).unwrap_or(J::Null);
+        if r.get("op").str() == "whose" {
+            return Some(self.whose(r.get("id").str(), r.get("text").str().trim_end()));
+        }
+        self.told.push(request.into());
         let said = match (r.get("op").str(), r.get("text").str()) {
             ("answer", "ready") => {
                 self.letters = if self.new { letters(r.get("data").str()) } else { String::new() };
@@ -95,6 +100,15 @@ impl Ph {
             Ok(t) => format!("{{\"ok\":true,\"text\":{}}}", quote(&t)),
             Err(e) => format!("{{\"ok\":false,\"err\":{}}}", quote(&e)),
         })
+    }
+
+    /// Whether they typed this message, for store.py and work.py. It is a question and no answer, so it is not in what ph was told.
+    fn whose(&self, id: &str, text: &str) -> String {
+        if !self.new {
+            return "{\"ok\":false,\"err\":\"unknown op whose\"}".into();
+        }
+        let is = self.answers.iter().find(|a| a.id == id && a.pane.is_empty() && a.words == text).map_or("not known", |a| if a.typed { "typed" } else { "not typed" });
+        format!("{{\"ok\":true,\"text\":{}}}", quote(is))
     }
 
     fn takes(&mut self, r: &J, how: &How) -> Result<String, String> {
@@ -144,7 +158,7 @@ impl Ph {
         };
         if !id.is_empty() {
             let why = if let How::Unsure(why) = how { why.clone() } else { refused.clone().unwrap_or_default() };
-            self.answers.push(Answer { id: id.into(), ask: s("name").into(), words, state: state.into(), why, pane: pane.clone() });
+            self.answers.push(Answer { id: id.into(), ask: s("name").into(), words, state: state.into(), why, pane: pane.clone(), typed: *how != How::NoProof });
         }
         if let Some(why) = refused {
             self.write();
