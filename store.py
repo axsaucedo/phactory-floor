@@ -164,8 +164,8 @@ def its_cards(w, all):
     looked up each time, and the piece keeps nothing of them. What is picked and not sent is no answer."""
     for e in sorted((e for e in all if w['id'] in str(e.get('work') or '').split() or e.get('short') and e['short'] in (w.get('cards') or '').split()), key=lambda e: e.get('asked') or 0):
         try:
-            a = answer_of(e['id']); said = [x for x in [a['yes'], *(a.get('each') or [])] if x and x.get('is') and x.get('sent')]; many = [f"{n} {x['is'] if x in said else 'open'}" for n, x in enumerate(a.get('each') or [], 1)]
-            says = 'Your ' + (', '.join(many) if len({x['is'] for x in said}) > 1 or len(said) < len(many) else said[0]['is'] + (f' to all {len(many)}' if len(many) > 1 else '')) if said else {'open': 'Waits for you', 'done': 'Done'}.get(e.get('state'), 'In progress')
+            a = answer_of(e['id']); said = [x for x in [a['yes'], *(a.get('each') or [])] if x and x.get('is') and x.get('sent')]; many = [f"{n}: {x['is'] if x in said else 'open'}" for n, x in enumerate(a.get('each') or [], 1)]
+            says = 'Your ' + ('answers ' + ', '.join(many) if len({x['is'] for x in said}) > 1 or len(said) < len(many) else said[0]['is'] + (f' to all {len(many)}' if len(many) > 1 else '')) if said else {'open': 'Waits for you', 'done': 'Done'}.get(e.get('state'), 'In progress')
             if at := max((x.get('sent') or 0 for x in said), default=0): says += time.strftime(', %Y-%m-%d %H:%M', time.gmtime(at))
         except (OSError, ValueError, TypeError, KeyError, AttributeError): says = 'Your answer cannot be read'
         yield e.get('short'), e['title'], says

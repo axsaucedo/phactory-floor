@@ -199,7 +199,7 @@ impl App {
     }
 
     /// There is one order of all work, so the list has that and no groups.
-    fn ordered(&self) -> bool {
+    pub(super) fn ordered(&self) -> bool {
         self.entries.iter().any(|e| e.work.as_ref().is_some_and(|w| w.place > 0))
     }
     /// Whether it is in the workstream that is shown.

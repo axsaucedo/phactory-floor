@@ -1844,6 +1844,9 @@ impl App {
             let one = self.cards && self.entries[self.sel].group() == 1;
             items.insert(0, ("tab", if wide { if one { "as lines" } else { "only 5" } } else if one { "as cards" } else { "show all" }.into(), "\t", 4));
         }
+        if self.at_work && self.ordered() {
+            items.push(("tab", if self.tag.is_empty() { "1 workstream" } else { "the next workstream" }.into(), "\t", 4));
+        }
         if self.chosen().is_some_and(|e| !e.go.is_empty()) {
             items.push(("t", "its tab".into(), "t", 2));
         }
