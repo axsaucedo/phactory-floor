@@ -90,7 +90,7 @@ def seven_cards():
     ok('the cards from before keep the order that they had on the screen', all_order() == ['c6', 'c5', 'c4', 'c3', 'c2', 'c0', 'c1'], all_order())
     for n in range(7): top(f'c{n}', str(n + 1))
     def five(text): return [m for m in re.findall(r'^[> ] \S+ +Top 5 \w+, .*?: (?:.*?: )?What becomes of (\w+)\?', text, re.M)] + ['ASK' for l in text.split('\n') if ' Top 5' in l and 'What becomes' not in l]
-    sock = d.parent / 's'; sock = sock if len(str(sock)) < 100 else __import__('pathlib').Path(f'/tmp/floor-top-{os.getpid()}.s'); ph = hand.Ph(sock); more = {'PH_ASKS': str(asks), 'PH_SOCK': str(sock)}
+    sock = d.parent / 's'; sock = sock if len(str(sock)) < 100 else __import__('pathlib').Path(f'/tmp/floor-top-{os.getpid()}.s'); hand.Ph(sock); more = {'PH_ASKS': str(asks), 'PH_SOCK': str(sock)}
     h = hand.Hand(d, 65, 60, **more); S = lambda k: h.state().get(k); hand.until(h, lambda: shown.exists() and five(shown.read_text()) == [f'c{n}' for n in range(5)]); ok('the first five are on top', five(shown.read_text()) == [f'c{n}' for n in range(5)], shown.read_text())
     h.does('g\r', 700); hand.until(h, lambda: S('screen') == 'entry'); h.calm(); h.send('\x01y'); seen, end = [], time.time() + 6
     while time.time() < end:
