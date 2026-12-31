@@ -51,7 +51,7 @@ ph phantom                     # go there
 echo "Read $PWD/docs/cards.md and put up a card when something needs me."
 ```
 
-It puts up the cards with `bin/board add`, and that page tells it how. The cards are files in `~/.ph/phantom/board`, and the accepted work is a page for each piece in `~/.ph/phantom/work`.
+It puts up the cards with `bin/board add`, and that page tells it how. The cards are files in `~/.ph/phantom/board`, and the accepted work is a page for each piece in `~/.ph/phantom/work`, with the order of all in its `priority.md`, if there is one.
 
 ## What is missing
 
