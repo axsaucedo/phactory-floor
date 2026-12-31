@@ -1161,6 +1161,8 @@ impl App {
         if !first && why.as_ref().is_some_and(|w| unproved(w)) {
             let (name, mark) = (a.name.clone(), a.mark.clone());
             let _ = strike(&self.dir, &mark);
+            // As after store.py back: with that time the next try has a new name, also after a new start.
+            let _ = write_down(&self.dir, &format!("{id} back"), now(), "");
             self.not_sent(&id, NO_PROOF.into());
             // Its session has it all the same, under a name of its own, so the next key sends only the message, and that under a new one.
             let j = json::parse(&record).unwrap_or(J::Null);

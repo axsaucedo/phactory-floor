@@ -50,7 +50,8 @@ def forgotten(s):
     s.ph.forgets = False; s.ok('1 more key goes out under a new name, and begins the work', s.play(lambda: s.mine('is with painter'), 'y') and len(s.pieces()) == 1 and len({x['id'] for x in s.all}) == len(s.all) == 2, (s.all, s.told.read_text()))
 def forgotten_in_a_session(s):
     """The same with an answer that goes into a session first: that one has it once, however often the message has to go."""
-    lanterns(s, *GIVES, '--enter', 'shop', 'yes, paint them', 'no, wait'); s.there('painter', 'shop'); s.ph.forgets = True; row = lambda: (s.B / '.shown.txt').read_text(); entered = lambda: [g[1]['text'] for g in s.ph.got if g[1].get('op') == 'enter' and g[1].get('text') != 'ready']
+    s.there('painter', 'shop'); r = hand.store(s.B, 'add', 'card', '--title', 'Paint the lanterns blue?', '--project', 'shop', '--kind', 'decision', '--summary', 'The shop has twelve lanterns. A yes costs an hour, a no costs nothing.', '--enter', 'shop', 'yes, paint them', 'no, wait', inp='Twelve lanterns are there.', **s.more); assert not r.returncode, r.stderr
+    s.ph.forgets = True; row = lambda: (s.B / '.shown.txt').read_text(); entered = lambda: [g[1]['text'] for g in s.ph.got if g[1].get('op') == 'enter' and g[1].get('text') != 'ready']
     s.play(lambda: 'no proof' in row() or 'your key' in row(), 'y'); s.ok('its session has the answer, and the card waits again', len(entered()) == 1 and not (answer(s)['yes'] or {}).get('sent'), (entered(), row(), answer(s)))
     s.ph.forgets = False; s.play(lambda: (answer(s)['yes'] or {}).get('sent'), 'y'); s.ok('1 more key sends the message under a new name, and the session nothing', len(entered()) == 1 and (answer(s)['yes'] or {}).get('sent') and len({t['id'] for t in answer(s)['told']}) == len(answer(s)['told']) == 1, (entered(), answer(s), s.ph.typed))
 def put_up_again(s):

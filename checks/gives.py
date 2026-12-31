@@ -13,6 +13,8 @@ class Shop:
         (D / 'asks.json').write_text('[]'); self.list([]); self.ph = hand.Ph(pathlib.Path(self.more['PH_SOCK'])); self.ph.then = self.takes
     def list(self, all): self.all = all; f = self.D / 'answers.new'; f.write_text(json.dumps({'phantom': {'does': 'rest', 'since': 1}, 'answers': all})); f.replace(self.D / 'answers.json')
     def takes(self, j):
+        if j.get('op') == 'enter' and j.get('id'):   # ph knows of it from then on, and takes each ID once
+            self.list([x for x in self.all if x['id'] != j['id']] + [{'id': j['id'], 'pane': 'shop', 'sum': 'x', 'state': 'entered', 'why': '', 'arrived': int(time.time() * 1000), 'since': 0, 'before': 0}]); return {'ok': True, 'text': 'entered'}
         if j.get('op') != 'floor': return
         with open(self.floor, 'a') as f: f.write(j['text'] + '\n')
         self.list([*self.all, {'id': j['id'], 'pane': '', 'sum': 'x', 'state': 'arrived', 'why': '', 'arrived': int(time.time() * 1000), 'since': 0, 'before': 0}]); return {'ok': True, 'text': 'typed'}
