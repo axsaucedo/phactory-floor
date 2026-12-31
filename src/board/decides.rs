@@ -131,13 +131,36 @@ fn a_comment_has_the_line_of_its_part() {
             let notes = d.join(".pages/a.notes.txt");
             let old = std::fs::read_to_string(&notes).unwrap();
             std::fs::write(&notes, format!("{old}a.md:{}: go on.\n    > \n", o.whole)).unwrap();
-            assert!(o.hear(&mut e) && e.whole.len() == 1 && e.whole[0].text == "go on.", "with {parts:?}");
+            assert!(o.hear(&mut e, true) && e.whole.len() == 1 && e.whole[0].text == "go on.", "with {parts:?}");
             assert_eq!(e.notes.iter().map(|n| (n.part.as_str(), n.line, n.text.as_str())).collect::<Vec<_>>(), [(file, line, "why")], "opened again, {parts:?}");
         }
         // The same words stand on several lines, so only the numbers in their order say that none is missing and none is told for another.
         let all: Vec<(&str, usize)> = parts.iter().flat_map(|p| match p.1 { "one.md" => vec![1, 3, 5, 7], "two.md" => vec![1, 3, 5, 7, 9], _ => vec![] }.into_iter().map(|l| (p.1, l))).collect();
         assert_eq!(there, all, "with {parts:?}");
         assert_eq!(o.place(o.whole), None);
+    }
+}
+
+/// Another Floor has sent a comment, and the page that is open here has it still. The same words written again are a new one, also when that Floor makes the file anew
+/// with the new one alone. If they delete it here, it is the new one that goes.
+#[test]
+fn the_same_words_again_stay_when_another_floor_writes_the_file() {
+    let d = dir("again");
+    std::fs::write(d.join("one.md"), "One lamp.\n").unwrap();
+    let size = Size { cols: 100, rows: 55, cell: (16, 33) };
+    let notes = d.join(".pages/a.notes.txt");
+    for (here, left) in [(false, 1), (true, 0)] {
+        let mut e = entry(r#"{"id":"a","title":"A card","state":"open","yes":"Go.","parts":[{"name":"Text","file":"one.md"}],"answer":{"whole":[{"text":"a green one","at":1}]}}"#);
+        let mut o = Open::new(0, &e, &d, size, None).unwrap();
+        let old = std::fs::read_to_string(&notes).unwrap();
+        assert!(old.contains("a green one"), "{old}");
+        e.whole.clear();
+        o.gone.push((String::new(), "a green one".into()));
+        std::fs::write(&notes, old.repeat(2)).unwrap();
+        assert!(o.hear(&mut e, true) && e.whole.len() == 1 && o.gone.len() == 1, "written again: {:?}", e.whole.len());
+        std::fs::write(&notes, &old).unwrap();
+        assert!(o.hear(&mut e, here));
+        assert_eq!((e.whole.len(), o.gone.len()), (left, 1 - left), "the file has 1 of them, written here: {here}");
     }
 }
 

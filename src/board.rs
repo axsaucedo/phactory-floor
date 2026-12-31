@@ -2401,17 +2401,21 @@ impl App {
 
     /// Take over what was written in the reader, and what it has for the clipboard.
     fn hear(&mut self) {
-        self.hear_as(false);
+        self.take_over(false, false);
     }
     /// OWN is that a comment was being typed here until now, so 1 new one is theirs. Any other has to have stood on the screen before an answer takes it along.
     fn hear_as(&mut self, own: bool) {
+        self.take_over(own, true);
+    }
+    /// HERE is that a key or a click of this Floor came just before. Else another one wrote it.
+    fn take_over(&mut self, own: bool, here: bool) {
         let Some(o) = self.open.as_mut().filter(|_| self.entry) else { return };
         if let Some(words) = o.r.copied() {
             self.after += &format!("\x1b]52;c;{}\x1b\\", b64(words));
         }
         let e = o.e;
         let was = self.entries[e].unsent_words();
-        if o.hear(&mut self.entries[e]) {
+        if o.hear(&mut self.entries[e], here) {
             let mut new: Vec<String> = self.entries[e].unsent_words().into_iter().filter(|w| !was.contains(w)).collect();
             if own && new.len() == 1 {
                 self.own.insert((self.entries[e].id.clone(), new.remove(0)));
