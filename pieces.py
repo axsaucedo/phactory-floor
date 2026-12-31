@@ -7,11 +7,13 @@
                              makes its file and its line, at the end or at that place
   ph work move ID PLACE      to that place, and the others close up
   ph work end ID PROOF WHO   PROOF is commit REPO SHA, file PATH, page ADDRESS, or no: REASON. WHO has looked at it, and is not its session
+  ph work runs [QUEUE.json]  the runs that wait for the machine, in the order of their pieces: the first line goes next. A queue is a list of
+                             [SESSION, MINUTES, WHAT], and without one a line of stdin is SESSION, a blank and what it is
   ph work clean              days in work/done that are over 7 days old become a line for each piece, once GitHub has their files
 
 All else is written in the files by whoever knows it: the words of the yes, the session, the checks, what comes first. A line of priority.md may be moved by
 hand too: the next ph work puts the numbers, the headings, the titles and the tags right. A folder is a workstream, and a new one is made by hand."""
-import argparse, datetime, fcntl, os, pathlib, re, subprocess, sys, time
+import argparse, datetime, fcntl, json, os, pathlib, re, subprocess, sys, time
 PHANTOM = pathlib.Path(os.environ.get('PH_DIR') or pathlib.Path.home() / '.ph') / 'phantom'; WORK = pathlib.Path(os.environ.get('PH_WORK') or PHANTOM / 'work')
 os.environ.setdefault('BOARD_DIR', str(next((p for p in (PHANTOM / 'floor', PHANTOM / 'board') if p.exists()), PHANTOM / 'floor')))
 import store   # the cards, and one pool of IDs for them and the pieces
@@ -57,6 +59,27 @@ def at(ids, place): return int(place) - 1 if re.fullmatch(r'[1-9]\d*', str(place
 def told(ids, id):
     n = ids.index(id); return f'{id} is at place {n + 1} of {len(ids)}' + (f', before {ids[n + 1]}' if n + 1 < len(ids) else ', the last one')
 
+def runs(ids, all, queue=None):
+    """A run goes by the piece that it names, else by that of its session, else of the one that started the session. Of several pieces the lowest counts, so that nobody
+    gets ahead by not saying which. Among the runs of one piece the older one is first, and a run without a piece is last."""
+    text = pathlib.Path(queue).read_text() if queue else sys.stdin.read()
+    try:
+        if queue and (not isinstance(q := json.loads(text), list) or [x for x in q if not isinstance(x, list) or not x]): raise ValueError
+        its = [(str(x[0]), str(x[2]) if len(x) > 2 else '') for x in q] if queue else [(l.split(None, 1) + [''])[:2] for l in text.splitlines() if l.strip()]
+    except (ValueError, TypeError, IndexError, KeyError): refuse(f'{queue} is no list of [SESSION, MINUTES, WHAT]')
+    try: parent = {p['pane']: p.get('parent') for p in json.loads(subprocess.run([os.environ.get('PH_BIN', 'ph'), 'ls', '--json'], capture_output=True, text=True, timeout=20).stdout)}
+    except (OSError, ValueError, subprocess.TimeoutExpired): parent = {}; warn('ph does not answer, so the runs of workers whose session has the piece stand last')
+    has = {}
+    for i in ids: has.setdefault(head(all[i]).get('session'), []).append(i)
+    def of(who, what):
+        if named := [i for i in ids if re.search(rf'\b{i}\b', what)]: return named[-1], ''
+        seen = set()
+        while who and who not in seen:
+            if mine := has.get(who): return mine[-1], f'{who} has {len(mine)} pieces, and the run names none' if len(mine) > 1 else ''
+            seen.add(who); who = parent.get(who)
+        return None, 'no piece'
+    rows = sorted(((ids.index(i) + 1 if i else len(ids) + 1, n, i, who, what, note) for n, (who, what) in enumerate(its) for i, note in [of(who, what)]), key=lambda x: x[:2])
+    for place, _, i, who, what, note in rows: print(f'{place if i else "-":>3} {i or "---"} {who}: {one_line(what)}' + (f' ({note})' if note else ''))
 def standing(all):
     """Where each one stands, as work.py looks it up for the Floor too, so that the list and the Floor never say two things."""
     os.environ['WORK_BOARD'] = str(store.DIR); import work
@@ -117,6 +140,7 @@ if __name__ == '__main__':
         n = at(ids, v[1]); ids.remove(v[0]); ids.insert(n, v[0]); write(ids, all); print(told(ids, v[0]))
     elif cmd == 'end': end(ids, all, *v) if len(v) == 3 else refuse('end takes the ID, its PROOF and WHO has looked at it')
     elif cmd == 'clean': clean()
+    elif cmd == 'runs': fcntl.flock(lock, fcntl.LOCK_UN); runs(ids, all, *v[:1])
     elif cmd in all: print(f'{told(ids, cmd)}. {all[cmd]}\n\n{all[cmd].read_text().rstrip()}')
     elif cmd is None or cmd == 'all' or (cmd != 'done' and (WORK / cmd).is_dir()): write(ids, all); fcntl.flock(lock, fcntl.LOCK_UN); show(ids, all, cmd)
     else: refuse(f'there is no piece, workstream or command {cmd}. ph work help lists them')
