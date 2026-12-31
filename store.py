@@ -178,6 +178,7 @@ def works():
     for n, w in enumerate(rows):
         if w['is'] == 'dropped' or w['is'] == 'done' and (w.get('place') or w['ended'][:10] != time.strftime('%Y-%m-%d', time.gmtime())): continue
         if not (p := there.get(w['id'])): continue
+        w.setdefault('says', w['is'])   # the list can be of an older ph work, which had no words for it
         _, _, rest = words_of(p).partition('\n\n')
         facts = [('Your words', f"\"{w['yes']}\", {w['yes at']}, {w['source']}" if w['yes'] else ''), ('It ends when', w['ends']), ('Now', w['says']), ('Step', w['step'] + (f", {w['checked']} checked" if w['checked'] else '')), ('Its branch', w.get('branch')), ('Its page', f"[{w['page']}]({w['page']})" if w['page'].startswith(('/', 'http')) else w['page']), ('With', w['session']), ('Work', f"{w['took']} min, and {w['rest']} min of rest" if w['started'] and not w['imported'] else ''), ('After', w['after']), ('Found in', w['found in']), ('Proof', w['proof'] + (f", seen by {w['seen by']}" if w['proof'] else '')), ('Why it took so long, or so short', w['why'])]
         id = f"work-{w['id']}"; put(DIR / '.tasks' / f'{id}.md', f"# {w['title']}\n\n`{w['id']}` \u00b7 {w['project']}\n\n" + '\n'.join(f'- **{k}:** {v}' for k, v in facts if v) + '\n\n' + (f'## Its cards\n\n{has}\n\n' if (has := '\n'.join(f'- `{c}` {t} **{says}**' for c, t, says in its_cards(w, cards))) else '') + re.sub(r'## (?:Pieces, each with its check|Reports)\n\s*(?=##|\Z)', '', rest))

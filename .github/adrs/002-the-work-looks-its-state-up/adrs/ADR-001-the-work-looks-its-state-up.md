@@ -37,14 +37,16 @@ The first line that fits says where a piece is.
 13. **waits for another piece:** the one it comes after is open.
 14. **stands still:** its session rests, also for a minute only, or is at another piece.
 
-Everybody reads only 6 states, made of these in 1 place (`in_words` in `work.py`):
+In the one order of all work, on the Floor and on the page of a piece everybody reads only 6 states, made of these in 1 place (`in_words` in `work.py`):
 
-- **Running WHO:** its session is at work on it. Also what is to be ended, until its proof is in.
+- **Running WHO:** its session is at work on it. Also what is to be ended, until its proof is in, whoever had it: those are the host user's words.
 - **Waits for WHAT:** a test run, a merge, or another piece by its ID, also one that nobody has begun.
 - **You:** with the card or the session that asks, and without either if it has no yes and no card yet.
 - **Ready:** it has its yes, and nobody has it.
 - **Stopped, WHY:** it had begun and nobody is on it. Also where nobody can tell, with what could not be looked up.
 - **Done:** it leaves the list, and its page stays.
+
+Where there is no order yet, `ph work` and the Floor still list the pieces in groups by the names above.
 
 So what is true now counts before what was said once, and a piece that is held up never looks like one at work. `ph work check` names pieces that wait for each other.
 
