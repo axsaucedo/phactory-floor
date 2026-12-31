@@ -3,8 +3,9 @@
 
   ph work                    the first 30, with where each one stands. ph work all prints every piece, ph work TAG one workstream
   ph work ID                 the file of a piece, and its path
-  ph work add "TITLE" TAG [--at PLACE]
-                             makes its file and its line, at the end or at that place
+  ph work add "TITLE" TAG [--at PLACE] [--here]
+                             makes its file and its line, at the end or at that place. --here is for what may not go to GitHub: git keeps its
+                             file on this Mac, and the list has only its ID
   ph work move ID PLACE      to that place, and the others close up
   ph work end ID PROOF WHO   PROOF is commit REPO SHA, file PATH, page ADDRESS, or no: REASON. WHO has looked at it, and is not its session
   ph work runs [QUEUE.json]  the runs that wait for the machine, in the order of their pieces: the first line goes next. A queue is a list of
@@ -29,7 +30,7 @@ def head(path):
 def files():
     """Every open piece: its ID and its file."""
     out = {}
-    for p in sorted(WORK.glob('*/???.md')):
+    for p in [*sorted(WORK.glob('*/???.md')), *sorted(WORK.glob('???.md'))]:   # one right in work keeps its place too, and is named (main)
         if p.parent != DONE and re.fullmatch(ID, p.stem): out[p.stem] = p if p.stem not in out else refuse(f'{p.stem} is there twice: {out[p.stem]} and {p}. Put one of them away by hand')
     return out
 def ended(): return store.ever(WORK) - {*files()}
@@ -38,6 +39,11 @@ def private(paths):
     r = subprocess.run(['git', '-C', str(WORK), 'check-ignore', '--no-index', '-z', '--stdin'], input='\0'.join(map(str, paths)), capture_output=True, text=True, env={**os.environ, 'LC_ALL': 'C'})
     if r.returncode not in (0, 1) and 'not a git repository' not in r.stderr: refuse(f'git does not say which pages stay on this Mac: {one_line(r.stderr)[:200]}')
     return {pathlib.Path(p) for p in r.stdout.split('\0') if p}
+def keep_here(id):
+    """The line for git comes before the file, since what is there may be on GitHub within seconds. It stands behind those of other pages."""
+    top = subprocess.run(['git', '-C', str(WORK), 'rev-parse', '--show-toplevel'], capture_output=True, text=True).stdout.strip(); f = pathlib.Path(top or '/nowhere') / '.gitignore'
+    if not top or not f.exists(): refuse(f'there is no .gitignore above {WORK} that could keep it on this Mac')
+    at = WORK.resolve().relative_to(pathlib.Path(top).resolve()); l = f.read_text().split('\n'); n = max((n for n, x in enumerate(l) if x.startswith(f'/{at}/**/')), default=len(l) - 1); l.insert(n + 1, f'/{at}/**/{id}.md'); store.put(f, '\n'.join(l))
 def words(id, path, here): return f'{id} on this Mac' if path in here else f'{id} {one_line(head(path).get("title", "no title"))} #{path.parent.name}'
 def order(all):
     """The IDs as they stand in the list, then those that it doesn't name. A line that says nothing we know stops all writing: somebody meant something by it."""
@@ -105,6 +111,7 @@ def end(ids, all, id, what, who):
     if why := proof(what): refuse(why)
     if not who or who == head(p).get('session'): refuse('WHO has looked at it, and is not the session that did it')
     if not what.startswith('no: ') and (left := re.findall(r'^- \[ \] (.*)', p.read_text(), re.M)): refuse(f'{len(left)} of its checks are open, first: {left[0][:70]}')
+    os.environ['WORK_BOARD'] = str(store.DIR); import work; work.load(id)   # it refuses a page that cannot be read, so that nobody writes over it
     top, gap, rest = p.read_text().partition('\n\n'); day = DONE / time.strftime('%Y-%m-%d', time.gmtime()); day.mkdir(parents=True, exist_ok=True)
     store.put(p, f'{top}\nworkstream: {p.parent.name}\nended: {time.strftime("%Y-%m-%d %H:%M", time.gmtime())}\nproof: {what}\nseen by: {who}{gap}{rest}'); p.rename(day / p.name)
     ids.remove(id); all.pop(id); write(ids, all); print(f'{id} has ended, and its file is {day / p.name}')
@@ -120,7 +127,7 @@ def clean():
         y, w, _ = datetime.date.fromisoformat(d.name).isocalendar(); week = DONE / f'{y}-w{w:02}.md'; had = week.read_text() if week.exists() else f'# Ended in week {w} of {y}\n\n'
         for p in its:
             h = head(p); line = f'- {p.stem} {one_line(h.get("title", ""))} #{h.get("workstream", "")} · {d.name} · yes: {one_line(h.get("yes", ""))[:120]} ({h.get("source", "")}) · {h.get("proof", "")}\n'
-            if re.fullmatch(ID, p.stem) and f'- {p.stem} ' not in had: had += line
+            if re.fullmatch(ID, p.stem) and not re.search(rf'^- {p.stem} ', had, re.M): had += line
         store.put(week, had); [p.unlink() for p in its]; [x.rmdir() for x in sorted((x for x in d.rglob('*') if x.is_dir()), reverse=True) if not any(x.iterdir())]; any(d.iterdir()) or d.rmdir()
         if its: print(f'{d.name}: {len(its)} files went, and their lines stand in {week.name}')
 
@@ -128,19 +135,22 @@ if __name__ == '__main__':
     cmd, v = (sys.argv[1], sys.argv[2:]) if len(sys.argv) > 1 else (None, [])
     if cmd in ('help', '--help', '-h'): print(__doc__); sys.exit()
     WORK.mkdir(parents=True, exist_ok=True); lock = open(WORK / '.lock', 'w'); fcntl.flock(lock, fcntl.LOCK_EX); all = files(); ids = order(all)
+    if LIST.exists() and (lost := [p.name for p in WORK.glob('???.md')]): warn(f'{", ".join(lost)} in {WORK} belongs into the folder of a workstream')
     if cmd in ('add', 'move', 'end', 'clean') and os.environ.get('PH_PANE', 'phantom') != 'phantom': refuse('only the phantom changes the order. ph tell phantom "TEXT" reaches it')
     if cmd == 'add':
-        p = argparse.ArgumentParser(prog='ph work add'); p.error = refuse; p.add_argument('title'); p.add_argument('tag'); p.add_argument('--at', default=len(ids) + 1); a = p.parse_args(v); tag = a.tag.removeprefix('#'); n = at(ids, a.at)
+        p = argparse.ArgumentParser(prog='ph work add'); p.error = refuse; p.add_argument('title'); p.add_argument('tag'); p.add_argument('--at', default=len(ids) + 1); p.add_argument('--here', action='store_true'); a = p.parse_args(v); tag = a.tag.removeprefix('#'); n = at(ids, a.at)
         tags = sorted(d.name for d in WORK.iterdir() if d.is_dir() and d != DONE and not d.name.startswith('.'))
         if tag not in tags: refuse(f'there is no workstream {tag}. There are: {", ".join(tags) or "none"}. A new one is a folder in {WORK}, made by hand')
         if not (title := one_line(a.title)): refuse('a piece needs a title')
-        id = store.a_new_one(store.taken() | {*all} | ended()) or refuse('no ID is left'); f = WORK / tag / f'{id}.md'; store.put(f, f'id: {id}\ntitle: {title}\n\n## Pieces, each with its check\n\n## Reports\n\n'); all[id] = f; ids.insert(n, id); write(ids, all); print(f'{told(ids, id)}. Its file: {f}')
+        id = store.a_new_one(store.taken() | {*all} | ended()) or refuse('no ID is left'); f = WORK / tag / f'{id}.md'; a.here and keep_here(id)
+        if bool(private([f])) != a.here: refuse(f'git does not keep {id} as it should, so nothing was made')
+        store.put(f, f'id: {id}\ntitle: {title}\n\n## Pieces, each with its check\n\n## Reports\n\n'); all[id] = f; ids.insert(n, id); write(ids, all); print(f'{told(ids, id)}. Its file: {f}')
     elif cmd == 'move':
         if len(v) != 2 or v[0] not in all: refuse('move takes the ID of an open piece and its PLACE')
         n = at(ids, v[1]); ids.remove(v[0]); ids.insert(n, v[0]); write(ids, all); print(told(ids, v[0]))
     elif cmd == 'end': end(ids, all, *v) if len(v) == 3 else refuse('end takes the ID, its PROOF and WHO has looked at it')
     elif cmd == 'clean': clean()
-    elif cmd == 'runs': fcntl.flock(lock, fcntl.LOCK_UN); runs(ids, all, *v[:1])
+    elif cmd == 'runs': runs(ids, all, *v[:1])
     elif cmd in all: print(f'{told(ids, cmd)}. {all[cmd]}\n\n{all[cmd].read_text().rstrip()}')
     elif cmd is None or cmd == 'all' or (cmd != 'done' and (WORK / cmd).is_dir()): write(ids, all); fcntl.flock(lock, fcntl.LOCK_UN); show(ids, all, cmd)
     else: refuse(f'there is no piece, workstream or command {cmd}. ph work help lists them')

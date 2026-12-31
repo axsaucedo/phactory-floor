@@ -8,7 +8,7 @@ The Phactory Floor stands in ph beside the phantom. It shows what needs the host
 - `bin/board` is the floor, and the phantom's command for cards ([cards.md](../docs/cards.md), with how to write one). `make build`, `make test`, `make try` (made-up cards, nothing is sent).
 - `src/board.rs`: the list, cards, head, moves and sending. `src/entry.rs`: one page of all parts of a card, and its comments. `src/draw.rs`: the few things that we draw. `store.py`: the files.
 - `src/board/asks.rs`: what a session asks on its screen, as a page, and the answer to it. `src/board/acts.rs`: what a command does, in words.
-- `bin/work` and `work.py`: `ph work`, called by the plugin in `plugin/work`. `src/board/work.rs`: its screen.
+- `bin/work` and `work.py`: `ph work`, called by the plugin in `plugin/work`. `src/board/work.rs`: its screen. `pieces.py`: the list with the order of all work, once there is one.
 - All text of a card is drawn by `md-editor`, as a library, which `make setup` fetches at one commit.
 
 ## What is open
@@ -114,6 +114,9 @@ The Phactory Floor stands in ph beside the phantom. It shows what needs the host
 
 - **It is the memory of the sessions, and the floor asks.** `ph work` keeps a file for each accepted piece: the yes with its source, who has it, its branch, its pieces with their checks, what was reported, and the end with its proof. The phantom adds, orders and ends, the session that has a piece reports. A question, a review and an end wake the phantom at once. Progress and checks, also one that fails, stand only in the file. `checks/work.py` plays it with a stand-in for ph and at the end in a real one. Two commands that write wait for each other, and none waits for what ph does with a report.
 - **Where a piece stands is typed by nobody.** It is looked up each time: from its cards, the sessions of ph and git, in one order, and "unknown" stands where a source cannot be read. The step comes from its newest card. The order and why: [ADR-001 of 002](../.github/adrs/002-the-work-looks-its-state-up/adrs/ADR-001-the-work-looks-its-state-up.md). `checks/where.py` plays each source alone, two that differ, and each that is gone.
+- **All work has 1 order, in a file that a person can read.** On trial since 31 December. `work/priority.md` has a line for each open piece, and `pieces.py` writes its numbers, headings, titles and tags. The folder of a page is its workstream (`work/TAG/ID.md`), and what has ended is in `work/done/DATE`. A piece may stand there before its yes, and then it needs a card. The program only adds, moves, ends, cleans up and sorts the runs that wait for the machine. All else is written in the files, so that there is little to maintain. Rejected: a number for the order in each page, since a move would then write many files, and 5 classes of priority, since they give no exact place.
+  - Without `work/priority.md` all is as before. `pages` in `store.py` is the one place that knows where a page can be, so the pages may move before a Floor starts or after.
+  - The list and the files of the weeks may be public to others than the pages. Of a page that git ignores they have only the ID, and `clean` removes only what the main branch of `origin` has exactly as it is here. `checks/pieces.py`.
 - **A card names its pieces,** one or several, and `ph work ID` prints the file with all its cards and their answers.
 - The screen is the list of the floor in a second mode, so moving, opening, comments and the way back are the same. `checks/screen.py`.
 

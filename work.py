@@ -76,21 +76,22 @@ def in_the_order():
     if not (WORK / 'priority.md').exists(): return
     os.environ['PH_WORK'] = str(WORK); import pieces
     try: all = pieces.files(); pieces.write(pieces.order(all), all)
-    except SystemExit as e: print(f'it has no line in {WORK}/priority.md yet, since that has to be put right first: {e}')
+    except (Exception, SystemExit) as e: print(f'it has no line in {WORK}/priority.md yet, since that has to be put right first: {e}')
 class Unread(Exception): pass
-def read(id):
+def read(id, at=None):
     """A page, with where its piece is by it. Unread says why nothing can be done with it, and only for the faults of a page that are named here: one of our own is seen."""
     if not re.fullmatch(f'[{SIGNS}]{{3}}', id): raise Unread('its name is no ID')
-    try: text = path(id).read_text()
+    at = at or path(id)
+    try: text = at.read_text()
     except OSError as e: raise Unread(e.strerror)
     except UnicodeDecodeError as e: raise Unread(f'byte {e.start + 1} is no letter')
-    head, _, rest = text.partition('\n\n'); w = dict(l.split(': ', 1) if ': ' in l else (l.rstrip(':'), '') for l in head.split('\n')); w = {k: w.get(k, '') for k in HEAD} | {'id': id}   # an older page also has a state and a step, which are looked up now
+    head, _, rest = text.partition('\n\n'); w = dict(l.split(': ', 1) if ': ' in l else (l.rstrip(':'), '') for l in head.split('\n')); small = w.get('id') == id and w.get('title') and not {'steps', 'project', 'order'} & {*w}; w = {k: w.get(k, '') for k in HEAD} | {'id': id, 'folder': at.parent.name}   # an older page also has a state and a step, which are looked up now
     w['state'] = 'dropped' if w['replaced by'] else 'done' if w['ended'] else 'going' if w['session'] else 'next'
     pieces, _, reports = rest.partition('## Reports\n'); w['pieces'] = [(m[1] == 'x', m[2], m[3] or '') for m in re.finditer(r'^- \[(.)\] (.*?)(?:\. Proof: (.*))?$', pieces, re.M)]; lines = reports.strip('\n').split('\n'); n = next((i for i, l in enumerate(lines) if not l.startswith('- ')), len(lines)); w['reports'] = [l[2:] for l in lines[:n]]
     # What somebody wrote on the page by hand is theirs, and stands behind the reports from then on.
     w['own'] = '\n'.join([l for l in head.split('\n') if re.split(r': |:$', l)[0] not in (*HEAD, 'state', 'step', 'checked')] + [l for l in pieces.split('\n') if l.strip() and not l.startswith('## Pieces, each') and not re.match(r'- \[.\] ', l)] + lines[n:]).strip('\n')
-    w['steps'] = w['steps'] or 'V'   # as a new one of the small ph work, which writes none
-    if not set(w['steps'].split()) <= set(STEPS): raise Unread('it does not say its steps')
+    if small: w['steps'] = 'V'   # a page of the small ph work, which writes none of the 3. Any other without steps has lost them, and nobody writes over it
+    if not w['steps'].split() or not set(w['steps'].split()) <= set(STEPS): raise Unread('it does not say its steps')
     for k, number in (('order', int), ('started', when)):
         try: w[k] and (k == 'order' or w['state'] == 'going') and number(w[k])   # the start is only counted from while it goes on
         except ValueError: raise Unread(f'"{one_line(w[k])[:20]}" is no {"number" if k == "order" else "time"}, at {k}')
@@ -107,8 +108,8 @@ UNREAD = {}
 def all_work():
     """Every piece whose page can be read. The others hold up none of them, and are in UNREAD with why."""
     out = []
-    for id in sorted(pages(WORK)):
-        try: out.append(read(id))
+    for id, at in sorted(pages(WORK).items()):
+        try: out.append(read(id, at))
         except Unread as e: UNREAD[id] = str(e)
     return out
 def says_unread(id, *words):
@@ -275,9 +276,7 @@ def is_at(w, p, all):
 def standing(w, panes, floor, all):
     """Where it is, and by what. The first source that says something counts, and the order is in .github/adrs/002."""
     if w['state'] not in OPEN: return w['state'], ''
-    mine = [c.get('short') for c in floor if c.get('state') == 'open' and names(c, w)]
-    if mine and (p := (panes or {}).get(w['session'])) and p.get('state') == 'working' and not p.get('needs') and is_at(w, p, all): return 'at work', f"{w['session']}, card {' '.join(mine)} waits for you"
-    if mine: return 'waits for the host user', f"card {' '.join(mine)}"
+    if card := next((c for c in floor if c.get('state') == 'open' and names(c, w)), None): return 'waits for the host user', f"card {card.get('short')}"
     who = w['session']; p, at, asks = None, None, False
     if who and panes is None: return 'unknown', 'ph does not say what its session does'
     if p := (panes or {}).get(who) if who else None:
@@ -463,7 +462,7 @@ def looked_up(all, floor):
     panes = sessions()
     for w in all:
         where, by = standing(w, panes, floor, all); t = took(w) if w['state'] == 'going' and w['started'] else (w['took'] or 0, w['rest'] or 0); n = sum(p[0] for p in w['pieces']); step = step_of(w, floor)
-        yield {**{k: w[k] for k in HEAD}, 'project': w['project'] or path(w['id']).parent.name, 'state': w['state'], 'step': step, 'checked': f"{n} of {len(w['pieces'])}" if w['pieces'] and step == STEPS['V'] else '', 'is': where, 'by': by, 'at': bool(w['state'] in OPEN and (p := (panes or {}).get(w['session'])) and is_at(w, p, all)), 'card': by[5:] if by.startswith('card ') else '', 'end': ending(w) if where == 'to be ended' else '', 'took': t[0], 'rest': t[1], 'last': one_line((w['reports'] or [''])[-1])[17:]}
+        yield {**{k: w[k] for k in HEAD}, 'project': w['project'] or w.get('folder', ''), 'state': w['state'], 'step': step, 'checked': f"{n} of {len(w['pieces'])}" if w['pieces'] and step == STEPS['V'] else '', 'is': where, 'by': by, 'at': bool(w['state'] in OPEN and (p := (panes or {}).get(w['session'])) and is_at(w, p, all)), 'card': by[5:] if by.startswith('card ') else '', 'end': ending(w) if where == 'to be ended' else '', 'took': t[0], 'rest': t[1], 'last': one_line((w['reports'] or [''])[-1])[17:]}
 def rows():
     out = list(looked_up(all_work(), cards())); ended = {r['id'] for r in out if r['state'] not in OPEN}
     for r in out: r['ready'] = r['is'] == 'next' and (not r['after'] or r['after'] in ended)
@@ -499,9 +498,9 @@ def check(whole=False):
     bad, perhaps, all = [], [], all_work(); skips = WORK / 'skipped.txt'; skipped = skips.read_text(errors='replace') if skips.exists() else ''; known = {w['source'] for w in all} | {m for w in all for r in w['reports'] for m in re.findall(r'\(((?:ledger|card|log|note) [^)]*)\)', r)}
     bad += [f"{id}: its page cannot be read: {why}. Put {path(id)} right by hand" for id, why in sorted(UNREAD.items())]
     for w in all:
-        if why := source(w['source']) or says(w['yes'], w['source']): bad.append(f"{w['id']}: {why}")
+        if w['yes'] and (why := source(w['source']) or says(w['yes'], w['source'])): bad.append(f"{w['id']}: {why}")
         if w['state'] == 'done' and (why := proof(w['proof'])): bad.append(f"{w['id']}: {why}")
-    first_day = min([w['yes at'] for w in all] or [stamp()])[:10]
+    first_day = min([w['yes at'] for w in all if w['yes at']] or [stamp()])[:10]
     for m in re.finditer(r'^- (\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) UTC: the host user answered (.*(?:\n(?!- ).*)*)', LEDGER.read_text(errors='replace') if LEDGER.exists() else '', re.M):
         card = re.search(r'Phactory Floor, (\w{3}) ', m[2])
         if m[1][:10] < first_day or not re.search(r'(?:\\n|\n)\s*Yes\b', m[2]): continue
