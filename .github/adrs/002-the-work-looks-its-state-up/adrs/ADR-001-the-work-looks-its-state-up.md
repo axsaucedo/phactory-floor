@@ -27,9 +27,9 @@ The first line that fits says where a piece is.
 3. **waits for the host user** or **at work:** its session asks something or works, and is at this piece. It is, if it has no other open one, or if what it says of itself (`ph about`, `ph needs`) names this one.
 4. **unknown:** its session works, has several open pieces and names none of them, and its last word on this one is neither "done" nor what it waits for.
 5. **to be ended:** all of its branches are in main. The command that ends it stands under it, filled in as far as it can be looked up.
-6. **waits for the host user:** its session asks something and does not say about which piece.
+6. **waits for the host user:** its session asks something and does not say about which piece. One whose last word is "done" does not wait for that.
 7. **stands still:** its session was closed. A branch with commits that main does not have, a last word "done" and a missing yes count before that.
-8. **waits for a test run** or **waits for another piece:** the last word of its session says so (`ph work ID waits`), and that piece is still open.
+8. **waits for a test run** or **waits for another piece:** the last word of its session says so (`ph work ID waits`), that session is still there, and so is that piece.
 9. **waits for a merge:** its branch has commits that main does not have. If the piece it comes after is open, and its session has not said "done", it **waits for another piece**.
 10. **to be ended:** the last word of its session is "done".
 11. **needs a card:** it has no yes.

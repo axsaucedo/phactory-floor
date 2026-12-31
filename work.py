@@ -304,9 +304,9 @@ def standing(w, panes, floor, all):
     git, by = built(w)   # what is true now counts before what was said once
     if git == 'unknown': return git, by
     if git == 'merged': return 'to be ended', 'its branch is in main'
-    if asks and at is None: return 'waits for the host user', f'{who} asks, and does not say about which piece'
+    if asks and at is None and word != 'done': return 'waits for the host user', f'{who} asks, and does not say about which piece'
     if who and not p and git != 'ahead' and word != 'done' and w['yes']: return 'stands still', f'{who} was closed'
-    if held: return held
+    if held and (p or not who): return held
     if git == 'ahead': return after or ('waits for a merge', by)
     if word == 'done': return 'to be ended', f'{who} said done'
     if not w['yes']: return 'needs a card', ''
