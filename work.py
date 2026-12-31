@@ -45,6 +45,7 @@ Of the phantom alone:
                                 under next though a session says it is at it. Sentences that are only perhaps a yes are counted; check --all lists them
   ph work skip SOURCE "WHY"     that yes needs no piece, or it was none"""
 import argparse, fcntl, functools, gzip, json, os, pathlib, random, re, shlex, subprocess, sys, time, zlib
+import store
 from store import ever, kept_here, pages
 
 PH = pathlib.Path(os.environ.get('PH_DIR') or pathlib.Path.home() / '.ph'); BOARDS = pathlib.Path(os.environ.get('WORK_BOARD') or next((p for p in (PH / 'phantom/floor', PH / 'phantom/board') if p.is_dir()), PH / 'phantom/floor'))
@@ -395,6 +396,13 @@ def give(id, pane, comment=''):
     if pane not in panes: refuse(f'there is no session {pane}')
     w.update(session=pane, state='going', started=w['started'] or stamp()); report(w, 'given', f'to {pane}'); save(w)
     ph('tell', pane, f"From the phantom, a piece of work for you, {id}: {w['title']}{'' if w['title'][-1] in '.?!' else '.'}{comment} It ends when: {w['ends']}. Its page: {path(id)} , and ph work {id} prints it with its cards and their answers. Once you have a branch, say it once, in its folder: ph work {id} branch. Report with: ph work {id} going, review, question, stuck or done, and your words behind it; ph work {id} piece \"WHAT: ITS CHECK\" for what you build, and ph work {id} checked N \"PROOF\" once a piece has passed its check against the real thing."); print(f'{id} is with {pane}')
+def typed(c, a):
+    """The messages of this card that the host user typed, by when they went out. ph says it, at this moment and out of its memory: the answer file is only what it is asked for."""
+    return {t['sent']: t for t in a.get('told') or [] if isinstance(t, dict) and t.get('sent') and t.get('id') and store.whose(t['id'], t.get('text') or '') == 'typed'}
+def allowed(c, x, n, theirs):
+    """Whether they typed this answer, the Nth on the card, to the card as it stands now. The end of the ID says to what it was (allows in src/board.rs)."""
+    m = re.fullmatch(r'[^.]+\.([0-9a-f]{16})\.([yn-]+)', theirs.get(x['sent'], {}).get('id', '')); store.DIR = BOARD
+    return bool(m) and m[1] == store.asked_as(c['id']) and len(m[2]) == max(1, len(c.get('asks') or [])) and m[2][n] == ('n' if x.get('is') == 'no' else 'y')
 def from_card(short):
     """The yes that was sent on a card: a new piece for the session that the card names, or the next step of the piece it is about."""
     c = next((c for c in cards() if c.get('short') == short), None) or refuse(f'there is no card {short}'); a = answer(c)
@@ -407,8 +415,11 @@ def from_card(short):
     if len(its) > 1 and len(its) == len(each): alone = {i: [(n, x.get('is')) for n, x, p in zip(c['asks'], each, its) if p == i] for i in its}
     elif its and not yes and sent(a.get('yes') or (each or [None])[0]): alone = {its[0]: [(c.get('no') or c['title'], 'no')]}
     if not yes and not (its and (each if c.get('asks') else sent(a.get('yes')))): return   # no answer is no no
-    said = [x['text'] for k in ('comments', 'whole') for x in a.get(k) or [] if sent(x) and x['sent'] >= c.get('asked', 0)]; words, src, yes0 = ' ... '.join(yes + said), f'card {short}', yes
-    comment = f" The host user wrote beside the yes: \"{one_line(' / '.join(said))}\". If the comment changes what is to be done, ask the phantom before you begin." if said else ''; waits = bool(said) and c.get('kind') == 'permission'
+    keyed = typed(c, a)
+    if not all(allowed(c, x, n, keyed) for n, x in enumerate(each if c.get('asks') else [a['yes']])): print(f'nothing began by the answer on card {short}: ph does not confirm that the host user gave it to the card as it is now. board back {short} puts it up again, and they press once more'); return
+    beside = [x for k in ('comments', 'whole') for x in a.get(k) or [] if sent(x) and x['sent'] >= c.get('asked', 0)]; sure = all(' '.join(x['text'].split()) in ' '.join((keyed.get(x['sent']) or {'text': ''})['text'].split()) for x in beside)
+    said = [x['text'] for x in beside]; words, src, yes0 = ' ... '.join(yes + said), f'card {short}', yes
+    comment = f" The host user wrote beside the yes: \"{one_line(' / '.join(said))}\". If the comment changes what is to be done, ask the phantom before you begin." if said else ''; waits = bool(said) and (c.get('kind') == 'permission' or not sure)   # words that ph does not confirm go to nobody before the phantom has looked
     quiet = c['id'] in kept_here([c], BOARD, WORK)
     there = lambda pane: pane and pane in (sessions() or {}); written = one_line(' / '.join(said)); tell = []
     for id, own in alone.items():

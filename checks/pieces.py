@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """The new ph work, played through with made-up pieces: the files, the order, a list that was changed by hand, the end, and the clean-up against a GitHub that is
 a bare repository beside it."""
-import datetime, fcntl, json, os, re, shutil, subprocess, sys, time
+import atexit, datetime, fcntl, json, os, pathlib, re, shutil, subprocess, sys, time
 import hand
 bad = []
 def ok(what, good, more=''):
     print('ok  ' if good else 'FAIL', what, '' if good else more, flush=True)
     if not good: bad.append(what)
 D = hand.TMP / 'pieces'; shutil.rmtree(D, ignore_errors=True); P = D / 'ph/phantom'; W, B = P / 'work', P / 'board'; B.mkdir(parents=True); subprocess.run(['git', 'init', '-q', '-b', 'main', str(P)]); L = W / 'priority.md'; ls = D / 'ls.json'; ls.write_text('[]')
-ph = D / 'ph-stand-in'; ph.write_text(f'#!/bin/sh\ncat {ls}\n'); ph.chmod(0o755); env = {**{k: v for k, v in os.environ.items() if not k.startswith(('PH_', 'BOARD'))}, 'PH_DIR': str(D / 'ph'), 'PH_BIN': str(ph)}
+ph = D / 'ph-stand-in'; ph.write_text(f'#!/bin/sh\ncat {ls}\n'); ph.chmod(0o755); env = {**{k: v for k, v in os.environ.items() if not k.startswith(('PH_', 'BOARD'))}, 'PH_DIR': str(D / 'ph'), 'PH_BIN': str(ph)}; SOCK = pathlib.Path(f'/tmp/floor-pieces-{os.getpid()}.s'); PHS = hand.Ph(SOCK); env['PH_SOCK'] = str(SOCK); atexit.register(SOCK.unlink, missing_ok=True)
 def work(*a, by='phantom'): return subprocess.run([sys.executable, str(hand.ROOT / 'pieces.py'), *map(str, a)], capture_output=True, text=True, env={**env, 'PH_PANE': by})
 def refused(what, r, word): ok(f'refused: {what}', r.returncode == 1 and word in r.stderr and 'Traceback' not in r.stderr, (r.returncode, r.stdout, r.stderr))
 def add(*a): r = work('add', *a); return r.stdout[:3] if r.returncode == 0 else sys.exit(f'FAIL add: {r.stderr}')
@@ -67,13 +67,13 @@ first = lines()[0][1]; q1 = free(); card('brush', q1, work=first, title='Which b
 (P / 'floor').mkdir(); (P / 'floor/keep').write_text(''); (P / 'yard-link').symlink_to('floor'); os.rename(P / 'board', P / 'was'); (P / 'board').symlink_to('floor'); r = work('add', 'A piece beside a link', 'yard'); h = work('add', 'One that stays', 'yard', '--here'); ok('board is a link to floor, and a piece can be added, also one that stays here', r.returncode == 0 and h.returncode == 0, (r.stderr, h.stderr)); (P / 'board').unlink(); (P / 'yard-link').unlink(); os.rename(P / 'was', P / 'board'); shutil.rmtree(P / 'floor'); [work('end', x.stdout[:3], 'no: only tried', 'phantom') for x in (r, h) if x.returncode == 0]
 ok('ph work is the list, and a session reports into its page where that is', old().stdout.startswith('  1 ') and old(N, 'going', 'I tune it', by='').returncode == 0 and 'going: I tune it' in (W / f'yard/{N}.md').read_text() and not (W / f'{N}.md').exists(), old(N, 'going', 'I tune it', by=''))
 c3d = free()
-card('oil', c3d, gives='smith', ends='it is oiled', yes='I oil it', asks=[], step=None, kind='decision'); (B / 'oil.answer.json').write_text(json.dumps({'yes': {'is': 'yes', 'sent': 5}, 'each': [], 'comments': [], 'whole': []})); r = old('card', c3d); I = r.stdout[:3]
+card('oil', c3d, gives='smith', ends='it is oiled', yes='I oil it', asks=[], step=None, kind='decision'); (B / 'oil.answer.json').write_text(json.dumps({'yes': {'is': 'yes', 'sent': 5}, 'each': [], 'comments': [], 'whole': []})); hand.typed(PHS, B, 'oil'); r = old('card', c3d); I = r.stdout[:3]
 ok('a yes on a card makes its piece, and that has its place in the order', (W / f'unsorted/{I}.md').exists() and lines()[-1][1] == I and '#unsorted' in L.read_text(), (r.stdout, r.stderr))
 e5f = free()
-card('bell', e5f, work=N, yes='I ring it', asks=[], step=None, kind='decision'); (B / 'bell.answer.json').write_text(json.dumps({'yes': {'is': 'yes', 'sent': 5}, 'each': [], 'comments': [], 'whole': []})); old('card', e5f); ok('a yes to a piece that had none is its yes', pieces.head(W / f'yard/{N}.md').get('source') == f'card {e5f}', (W / f'yard/{N}.md').read_text())
+card('bell', e5f, work=N, yes='I ring it', asks=[], step=None, kind='decision'); (B / 'bell.answer.json').write_text(json.dumps({'yes': {'is': 'yes', 'sent': 5}, 'each': [], 'comments': [], 'whole': []})); hand.typed(PHS, B, 'bell'); old('card', e5f); ok('a yes to a piece that had none is its yes', pieces.head(W / f'yard/{N}.md').get('source') == f'card {e5f}', (W / f'yard/{N}.md').read_text())
 (D / 'ph/mandate-ledger.md').write_text('- 1969-12-31 09:00:05 UTC: the host user answered on the Phactory Floor: "On the Phactory Floor, z8z \\"A nail?\\", the owner says:\\n    Yes: a nail\n'); r = old('check').stdout; ok('ph work check calls no piece wrong for having no yes yet, and lists no yes from before there was any', f'{more[5]}: a source' not in r and '1969-12-31' not in r and f'{S}: ' not in r, r[:600])
 g7h = free()
-card('rope', g7h, gives='smith', ends='it holds', yes='I tie it', asks=[], step=None, kind='decision'); (B / 'rope.answer.json').write_text(json.dumps({'yes': {'is': 'yes', 'sent': 5}, 'each': [], 'comments': [], 'whole': []})); was = L.read_bytes(); L.write_bytes(was + b'\xff\n'); ls.write_text(json.dumps([{'pane': 'smith', 'state': 'idle', 'about': ''}])); r = old('card', g7h); L.write_bytes(was); I = r.stdout[r.stdout.find(' is made') - 3:][:3]
+card('rope', g7h, gives='smith', ends='it holds', yes='I tie it', asks=[], step=None, kind='decision'); (B / 'rope.answer.json').write_text(json.dumps({'yes': {'is': 'yes', 'sent': 5}, 'each': [], 'comments': [], 'whole': []})); hand.typed(PHS, B, 'rope'); was = L.read_bytes(); L.write_bytes(was + b'\xff\n'); ls.write_text(json.dumps([{'pane': 'smith', 'state': 'idle', 'about': ''}])); r = old('card', g7h); L.write_bytes(was); I = r.stdout[r.stdout.find(' is made') - 3:][:3]
 ok('a broken list keeps no yes from its session', r.returncode == 0 and 'session: smith' in (W / f'unsorted/{I}.md').read_text() and 'no line in' in r.stdout, (r.stdout, r.stderr)); work()
 def pool(): return subprocess.run([sys.executable, '-c', 'import store, work; print(*store.taken()); print(work.new_id())'], cwd=hand.ROOT, capture_output=True, text=True, env={**env, 'BOARD_DIR': str(B), 'WORK_BOARD': str(B)})
 ok('no ID is given twice, also not one that has only its line left', {A, C, S, N} <= {*pool().stdout.split()}, pool())

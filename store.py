@@ -36,7 +36,7 @@ not used for another, nobody chooses it, and each command takes it in place of t
 
 How to write a card: docs/cards.md beside this file.
 The floor itself uses cards, save ID and send ID. Entries are files in $BOARD_DIR, and what is sent is added to $PH_NOTES."""
-import argparse, fcntl, functools, hashlib, json, os, pathlib, random, re, signal, subprocess, sys, time
+import argparse, fcntl, functools, hashlib, json, os, pathlib, random, re, signal, socket, struct, subprocess, sys, time
 DIR = pathlib.Path(os.environ.get('BOARD_DIR', '.')).absolute()
 KINDS = ('review', 'decision', 'permission'); STEPS = ('Research', 'ADRs', 'Verification'); TOP = 5
 SIGNS = 'abcdefghjkmnpqrstuvwxyz23456789'   # without those that look alike: 0 and o, 1 and l and i
@@ -398,10 +398,20 @@ def hand_over(text):
         except (OSError, subprocess.TimeoutExpired): r = None
         if r and r.returncode == 0 and r.stdout.strip() in ('typed', 'not typed'): return
     with open(notes or DIR / 'sent-to-the-phantom.txt', 'a') as f: f.write(text)
+def whose(id, text):
+    """Whether the host user typed this answer, by ph's memory and by no file: typed, not typed or not known. Nothing if ph does not answer that."""
+    ask = json.dumps({'op': 'whose', 'v': 5, 'id': id, 'text': text}).encode()
+    try:
+        with socket.socket(socket.AF_UNIX) as s:
+            s.settimeout(5); s.connect(os.environ.get('PH_SOCK') or str(pathlib.Path(os.environ.get('PH_DIR') or pathlib.Path.home() / '.ph') / 'ph.sock')); s.sendall(b'J' + struct.pack('>I', len(ask)) + ask)
+            with s.makefile('rb') as f: r = json.loads(f.read(struct.unpack('>I', f.read(5)[1:])[0]))
+    except (OSError, ValueError, struct.error): return ''
+    return r['text'] if isinstance(r, dict) and r.get('ok') is True and r.get('text') in ('typed', 'not typed', 'not known') else ''
 def answer_of(id): f = file(id, '.answer'); return {'comments': [], 'whole': [], 'yes': None, **(json.loads(f.read_text()) if f.exists() else {})}
 def is_booked(a, keys): return any(c and c.get('sent') == keys['sent'] for c in [a['yes'], *(a.get('each') or []), *a['comments'], *a['whole'], *a.get('past', [])])
 def book(id, keys):
     """ph has it: what was in the message is written down as sent, and nothing else is, whatever they wrote and the phantom changed since. KEYS is what the floor wrote down at their key. A second time changes nothing."""
+    if any([keys['yes'], *keys['each']]) and whose(keys.get('tell') or '', keys.get('text') or '') in ('not typed', 'not known'): refuse('ph does not know that the host user typed this answer')
     a = answer_of(id); now = keys['sent']; f = file(id); e = json.loads(f.read_text()) if f.exists() else {}; booked = is_booked(a, keys)
     asked = e.get('asked', 0) <= now; same = asked and keys['asked_as'] == asked_as(id); had = a.get('each') or []; past = a.get('past', [])
     if not booked:
@@ -419,7 +429,9 @@ def book(id, keys):
         else: past = past + [picked(k) for k in [keys['yes'], *keys['each']] if k]
     got = [bool(x and x.get('sent')) for x in a.get('each') or []]   # what asks for several things stays until each has its answer
     if asked and e.get('state', 'done') != 'done' and (same or not any([keys['yes'], *keys['each']])) and not (any(got) and not all(got)): dump(f, {**e, 'state': 'progress', 'holds': False})
-    if not booked: dump(file(id, '.answer'), {**a, **({'past': past} if past else {})})
+    # By what ph can be asked for it before any work begins. It proves nothing by itself.
+    told = [*a.get('told', []), {'sent': now, 'id': keys.get('tell') or '', 'text': keys.get('text') or ''}]
+    if not booked: dump(file(id, '.answer'), {**a, 'told': told, **({'past': past} if past else {})})
 def unbook(id, keys):
     """ph does not have it, or nobody knows: its comments are drafts again, and its yes or no is only in the file. What was written since is one already."""
     a = answer_of(id)

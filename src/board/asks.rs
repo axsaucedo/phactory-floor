@@ -1187,9 +1187,13 @@ impl App {
     /// The ID of an answer: the same one again has the same, also after a new start. Another try after ph had refused it has a new one, and so has
     /// one to a question that the phantom brought back (store.py back).
     pub(super) fn name(&self, was: usize, words: &str) -> String {
+        self.name_with(was, words, "")
+    }
+    /// The same, and it ends with ALLOWS. ph keeps the whole ID in memory, so that part of it stands in no file that another program can change.
+    pub(super) fn name_with(&self, was: usize, words: &str, allows: &str) -> String {
         let e = &self.entries[was];
         let (answers, back) = (Answers::read(), wrote(&self.dir).get(&format!("{} back", e.id)).map(|w| w.0));
-        (self.tries.get(&e.id).copied().unwrap_or(0)..).map(|n| Self::named_as(e, words, back, n)).find(|id| answers.wrong(id).is_none()).unwrap_or_default()
+        (self.tries.get(&e.id).copied().unwrap_or(0)..).map(|n| Self::named_as(e, words, back, n) + allows).find(|id| answers.wrong(id).is_none()).unwrap_or_default()
     }
     fn named_as(e: &Entry, words: &str, back: Option<f64>, tries: u32) -> String {
         let mut h = std::collections::hash_map::DefaultHasher::new();

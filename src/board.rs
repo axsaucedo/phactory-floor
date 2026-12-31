@@ -545,6 +545,13 @@ impl Entry {
         }
         text.trim_end().into()
     }
+    /// What the new answers in the message are, and to which card as it stands here: the fingerprint of all that it asks and begins, and y or n for each
+    /// thing it asks. work.py compares it with the card before any work begins. Nothing for a message with no new answer.
+    fn allows(&self) -> String {
+        let sign = |s: Option<(bool, Option<f64>)>| match s { Some((true, None)) => 'y', Some((false, None)) => 'n', _ => '-' };
+        let all: String = if self.each.is_empty() { sign(self.said).into() } else { self.each.iter().map(|q| sign(q.said)).collect() };
+        if self.asked_as.len() == 16 && all.contains(['y', 'n']) { format!(".{}.{all}", self.asked_as) } else { String::new() }
+    }
     /// The message and all that is in it, as it is on the disk before it goes out: store.py send writes just this down. ID is what its session knows it
     /// by and TELL the phantom, and OLD is the record before it. If that one CAME, TEXT leaves out its words, and else it names it.
     #[allow(clippy::too_many_arguments)]
@@ -3298,7 +3305,7 @@ impl App {
             // Nothing is new: the same words once more under their old name. ph takes a name only once, and says no if it has other words under it.
             let (name, text, old, came) = match json::parse(&told.record).filter(|_| told.again) {
                 Some(j) => (j.get("tell").str().to_string(), j.get("text").str().to_string(), j.get("old").str().to_string(), j.get("came").yes()),
-                None => (self.name(was, &text), text, told.record, told.came),
+                None => (self.name_with(was, &text, &told.e.allows()), text, told.record, told.came),
             };
             // Its session has it already, by the name from then.
             let had = json::parse(&entered.record).filter(|_| entered.came && !e.go.is_empty()).map(|j| j.get("id").str().to_string());

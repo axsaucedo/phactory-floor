@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """A yes on a card makes its piece of work by itself, played with real keys: the piece, its words, its source and what the session is told.
 A stand-in for ph keeps what it is told. Each case has a made-up board, a made-up list of work and a program of its own, and they run side by side."""
-import json, os, shutil, subprocess, sys, time
+import json, os, pathlib, shutil, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
 import hand
 GIVES = ('--gives', 'painter', '--ends', 'all twelve are blue, with a picture', '--guess', '40')
@@ -9,7 +9,21 @@ GIVES = ('--gives', 'painter', '--ends', 'all twelve are blue, with a picture', 
 class Shop:
     def __init__(self, name):
         self.name, self.good = name, True; self.D = D = hand.TMP / f'gives-{name}'; shutil.rmtree(D, ignore_errors=True); self.B, self.W = D / 'phantom/board', D / 'phantom/work'; self.B.mkdir(parents=True); self.told, self.floor = D / 'told', D / 'floor'; self.told.write_text(''); self.floor.write_text(''); self.there('painter')
-        ph = D / 'ph-stand-in'; ph.write_text(f'#!/bin/sh\n[ "$1" = ls ] && cat {D}/ls.json && exit\n[ "$1" = floor ] && {{ cat >> {self.floor}; echo typed; exit; }}\n[ "$1" = tell ] && {{ printf "%s|" "$@"; echo; }} >> {self.told}\n'); ph.chmod(0o755); self.more = {'PH_BIN': str(ph), 'PH_NOTES': str(D / 'notes'), 'PH_DIR': str(D)}
+        ph = D / 'ph-stand-in'; ph.write_text(f'#!/bin/sh\n[ "$1" = ls ] && cat {D}/ls.json && exit\n[ "$1" = floor ] && {{ cat >> {self.floor}; echo typed; exit; }}\n[ "$1" = tell ] && {{ printf "%s|" "$@"; echo; }} >> {self.told}\n'); ph.chmod(0o755); self.more = {'PH_BIN': str(ph), 'PH_NOTES': str(D / 'notes'), 'PH_DIR': str(D), 'PH_ANSWERS': str(D / 'answers.json'), 'PH_ASKS': str(D / 'asks.json'), 'PH_SOCK': f'/tmp/floor-gives-{os.getpid()}.s'}
+        (D / 'asks.json').write_text('[]'); self.list([]); self.ph = hand.Ph(pathlib.Path(self.more['PH_SOCK'])); self.ph.then = self.takes
+    def list(self, all): self.all = all; f = self.D / 'answers.new'; f.write_text(json.dumps({'phantom': {'does': 'rest', 'since': 1}, 'answers': all})); f.replace(self.D / 'answers.json')
+    def takes(self, j):
+        if j.get('op') != 'floor': return
+        with open(self.floor, 'a') as f: f.write(j['text'] + '\n')
+        self.list([*self.all, {'id': j['id'], 'pane': '', 'sum': 'x', 'state': 'arrived', 'why': '', 'arrived': int(time.time() * 1000), 'since': 0, 'before': 0}]); return {'ok': True, 'text': 'typed'}
+    def keys(self, yes=None, each=(), typed=True, id='card'):
+        """What the Floor hands to store.py after a key, without a screen."""
+        e = hand.entry(self.B, id); signs = ''.join({'yes': 'y', 'no': 'n'}.get(k, '-') for k in each or [yes]); tell = f"r{time.time_ns()}.{e['asked_as']}.{signs}"; text = 'On the Phactory Floor, the owner says:' + ''.join(f'\n    {"No" if k == "no" else "Yes"}{", " + n if n else ""}' for k, n in zip(each or [yes], e.get('asks') or ['']) if k)
+        if typed: self.ph.typed[tell] = text
+        with open(self.floor, 'a') as f: f.write(text + '\n')
+        return {'comments': [], 'whole': [], 'id': tell, 'tell': tell, 'text': text, 'sent': time.time(), 'asked_as': e['asked_as'], 'yes': yes, 'each': list(each)}
+    def send(self, keys, id='card'): return self.run('store.py', 'send', id, inp=json.dumps(keys))
+    def run(self, program, *a, inp=''): return subprocess.run([sys.executable, str(hand.ROOT / program), *a], input=inp, capture_output=True, text=True, env={**hand.env(self.B), **self.more, 'BOARD_KEY': '1', 'WORK_BOARD': str(self.B)})
     def there(self, *panes): (self.D / 'ls.json').write_text(json.dumps([{'pane': p, 'state': 'idle', 'about': ''} for p in panes]))
     def ok(self, what, good, more=''):
         print('ok  ' if good else 'FAIL', what, '' if good else more, flush=True); self.good &= bool(good)
@@ -40,7 +54,7 @@ def a_yes(s):
     s.add('Paint the lanterns blue?', *GIVES); c = s.short(); s.ok('a yes makes the piece', s.play(lambda: s.mine('is with painter'), 'y') and len(s.pieces()) == 1, (s.told.read_text(), s.pieces())); page = (s.pieces() or [''])[0]
     s.ok('with the words, the source, the end and its session', all(x in page for x in ('yes: All twelve lanterns are painted blue.', f'source: card {c}', 'ends: all twelve are blue, with a picture', 'session: painter', 'title: Paint the lanterns blue?')), page)
     s.ok('the session gets one message, and the phantom one line', len(s.heard('painter')) == len(s.heard('phantom')) == 1 and page[4:7] in s.heard('painter')[0] and f'card {c}' in s.heard('phantom')[0], s.told.read_text())
-    s.told.write_text(''); hand.store(s.B, 'send', 'card', inp='{"yes": "yes"}', **s.more); s.ok('the same yes once more makes no second one', len(s.pieces()) == 1 and not s.told.read_text(), s.told.read_text())
+    s.told.write_text(''); t = json.loads((s.B / 'card.answer.json').read_text())['told'][-1]; s.send({'comments': [], 'whole': [], 'tell': t['id'], **t, 'asked_as': hand.entry(s.B, 'card')['asked_as'], 'yes': 'yes', 'each': []}); time.sleep(2); s.ok('the same yes once more makes no second one', len(s.pieces()) == 1 and not s.told.read_text(), s.told.read_text())
 def a_no(s): s.add('Paint the door green?', *GIVES); s.ok('a no makes nothing', s.play(lambda: 'No:' in s.floor.read_text(), 'n') and not s.pieces() and not s.told.read_text(), s.told.read_text())
 def only_a_comment(s): s.add('Paint the small lanterns?', *GIVES); s.ok('only a comment makes nothing', s.play(lambda: 'which ones' in s.floor.read_text(), comment='which ones do you mean') and not s.pieces() and not s.told.read_text(), (s.floor.read_text(), s.told.read_text()))
 def with_a_comment(s):
@@ -50,9 +64,9 @@ def a_permission(s): s.add('Put the lamp into the window for all to see?', *GIVE
 def a_plain_permission(s): s.add('Put the bell into the window too?', *GIVES, kind='permission'); s.ok('and without a comment it does not', s.play(lambda: s.mine('is with painter'), 'y') and len(s.heard('painter')) == 1, s.told.read_text())
 def several(s):
     s.add('Which of them shall be cleaned?', *GIVES, '--ask', 'The lamps', '--ask', 'The door', '--ask', 'The bell')
-    hand.store(s.B, 'send', 'card', inp=json.dumps({'yes': None, 'each': ['yes', None, None], 'asked_as': hand.entry(s.B, 'card')['asked_as']}), **s.more); time.sleep(3)   # the work begins by itself, a moment after the answer
+    s.send(s.keys(each=['yes', None, None])); time.sleep(3)   # the work begins by itself, a moment after the answer
     s.ok('while one of several things has no answer nothing begins', 'Yes, The lamps' in s.floor.read_text() and not s.pieces(), s.floor.read_text())
-    hand.store(s.B, 'send', 'card', inp=json.dumps({'yes': None, 'each': [None, 'no', 'yes'], 'asked_as': hand.entry(s.B, 'card')['asked_as']}), **s.more); [time.sleep(.2) for _ in range(75) if not s.heard('painter')]
+    s.send(s.keys(each=[None, 'no', 'yes'])); [time.sleep(.2) for _ in range(75) if not s.heard('painter')]
     s.ok('then those with a yes are in one piece', len(s.pieces()) == 1 and 'yes: The lamps ... The bell\n' in s.pieces()[0] and len(s.heard('painter')) == 1, (s.pieces(), s.told.read_text()))
 def asked_anew(s):
     """The card is asked anew after the yes is written down and before the work has it."""
@@ -70,7 +84,7 @@ def plain(s): r = s.add('Is the shop open on Sunday?', '--guess', '40'); s.ok('a
 CASES = {f.__name__: f for f in (a_yes, the_next_step, with_a_comment, a_permission, only_a_comment, a_no, a_plain_permission, gone, plain, several, asked_anew, refusals, kept)}
 if __name__ == '__main__':
     # A process for each, since the state file of a program is named by the process that began it.
-    if len(sys.argv) > 1: s = Shop(sys.argv[1]); CASES[sys.argv[1]](s); sys.exit(not s.good)
+    if len(sys.argv) > 1: s = Shop(sys.argv[1]); CASES[sys.argv[1]](s); os.unlink(s.more['PH_SOCK']); sys.exit(not s.good)
     def one(n): r = subprocess.run([sys.executable, __file__, n], capture_output=True, text=True); print((r.stdout + r.stderr[-900:]).strip(), flush=True); return n if r.returncode else None
     with ThreadPoolExecutor(4) as pool: bad = [b for b in pool.map(one, CASES) if b]
     print('failed:', ', '.join(bad) or 'none'); sys.exit(bool(bad))

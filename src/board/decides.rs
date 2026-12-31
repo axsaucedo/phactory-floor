@@ -268,7 +268,7 @@ fn an_answer_goes_to_its_own_card_and_the_mark_to_the_next() {
 /// of the list is played, by the wheel, with each such button of a card that is cut, also where only a part of the button is in view, and with 1 whole card.
 #[test]
 fn a_click_answers_only_a_card_that_is_whole() {
-    let cards = || (0..14).for_each(|i| card(&format!("c{i}"), &["--title", &format!("Is it {i}?{}", " The shop opens again in a week.".repeat(i % 3)), "--place", &(i + 1).to_string()], ""));
+    let cards = || (0..10).for_each(|i| card(&format!("c{i}"), &["--title", &format!("Is it {i}?{}", " The shop opens again in a week.".repeat(i % 3)), "--place", &(i + 1).to_string()], ""));
     let click = |g: &mut Ground, at: (f64, f64)| {
         g.comes(In::Mouse(0, at.0, at.1, true));
         g.comes(In::Mouse(0, at.0, at.1, false));

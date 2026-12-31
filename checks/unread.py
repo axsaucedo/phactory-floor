@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """One page of the work, or one answer on a card, that cannot be read stops nothing: an odd byte, a number that is none, no steps, or a file that nobody may open. The other pieces go
 on, no program touches the page, its ID stays taken, and what hangs on it waits. All of it is made up, with a stand-in for ph and no floor."""
-import json, os, re, shutil, subprocess, sys
+import atexit, json, os, pathlib, re, shutil, subprocess, sys
 import hand
 bad = []
 def ok(what, good, more=''):
@@ -16,8 +16,9 @@ def store(*a, inp='', **more): return subprocess.run([sys.executable, str(hand.R
 def piece(id, n, **head):
     f = {'id': id, 'title': f'The {id}', 'project': 'shop', 'steps': 'V', 'ends': 'it is open', 'yes': 'yes, open the shop', 'yes at': '2026-12-28 06:00', 'source': 'log 28 06:00', 'order': str(n), **{k.replace('_', ' '): v for k, v in head.items()}}
     (W / f'{id}.md').write_text('\n'.join(f'{k}: {v}' for k, v in f.items() if v) + '\n\n## Pieces, each with its check\n\n\n\n## Reports\n\n')
+SOCK = pathlib.Path(f'/tmp/floor-unread-{os.getpid()}.s'); PHS = hand.Ph(SOCK); X['PH_SOCK'] = str(SOCK); atexit.register(SOCK.unlink, missing_ok=True)
 def card(short, yes='yes', **more):
-    (B / f'c-{short}.json').write_text(json.dumps({'id': f'c-{short}', 'short': short, 'title': f'Is card {short} right?', 'project': 'shop', 'yes': 'It is open.', 'state': 'progress', 'asked': T0 - 6000, 'holds': False, 'parts': [], **more})); (B / f'c-{short}.answer.json').write_text(json.dumps({'yes': yes and {'is': yes, 'sent': T0 - 3000}, 'whole': [], 'comments': []}))
+    (B / f'c-{short}.json').write_text(json.dumps({'id': f'c-{short}', 'short': short, 'title': f'Is card {short} right?', 'project': 'shop', 'yes': 'It is open.', 'state': 'progress', 'asked': T0 - 6000, 'holds': False, 'parts': [], **more})); (B / f'c-{short}.answer.json').write_text(json.dumps({'yes': yes and {'is': yes, 'sent': T0 - 3000}, 'whole': [], 'comments': []})); hand.typed(PHS, B, f'c-{short}')
 def begin():
     """Three whole pieces, one that waits for the bad one, and the bad one, b2d, still whole."""
     [f.chmod(0o644) or f.unlink() for f in W.glob('*') if f.is_file()]; [f.unlink() for f in B.glob('*') if f.is_file()]; told.write_text(''); ls.write_text(json.dumps([{'pane': 'shop', 'state': 'working', 'about': 'b2d: it opens the bar'}, {'pane': 'cart', 'state': 'idle'}]))
