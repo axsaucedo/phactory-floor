@@ -38,7 +38,7 @@ pub(super) struct Work {
     ready: bool,
     /// Its place in the one order of all work, from 1, and its workstream. Without that order 0 and nothing.
     place: i64,
-    tag: String,
+    pub(super) tag: String,
     /// It was at work before it came into the list, so nobody saw when it began.
     imported: bool,
 }
