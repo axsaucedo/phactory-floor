@@ -85,7 +85,7 @@ def read(id, at=None):
     try: text = at.read_text()
     except OSError as e: raise Unread(e.strerror)
     except UnicodeDecodeError as e: raise Unread(f'byte {e.start + 1} is no letter')
-    head, _, rest = text.partition('\n\n'); w = dict(l.split(': ', 1) if ': ' in l else (l.rstrip(':'), '') for l in head.split('\n')); small = w.get('id') == id and w.get('title') and not {'steps', 'project', 'order'} & {*w}; w = {k: w.get(k, '') for k in HEAD} | {'id': id, 'folder': at.parent.name}   # an older page also has a state and a step, which are looked up now
+    head, _, rest = text.partition('\n\n'); w = dict(l.split(': ', 1) if ': ' in l else (l.rstrip(':'), '') for l in head.split('\n')); small = w.get('id') == id and w.get('title') and '\n## Reports' in rest and not {'steps', 'project', 'order'} & {*w}; w = {k: w.get(k, '') for k in HEAD} | {'id': id, 'folder': at.parent.name}   # an older page also has a state and a step, which are looked up now
     w['state'] = 'dropped' if w['replaced by'] else 'done' if w['ended'] else 'going' if w['session'] else 'next'
     pieces, _, reports = rest.partition('## Reports\n'); w['pieces'] = [(m[1] == 'x', m[2], m[3] or '') for m in re.finditer(r'^- \[(.)\] (.*?)(?:\. Proof: (.*))?$', pieces, re.M)]; lines = reports.strip('\n').split('\n'); n = next((i for i, l in enumerate(lines) if not l.startswith('- ')), len(lines)); w['reports'] = [l[2:] for l in lines[:n]]
     # What somebody wrote on the page by hand is theirs, and stands behind the reports from then on.
@@ -505,7 +505,7 @@ def check(whole=False):
     bad += [f"{id}: its page cannot be read: {why}. Put {path(id)} right by hand" for id, why in sorted(UNREAD.items())]
     for w in all:
         if w['yes'] and (why := source(w['source']) or says(w['yes'], w['source'])): bad.append(f"{w['id']}: {why}")
-        if w['state'] == 'done' and (why := proof(w['proof'])): bad.append(f"{w['id']}: {why}")
+        if w['state'] == 'done' and not re.match(r'no: .*\S', w['proof']) and (why := proof(w['proof'])): bad.append(f"{w['id']}: {why}")
     first_day = min([w['yes at'] for w in all if w['yes at']] or [stamp()])[:10]
     for m in re.finditer(r'^- (\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) UTC: the host user answered (.*(?:\n(?!- ).*)*)', LEDGER.read_text(errors='replace') if LEDGER.exists() else '', re.M):
         card = re.search(r'Phactory Floor, (\w{3}) ', m[2])

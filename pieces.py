@@ -2,6 +2,7 @@
 """The new ph work: a file for each piece of work, in the folder of its workstream, and work/priority.md with the order of all that are open.
 
   ph work                    the first 30, with where each one stands. ph work all prints every piece, ph work TAG one workstream
+  ph work cards              the first 30 with their cards below them, and what you answered
   ph work ID                 the file of a piece, and its path
   ph work add "TITLE" TAG [--at PLACE] [--here]
                              makes its file and its line, at the end or at that place. --here is for what may not go to GitHub: git keeps its
@@ -31,7 +32,7 @@ def files():
     """Every open piece: its ID and its file."""
     out = {}
     for p in [*sorted(WORK.glob('*/???.md')), *sorted(WORK.glob('???.md'))]:   # one right in work keeps its place too, and is named (main)
-        if p.parent != DONE and re.fullmatch(ID, p.stem): out[p.stem] = p if p.stem not in out else refuse(f'{p.stem} is there twice: {out[p.stem]} and {p}. Put one of them away by hand')
+        if p.parent != DONE and re.fullmatch(ID, p.stem) and not (p.parent == WORK and head(p).get('ended')): out[p.stem] = p if p.stem not in out else refuse(f'{p.stem} is there twice: {out[p.stem]} and {p}. Put one of them away by hand')
     return out
 def ended(): return store.ever(WORK) - {*files()}
 def private(paths):
@@ -40,10 +41,10 @@ def private(paths):
     if r.returncode not in (0, 1) and 'not a git repository' not in r.stderr: refuse(f'git does not say which pages stay on this Mac: {one_line(r.stderr)[:200]}')
     return {pathlib.Path(p) for p in r.stdout.split('\0') if p}
 def keep_here(id):
-    """The line for git comes before the file, since what is there may be on GitHub within seconds. It stands behind those of other pages."""
+    """The line for git comes before the file, since what is there may be on GitHub within seconds. The Floor makes a copy of each page in its own folder, which goes there too."""
     top = subprocess.run(['git', '-C', str(WORK), 'rev-parse', '--show-toplevel'], capture_output=True, text=True).stdout.strip(); f = pathlib.Path(top or '/nowhere') / '.gitignore'
     if not top or not f.exists(): refuse(f'there is no .gitignore above {WORK} that could keep it on this Mac')
-    at = WORK.resolve().relative_to(pathlib.Path(top).resolve()); l = f.read_text().split('\n'); n = max((n for n, x in enumerate(l) if x.startswith(f'/{at}/**/')), default=len(l) - 1); l.insert(n + 1, f'/{at}/**/{id}.md'); store.put(f, '\n'.join(l))
+    at = WORK.resolve().relative_to(pathlib.Path(top).resolve()); l = f.read_text().split('\n'); n = max((n for n, x in enumerate(l) if x.startswith(f'/{at}/**/')), default=len(l) - 1); l[n + 1:n + 1] = [f'/{at}/**/{id}.md', *(f'/{at.parent / x}/**/work-{id}.*' for x in ('board', 'floor'))]; store.put(f, '\n'.join(l))
 def words(id, path, here): return f'{id} on this Mac' if path in here else f'{id} {one_line(head(path).get("title", "no title"))} #{path.parent.name}'
 def order(all):
     """The IDs as they stand in the list, then those that it doesn't name. A line that says nothing we know stops all writing: somebody meant something by it."""
@@ -98,8 +99,11 @@ def standing(all):
     return {i: out.get(i, 'unknown') for i in all}
 def show(ids, all, only=None):
     if not ids: return print('No work yet. Tell the phantom what you want, and it gets a place here.')
-    rows = [(n, i) for n, i in enumerate(ids, 1) if (n <= 30 if only is None else only == 'all' or all[i].parent.name == only)]; is_, here = standing(all), private(all.values())
-    for n, i in rows: print(f'{n:3} {words(i, all[i], here)} · {is_[i]}')
+    rows = [(n, i) for n, i in enumerate(ids, 1) if (n <= 30 if only in (None, 'cards') else only == 'all' or all[i].parent.name == only)]; is_, here = standing(all), private(all.values())
+    cards = store.all_of_them() if only == 'cards' else []
+    for n, i in rows:
+        print(f'{n:3} {words(i, all[i], here)} · {is_[i]}')
+        for c, title, says in store.its_cards({**head(all[i]), 'id': i}, cards): print(f'      card {c}' + (f', {says}' if all[i] in here else f' {one_line(title)}, {says}'))
     if len(rows) < len(ids): print(f'{len(rows)} of {len(ids)}. ph work all prints every piece')
 
 def proof(s):
@@ -139,7 +143,7 @@ if __name__ == '__main__':
     if cmd in ('help', '--help', '-h'): print(__doc__); sys.exit()
     asked = queued(*v[:1]) if cmd == 'runs' else None
     WORK.mkdir(parents=True, exist_ok=True); lock = open(WORK / '.lock', 'w'); fcntl.flock(lock, fcntl.LOCK_EX); all = files(); ids = order(all)
-    if LIST.exists() and (lost := [p.name for p in WORK.glob('???.md')]): warn(f'{", ".join(lost)} in {WORK} belongs into the folder of a workstream')
+    if LIST.exists() and (lost := [p.name for p in all.values() if p.parent == WORK]): warn(f'{", ".join(lost)} in {WORK} belongs into the folder of a workstream')
     if cmd in ('add', 'move', 'end', 'clean') and os.environ.get('PH_PANE', 'phantom') != 'phantom': refuse('only the phantom changes the order. ph tell phantom "TEXT" reaches it')
     if cmd == 'add':
         p = argparse.ArgumentParser(prog='ph work add'); p.error = refuse; p.add_argument('title'); p.add_argument('tag'); p.add_argument('--at', default=len(ids) + 1); p.add_argument('--here', action='store_true'); a = p.parse_args(v); tag = a.tag.removeprefix('#'); n = at(ids, a.at)
@@ -147,7 +151,7 @@ if __name__ == '__main__':
         if tag not in tags: refuse(f'there is no workstream {tag}. There are: {", ".join(tags) or "none"}. A new one is a folder in {WORK}, made by hand')
         if not (title := one_line(a.title)): refuse('a piece needs a title')
         id = store.a_new_one(store.taken() | {*all} | ended()) or refuse('no ID is left'); f = WORK / tag / f'{id}.md'; a.here and keep_here(id)
-        if bool(private([f])) != a.here: refuse(f'git does not keep {id} as it should, so nothing was made')
+        if len(private([f, *(WORK.parent / x / '.pages' / f'work-{id}.md' for x in ('board', 'floor'))])) != (3 if a.here else 0): refuse(f'git does not keep {id} as it should, so nothing was made')
         store.put(f, f'id: {id}\ntitle: {title}\n\n## Pieces, each with its check\n\n## Reports\n\n'); all[id] = f; ids.insert(n, id); write(ids, all); print(f'{told(ids, id)}. Its file: {f}')
     elif cmd == 'move':
         if len(v) != 2 or v[0] not in all: refuse('move takes the ID of an open piece and its PLACE')
@@ -156,5 +160,5 @@ if __name__ == '__main__':
     elif cmd == 'clean': clean()
     elif cmd == 'runs': runs(ids, all, *asked)
     elif cmd in all: print(f'{told(ids, cmd)}. {all[cmd]}\n\n{all[cmd].read_text().rstrip()}')
-    elif cmd is None or cmd == 'all' or (cmd != 'done' and (WORK / cmd).is_dir()): write(ids, all); fcntl.flock(lock, fcntl.LOCK_UN); show(ids, all, cmd)
+    elif cmd in (None, 'all', 'cards') or (cmd != 'done' and (WORK / cmd).is_dir()): write(ids, all); fcntl.flock(lock, fcntl.LOCK_UN); show(ids, all, cmd)
     else: refuse(f'there is no piece, workstream or command {cmd}. ph work help lists them')
