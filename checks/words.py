@@ -87,7 +87,16 @@ a.does('\x7f', 900); a.to('wait-rope'); opened(b, L); both(a, b); b.does(']c', 5
 went = lambda d, t: (d.parent / 'notes.txt').read_text().count(t) if (d.parent / 'notes.txt').exists() else 0
 d, a, b = pair('row-sent', *far); b.to('wait-rope'); opened(a, L); write(a, 'a green one'); both(a, b); opened(b, L); both(a, b); had = drafts(b); a.does('\x01\r', 900); there = hand.until(a, lambda: went(d, 'a green one') == 1 and kept(d, L) == []); both(a, b)
 ok('one floor sends a comment while the other has the page open', there and had == '1', (went(d, 'a green one'), kept(d, L), a.state(), b.state())); b.does('\x01\r', 900); both(a, b); ok('sent in the second too, it does not go out twice', went(d, 'a green one') == 1, (d.parent / 'notes.txt').read_text())
-opened(b, L) if b.state().get('screen') != 'entry' else None; write(b, 'a green one'); both(a, b); ok('the same words written again are a new comment', kept(d, L) == ['a green one'], (kept(d, L), b.state())); a.to('wait-rope'); a.to(L); both(a, b); ok('which the first floor does not take away', kept(d, L) == ['a green one'], kept(d, L)); a.kill(); b.kill()
+opened(b, L) if b.state().get('screen') != 'entry' else None; write(b, 'a green one'); both(a, b); ok('the same words written again are a new comment', kept(d, L) == ['a green one'], (kept(d, L), b.state())); a.does('\x7f', 900) if a.state().get('screen') == 'entry' else None
+def anew(h, before='wait-rope'):   # the page is made anew only if that of another card was made in between
+    h.to(before); h.settle(1500); h.to(L); h.settle(1500)
+anew(a); both(a, b); ok('which the first floor does not take away', kept(d, L) == ['a green one'] and drafts(b) == '1', (kept(d, L), b.state())); opened(a, L); both(a, b); ok('and it is on the card of the first', drafts(a) == '1', a.state())
+b.does('\x01\r', 900); ok('and goes out, once', hand.until(b, lambda: went(d, 'a green one') == 2 and kept(d, L) == []), (went(d, 'a green one'), kept(d, L))); a.kill(); b.kill()
+
+# The same with 1 Floor alone.
+d, a, b = pair('row-one', *far); b.kill(); opened(a, L); write(a, 'a green one'); a.settle(1500); a.does('\x01\r', 900); there = hand.until(a, lambda: went(d, 'a green one') == 1 and kept(d, L) == []); a.settle(1500)
+opened(a, L) if a.state().get('screen') != 'entry' else None; write(a, 'a green one'); a.settle(1500); ok('with 1 floor alone the same words written again are a new comment', there and kept(d, L) == ['a green one'] and drafts(a) == '1', (there, kept(d, L), a.state()))
+a.does('\x7f', 900); anew(a); opened(a, L); ok('which stays on the card and on the disk', kept(d, L) == ['a green one'] and drafts(a) == '1', (kept(d, L), a.state())); a.does('\x01\r', 900); ok('and goes out, once more and no more', hand.until(a, lambda: went(d, 'a green one') == 2 and kept(d, L) == []), (went(d, 'a green one'), kept(d, L))); a.kill()
 
 d, a, b = pair('row-types', *far); b.to('wait-rope'); opened(a, L); write(a, 'a green one'); both(a, b); opened(b, L); both(a, b); a.does('\x01\r', 900); there = hand.until(a, lambda: went(d, 'a green one') == 1 and kept(d, L) == []); both(a, b)
 b.does('C', 300); [b.does(x, 500) for x in ('and ', 'a small ', 'one')]; b.does('\r', 500); both(a, b); ok('somebody types in the second after the first has sent: only the new comment is not sent', there and kept(d, L) == ['and a small one'] and drafts(b) == '1', (there, kept(d, L), b.state()))

@@ -104,6 +104,7 @@ class Hand:
         self.pid, self.fd = pty.fork()
         if self.pid == 0:
             os.execvpe((command or [str(BOARD)])[0], command or [str(BOARD)], env(d, {'BOARD_STATE': str(self.state_file), 'PH_PANE': 'a-check', **extra}))
+        os.set_inheritable(self.fd, False)   # else the next program has this terminal too, and this one never ends when it is closed here
         fcntl.ioctl(self.fd, termios.TIOCSWINSZ, struct.pack('HHHH', rows, cols, 0, 0))
         os.kill(self.pid, signal.SIGWINCH)
         self.take(3000, until=b'\x1b[c'); self.send(ANSWERS); end = time.time() + 90
@@ -211,7 +212,10 @@ class Hand:
         out.convert('RGB').save(file, optimize=True)
 
     def kill(self, sig=signal.SIGKILL):
-        os.kill(self.pid, sig); os.close(self.fd); os.waitpid(self.pid, 0)   # the terminal first: a program ends only once what it wrote is read or gone
+        os.kill(self.pid, sig); os.close(self.fd); end = time.time() + 30   # the terminal first: a program ends only once what it wrote is read or gone
+        while not os.waitpid(self.pid, os.WNOHANG)[0]:
+            if time.time() > end: raise TimeoutError(f'the program {self.pid} does not end, 30 seconds after signal {int(sig)}')
+            time.sleep(.01)
 
     def close(self):
         self.send('\x7f'); self.settle(300); self.send('q')

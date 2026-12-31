@@ -321,11 +321,24 @@ impl Open {
         self.known = file;
     }
 
-    /// Take over what was written since. Says whether there was something.
-    pub fn hear(&mut self, entry: &mut Entry) -> bool {
+    /// The part and the own words of a comment in the file: by them 2 Floors know it.
+    fn word(&self, entry: &Entry, page: &str, line: usize, text: &str) -> (String, String) {
+        let part = if self.page.ends_with(page) { self.place(line).map_or("", |(p, _)| &entry.parts[p].1) } else { page };
+        (part.into(), crate::board::own_words(text).into())
+    }
+
+    /// Take over what was written since. HERE is that a key of this Floor did it. Says whether there was something.
+    pub fn hear(&mut self, entry: &mut Entry, here: bool) -> bool {
         let file = std::fs::read_to_string(&self.notes).unwrap_or_default();
         if file == self.known {
             return false;
+        }
+        // Another Floor makes the file anew with what is not sent. So what is missing there is what was gone, and the same words that still stand there are the new ones.
+        if !here && !self.gone.is_empty() {
+            let words = |file: &str| -> Vec<_> { read(file).iter().map(|(page, line, text, _)| self.word(entry, page, *line, text)).collect() };
+            let (mut less, now) = (words(&self.known), words(&file));
+            now.iter().for_each(|w| drop(less.iter().position(|l| l == w).map(|i| less.remove(i))));
+            self.gone.retain(|g| less.iter().position(|l| l == g).map(|i| less.remove(i)).is_none());
         }
         let (was, was_whole) = (std::mem::take(&mut entry.notes), std::mem::take(&mut entry.whole));
         // The same words typed once more are another comment than those that ph has refused.
@@ -335,7 +348,7 @@ impl Open {
         for (page, line, text, quote) in read(&file) {
             // As the reader does it: the path may be a shorter one.
             let place = if self.page.ends_with(&page) { self.place(line).map(|(p, l)| (entry.parts[p].1.clone(), l)) } else { Some((page, line)) };
-            let word = (place.as_ref().map_or("", |p| p.0.as_str()).to_string(), crate::board::own_words(&text).to_string());
+            let word = (place.as_ref().map_or(String::new(), |p| p.0.clone()), crate::board::own_words(&text).to_string());
             if let Some(i) = gone.iter().position(|g| *g == word) {
                 self.gone.push(gone.remove(i));
                 continue;
