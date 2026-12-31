@@ -33,7 +33,7 @@ for name, cols, rows in (('wide', 62, 47), ('narrow', 45, 47), ('low', 62, 22)):
     h.does('gg', 600); ok(f'{name}: gg comes back to it', up(h) == 0, h.state())
     h.send('\x1b[<65;300;500M' * 4); h.settle(500); a = up(h); h.send('\x1b[<65;300;500M' * 30); h.settle(500); b = up(h); ok(f'{name}: the wheel takes it away', 0 < a <= b, (a, b)); h.send('\x1b[<64;300;500M' * 60); h.settle(500); ok(f'{name}: and brings it back', up(h) == 0, h.state())
     h.does('gg', 300); h.does('\x1b[A', 300); h.does('\x1b[B', 300); seen = []
-    for _ in range(6): h.does('\x1b[B', 300); seen.append(S(h, 'at'))
+    for n in range(6): h.does('\x1b[B', 300); hand.until(h, lambda: S(h, 'at') not in ('page', 'yes', 'no', *seen), 9); seen.append(S(h, 'at'))   # each key is waited for: on a full Mac the picture comes late
     ok(f'{name}: Down goes from one to the next', seen == [f'yes{i}' for i in range(6)], seen); look(h, name + '-last')
     h.does('\x1b[C', 300); h.does('\r', 400); ok(f'{name}: Enter answers the one with the frame', soon(h, lambda: each(d), [None] * 5 + ['no']), each(d))
     h.does('\x01y', 400); ok(f'{name}: y there turns only that one', soon(h, lambda: each(d), [None] * 5 + ['yes']), each(d)); h.does('\x01n', 400); soon(h, lambda: each(d), [None] * 5 + ['no']); h.does('gg', 300); look(h, name + '-one'); h.does('\x01', 300); ok(f'{name}: the keys say what y does', 'y_send_yes' in (S(h, 'keys') or ''), h.state()); h.does('\x1b', 200)

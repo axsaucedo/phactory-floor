@@ -14,6 +14,7 @@ os.environ['HOME'] = str(HOME); [os.environ.pop(k, None) for k in ('CLAUDE_CONFI
 os.environ['PATH'] = f'{os.path.dirname(sys.executable)}:{os.environ["PATH"]}'
 if not (made := HOME / '.claude/projects/-shop' / f'{SESSION}.jsonl').exists():
     made.parent.mkdir(parents=True, exist_ok=True); new = made.with_suffix(f'.{os.getpid()}'); new.write_text(json.dumps({'type': 'user', 'sessionId': SESSION, 'cwd': '/shop', 'timestamp': '2026-01-01T10:00:00.000Z', 'message': {'role': 'user', 'content': 'Which lantern becomes the sign?'}}) + '\n'); new.replace(made)
+MOVES = re.compile(rb'(\x1b\[<35;[-\d;]*M)+')
 ANSWERS = b'\x1b[6;33;16t\x1b_Gi=1;OK\x1b\\\x1b[?62;22c'   # a cell of 16 by 33 pixels, and pictures are shown
 END = b'\x1b[?2026l'
 MARKS = [c for a, b in re.findall(r'\((0x[0-9a-f]+), (0x[0-9a-f]+)\)', (ROOT / 'src/place.rs').read_text()) for c in range(int(a, 16), int(b, 16) + 1)]
@@ -99,6 +100,7 @@ class Hand:
         self.size, self.pictures, self.buf, self.images, self.rows, self.row = (cols, rows), pictures, b'', {}, {}, ''
         self.state_file = TMP / f'state-{os.getpid()}'
         self.state_file.unlink(missing_ok=True)   # that of the program before says nothing of this one
+        self.d, self.before, self.gone = pathlib.Path(d), None, False
         self.pid, self.fd = pty.fork()
         if self.pid == 0:
             os.execvpe((command or [str(BOARD)])[0], command or [str(BOARD)], env(d, {'BOARD_STATE': str(self.state_file), 'PH_PANE': 'a-check', **extra}))
@@ -109,7 +111,9 @@ class Hand:
         self.settle()
 
     def send(self, s):
-        os.write(self.fd, s if isinstance(s, bytes) else s.encode())
+        s = s if isinstance(s, bytes) else s.encode()
+        if not MOVES.fullmatch(s): self.before = self.drawn()   # a pointer that only moves is often nothing to draw
+        os.write(self.fd, s)
 
     def take(self, ms, until=None, quiet=None):
         """Read until these bytes came, or nothing has come for so long, or the time is over. True if they came."""
@@ -120,9 +124,10 @@ class Hand:
                 if until is None: break
                 continue
             try: b = os.read(self.fd, 1 << 16)
-            except OSError: break
+            except OSError: b = b''
+            if not b: self.gone = True; break   # it has ended
             got += b
-            if b'\x1b[c' in b and until != b'\x1b[c': self.send(ANSWERS)   # it asks again after its window changed
+            if b'\x1b[c' in b and until != b'\x1b[c': os.write(self.fd, ANSWERS)   # it asks again after its window changed
             if until and until in got: break
         self.buf += got
         if self.pictures: self.read()
@@ -149,8 +154,24 @@ class Hand:
         self.buf = self.buf[last:]
 
     def settle(self, ms=450):
-        """Until it has drawn nothing for so long: a movement is over then."""
-        self.take(8000, quiet=ms)
+        """Until it has drawn nothing for so long: a movement is over then. What was sent before has to be taken first: on a full Mac that comes later than any pause."""
+        self.taken(); self.take(8000, quiet=ms)
+
+    def drawn(self):
+        """The Floor writes this file anew with each picture, thus also after each key, whether that does something or not."""
+        try: s = self.state_file.stat(); return s.st_ino, s.st_mtime_ns
+        except OSError: return None
+
+    def taken(self, secs=10):
+        """Until there is a picture that is newer than the last key. The help writes only its words."""
+        before, self.before = self.before, None
+        if before is None: return
+        end = time.time() + secs
+        while self.drawn() == before and not self.gone and not self.helps() and time.time() < end: self.take(20, quiet=20)
+
+    def helps(self):
+        try: return (self.d / '.shown.txt').read_text().find('the keys are shown, in place of the screen') >= 0
+        except OSError: return False
 
     def calm(self):
         """An answer, and Enter in the list, count once what they are for has stood there for 0.3 s. Nothing on the screen says so, thus this waits until the picture has not changed for longer than that."""
