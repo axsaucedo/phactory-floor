@@ -286,7 +286,7 @@ def last_word(w):
 def is_at(w, p, all):
     """Whether the session P is at this one of its pieces: yes, no, or nothing if it does not say. What it asks counts before what it says it is doing."""
     open = [x['id'] for x in all if x['session'] == w['session'] and x['state'] in OPEN]; said = []
-    for text in (p.get('needs'), p.get('about')): said = said or [i for i in [*open, *UNREAD] if re.search(rf'\b{i}\b', text or '')]
+    for text in (p.get('needs'), p.get('about')): said = said or next((n for part in (re.split(r'\bwaits? for ', text or '')[0], text or '') if (n := [i for i in [*open, *UNREAD] if re.search(rf'\b{i}\b', part)])), [])   # in 'aa2: waits for bb2' it is at aa2
     return w['id'] in said if said else True if open == [w['id']] else None
 def standing(w, panes, floor, all):
     """Where it is, and by what. The first source that says something counts, and the order is in .github/adrs/002."""
@@ -295,13 +295,17 @@ def standing(w, panes, floor, all):
     who = w['session']; p, at, asks = None, None, False; word, what = last_word(w); still = [x['id'] for x in all if x['state'] in OPEN]
     held = ('waits for a test run', what[4:]) if word == 'waits' and what.startswith('run ') else ('waits for another piece', what) if word == 'waits' and what in still else None
     after = ('waits for another piece', w['after']) if w['after'] in still and word != 'done' else None
-    fresh = any(NOW - when(r[:16]) <= 20 * 60 for r in w['reports'] if re.match(r'.{16} (going|review|question|stuck|piece|checked|failed)\b', r))
+    fresh = False   # a report of the one who has it now: what stands before the last 'given' is of another
+    for r in w['reports']:
+        if m := re.match(r'(\d{4}-\d\d-\d\d \d\d:\d\d) (given|going|review|question|piece|checked|failed)\b', r):
+            try: fresh = m[2] != 'given' and (fresh or 0 <= NOW - when(m[1]) <= 20 * 60)
+            except ValueError: pass   # a time by hand that is none
     if who and panes is None: return 'unknown', 'ph does not say what its session does'
     if p := (panes or {}).get(who) if who else None:
         asks, at = p.get('state') == 'blocked' or bool(p.get('needs')), is_at(w, p, all)
         if asks and at: return 'waits for the host user', f'{who} asks'
         if p.get('state') == 'working' and at: return 'at work', who
-        if at and not held and (m := re.search(r'\bwaits? for (.+)', p.get('about') or '')): held = 'waits', one_line(m[1])[:80]
+        if at and not held and (m := re.search(r'\bwaits? for (.+)', one_line(p.get('about') or ''))) and not m[1].startswith(w['id']): held = 'waits', m[1][:80]
         if p.get('state') == 'working' and at is None and word != 'done' and not held and not fresh: return 'unknown', f'{who} works, has several pieces and names none of them in ph about'
     git, by = built(w)   # what is true now counts before what was said once
     if git == 'unknown': return git, by

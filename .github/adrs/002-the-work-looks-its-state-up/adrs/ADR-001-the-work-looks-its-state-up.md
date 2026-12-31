@@ -29,13 +29,13 @@ The first line that fits says where a piece is.
 5. **to be ended:** all of its branches are in main. The command that ends it stands under it, filled in as far as it can be looked up.
 6. **waits for the host user:** its session asks something and does not say about which piece. One whose last word is "done" does not wait for that.
 7. **stands still:** its session was closed. A branch with commits that main does not have, a last word "done" and a missing yes count before that.
-8. **waits for a test run** or **waits for another piece:** the last word of its session says so (`ph work ID waits`), that session is still there, and so is that piece. If its session is at this piece and says "waits for" in `ph about`, it waits for what stands behind that.
+8. **waits for a test run** or **waits for another piece:** the last word of its session says so (`ph work ID waits`), that session is still there, and so is that piece. If its session is at this piece and says "waits for" in `ph about`, it waits for what stands behind that. In "aa2: waits for bb2" it is at aa2, and not at bb2.
 9. **waits for a merge:** its branch has commits that main does not have. If the piece it comes after is open, and its session has not said "done", it **waits for another piece**.
 10. **to be ended:** the last word of its session is "done".
 11. **needs a card:** it has no yes.
 12. **next:** no session has it.
 13. **waits for another piece:** the one it comes after is open.
-14. **at work:** its session reported on it in the last 20 minutes, or is at this piece and has rested for no longer than that. A turn that has just ended is no stop.
+14. **at work:** its session reported on it in the last 20 minutes and since it was given, or is at this piece and has rested for no longer than that. A turn that has just ended is no stop.
 15. **stands still:** nothing has come for longer, or its session is at another piece.
 
 In the one order of all work, on the Floor and on the page of a piece everybody reads only 6 states, made of these in 1 place (`in_words` in `work.py`):
