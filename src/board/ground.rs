@@ -592,6 +592,7 @@ fn a_card_that_comes_back_is_not_taken_for_the_open_one() {
         card("door", &["--title", "May the door be green?"], "");
     });
     g.ph(How::NoProof, usize::MAX);
+    place_of_ours().ph.lock().unwrap().says_whose = false;
     ["g", "\r"].iter().for_each(|k| g.key(k));
     let first = g.state("id");
     let (title, other) = if first == "lamp" { ("May the lamp move?", "door") } else { ("May the door be green?", "lamp") };

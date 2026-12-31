@@ -1159,6 +1159,8 @@ impl App {
         let (first, record, at) = (!a.has, a.record.clone(), a.at);
         // That is the last word of ph, so it's no use to try it again: the card waits for a key once more, and the next try has a new name.
         if !first && why.as_ref().is_some_and(|w| unproved(w)) {
+            // What was picked is no answer until its own key is pressed again, as with one that comes back later.
+            a.filed = true;
             let (name, mark) = (a.name.clone(), a.mark.clone());
             let _ = strike(&self.dir, &mark);
             // As after store.py back: with that time the next try has a new name, also after a new start.

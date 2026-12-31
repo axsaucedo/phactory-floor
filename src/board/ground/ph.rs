@@ -50,6 +50,8 @@ pub struct Ph {
     pub how: (How, usize),
     /// Those that the board answers by after a C-a.
     pub letters: String,
+    /// It says whose an answer is. One from before does not, and says only later that it had no proof.
+    pub says_whose: bool,
     /// It knows IDs and takes letters.
     new: bool,
     answers: Vec<Answer>,
@@ -58,7 +60,7 @@ pub struct Ph {
 
 impl Ph {
     pub fn new(at: &Path) -> Ph {
-        Ph { at: at.into(), told: Vec::new(), how: (How::Takes, 0), letters: String::new(), new: true, answers: Vec::new(), late: Vec::new() }
+        Ph { at: at.into(), told: Vec::new(), how: (How::Takes, 0), letters: String::new(), says_whose: true, new: true, answers: Vec::new(), late: Vec::new() }
     }
     /// For the next board, as after a start.
     pub fn begins(&mut self, new: bool) {
@@ -104,7 +106,7 @@ impl Ph {
 
     /// Whether they typed this message, for store.py and work.py. It is a question and no answer, so it is not in what ph was told.
     fn whose(&self, id: &str, text: &str) -> String {
-        if !self.new {
+        if !self.new || !self.says_whose {
             return "{\"ok\":false,\"err\":\"unknown op whose\"}".into();
         }
         let is = self.answers.iter().find(|a| a.id == id && a.pane.is_empty() && a.words == text).map_or("not known", |a| if a.typed { "typed" } else { "not typed" });
