@@ -48,10 +48,10 @@ sys.path.insert(0, str(hand.ROOT)); os.environ.update(PH_DIR=str(D / 'ph')); imp
 work('end', S, 'no: it is empty', 'phantom'); (W / f'done/{today}/{S}.md').rename(day(8) / f'{S}.md'); r = work('clean'); left = W / 'done' / str(today - datetime.timedelta(days=8)) / f'{S}.md'; ok('the clean-up leaves its file, and writes no line of it', left.exists() and not any(S in p.read_text() for p in (W / 'done').glob('*.md')), r)
 # ---- what the Floor and the sessions call, on the same folders
 os.chmod(hand.ROOT / 'bin/work', 0o755); old = lambda *a, by='phantom': subprocess.run([str(hand.ROOT / 'bin/work'), *map(str, a)], capture_output=True, text=True, env={**env, 'PH_PANE': by, 'WORK_BOARD': str(B)}); rows = lambda: {w['id']: w for w in json.loads(old('ls', '--json').stdout)}
-f = next(W.glob(f'*/{more[8]}.md')); was = f.read_bytes(); bad = []
+f = next(W.glob(f'*/{more[8]}.md')); was = f.read_bytes(); wrong = []
 for text in (b'', was.split(b'\n\n', 1)[1], was.replace(b'title', b'project')):
-    f.write_bytes(text); r = [old(more[8], 'going', 'I saw'), old(more[8], 'project', 'shop'), work('end', more[8], 'no: not now', 'phantom')]; bad += [(text, x) for x in r if x.returncode != 1 or 'cannot be read' not in x.stderr]; f.read_bytes() == text or bad.append((text, f.read_bytes()))
-f.write_bytes(was); ok('an empty page, or one that has lost its head, is refused and stays as it is', not bad, bad)
+    f.write_bytes(text); r = [old(more[8], 'going', 'I saw'), old(more[8], 'project', 'shop'), work('end', more[8], 'no: not now', 'phantom')]; wrong += [(text, x) for x in r if x.returncode != 1 or 'cannot be read' not in x.stderr]; f.read_bytes() == text or wrong.append((text, f.read_bytes()))
+f.write_bytes(was); ok('an empty page, or one that has lost its head, is refused and stays as it is', not wrong, wrong)
 R = rows(); ok('the Floor gets every page, open and ended, and says what needs a card', {*pieces.files()} <= {*R} and R[C]['is'] == 'done' and R[more[0]]['is'] == 'needs a card' and R[more[0]]['project'] == 'shop', old('ls', '--json').stderr)
 ok('ph work all is every piece, also by the command itself', old('all').stdout.count('#') == len(lines()), old('all')); (W / 'q9q.md').write_text('id: q9q\ntitle: By hand\n'); ok('a page beside the folders has its place too, and is named', 'q9q.md' in work().stderr and lines()[-1][1] == 'q9q', work()); (W / 'q9q.md').unlink(); L.write_text(re.sub(r'\d+\. q9q .*\n', '', L.read_text()))
 ok('ph work is the list, and a session reports into its page where that is', old().stdout.startswith('  1 ') and old(N, 'going', 'I tune it', by='').returncode == 0 and 'going: I tune it' in (W / f'yard/{N}.md').read_text() and not (W / f'{N}.md').exists(), old(N, 'going', 'I tune it', by=''))
