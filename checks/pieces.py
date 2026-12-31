@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The new ph work, played through with made-up pieces: the files, the order, a list that was changed by hand, the end, and the clean-up against a GitHub that is
 a bare repository beside it."""
-import datetime, json, os, re, shutil, subprocess, sys
+import datetime, fcntl, json, os, re, shutil, subprocess, sys, time
 import hand
 bad = []
 def ok(what, good, more=''):
@@ -66,6 +66,9 @@ ok('no ID is given twice, also not one that has only its line left', {A, C, S, N
 # ---- the runs for the machine
 for n, who in ((0, 'baker'), (1, 'cook'), (2, 'cook')): field(more[n], f'session: {who}')
 q = D / 'queue.json'; q.write_text(json.dumps([['nobody', 5, 'a run of nobody'], ['cook', 5, 'which one?'], ['helper', 9, 'the long one'], ['cook', 5, f'{more[1]} the first shelf'], ['baker', 2, 'the second one']])); ls.write_text(json.dumps([{'pane': 'helper', 'state': 'working', 'parent': 'baker'}, {'pane': 'baker', 'state': 'idle', 'parent': None}]))
+slow = subprocess.Popen([sys.executable, str(hand.ROOT / 'pieces.py'), 'runs'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env={**env, 'PH_PANE': 'phantom'}); t = time.time()
+while (free := open(W / '.lock', 'w')) and time.time() < t + 1: fcntl.flock(free, fcntl.LOCK_EX | fcntl.LOCK_NB); free.close(); time.sleep(.05)
+ok('while it waits for its list, everybody else goes on', slow.poll() is None, slow.poll()); said = slow.communicate('baker the second one\n', timeout=20); ok('and then it says the place', 'baker: the second one' in said[0], said)
 r = work('runs', q); got = [l.split(': ', 1)[1] for l in r.stdout.splitlines()]; ok('a run goes by its piece, that of a worker by the one that started it, and the older first', [x.split(' (')[0] for x in got] == ['the long one', 'the second one', f'{more[1]} the first shelf', 'which one?', 'a run of nobody'], (r.stdout, r.stderr))
 ok('a session with 2 pieces that names none goes by the lower one, and is told so', 'cook has 2 pieces' in r.stdout and f' {more[2]} cook: which one?' in r.stdout, r.stdout); work('move', more[2], 1); work('move', more[1], 1); r = work('runs', q); ok('a move of the piece moves its run', r.stdout.startswith(f'  1 {more[1]} cook: {more[1]} the first shelf\n  2 {more[2]} cook: which one?'), r.stdout)
 q.write_text('{"a": 1}'); refused('a queue that is none', work('runs', q), 'no list')
