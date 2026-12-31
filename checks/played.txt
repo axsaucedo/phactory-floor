@@ -25,6 +25,7 @@ keys C "go on." enter
 keys y
     state: screen=entry id=look at=page home=1 part=3 line=0 editing=0 drafts=2 comments=2 pick=nothing lit=0 refused=0 leads=none up=0 bar=Nothing_was_answered:_C-a,_and_then_y,_n_or_Enter keys=C-a_answer|enter_comment|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
 keys C-a O
+    state: screen=entry id=look at=page home=1 part=3 line=0 editing=0 drafts=2 comments=2 pick=nothing lit=0 refused=0 leads=none up=0 bar=2_not_sent_yet keys=C-a_answer|enter_comment|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
 keys C-a y
     state: screen=overview id=logo row=0 entries=2 list=0 bar=sent:_yes,_with_2_comments keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
     the list: logo look
@@ -56,7 +57,7 @@ keys enter
 keys tab tab tab tab
     state: screen=entry id=logo at=part2 home=1 part=2 line=1 editing=0 drafts=0 comments=0 pick=nothing lit=0 refused=0 leads=none up=4 bar= keys=C-a_answer|enter_comment|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
 keys g g down enter
-    state: screen=entry id=logo at=page home=0 part=1 line=1 editing=0 drafts=0 comments=0 pick=nothing lit=0 refused=0 leads=none up=0 bar= keys=C-a_answer|enter_comment|C_on_all_of_it|tab_parts|other.md pace=0 drawn=0 words=
+    state: screen=entry id=logo at=page home=0 part=1 line=1 editing=0 drafts=0 comments=0 pick=nothing lit=0 refused=0 leads=none up=0 bar= keys=C-a_answer|enter_comment|C_on_all_of_it|tab_yes,_no|other.md pace=0 drawn=0 words=
 keys back
     state: screen=entry id=logo at=page home=1 part=2 line=1 editing=0 drafts=0 comments=0 pick=nothing lit=0 refused=0 leads=none up=0 bar= keys=C-a_answer|enter_comment|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
 keys g g enter "abc" back enter
@@ -94,7 +95,7 @@ keys "ought" enter
     card logo: open, yes: -
       not sent, line 1 of logo.summary.md, on "Summary": "half a thought"
 end logo "taken back"
-    state: screen=entry id=logo at=page home=1 part=1 line=1 editing=0 drafts=1 comments=1 pick=nothing lit=0 refused=0 leads=none up=4 bar=This_question_is_over._The_card_stays_until_you_close_it keys=C-a_answer|enter_comment|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
+    state: screen=entry id=logo at=page home=1 part=1 line=1 editing=0 drafts=1 comments=1 pick=nothing lit=0 refused=0 leads=none up=4 bar=This_question_is_over._The_card_stays_until_your_words_are_sent_or_taken_away keys=C-a_send|enter_comment|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
     the list: lamp late logo
     card logo: settled, yes: -
       not sent, line 1 of logo.summary.md, on "Summary": "half a thought"
@@ -187,13 +188,13 @@ start 65 47
 keys enter up down down
     state: screen=entry id=three at=yes0 home=1 part=1 line=1 editing=0 drafts=0 comments=0 pick=nothing lit=0 refused=0 leads=none up=0 bar= keys=C-a_answer|enter_mark_yes|arrows_one_by_one|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
 keys C-a y
-    state: screen=entry id=three at=yes0 home=1 part=1 line=1 editing=0 drafts=1 comments=0 pick=nothing lit=0 refused=0 leads=none up=0 bar=1_of_3_answered keys=C-a_answer|enter_mark_yes|arrows_one_by_one|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
+    state: screen=entry id=three at=yes0 home=1 part=1 line=1 editing=0 drafts=1 comments=0 pick=nothing lit=0 refused=0 leads=none up=0 bar=1_of_3_answered keys=C-a_answer|enter_unmark_yes|arrows_one_by_one|C_on_all_of_it pace=0 drawn=0 words=
     card three: open, yes: -, yes not sent, -, -
 keys C-a y
     state: screen=entry id=three at=yes0 home=1 part=1 line=1 editing=0 drafts=0 comments=0 pick=nothing lit=0 refused=0 leads=none up=0 bar= keys=C-a_answer|enter_mark_yes|arrows_one_by_one|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
     card three: open, yes: -, -, -, -
 keys C-a y
-    state: screen=entry id=three at=yes0 home=1 part=1 line=1 editing=0 drafts=1 comments=0 pick=nothing lit=0 refused=0 leads=none up=0 bar=1_of_3_answered keys=C-a_answer|enter_mark_yes|arrows_one_by_one|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
+    state: screen=entry id=three at=yes0 home=1 part=1 line=1 editing=0 drafts=1 comments=0 pick=nothing lit=0 refused=0 leads=none up=0 bar=1_of_3_answered keys=C-a_answer|enter_unmark_yes|arrows_one_by_one|C_on_all_of_it pace=0 drawn=0 words=
     card three: open, yes: -, yes not sent, -, -
 keys C-a enter
     state: screen=overview id=three row=0 entries=1 list=0 bar=sent:_1_of_3_answers keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
@@ -203,9 +204,10 @@ keys C-a enter
     to ph: answer 1 | floor |  |  |  | On the Phactory Floor, a0b "May the lantern move?" (shop, entry three), the owner says:
           Yes, The shop opens |
 keys enter up down down down right enter
-    state: screen=entry id=three at=no1 home=1 part=1 line=1 editing=0 drafts=1 comments=0 pick=nothing lit=0 refused=0 leads=none up=0 bar=2_of_3_answered keys=C-a_answer|enter_mark_no|arrows_one_by_one|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
+    state: screen=entry id=three at=no1 home=1 part=1 line=1 editing=0 drafts=1 comments=0 pick=nothing lit=0 refused=0 leads=none up=0 bar=2_of_3_answered keys=C-a_answer|enter_unmark_no|arrows_one_by_one|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
     card three: open, yes: -, yes sent, no not sent, -
 keys C-a y
+    state: screen=entry id=three at=no1 home=1 part=1 line=1 editing=0 drafts=1 comments=0 pick=nothing lit=0 refused=0 leads=none up=0 bar=2_of_3_answered keys=C-a_answer|enter_mark_no|arrows_one_by_one|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
     card three: open, yes: -, yes sent, yes not sent, -
 keys C-a enter
     state: screen=overview id=three row=0 entries=1 list=0 bar=sent:_1_of_3_answers keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
@@ -327,8 +329,8 @@ keys C-a y
     the work: title: Paint the lanterns blue?
       state: going
       step: Verification
-      is: stands still
-      by: painter rests
+      is: at work
+      by: painter
       session: painter
       ends: all twelve are blue, with a picture
       yes: All twelve lanterns are painted blue. ... yes, but only the left wing
@@ -486,7 +488,7 @@ keys g enter C "and a shade" enter
     card lamp: open, yes: yes not sent
       not sent, on the whole: "and a shade"
 ph goes-on
-    state: screen=entry id=lamp at=page home=1 part=2 line=0 editing=0 drafts=1 comments=1 pick=yes lit=0 refused=0 leads=none up=0 bar=sent:_yes keys=C-a_answer|enter_comment|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
+    state: screen=entry id=lamp at=page home=1 part=2 line=0 editing=0 drafts=1 comments=1 pick=yes lit=0 refused=0 leads=none up=0 bar=sent:_yes keys=C-a_send|enter_comment|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
     card lamp: progress, yes: yes sent
       not sent, on the whole: "and a shade"
     to the phantom: On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
@@ -528,7 +530,7 @@ ph becomes read "without proof that you typed it"
       not sent, on the whole: "only on Sunday"
 look
     > the list
-    > > a0b Top 5 open, your yes didn't arrive as yours, press y once more, Yes from before: answer it again, Permission: May the lantern move? (1 comment, 1 not sent, score 1)
+    > > a0b Top 5 open, your yes didn't arrive as yours, press y once more, Permission: May the lantern move? (1 comment, 2 not sent, score 1)
 ph takes
 keys g enter C-a y
     state: screen=overview id=lamp row=0 entries=1 list=0 bar=sent:_yes,_with_1_comment keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=

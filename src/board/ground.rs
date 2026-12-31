@@ -228,7 +228,8 @@ pub fn card(id: &str, more: &[&str], page: &str) {
     let dir = place_of_ours().at.join("p/board");
     let mut args = vec!["add", id];
     for (k, v) in [("--project", "shop"), ("--title", "May the lantern move?"), ("--kind", "permission"), ("--summary", "The old lamp stands in the way of the shop's door."), ("--yes", "It moves to the window."), ("--no", "It stays."), ("--place", "99")] {
-        if !more.contains(&k) {
+        // What --enter puts into a session is what a yes and a no do there, so store.py takes no words for them beside it.
+        if !more.contains(&k) && !(more.contains(&"--enter") && ["--yes", "--no"].contains(&k)) {
             args.extend([k, v]);
         }
     }
@@ -327,8 +328,12 @@ fn a_text_that_changes_by_itself_is_no_measure() {
     as_it_was("changes", "== ", |_| format!("== {}\n", n.replace(n.get() + 1)));
 }
 
-/// The sessions that ph names, and all that was told with ph tell.
+/// The sessions that ph names, each at rest since just now by ph's log, and all that was told with ph tell.
 pub fn sessions(all: &[&str]) {
+    let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis();
+    let log: String = all.iter().map(|p| format!("{{\"pane\":\"{p}\",\"state\":\"idle\",\"t\":{t}}}\n")).collect();
+    std::fs::create_dir_all(place_of_ours().at.join("home/.ph")).unwrap();
+    std::fs::write(place_of_ours().at.join("home/.ph/log.jsonl"), log).unwrap();
     let rows: Vec<String> = all.iter().map(|p| format!("{{\"pane\":\"{p}\",\"state\":\"idle\",\"about\":\"\"}}")).collect();
     std::fs::write(place_of_ours().at.join("ls.json"), format!("[{}]", rows.join(","))).unwrap();
 }
@@ -360,7 +365,7 @@ impl Ground {
         let p = place_of_ours();
         let (dir, size) = (p.at.join("p/board"), Size { cols, rows, cell: (16, 33) });
         let _ = std::fs::remove_dir_all(p.at.join("p"));
-        for f in ["notes", "asks.json", "ls.json", "tells", "answers.json"] {
+        for f in ["notes", "asks.json", "ls.json", "tells", "answers.json", "home/.ph/log.jsonl"] {
             let _ = std::fs::remove_file(p.at.join(f));
         }
         std::fs::create_dir_all(&dir).unwrap();
@@ -577,6 +582,173 @@ fn an_answer_that_ph_does_not_take_at_once() {
         }
         assert_eq!(there(&g), (then, "progress".into()), "{how:?}, once ph takes it: {}", g.words());
     }
+}
+
+/// The line at the foot stands on whichever card is open. What it says of another one has that one's title and no key, which would answer this one.
+#[test]
+fn a_card_that_comes_back_is_not_taken_for_the_open_one() {
+    let mut g = Ground::new(100, 55, || {
+        card("lamp", &["--title", "May the lamp move?"], "");
+        card("door", &["--title", "May the door be green?"], "");
+    });
+    g.ph(How::NoProof, usize::MAX);
+    ["g", "\r"].iter().for_each(|k| g.key(k));
+    let first = g.state("id");
+    let (title, other) = if first == "lamp" { ("May the lamp move?", "door") } else { ("May the door be green?", "lamp") };
+    ["\x01", "y"].iter().for_each(|k| g.key(k));
+    g.rest(5000);
+    ["g", "\r"].iter().for_each(|k| g.key(k));
+    assert_eq!((g.state("screen"), g.state("id")), ("entry".into(), other.into()), "the check itself: {}", g.words());
+    g.becomes("read", ph::NO_PROOF);
+    assert_eq!((g.state("screen"), g.state("id")), ("entry".into(), other.into()), "{}", g.words());
+    assert_eq!(g.a.says, format!("{title}: your yes didn't arrive as yours"), "{}", g.words());
+    g.key("\x7f");
+    assert!(g.words().contains("your yes didn't arrive as yours, press y once more"), "its own row has the key: {}", g.words());
+}
+
+/// On the card itself the foot says at once what became of its answer, in place of what stood there before.
+#[test]
+fn the_open_card_says_what_became_of_its_own_answer() {
+    let mut g = Ground::new(100, 55, || card("lamp", &["--blocks", "--enter", "shop", "yes, hang it", "no, wait"], ""));
+    ["g", "\r", "\x01", "y"].iter().for_each(|k| g.key(k));
+    g.rest(3000);
+    ["g", "\r"].iter().for_each(|k| g.key(k));
+    assert_eq!((g.state("screen"), g.state("id")), ("entry".into(), "lamp".into()), "the check itself: {}", g.words());
+    g.a.says = "shop has it".into();
+    g.becomes("not known", "nobody was there to look");
+    assert!(g.a.says.contains("ph does not know whether shop has it"), "{:?} {}", g.a.says, g.words());
+}
+
+/// The same where ph does not answer or refuses, and somebody has opened the next card meanwhile.
+#[test]
+fn a_card_whose_answer_does_not_get_in_is_not_taken_for_the_open_one() {
+    for refused in [false, true] {
+        let mut g = Ground::new(100, 55, || {
+            card("lamp", &["--title", "May the lamp move?"], "");
+            card("door", &["--title", "May the door be green?"], "");
+        });
+        g.ph(How::Lost, usize::MAX);
+        ["g", "\r"].iter().for_each(|k| g.key(k));
+        let first = g.state("id");
+        let (title, other) = if first == "lamp" { ("May the lamp move?", "door") } else { ("May the door be green?", "lamp") };
+        g.key("\x01");
+        // The board tries it 3 times, with half a second between them.
+        g.press("y", 50);
+        g.press("g", 350);
+        g.press("\r", 100);
+        assert!(g.a.away.contains_key(&first) && (g.state("screen"), g.state("id")) == ("entry".into(), other.into()), "the check itself: {}", g.words());
+        // ph has said nothing so far, and refuses the next try.
+        if refused {
+            g.ph(How::Refuses("cannot write the file".into()), usize::MAX);
+        }
+        g.rest(9000);
+        assert_eq!((g.state("screen"), g.state("id")), ("entry".into(), other.into()), "{}", g.words());
+        assert_eq!(g.a.says, format!("{title}: {}. Your words are kept", if refused { "not sent, cannot write the file; nothing was sent" } else { "ph did not answer, it may have gone out already" }), "{}", g.words());
+        g.key("\x7f");
+        assert!(g.words().contains(if refused { "not sent, send it again" } else { "it may have gone out already, press once more" }), "its own row has the key: {}", g.words());
+    }
+}
+
+/// ph cannot say whether the session has the answer. t looks in the tab of the card that is open, so only that card itself may name it.
+#[test]
+fn an_answer_that_ph_is_not_sure_of_names_its_card() {
+    let mut g = Ground::new(100, 55, || {
+        card("lamp", &["--title", "May the lamp move?", "--blocks", "--enter", "shop", "yes, hang it", "no, wait", "--place", "1"], "");
+        card("door", &["--title", "May the door be green?", "--place", "2"], "");
+    });
+    g.ph(How::Lost, usize::MAX);
+    ["g", "\r"].iter().for_each(|k| g.key(k));
+    assert_eq!(g.state("id"), "lamp", "the check itself: {}", g.words());
+    g.key("\x01");
+    g.press("y", 50);
+    g.press("g", 350);
+    g.press("\r", 100);
+    assert!(g.a.away.contains_key("lamp") && (g.state("screen"), g.state("id")) == ("entry".into(), "door".into()), "the check itself: {}", g.words());
+    g.ph(How::Unsure("nobody was there to look".into()), usize::MAX);
+    // Only as long as its reply takes: what the list says later has a check of its own.
+    let mut said = Vec::new();
+    for _ in 0..40 {
+        g.rest(50);
+        if said.last() != Some(&g.a.says) {
+            said.push(g.a.says.clone());
+        }
+    }
+    assert_eq!(g.state("id"), "door", "{}", g.words());
+    let its: Vec<&String> = said.iter().filter(|s| s.contains("ph does not know whether shop has it")).collect();
+    assert!(!its.is_empty() && its.iter().all(|s| s.starts_with("May the lamp move?: ") && !s.contains("t looks")), "{said:?}");
+}
+
+/// An answer to a question of a session had no effect, and by then the next card is open.
+#[test]
+fn an_answer_without_effect_names_its_question() {
+    for (why, says, soon) in [("the keys were pressed, and the question still stands on its screen", "shop still asks the same after your answer: look in its tab first"), ("the session was closed", "your answer did not get in: the session was closed")].into_iter().flat_map(|c| [(c.0, c.1, false), (c.0, c.1, true)]) {
+        let mut g = Ground::new(100, 55, || card("door", &["--title", "May the door be green?"], ""));
+        g.asks("[{\"code\":\"a1\",\"pane\":\"shop\",\"name\":\"the shop\",\"folder\":\"/x/shop\",\"asks\":\"go on?\",\"since\":1000,\"text\":\"Say it\",\"kind\":\"dialog\",\"yes\":\"Enter\",\"no\":\"Escape\"}]");
+        let i = g.a.entries.iter().position(|e| e.ask).expect("the check itself: the question is not there");
+        let title = g.a.entries[i].told();
+        g.a.decide(i, true);
+        g.rest(1500);
+        let door = g.a.entries.iter().position(|e| e.id == "door").unwrap();
+        g.a.show(door, 0);
+        g.rest(500);
+        assert_eq!((g.state("screen"), g.state("id")), ("entry".into(), "door".into()), "the check itself: {}", g.words());
+        // As if no list had come since ph took the answer: it failed within a second, or they were writing.
+        if soon {
+            g.a.entries.iter_mut().filter(|e| e.ask).for_each(|e| e.given = false);
+        }
+        g.becomes("no effect", why);
+        assert_eq!((g.state("screen"), g.state("id")), ("entry".into(), "door".into()), "{}", g.words());
+        assert_eq!(g.a.says, format!("{title}: {says}"), "{}", g.words());
+    }
+}
+
+/// Once C-a is pressed the line above the last row and the last row itself name the next key alone, and that a second yes takes the first one away.
+/// Where no key leads quickly, what the card has is put there by the check itself.
+#[test]
+fn the_foot_names_the_next_key_alone() {
+    let keys = |g: &Ground| g.a.card_keys(0).iter().map(|k| format!("{} {}", k.0, k.1)).collect::<Vec<_>>().join(", ");
+    let bar = |g: &Ground| g.a.bar(0).map(|b| (b.0, b.1)).unwrap_or_default();
+    let mut g = Ground::new(100, 55, || card("three", &["--ask", "The shop opens", "--ask", "The page is pushed", "--ask", "The sign is hung"], ""));
+    ["\r", "\x1b[A", "\x1b[B", "\x1b[B", "\x01", "y"].iter().for_each(|k| g.key(k));
+    assert!(g.state("at") == "yes0" && keys(&g).contains("enter unmark yes"), "{} {}", g.state("at"), keys(&g));
+    assert_eq!(bar(&g), ("1 of 3 answered".into(), asks::keys("C-a C-a Enter sends them")), "before C-a it names both keys");
+    g.key("\x01");
+    assert!(g.a.lit.is_some() && keys(&g).contains("y unmark yes to 1, n no to 1"), "{}", keys(&g));
+    assert_eq!(bar(&g).1, "Enter sends them");
+    let all = |g: &mut Ground, said| g.a.entries[0].each.iter_mut().for_each(|q| q.said = said);
+    all(&mut g, Some((true, None)));
+    assert_eq!(bar(&g).1, "Enter sends it");
+    g.a.entries[0].unproved = format!("answers {}", asks::mark(&g.a.entries[0]));
+    assert_eq!(bar(&g).0, "your answers didn't arrive as yours, press Enter once more");
+    all(&mut g, None);
+    g.a.entries[0].unproved.clear();
+    g.a.entries[0].doubt = true;
+    assert_eq!(bar(&g).1, "y or n answers");
+}
+
+/// Tab says what Enter does there. Once C-a is pressed Enter sends, so the foot says that and no longer the other.
+#[test]
+fn tab_to_a_marked_answer_says_that_enter_takes_it_away() {
+    let mut g = Ground::new(100, 55, || card("three", &["--ask", "The shop opens", "--ask", "The page is pushed", "--ask", "The sign is hung"], ""));
+    ["\r", "\x1b[A", "\x1b[B", "\x1b[B", "\x01", "y", "\t", "\x1b[Z"].iter().for_each(|k| g.key(k));
+    assert_eq!((g.state("at").as_str(), g.a.says.as_str()), ("yes0", "Enter unmarks yes"));
+    g.key("\x01");
+    assert_eq!((g.a.lit.is_some(), g.a.bar(0).map(|b| (b.0, b.1))), (true, Some(("1 of 3 answered".into(), "Enter sends them".into()))), "{}", g.words());
+}
+
+/// On a page that a link led to, Tab leads to the answers, and only to Send once the card takes none any more.
+#[test]
+fn behind_a_link_the_last_row_says_where_tab_leads() {
+    let mut g = Ground::new(100, 55, || card("logo", &[], "Take [the one](other.md).\n"));
+    std::fs::write(g.a.dir.join("other.md"), "# The one\n\nIt is here.\n").unwrap();
+    let keys = |g: &Ground| g.a.card_keys(0).iter().map(|k| format!("{} {}", k.0, k.1)).collect::<Vec<_>>().join(", ");
+    ["\r", "C"].iter().for_each(|k| g.key(k));
+    g.types("only on Sunday");
+    ["\r", "g", "g", "\x1b[B", "\r"].iter().for_each(|k| g.key(k));
+    assert!(g.state("home") == "0" && g.a.entries[0].unsent() == 1, "the check itself: {}", g.words());
+    assert!(keys(&g).contains("C-a answer") && keys(&g).contains("tab yes, no"), "{}", keys(&g));
+    g.a.entries[0].over = true;
+    assert!(keys(&g).contains("C-a send") && keys(&g).contains("tab send"), "{}", keys(&g));
 }
 
 /// The list is read while 1 of 3 answers is on its way, as when anything else changes just then.

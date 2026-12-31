@@ -302,16 +302,16 @@ impl Entry {
         }
         (self.state == "progress" && self.wrote > 0.0).then(|| if self.given { format!("answered {}, {}", clock(self.wrote), self.how) } else if self.how.is_empty() { format!("you answered {}{on}", clock(self.wrote)) } else { format!("you answered {}, {}", clock(self.wrote), self.how) })
     }
-    /// How what is not sent stands on its card.
-    fn to_send(&self) -> &'static str {
-        if self.unsaved { "only in memory" } else { "to send" }
-    }
     /// That it is back, for the line at the foot, which stands on every card and beside every row: with its title, and without the key, which would
     /// answer whatever is open there.
     fn came_back(&self) -> Option<String> {
         let says = self.mine()?;
         let key = |p: &&str| ["press ", "answer them", "send it again", "t looks"].iter().any(|k| p.starts_with(k));
         Some(format!("{}: {}", self.told(), says.split(", ").take_while(|p| !key(p)).collect::<Vec<_>>().join(", ")))
+    }
+    /// How what is not sent stands on its card.
+    fn to_send(&self) -> &'static str {
+        if self.unsaved { "only in memory" } else { "to send" }
     }
     /// ph had no proof that this was their key, and it still stands here to be sent. Its key, too.
     fn no_proof(&self) -> Option<String> {
@@ -329,6 +329,15 @@ impl Entry {
             _ => return None,
         };
         Some(format!("your {what} didn't arrive as yours, {key} once more"))
+    }
+    /// Whether this answer to one of several things is marked, so that the same key takes it away.
+    fn marked(&self, i: usize, yes: bool) -> bool {
+        self.each.get(i).is_some_and(|q| q.said == Some((yes, None)))
+    }
+    /// The answers that ph had no proof of and that are only in the file. The sentence above says what to do with them, and they are not sent.
+    fn unproved_picks(&self) -> usize {
+        let there = self.no_proof().is_some() && !self.unproved.starts_with("words");
+        if there { self.was.iter().count() + self.each.iter().filter(|q| q.was.is_some()).count() } else { 0 }
     }
     /// The same for what has just come back to it, and what is to be kept of that.
     fn came_unproved(&mut self) {
@@ -380,6 +389,10 @@ impl Entry {
     /// open ones too, and its yes counts there as before.
     fn leaves(&self) -> bool {
         self.each.iter().all(|q| q.said.is_none()) || !self.asks()
+    }
+    /// What is said on it once its question is over.
+    fn says_over(&self) -> &'static str {
+        if self.unsent() > 0 { OVER_WORDS } else { OVER }
     }
     /// What a yes does, and before it the number that it takes where a card offers several. The button says only Yes.
     fn yes_does(&self) -> String {
@@ -1145,6 +1158,8 @@ const ENDS: [char; 10] = ['\n', '\r', '\u{b}', '\u{c}', '\u{1c}', '\u{1d}', '\u{
 const LOOK: &str = "look again, then press once more";
 /// On a card that is read while its question goes.
 const OVER: &str = "This question is over. The card stays until you close it";
+/// The same where words on it are not sent: it stays in the list then.
+const OVER_WORDS: &str = "This question is over. The card stays until your words are sent or taken away";
 /// What a plain y, n or o says on a card. ph keeps the first C-a, and passes on the second.
 const GUARD: &str = "Nothing was answered: C-a C-a, and then y, n or Enter";
 
@@ -1881,10 +1896,10 @@ impl App {
         let opens = foot.contains("Enter opens") || self.linked && !foot.contains("Enter comments");
         let mut items: Vec<Key> = Vec::new();
         if self.lights() && self.lit.is_none() {
-            items.push((if asks::keys("C-a C-a") == "C-a" { "C-a" } else { "C-a C-a" }, "answer".into(), "\x01", 9));
+            items.push((if asks::keys("C-a C-a") == "C-a" { "C-a" } else { "C-a C-a" }, if en.asks() { "answer" } else { "send" }.into(), "\x01", 9));
         }
         if en.asks() && self.lit.is_some() {
-            let (yes, no) = if let At::Each(i, _) = self.at { (format!("yes to {}", i + 1), format!("no to {}", i + 1)) } else { ("send yes".into(), "send no".into()) };
+            let (yes, no) = if let At::Each(i, _) = self.at { (format!("{}yes to {}", if en.marked(i, true) { "unmark " } else { "" }, i + 1), format!("{}no to {}", if en.marked(i, false) { "unmark " } else { "" }, i + 1)) } else { ("send yes".into(), "send no".into()) };
             items.extend([("y", yes, "y", 9), ("n", no, "n", 9)].into_iter().filter(|x| !(x.0 == "y" && en.in_tab)));
         }
         if en.drafts() > 0 && self.lit.is_some() {
@@ -1893,7 +1908,7 @@ impl App {
         if self.lit.is_some() {
             return items;
         }
-        items.push(("enter", match self.at { At::Yes => "send yes", At::No => "send no", At::Each(_, true) => "mark yes", At::Each(_, false) => "mark no", At::Send => "send", _ if opens => "open the link", _ => "comment" }.into(), "\r", 7));
+        items.push(("enter", match self.at { At::Yes => "send yes", At::No => "send no", At::Each(i, yes) if en.marked(i, yes) => if yes { "unmark yes" } else { "unmark no" }, At::Each(_, true) => "mark yes", At::Each(_, false) => "mark no", At::Send => "send", _ if opens => "open the link", _ => "comment" }.into(), "\r", 7));
         if !en.go.is_empty() {
             items.push(("t", "its tab".into(), "t", 4));
         }
@@ -1903,7 +1918,12 @@ impl App {
         if foot.contains(" NORMAL") {
             items.push(("escape", "back to reading".into(), "\x1b", 6));
         }
-        items.extend([("C", "on all of it".into(), "C", 3), ("tab", "parts".into(), "\t", 2)]);
+        items.push(("C", "on all of it".into(), "C", 3));
+        // On a page that a link led to Tab leads to no parts, but still to the answers and to Send.
+        let tab = if o.at_home() { "parts" } else if en.asks() { if en.in_tab { "no" } else { "yes, no" } } else if en.drafts() > 0 { "send" } else { "" };
+        if !tab.is_empty() {
+            items.push(("tab", tab.into(), "\t", 2));
+        }
         items
     }
 
@@ -2187,7 +2207,16 @@ impl App {
 
     /// The line at the foot of an entry: what is picked and what sends it, or what the board has to say. None while there is nothing.
     fn bar(&self, e: usize) -> Option<(String, String, Rgb)> {
-        self.bar_says(e).map(|b| (asks::keys(&b.0), asks::keys(&b.1), b.2))
+        self.bar_says(e).map(|(says, keys, ink)| {
+            // C-a is pressed, and a second one would only end that.
+            let keys = match keys.strip_prefix("C-a C-a ").filter(|_| self.lit.is_some()) {
+                Some("answers") => "y or n answers".into(),
+                Some(next) => next.into(),
+                None => asks::keys(&keys),
+            };
+            let says = if self.lit.is_some() { says.replace("press C-a C-a Enter", "press Enter").replace("press C-a Enter", "press Enter") } else { says };
+            (asks::keys(&says), keys, ink)
+        })
     }
 
     fn bar_says(&self, e: usize) -> Option<(String, String, Rgb)> {
@@ -2202,7 +2231,7 @@ impl App {
             return Some((self.says.clone(), String::new(), pink));
         }
         if en.over && o.leads().is_none() {
-            return Some((OVER.into(), String::new(), ORANGE));
+            return Some((en.says_over().into(), String::new(), ORANGE));
         }
         match o.leads() {
             Some("Enter") if en.asks() => return Some(("Enter ends the comment, then C-a C-a answers".into(), String::new(), DIM)),
@@ -2536,6 +2565,14 @@ impl App {
         self.entry && !self.helping && self.open.as_ref().is_some_and(|o| o.leads().is_none() && (self.entries[o.e].asks() || self.entries[o.e].drafts() > 0))
     }
 
+    /// C-a is pressed. What the last key said is of a key without it: Enter marks there, and sends now.
+    fn light(&mut self) {
+        if self.lights() {
+            self.lit = Some(Instant::now());
+            self.says.clear();
+        }
+    }
+
     /// What comes after C-a.
     fn answers(&mut self, k: &str) {
         match k {
@@ -2659,6 +2696,7 @@ impl App {
                 ""
             }
             At::Yes => "Enter sends yes",
+            At::Each(i, yes) if e.marked(i, yes) => if yes { "Enter unmarks yes" } else { "Enter unmarks no" },
             At::Each(_, true) => "Enter marks yes",
             At::No => "Enter sends no",
             At::Each(_, false) => "Enter marks no",
@@ -2872,7 +2910,11 @@ impl App {
         }
         self.asks_due = false;
         let seen = self.entry || self.mark_seen();
-        let was: Vec<(String, usize, f64)> = self.entries.iter().map(|e| (e.id.clone(), e.group(), e.asked)).collect();
+        let was: Vec<(String, usize, f64)> = {
+            // An answer to a session that had no effect brings its question back, and the foot has just said why. So that is no new one.
+            let back = |e: &Entry| e.given && !e.failed_as.is_empty();
+            self.entries.iter().map(|e| (e.id.clone(), if back(e) { 0 } else { e.group() }, e.asked)).collect()
+        };
         let over = self.open.as_ref().and_then(|o| self.entries.get(o.e)).is_some_and(|e| e.over);
         let before = std::mem::take(&mut self.entries);
         // The card that is open stays until they close it, also when its question is over.
@@ -3109,7 +3151,7 @@ impl App {
     /// Yes or no to the whole entry. It goes out at once, with all comments.
     fn decide(&mut self, e: usize, yes: bool) {
         if self.entries[e].over {
-            return self.says = OVER.into();
+            return self.says = self.entries[e].says_over().into();
         }
         let en = &mut self.entries[e];
         self.says = if yes && en.in_tab {
@@ -3137,7 +3179,7 @@ impl App {
     /// Yes or no to one of several things.
     fn decide_one(&mut self, e: usize, i: usize, yes: bool) {
         if self.entries[e].over {
-            return self.says = OVER.into();
+            return self.says = self.entries[e].says_over().into();
         }
         let Ask { said, was, .. } = &mut self.entries[e].each[i];
         *was = None;
@@ -3567,7 +3609,9 @@ impl App {
         // A ph that takes our letters says by signs of its own when C-a is on, and which letter came after it. Then nothing else answers.
         if let Some(n) = k.strip_prefix("\x1b[9").and_then(|k| k.strip_suffix('~')).filter(|n| n.len() == 3).and_then(|n| n.parse::<u32>().ok()).filter(|_| asks::one()) {
             let led = self.lit.take().is_some();
-            self.lit = (n == 1 && self.lights()).then(Instant::now);
+            if n == 1 {
+                self.light();
+            }
             if let Some(c) = char::from_u32(n).filter(|c| led && self.lights() && self.letters().contains(*c)) {
                 self.says.clear();
                 self.answers(&c.to_string());
@@ -3704,7 +3748,7 @@ impl App {
             if row == self.size.rows as i64 - 1 && b == 0 && press && self.reads(e) {
                 let key = self.card_foot.as_ref().and_then(|f| f.2.iter().find(|h| x >= h.0 && x < h.1)).map(|h| h.2);
                 return match key {
-                    Some("\x01") => self.lit = self.lights().then(Instant::now),
+                    Some("\x01") => self.light(),
                     Some(k) if lit => self.answers(k),
                     Some(k) => self.act(k),
                     None => (),
@@ -3992,8 +4036,9 @@ impl App {
                 }
                 // As the pill on its card says it, also in the Top 5.
                 let tag = if e.group() == 0 { format!(" {}", e.tag().to_lowercase()) } else { String::new() };
-                let group = format!("{}{tag}{}", ["Top 5", "blocking", "open", "in progress", "to read"][e.group()], e.mine().into_iter().chain(e.before()).map(|m| format!(", {m}")).collect::<String>());
-                out += &format!("{} {:3} {group}, {}: {} ({}, {} not sent{}{})\n", if i == self.sel { ">" } else { " " }, e.short, e.label(), e.told(), many(e.notes.len() + e.whole.len()), e.drafts(), if e.unsaved { ", only in memory" } else { "" }, e.score_says().map_or(String::new(), |s| format!(", {s}")));
+                let back = e.unproved_picks();
+                let group = format!("{}{tag}{}", ["Top 5", "blocking", "open", "in progress", "to read"][e.group()], e.mine().into_iter().chain(e.before().filter(|_| back == 0 || !e.each.is_empty() && e.picks() > 0)).map(|m| format!(", {m}")).collect::<String>());
+                out += &format!("{} {:3} {group}, {}: {} ({}, {} not sent{}{})\n", if i == self.sel { ">" } else { " " }, e.short, e.label(), e.told(), many(e.notes.len() + e.whole.len()), e.drafts() + back, if e.unsaved { ", only in memory" } else { "" }, e.score_says().map_or(String::new(), |s| format!(", {s}")));
             }
             for g in 1..LIST {
                 let more = (0..self.entries.len()).filter(|i| self.entries[*i].group() == g && self.hidden(*i)).count();

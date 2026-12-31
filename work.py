@@ -296,8 +296,9 @@ def standing(w, panes, floor, all):
     if not p: return 'stands still', f'{who} was closed'
     log = [t for t, _ in log_of(who) if t <= NOW]; m = round((NOW - max(log)) / 60) if log else None
     if at is False and p.get('state') == 'working': return 'stands still', f'{who} is at another piece'
-    if m is not None and m <= 10: return 'at work', who
-    return 'stands still', f'{who} rests' + ('' if m is None else f' for {m} min' if m < 60 else f' for {m // 60} h')
+    if m is None: return 'unknown', f'ph has no word on when {who} went to rest'
+    if m <= 10: return 'at work', who
+    return 'stands still', f'{who} rests for ' + (f'{m} min' if m < 60 else f'{m // 60} h')
 def ending(w):
     """The command that ends it, with what can be looked up filled in."""
     git, by = built(w); return f"ph work end {w['id']} {shlex.quote(by) if git == 'merged' else 'PROOF'} WHO"

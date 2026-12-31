@@ -818,6 +818,7 @@ impl App {
         }
         let states = Answers::read();
         let mut changed = false;
+        let open = self.open.as_ref().filter(|_| self.entry).map(|o| o.id.clone());
         for (id, g) in std::mem::take(&mut self.given) {
             let late = now() - g.at > MINUTE;
             let done = g.ids.iter().all(|i| states.done(i));
@@ -832,8 +833,11 @@ impl App {
                 self.answered.retain(|a| !g.same.contains(a));
                 *self.tries.entry(id.clone()).or_insert(0) += 1;
                 if let Some(e) = self.entries.iter_mut().find(|e| e.id == id) {
-                    self.says = failed(&e.go, &why);
-                    e.failed_as = why;
+                    // The foot stands on whichever card is open, so on another one it has to say whose answer that was.
+                    let title = if open.as_ref() == Some(&e.id) { String::new() } else { format!("{}: ", e.told()) };
+                    self.says = title + &failed(&e.go, &why);
+                    // Also where it failed before a list was laid over the cards: so the list that comes now does not call it new.
+                    (e.given, e.failed_as) = (true, why);
                 }
             }
         }
@@ -1033,7 +1037,7 @@ impl App {
                 match (how, self.later.remove(&id)) {
                     // A card is in a file, and only what is sent is written there as sent.
                     (Ok(how), Some(job)) => {
-                        self.says = how;
+                        self.says = self.at_foot(&id, how);
                         if let Some(m) = mark {
                             let _ = write_down(&self.dir, &m, now(), &name);
                         }
@@ -1043,7 +1047,7 @@ impl App {
                         self.job(job);
                     }
                     (Ok(how), None) => {
-                        self.says = how;
+                        self.says = self.at_foot(&id, how);
                         self.away.remove(&id);
                         self.has(&id);
                         if let Some(m) = mark {
@@ -1119,6 +1123,16 @@ impl App {
         self.asks_due = true;
         self.list();
         true
+    }
+
+    /// What ph said of an answer, for the line at the foot. That one stands on whichever card is open, and t there leads to the tab of that card. So what
+    /// asks for a look at the tab has the title of its card and no key, but for on the card itself.
+    fn at_foot(&self, id: &str, how: String) -> String {
+        let open = self.entry && self.open.as_ref().is_some_and(|o| o.id == id);
+        match self.entries.iter().find(|e| e.id == id) {
+            Some(e) if !open && how.contains(", t looks") => format!("{}: {}", e.told(), how.replacen(", t looks", "", 1)),
+            _ => how,
+        }
     }
 
     /// Nothing of it is on its way any more: what is still not sent is what the disk keeps of it.
