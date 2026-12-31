@@ -721,7 +721,7 @@ pub(super) fn wrote(dir: &Path) -> HashMap<String, (f64, String)> {
     all.lines().filter_map(|l| {
         let mut w = l.rsplitn(3, ' ');
         let (id, at, mark) = (w.next()?, w.next()?, w.next()?);
-        Some((mark.to_string(), (at.parse().ok()?, id.trim_matches('-').to_string())))
+        Some((mark.to_string(), (at.parse().ok()?, if id == "-" { String::new() } else { id.to_string() })))
     }).collect()
 }
 

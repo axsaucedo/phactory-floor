@@ -622,9 +622,13 @@ impl Entry {
         if let Some(old) = json::parse(j.get("old").str()) {
             e = if j.get("came").yes() { e.without(&old) } else { e.beside(&old) };
         }
-        let (name, ends) = (j.get("tell").str(), e.allows());
-        // The end of its name counts at ph and in work.py, so it has to be that of this very card.
-        e.message() == j.get("text").str() && if ends.is_empty() { !name.contains('.') } else { name.ends_with(&ends) }
+        // The end of its name counts at ph and in work.py, so it has to be that of this very card, asked now or before.
+        let (all, name) = (e.allows(), j.get("tell").str().split('.').collect::<Vec<_>>());
+        let ends = match (&all.split('.').collect::<Vec<_>>()[..], &name[..]) {
+            ([_, card, _, signs], [_, of, asked, said]) => (card, signs) == (of, said) && asked.parse::<i64>().is_ok(),
+            (_, name) => all.is_empty() && name.len() == 1,
+        };
+        ends && e.message() == j.get("text").str()
     }
     /// What goes out behind a message in doubt, by its name (KEY) in what ph has.
     fn behind(&self, record: &str, key: &str, all: &asks::Answers) -> Behind {

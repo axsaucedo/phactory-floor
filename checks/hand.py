@@ -73,16 +73,19 @@ def letters(text, cols):
 class Ph:
     """Stands in for ph's socket: keeps what it is told and by which process, and answers with `reply`, or with what `then` gives. One that is slow holds up no other."""
     def __init__(self, path):
-        self.slow = 0; self.typed, self.forgets = {}, False; self.then = self.state = None; self.got, self.named, self.by, self.reply = [], [], [], {'ok': True, 'text': ''}; path.unlink(missing_ok=True); self.s = socket.socket(socket.AF_UNIX); self.s.bind(str(path)); self.s.listen(); threading.Thread(target=self.run, daemon=True).start()
+        self.slow = 0; self.typed, self.forgets, self.hangs, self.list = {}, False, {}, None; self.then = self.state = None; self.got, self.named, self.by, self.reply = [], [], [], {'ok': True, 'text': ''}; path.unlink(missing_ok=True); self.s = socket.socket(socket.AF_UNIX); self.s.bind(str(path)); self.s.listen(); threading.Thread(target=self.run, daemon=True).start()
     def run(self):
         while True:
             c, _ = self.s.accept(); threading.Thread(target=self.one, args=(c,), daemon=True).start()
     def one(self, c):
         h = c.recv(5, socket.MSG_WAITALL); b = c.recv(struct.unpack('>I', h[1:])[0], socket.MSG_WAITALL); j = json.loads(b)
         if j.get('op') in ('state', 'read'): return self.says(c, self.state() if self.state and j['op'] == 'state' else {'ok': False, 'err': 'unknown op'})   # asked every 4 seconds, and no answer of anybody
+        # One that it has in its list counts from then on, also while it has not said so yet.
+        if j.get('op') == 'whose' and self.list and self.hangs.get(j['id']) == j['text'].rstrip() and f'"{j["id"]}"' in self.list.read_text(): return self.says(c, {'ok': True, 'text': 'typed'})
         if j.get('op') == 'whose': return self.says(c, {'ok': False, 'err': 'unknown op whose'} if self.typed is None else {'ok': True, 'text': 'typed' if self.typed.get(j['id']) == j['text'].rstrip() else 'not known'})   # None is a ph from before
         names = j.get('text') == 'ready' and 'data' in j; names or self.by.append(struct.unpack('i', c.getsockopt(0, 2, 4))[0]); (self.named if names else self.got).append((h[:1], j))   # the letters that it names are no answer
-        r = self.then and self.then(json.loads(b)); time.sleep(self.slow); r = r if isinstance(r, dict) else self.reply
+        if j.get('op') == 'floor' and j.get('id'): self.hangs[j['id']] = j['text'].rstrip()
+        r = self.then and self.then(json.loads(b)); self.hangs.pop(j.get('id'), None); time.sleep(self.slow); r = r if isinstance(r, dict) else self.reply
         if j.get('op') == 'floor' and j.get('id') and r.get('ok') and r.get('text') != 'not typed' and self.typed is not None and not self.forgets: self.typed[j['id']] = j['text'].rstrip()
         self.says(c, r)
     def says(self, c, r):
