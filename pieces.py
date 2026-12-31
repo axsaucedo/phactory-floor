@@ -20,7 +20,7 @@ PHANTOM = pathlib.Path(os.environ.get('PH_DIR') or pathlib.Path.home() / '.ph') 
 os.environ.setdefault('BOARD_DIR', str(next((p for p in (PHANTOM / 'floor', PHANTOM / 'board') if p.exists()), PHANTOM / 'floor')))
 import store   # the cards, and one pool of IDs for them and the pieces
 LIST, DONE = WORK / 'priority.md', WORK / 'done'; ID = f'[{store.SIGNS}]{{3}}'; LEVELS = (('Curated', 30), ('Rough', 60), ('Piled', None)); KEPT = 7
-TOP = '# The order of all open work\n\nThe higher a line stands, the earlier it goes. `ph work` writes the numbers and the headings, and lines may be moved by hand.\n'
+INTRO = ('# The order of all open work', 'The higher a line stands, the earlier it goes. `ph work` writes the numbers and the headings, and lines may be moved by hand.')   # it stood over the first lists, and goes with the next writing
 
 def refuse(why): sys.exit(f'work: refused, {why}')
 def warn(what): print(f'work: {what}', file=sys.stderr)
@@ -50,18 +50,18 @@ def words(id, path, here): return f'{id} on this Mac' if path in here else f'{id
 def order(all):
     """The IDs as they stand in the list, then those that it doesn't name. A line that says nothing we know stops all writing: somebody meant something by it."""
     ids, was = [], LIST.read_text() if LIST.exists() else ''
-    for n, l in enumerate(was.removeprefix(TOP).split('\n'), 1 + (TOP.count('\n') if was.startswith(TOP) else 0)):
-        if not l.strip() or l in [f'## {name}' for name, _ in LEVELS] + TOP.split('\n'): continue
+    for n, l in enumerate(was.split('\n'), 1):
+        if not l.strip() or l in [f'## {name}' for name, _ in LEVELS] or l in INTRO: continue
         m = re.match(rf'(?:\d+\.|-)?\s*({ID})\b', l)
         if m and m[1] in all: m[1] in ids or ids.append(m[1])
         elif m and m[1] in ended(): pass
         else: refuse(f'line {n} of {LIST} names no open piece: {l[:70]}. Take it out, or put its file back')
     return ids + [i for i in all if i not in ids]
 def write(ids, all):
-    out, n, here = [TOP], 0, private(all.values())
+    out, n, here = [], 0, private(all.values())
     for name, upto in LEVELS:
         if n and n >= len(ids): break
-        out.append(f'\n## {name}\n\n' + ''.join(f'{n + k}. {words(i, all[i], here)}\n' for k, i in enumerate(ids[n:upto], 1))); n = upto or len(ids)
+        out.append((f'\n## {name}\n\n' if n else '') + ''.join(f'{n + k}. {words(i, all[i], here)}\n' for k, i in enumerate(ids[n:upto], 1))); n = upto or len(ids)
     store.put(LIST, ''.join(out))
 def at(ids, place): return int(place) - 1 if re.fullmatch(r'[1-9]\d*', str(place)) else refuse('a place is a number, 1 or more')
 def told(ids, id):

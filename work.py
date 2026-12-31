@@ -2,7 +2,7 @@
 """ph work: the accepted work, a page for each piece in ~/.ph/phantom/work, with the source of its yes and its proof. Where a
 piece stands is not typed: it is looked up from the cards of the floor, the sessions of ph and git.
 
-  ph work                       what waits for the host user, for a merge or for its end, what stands still, is at work and is next (ls --json for a program)
+  ph work                       what waits for the host user, for a merge, a test run, another piece or its end, what stands still, is at work and is next (ls --json for a program)
   ph work ID                    the page of a piece, where it stands and by what, and all its cards with their answers
 
 Of the session that has the piece:
@@ -11,6 +11,8 @@ Of the session that has the piece:
   ph work ID review "COMMENT"       the page of the step is ready for the host user
   ph work ID question "COMMENT"     you cannot go on without an answer: the question with your advice
   ph work ID stuck "COMMENT"        you cannot go on, and why
+  ph work ID waits run "WHICH"     it is held up by a test run, until your next report
+  ph work ID waits OTHER_ID         it is held up by another piece, until that one ends or you report again
   ph work ID done "COMMENT"         all of it is finished, with what shows it
   ph work ID piece "WHAT: ITS CHECK"    one more piece of the Verification
   ph work ID checked N "PROOF"      piece N has passed its check against the real thing
@@ -51,7 +53,7 @@ ME = os.environ.get('PH_PANE', ''); NOW = float(os.environ.get('WORK_NOW') or ti
 STEPS = {'R': 'Research', 'A': 'ADRs', 'V': 'Verification'}; SIGNS = 'abcdefghjkmnpqrstuvwxyz23456789'   # as on the cards
 HEAD = ('id', 'title', 'project', 'session', 'branch', 'steps', 'page', 'ends', 'yes', 'yes at', 'source', 'cards', 'thought', 'guess', 'after', 'found in', 'order', 'started', 'ended', 'took', 'rest', 'imported', 'why', 'proof', 'seen by', 'replaced by', 'workstream')
 OPEN = ('next', 'going'); LOCK = []
-PLACES = ('waits for the host user', 'to be ended', 'waits for a merge', 'stands still', 'unknown', 'at work', 'next', 'needs a card', 'done', 'dropped')
+PLACES = ('waits for the host user', 'to be ended', 'waits for a merge', 'waits for a test run', 'waits for another piece', 'stands still', 'unknown', 'at work', 'next', 'needs a card', 'done', 'dropped')
 
 def refuse(why): sys.exit(f'work: refused, {why}')
 def stamp(t=None): return time.strftime('%Y-%m-%d %H:%M', time.gmtime(NOW if t is None else t))
@@ -280,7 +282,7 @@ def took(w):
     work += (NOW - at) if busy else 0; return round(work / 60), max(0, round((NOW - a - work) / 60))
 def last_word(w):
     """The last report of its session: the word and what is behind it."""
-    return next(((m[1], m[2]) for r in reversed(w['reports']) if (m := re.match(r'.{16} (given|going|review|question|stuck|done|piece|checked|failed)\b[^:]*: (.*)', r))), ('', ''))
+    return next(((m[1], m[2]) for r in reversed(w['reports']) if (m := re.match(r'.{16} (given|going|review|question|stuck|waits|done|piece|checked|failed)\b[^:]*: (.*)', r))), ('', ''))
 def is_at(w, p, all):
     """Whether the session P is at this one of its pieces: yes, no, or nothing if it does not say. What it asks counts before what it says it is doing."""
     open = [x['id'] for x in all if x['session'] == w['session'] and x['state'] in OPEN]; said = []
@@ -297,19 +299,22 @@ def standing(w, panes, floor, all):
         if asks and at: return 'waits for the host user', f'{who} asks'
         if p.get('state') == 'working' and at: return 'at work', who
         if p.get('state') == 'working' and at is None and last_word(w)[0] != 'done': return 'unknown', f'{who} works, has several pieces and names none of them in ph about'
+    word, what = last_word(w); still = [x['id'] for x in all if x['state'] in OPEN]
+    if word == 'waits' and what.startswith('run '): return 'waits for a test run', what[4:]
+    if word == 'waits' and what in still: return 'waits for another piece', what
     git, by = built(w)
     if git == 'unknown': return git, by
-    if git == 'ahead': return 'waits for a merge', by
+    if git == 'ahead' and w['after'] not in still: return 'waits for a merge', by
     if git == 'merged': return 'to be ended', 'its branch is in main'
     if last_word(w)[0] == 'done': return 'to be ended', f'{who} said done'
     if asks and at is None: return 'waits for the host user', f'{who} asks, and does not say about which piece'
     if not w['yes']: return 'needs a card', ''
     if not who: return 'next', ''
+    if w['after'] in still: return 'waits for another piece', w['after']
     if not p: return 'stands still', f'{who} was closed'
     log = [t for t, _ in log_of(who) if t <= NOW]; m = round((NOW - max(log)) / 60) if log else None
     if at is False and p.get('state') == 'working': return 'stands still', f'{who} is at another piece'
     if m is None: return 'unknown', f'ph has no word on when {who} went to rest'
-    if m <= 10: return 'at work', who
     return 'stands still', f'{who} rests for ' + (f'{m} min' if m < 60 else f'{m // 60} h')
 def ending(w):
     """The command that ends it, with what can be looked up filled in."""
@@ -449,9 +454,12 @@ def drop(id, why=''):
 def first(id): w = load(id); w['order'] = min(int(x['order'] or 0) for x in all_work()) - 1; save(w)
 def hear(id, word, *a):
     w = load(id)
-    if word not in ('branch', 'cards', 'going', 'review', 'question', 'stuck', 'done', 'piece', 'checked', 'failed'): refuse(f'{word} is no report: branch, going, review, question, stuck, done, piece, checked or failed')
+    if word not in ('branch', 'cards', 'going', 'review', 'question', 'stuck', 'waits', 'done', 'piece', 'checked', 'failed'): refuse(f'{word} is no report: branch, going, review, question, stuck, waits, done, piece, checked or failed')
     if ME != 'phantom' and ME != w['session']: refuse(f"{w['session'] or 'nobody'} has it, and only that session reports on it")
     if word == 'branch': return on_branch(w, a)
+    if word == 'waits':
+        if a[:1] == ('run',) and len(a) == 2 and a[1].strip(): a = (f'run {one_line(a[1])}',)
+        elif len(a) != 1 or a[0] == id or a[0] not in [x['id'] for x in all_work() if x['state'] in OPEN]: refuse('for what? run "WHICH", or the ID of another open piece')
     if word == 'cards':
         if gone := [s for s in a if s not in [c.get('short') for c in cards()]] or not a: refuse(f'there is no card {gone[0]}' if a else 'which cards? Their three signs')
         w['cards'] = ' '.join(dict.fromkeys([*w['cards'].split(), *a])); report(w, 'cards', ' '.join(a)); return save(w)
