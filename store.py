@@ -92,7 +92,9 @@ def known():
     return [l.split(' ', 2) for l in words_of(DIR / '.shorts').splitlines() if l.count(' ') > 1]
 def pages(work):
     """Every page of ph work by its ID: in the folder of its workstream, in that of the day on which it ended, or right in work as before there were any."""
-    return {p.stem: p for at in ('done/*/???.md', '???.md', '*/???.md') for p in sorted(work.glob(at))}
+    out = {}   # the open ones are looked for first, so that one which ends meanwhile is not missed
+    for at in ('*/???.md', '???.md', 'done/*/???.md'): [out.setdefault(p.stem, p) for p in sorted(work.glob(at))]
+    return out
 def ever(work):
     """The IDs that pieces of work have or had. Of those that ended long ago only a line is left, in the file of their week."""
     return {*pages(work)} | {i for p in (work / 'done').glob('*.md') for i in re.findall(r'^- (\w{3}) ', p.read_text(errors='replace'), re.M)}
