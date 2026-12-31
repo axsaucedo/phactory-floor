@@ -428,10 +428,14 @@ def again(id):
         if c and c.get('sent') and c['sent'] == last: c['sent'] = None
     dump(file(id, '.answer'), a); d = json.loads(file(id).read_text()); d['state'] == 'done' or dump(file(id), {**d, 'state': 'open'})
 
-def goes_on(id):
-    """A yes that was just sent goes into the accepted work by itself: a new piece for the session that the card names, or the next step of the one it is about."""
+def goes_on(id, at=''):
+    """A yes that was just sent goes into the accepted work by itself: a new piece for the session that the card names, or the next step of the one it is about.
+    AT is when it was sent: if the card was asked anew meanwhile no work begins by it, and the phantom hears of it."""
     e = load(id); a = e['answer']; said = [x for x in [a['yes'], *(a.get('each') or [])] if x and x.get('sent')]
-    if not (e.get('gives') or e.get('work')) or not os.environ.get('PH_NOTES') or not any(x.get('is') != 'no' for x in said): return
+    if not (e.get('gives') or e.get('work')) or not os.environ.get('PH_NOTES'): return
+    if not any(x.get('is') != 'no' for x in said):
+        if any(str(x.get('sent')) == at and x.get('is', 'no') != 'no' for x in a.get('past') or []): subprocess.run([os.environ.get('PH_BIN', 'ph'), 'tell', 'phantom', f'The card {e["short"]} was asked anew before its yes was in the accepted work, so nothing began by that yes. Look whether it still counts'], capture_output=True)
+        return
     try: r = subprocess.run([sys.executable, str(pathlib.Path(__file__).with_name('work.py')), 'card', e['short']], capture_output=True, text=True, timeout=60, env={**os.environ, 'WORK_BOARD': str(DIR)}); line = '; '.join((r.stdout if r.returncode == 0 else r.stderr).split('\n')).strip('; ')
     except subprocess.TimeoutExpired: line = 'nothing came back for a minute'
     if line: subprocess.run([os.environ.get('PH_BIN', 'ph'), 'tell', 'phantom', f'ph work, by the yes on card {e["short"]}: {line}'], capture_output=True)
@@ -461,7 +465,7 @@ def given():
 
 def main():
     cmd, *a = sys.argv[1:] or ['help']; DIR.mkdir(parents=True, exist_ok=True)
-    if cmd == 'goes-on' and a: return goes_on(a[0])
+    if cmd == 'goes-on' and a: return goes_on(*a[:2])
     text = given() if cmd in ('save', 'tell', 'send', 'unsent', 'add') else ''
     with open(DIR / '.lock', 'w') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
@@ -485,7 +489,7 @@ def main():
         elif cmd == 'ls': show()
         else: sys.exit(__doc__)
     # By itself: it writes to sessions, and that takes as long as they are busy. The next answer must not wait for it, since ph looks for its key.
-    if cmd == 'send' and [answer_of(a[0]).get(k) for k in ('yes', 'each')] != [before.get(k) for k in ('yes', 'each')]: subprocess.Popen([sys.executable, os.path.abspath(__file__), 'goes-on', a[0]], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    if cmd == 'send' and [answer_of(a[0]).get(k) for k in ('yes', 'each')] != [before.get(k) for k in ('yes', 'each')]: subprocess.Popen([sys.executable, os.path.abspath(__file__), 'goes-on', a[0], str(keys.get('sent', ''))], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 
 if __name__ == '__main__':
     try: main()

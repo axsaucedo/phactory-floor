@@ -782,6 +782,19 @@ pub(super) fn about(e: &mut Entry, was: &str) {
     }
 }
 
+/// By which 2 Floors know the same comment: each has a time of its own for it, and one may say already which earlier question it was on.
+pub(super) fn word(n: &Note) -> (String, String) {
+    (n.part.clone(), own_words(&n.text).into())
+}
+/// A comment without the earlier question that stands before it.
+pub fn own_words(text: &str) -> &str {
+    text.strip_prefix(EARLIER).and_then(|t| t.split_once("\": ")).map_or(text, |t| t.1).trim()
+}
+/// Those of a card that are not sent.
+pub(super) fn row_words(e: &Entry) -> Vec<(String, String)> {
+    e.notes.iter().chain(&e.whole).filter(|n| n.sent.is_none()).map(word).collect()
+}
+
 /// Their comments on such a page as one line, since that is what a session gets. Those on an earlier question come last.
 pub(super) fn comments(e: &Entry) -> String {
     let flat = |s: &str| s.split_whitespace().collect::<Vec<_>>().join(" ");
@@ -931,6 +944,8 @@ impl App {
     /// The answer goes to ph with the very text of each question, right after their key here. What they wrote goes to the
     /// session along with it, and without an answer to the phantom, while the question stays.
     pub(super) fn ask_send(&mut self, was: usize) {
+        // What another Floor has sent or taken away meanwhile does not go out from here.
+        self.take_row(was, false);
         let e = &self.entries[was];
         let (id, title, pane, words) = (e.id.clone(), e.title.clone(), e.go.clone(), comments(e));
         let refuse = |app: &mut App, why: String| {
@@ -1129,7 +1144,10 @@ impl App {
                 self.unsaved.remove(id);
                 super::drop_typed(&self.dir, id);
             }
-            None if is_row(id) => super::drop_typed(&self.dir, id),
+            None if is_row(id) => {
+                self.row_words.remove(id);
+                super::drop_typed(&self.dir, id);
+            }
             None => {}
         }
     }
