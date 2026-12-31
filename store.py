@@ -90,7 +90,13 @@ def known():
     """The three signs that questions of sessions have had, the oldest first: a line in .shorts has the signs, what is asked as a number without its words, and
     the ID of the entry. Of several lines for the same the last one counts."""
     return [l.split(' ', 2) for l in words_of(DIR / '.shorts').splitlines() if l.count(' ') > 1]
-def taken(): return {e.get('short') for e in all_of_them()} | {*bad_shorts()} | {f.stem for f in (DIR.parent / 'work').glob('???.md')} | {k[0] for k in known()}   # one pool for cards, work and questions
+def pages(work):
+    """Every page of ph work by its ID: in the folder of its workstream, in that of the day on which it ended, or right in work as before there were any."""
+    return {p.stem: p for at in ('done/*/???.md', '???.md', '*/???.md') for p in sorted(work.glob(at))}
+def ever(work):
+    """The IDs that pieces of work have or had. Of those that ended long ago only a line is left, in the file of their week."""
+    return {*pages(work)} | {i for p in (work / 'done').glob('*.md') for i in re.findall(r'^- (\w{3}) ', p.read_text(errors='replace'), re.M)}
+def taken(): return {e.get('short') for e in all_of_them()} | {*bad_shorts()} | ever(DIR.parent / 'work') | {k[0] for k in known()}   # one pool for cards, work and questions
 def a_new_one(taken):
     """With a digit in it, it is never a word. Empty if none is left, and then the next list looks again."""
     s = random.choice([s for s in (a + b + c for a in SIGNS for b in SIGNS for c in SIGNS) if s not in taken and any(x.isdigit() for x in s)] or ['']); s and taken.add(s); return s
@@ -148,10 +154,10 @@ def works():
     """The accepted work as ph work has it (the floor writes it down), each piece as a page to read and comment on. It stands on a screen of its own."""
     try: rows = json.loads((DIR / '.work').read_text())
     except (OSError, ValueError): return []
-    out = []
+    out, there = [], pages(DIR.parent / 'work')
     for n, w in enumerate(rows):
         if w['is'] == 'dropped' or w['is'] == 'done' and w['ended'][:10] != time.strftime('%Y-%m-%d', time.gmtime()): continue
-        if not (p := DIR.parent / 'work' / f"{w['id']}.md").exists(): continue
+        if not (p := there.get(w['id'])): continue
         _, _, rest = words_of(p).partition('\n\n')
         facts = [('Your words', f"\"{w['yes']}\", {w['yes at']}, {w['source']}" if w['yes'] else ''), ('It ends when', w['ends']), ('Now', w['is'] + (f": {w['by']}" if w.get('by') else '')), ('Step', w['step'] + (f", {w['checked']} checked" if w['checked'] else '')), ('Its branch', w.get('branch')), ('Its page', f"[{w['page']}]({w['page']})" if w['page'].startswith(('/', 'http')) else w['page']), ('With', w['session']), ('Work', f"{w['took']} min, and {w['rest']} min of rest" if w['started'] and not w['imported'] else ''), ('After', w['after']), ('Found in', w['found in']), ('Proof', w['proof'] + (f", seen by {w['seen by']}" if w['proof'] else '')), ('Why it took so long, or so short', w['why'])]
         id = f"work-{w['id']}"; put(DIR / '.tasks' / f'{id}.md', f"# {w['title']}\n\n`{w['id']}` \u00b7 {w['project']}\n\n" + '\n'.join(f'- **{k}:** {v}' for k, v in facts if v) + '\n\n' + re.sub(r'## (?:Pieces, each with its check|Reports)\n\s*(?=##|\Z)', '', rest))
@@ -261,7 +267,7 @@ def add(v, given=''):
     if a.kind == 'decision' and not (a.ways or a.ask or a.new) and all(re.search(rf'^\s*{n}\. ', a.summary, re.M) for n in (1, 2)): refuse('its overview has a numbered list. If they choose one, say with --ways "N" which one a yes takes. If they approve several, each is an --ask')
     if len(a.ask) == 1 or len(a.ask) > 6: refuse('--ask is for 2 to 6 things that one card asks for')
     if a.step not in (*STEPS, '') or a.kind == 'review' and not a.step: refuse('--step is Research, ADRs or Verification, and a review needs one')
-    if a.work and not (DIR.parent / 'work' / f'{a.work}.md').exists(): refuse(f'there is no work {a.work}. ph work lists it')
+    if a.work and a.work not in pages(DIR.parent / 'work'): refuse(f'there is no work {a.work}. ph work lists it')
     if a.gives and (go or a.work): refuse('--gives makes a new piece of work out of the yes: a card that enters its answer in a session, or that has its --work, needs none')
     was = json.loads(f.read_text()) if f.exists() else {}
     mine = was if was.get('state') != 'done' else {}   # one that is settled comes up as another question, with its own minutes

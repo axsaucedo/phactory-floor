@@ -849,7 +849,12 @@ fn from_ph() -> Option<(Vec<J>, Vec<J>, bool)> {
 /// All that the list of the work comes from, but for the minutes in it: its pages, the cards, and the sessions that have a piece.
 fn work_now(folder: &Path, dir: &Path, work: &str, ls: &[J], looking: bool) -> u64 {
     let mut h = std::collections::hash_map::DefaultHasher::new();
-    let mut files: Vec<PathBuf> = [folder, dir].iter().flat_map(|d| std::fs::read_dir(d).into_iter().flatten().flatten()).map(|f| f.path()).collect();
+    let inside = |d: &Path| -> Vec<PathBuf> { std::fs::read_dir(d).into_iter().flatten().flatten().map(|f| f.path()).collect() };
+    // The pages are in the folders of their workstreams, and those that ended one deeper, in that of their day.
+    let mut files = [inside(folder), inside(dir)].concat();
+    let below: Vec<PathBuf> = inside(folder).iter().filter(|p| p.is_dir()).flat_map(|p| inside(p)).collect();
+    files.extend(below.iter().filter(|p| p.is_dir()).flat_map(|p| inside(p)));
+    files.extend(below);
     files.retain(|p| p.to_str().is_some_and(|p| p.ends_with(".md") && p.starts_with(folder.to_str().unwrap_or("-")) || p.ends_with(".json") && !p.ends_with(".answer.json")));
     files.sort();
     files.iter().for_each(|p| (p, p.metadata().ok().and_then(|m| Some((m.modified().ok()?, m.len())))).hash(&mut h));
