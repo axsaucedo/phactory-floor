@@ -16,7 +16,7 @@ When states were typed, most of them were old within a day. So a file holds only
 | "done" where no commit shows it | its step: from its newest card, or a yes in the chat |
 | the end, with its proof and who looked at it | the times of begin and end, which are written by themselves |
 
-What a session reports stays in the file as history. No state is made of it, but for a "done" that is its last word.
+What a session reports stays in the file as history. No state is made of it, but for a "done" or a "waits" that is its last word.
 
 ## Which source counts
 
@@ -25,12 +25,19 @@ The first line that fits says where a piece is.
 1. **It has ended or was dropped.**
 2. **waits for the host user:** a card that names it is open. A card that only is the source of its yes does not count.
 3. **waits for the host user** or **at work:** its session asks something or works, and is at this piece. It is, if it has no other open one, or if what it says of itself (`ph about`, `ph needs`) names this one.
-4. **unknown:** its session works, has several open pieces and names none of them, and its last word on this one is not "done".
-5. **waits for a merge:** its branch has commits that main does not have.
-6. **to be ended:** all of its branches are in main, or the last word of its session is "done". The command that ends it stands under it, filled in as far as it can be looked up.
-7. **waits for the host user:** its session asks something and does not say about which piece.
-8. **next:** no session has it.
-9. **stands still:** its session rests for more than 10 minutes, was closed, or is at another piece.
+4. **unknown:** its session works, has several open pieces and names none of them, and its last word on this one is neither "done" nor what it waits for.
+5. **to be ended:** all of its branches are in main. The command that ends it stands under it, filled in as far as it can be looked up.
+6. **waits for the host user:** its session asks something and does not say about which piece.
+7. **stands still:** its session was closed. A branch with commits that main does not have, a last word "done" and a missing yes count before that.
+8. **waits for a test run** or **waits for another piece:** the last word of its session says so (`ph work ID waits`), and that piece is still open.
+9. **waits for a merge:** its branch has commits that main does not have. If the piece it comes after is open, and its session has not said "done", it **waits for another piece**.
+10. **to be ended:** the last word of its session is "done".
+11. **needs a card:** it has no yes.
+12. **next:** no session has it.
+13. **waits for another piece:** the one it comes after is open.
+14. **stands still:** its session rests, also for a minute only, or is at another piece.
+
+So what is true now counts before what was said once, and a piece that is held up never looks like one at work. `ph work check` names pieces that wait for each other.
 
 A source that is needed for a line and cannot be read gives **unknown**, with the reason, and no later line is looked at. A card that cannot be read is named at the top of the list, since any piece may be on it. A page that cannot be read hides no other piece: the list names it, `ph work check` says why, no command changes it, its ID stays taken, and what comes after it isn't ready. An answer that cannot be read is never taken for none: the step is unknown, its card stays when the piece ends, and a yes there makes no piece before the file is put right. `checks/unread.py` plays each kind.
 

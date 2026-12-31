@@ -292,28 +292,28 @@ def standing(w, panes, floor, all):
     """Where it is, and by what. The first source that says something counts, and the order is in .github/adrs/002."""
     if w['state'] not in OPEN: return w['state'], ''
     if card := next((c for c in floor if c.get('state') == 'open' and names(c, w)), None): return 'waits for the host user', f"card {card.get('short')}"
-    who = w['session']; p, at, asks = None, None, False
+    who = w['session']; p, at, asks = None, None, False; word, what = last_word(w); still = [x['id'] for x in all if x['state'] in OPEN]
+    held = ('waits for a test run', what[4:]) if word == 'waits' and what.startswith('run ') else ('waits for another piece', what) if word == 'waits' and what in still else None
+    after = ('waits for another piece', w['after']) if w['after'] in still and word != 'done' else None
     if who and panes is None: return 'unknown', 'ph does not say what its session does'
     if p := (panes or {}).get(who) if who else None:
         asks, at = p.get('state') == 'blocked' or bool(p.get('needs')), is_at(w, p, all)
         if asks and at: return 'waits for the host user', f'{who} asks'
         if p.get('state') == 'working' and at: return 'at work', who
-        if p.get('state') == 'working' and at is None and last_word(w)[0] not in ('done', 'waits'): return 'unknown', f'{who} works, has several pieces and names none of them in ph about'
-    word, what = last_word(w); still = [x['id'] for x in all if x['state'] in OPEN]
-    if word == 'waits' and what.startswith('run '): return 'waits for a test run', what[4:]
-    if word == 'waits' and what in still: return 'waits for another piece', what
-    git, by = built(w)
+        if p.get('state') == 'working' and at is None and word != 'done' and not held: return 'unknown', f'{who} works, has several pieces and names none of them in ph about'
+    git, by = built(w)   # what is true now counts before what was said once
     if git == 'unknown': return git, by
-    if git == 'ahead' and w['after'] not in still: return 'waits for a merge', by
     if git == 'merged': return 'to be ended', 'its branch is in main'
-    if last_word(w)[0] == 'done': return 'to be ended', f'{who} said done'
     if asks and at is None: return 'waits for the host user', f'{who} asks, and does not say about which piece'
+    if who and not p and git != 'ahead' and word != 'done' and w['yes']: return 'stands still', f'{who} was closed'
+    if held: return held
+    if git == 'ahead': return after or ('waits for a merge', by)
+    if word == 'done': return 'to be ended', f'{who} said done'
     if not w['yes']: return 'needs a card', ''
     if not who: return 'next', ''
-    if w['after'] in still: return 'waits for another piece', w['after']
-    if not p: return 'stands still', f'{who} was closed'
-    log = [t for t, _ in log_of(who) if t <= NOW]; m = round((NOW - max(log)) / 60) if log else None
+    if after: return after
     if at is False and p.get('state') == 'working': return 'stands still', f'{who} is at another piece'
+    log = [t for t, _ in log_of(who) if t <= NOW]; m = round((NOW - max(log)) / 60) if log else None
     if m is None: return 'unknown', f'ph has no word on when {who} went to rest'
     return 'stands still', f'{who} rests for ' + (f'{m} min' if m < 60 else f'{m // 60} h')
 def ending(w):
@@ -556,6 +556,11 @@ def check(whole=False):
         a = answer(c) or {}; hit = next((x['text'] for k in ('comments', 'whole', 'before') for x in a.get(k) or [] if x.get('sent') and stamp(x['sent'])[:10] >= first_day and re.search(OK, x['text'], re.I)), None)
         if hit and c.get('short'): mark(f"card {c['short']}", hit)
     bad += [f"{r['id']}: {r['is']}, {r['title']} ({r['by']})" + (f". {r['end']}" if r['end'] else '') for r in rows() if r['is'] in ('to be ended', 'stands still', 'unknown')] + broken()
+    to = {r['id']: r['by'] for r in rows() if r['is'] == 'waits for another piece'}   # each piece waits for 1 other, so a ring is found by walking on
+    for i in to:
+        ring = [i]
+        while (n := to.get(ring[-1])) and n not in ring: ring.append(n)
+        if n == i == min(ring): bad.append(f"{' and '.join(ring)}: they wait for each other, so none of them begins")
     for w in all:
         if w['state'] == 'next' and (n := next((n for n, p in (sessions() or {}).items() if p.get('state') == 'working' and re.search(rf'\b{w["id"]}\b', p.get('about') or '')), None)): bad.append(f"{w['id']}: stands under next, and {n} is at it: ph work give {w['id']} {n}")
     print('\n'.join(bad) or f'{len(all)} pieces: each source and each proof is there, and each yes in the ledger has its piece')
