@@ -28,7 +28,7 @@ const GLOWS: Duration = Duration::from_secs(5);
 
 /// The terminal: what is still to be typed, and until when it stays.
 pub struct Tty {
-    keys: VecDeque<In>,
+    pub keys: VecDeque<In>,
     end: Instant,
     size: Size,
     /// When C-a came. ph keeps it and what follows for itself, and says by signs of its own what the board may have of it.
