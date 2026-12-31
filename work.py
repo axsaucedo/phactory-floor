@@ -19,7 +19,7 @@ Of the session that has the piece:
 Of the phantom alone:
   ph work add --title T --project P --yes "THE WORDS" --source SOURCE --ends "WHERE"
               [--steps V] [--begins V] [--piece "WHAT: ITS CHECK"]... [--after ID] [--found-in ID]
-              SOURCE is where the yes can be looked up: "ledger 2026-12-28 14:08:09", "card dm7", "log 28 14:08" or "note FILE:LINE",
+              SOURCE is where the yes can be looked up: "ledger 2026-12-28 14:08:09", "card dm7", "log 2026-12-28 14:08" or "note FILE:LINE",
               each in quotes. The time of the yes is taken from there
               --steps V is for small work that never had the others. --begins V is for work whose ADRs have their yes already: it keeps
               R and A as steps that are behind it, with this yes
@@ -149,19 +149,28 @@ def new_id(more=()):
         if s not in taken and any(c.isdigit() for c in s): return s
 
 # ---- what can be looked up again
+def log(day='????-??-??'):
+    """Their words: the older days, a file each in log/, and then log.md with the last ones."""
+    return '\n'.join(f.read_text(errors='replace').rstrip('\n') for f in [*sorted((LOG.parent / 'log').glob(f'{day}.md')), LOG] if f.exists())
+def on(m):
+    """The day files where such a time can stand, and what its line begins with. A time without its month, from before they had one, is looked for in each."""
+    return log((m[1] or '????-??-') + m[2][:2]), rf'^- ({m[1] or r"\d{4}-\d\d-"}{m[2]}) UTC'
+def dated(s):
+    """A time in the log with its month, since log 28 14:08 is there again a month later."""
+    return f'log {said_at(s)}' if re.match(r'log \d\d ', s) and not source(s) else s
 def source(s):
     """Why this source of a yes does not hold, or nothing."""
     if m := re.fullmatch(r'ledger (\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)', s): return None if LEDGER.exists() and f'- {m[1]} UTC' in LEDGER.read_text(errors='replace') else f'{s} is not there'
     if m := re.fullmatch(r'card (\w{3})', s): c = next((c for c in cards() if c.get('short') == m[1]), None); return f'{s} is not there' if not c else f'the answer on {s} cannot be read' if answer(c) is None else None
-    if m := re.fullmatch(r'log (?:\d{4}-\d\d-)?(\d\d \d\d:\d\d)', s): return None if LOG.exists() and re.search(rf'^- \d{{4}}-\d\d-{m[1]} UTC', LOG.read_text(errors='replace'), re.M) else f'{s} is not there'
+    if m := re.fullmatch(r'log (\d{4}-\d\d-)?(\d\d \d\d:\d\d)', s): text, at = on(m); return None if re.search(at, text, re.M) else f'{s} is not there'
     if m := re.fullmatch(r'note (.+):(\d+)', s):
         f = PH / 'notes' / os.path.expanduser(m[1]); return None if f.is_file() and len(f.read_text(errors='replace').split('\n')) >= int(m[2]) else f'{s} is not there'
-    return 'a source is as: ledger 2026-12-28 14:08:09, card dm7, log 28 14:08, or note FILE:LINE'
+    return 'a source is as: ledger 2026-12-28 14:08:09, card dm7, log 2026-12-28 14:08, or note FILE:LINE'
 flat = lambda s: ' '.join(re.sub(r'\\+n|\\+(?=")', ' ', s).lower().split())
 def words_at(s):
     """All that they said at that place."""
     if m := re.fullmatch(r'ledger (.*)', s): return re.search(rf'^- {m[1]} UTC.*(?:\n(?!- ).*)*', LEDGER.read_text(errors='replace'), re.M)[0]
-    if m := re.fullmatch(r'log (?:\d{4}-\d\d-)?(.*)', s): return '\n'.join(x[0] for x in re.finditer(rf'^- \d{{4}}-\d\d-{m[1]} UTC.*(?:\n(?!- ).*)*', LOG.read_text(errors='replace'), re.M))
+    if m := re.fullmatch(r'log (\d{4}-\d\d-)?(.*)', s): text, at = on(m); return '\n'.join(x[0] for x in re.finditer(at + r'.*(?:\n(?!- ).*)*', text, re.M))
     if m := re.fullmatch(r'note (.+):(\d+)', s): l = (PH / 'notes' / os.path.expanduser(m[1])).read_text(errors='replace').split('\n'); n = int(m[2]); return '\n'.join(l[n - 1:n + 12])
     c = next(c for c in cards() if c.get('short') == s[5:]); a = answer(c); said = [a.get('yes'), *(a.get('each') or []), *(a.get('past') or [])]
     return '\n'.join([x['text'] for k in ('comments', 'whole', 'before') for x in a.get(k) or [] if x.get('sent')] + ['Yes: ' + c.get('yes', '') + ' ' + c.get('enter', '') + ' ' + ' '.join(c.get('asks') or []) for x in said if x and x.get('sent') and x.get('is') != 'no'])
@@ -173,7 +182,7 @@ def says(words, s):
 def said_at(s):
     """When they said it, by the source and not by when somebody wrote it down here."""
     if m := re.fullmatch(r'ledger (.{16}):\d\d', s): return m[1]
-    if m := re.fullmatch(r'log (?:\d{4}-\d\d-)?(.*)', s): return re.search(rf'^- (\d{{4}}-\d\d-{m[1]}) UTC', LOG.read_text(errors='replace'), re.M)[1]
+    if m := re.fullmatch(r'log (\d{4}-\d\d-)?(.*)', s): text, at = on(m); return re.search(at, text, re.M)[1]
     if m := re.fullmatch(r'card (.*)', s):
         c = next(c for c in cards() if c.get('short') == m[1]); a = answer(c)
         all = [x['sent'] for x in [a.get('yes'), *(a.get('each') or []), *(a.get('past') or []), *a.get('comments', []), *a.get('whole', [])] if x and x.get('sent')]; return stamp(max(all)) if all else ''
@@ -299,11 +308,11 @@ def made(v, before=(), names={}):
     for k, what in (('yes', 'the words of the host user, without which nothing is accepted'), ('source', 'where these words can be looked up'), ('title', 'what it is'), ('project', 'which project'), ('ends', 'where it ends')):
         if not getattr(a, k): refuse(f'--{k} is missing: {what}')
     if why := source(a.source) or says(a.yes, a.source): refuse(why)
-    steps = [s for s in 'RAV' if s in a.steps.upper().replace(' ', '')]
+    a.source = dated(a.source); steps = [s for s in 'RAV' if s in a.steps.upper().replace(' ', '')]
     if 'V' not in steps: refuse('--steps is RAV, or fewer of them, and V is always there')
     a.after, a.found_in = names.get(a.after, a.after), names.get(a.found_in, a.found_in); there = all_work() + list(before)
     for id in (a.after, a.found_in): id and id not in [w['id'] for w in before] and load(id)
-    if same := next((w for w in there if flat(w['title']) == flat(a.title) and w['source'] == a.source), None): refuse(f"{same['id']} has this title and this source already")
+    if same := next((w for w in there if flat(w['title']) == flat(a.title) and dated(w['source']) == a.source), None): refuse(f"{same['id']} has this title and this source already")
     at = a.begins[:1].upper() or steps[0]
     if at not in steps: refuse(f"--begins is one of its steps, {' '.join(steps)}")
     w = dict.fromkeys(HEAD, '') | {'id': new_id([w['id'] for w in before]), 'title': a.title, 'project': a.project, 'state': 'next', 'steps': ' '.join(steps), 'ends': a.ends, 'yes': a.yes, 'yes at': said_at(a.source), 'source': a.source, 'guess': a.guess or '', 'after': a.after, 'found in': a.found_in, 'order': max([int(x['order'] or 0) for x in there] or [0]) + 1, 'pieces': [(False, one_line(x), '') for x in a.piece], 'reports': []}
@@ -323,7 +332,7 @@ def bring(file):
                 w, name = made(v[1:], new, names)
                 if name in names: refuse(f'--as {name} is there twice')
                 new.append(w); name and names.update({name: w['id']})
-            elif v[0] == 'skip' and len(v) == 3: skips.append((v[1], v[2])); (why := source(v[1])) and refuse(why)
+            elif v[0] == 'skip' and len(v) == 3: skips.append((dated(v[1]), v[2])); (why := source(v[1])) and refuse(why)
             else: refuse('a line is: add ..., or skip "SOURCE" "WHY"')
         except ValueError as e: bad.append(f'line {n}: {e}, so a quote is missing')
         except SystemExit as e: bad.append(f"line {n}: {str(e).removeprefix('work: refused, ')}")
@@ -341,7 +350,7 @@ def reword(id, words='', *src):
     w = load(id); src = ' '.join(src)
     if not words or not src: refuse('it needs THE WORDS and their SOURCE')
     if why := source(src) or says(words, src): refuse(why)
-    report(w, 'the yes is', f"now {words} ({src}), and was {w['yes']} ({w['source']})"); w.update({'yes': words, 'source': src, 'yes at': said_at(src)}); save(w); print(f'{id}: {words} ({src})')
+    src = dated(src); report(w, 'the yes is', f"now {words} ({src}), and was {w['yes']} ({w['source']})"); w.update({'yes': words, 'source': src, 'yes at': said_at(src)}); save(w); print(f'{id}: {words} ({src})')
 def give(id, pane, comment=''):
     w = load(id); panes = sessions()
     if panes is None: refuse('ph does not say which sessions there are')
@@ -381,7 +390,7 @@ def approved(id, name, words='', *src):
     if full not in [STEPS[s] for s in mine]: refuse(f"{id} has the steps {w['steps']}")
     if not words or not src: refuse('a yes to a step needs its words and their source')
     if why := source(src) or says(words, src): refuse(why)
-    report(w, f'{full} approved', f'{words} ({src})'); save(w); print(f"{id}: {step_of(w, cards())}")
+    report(w, f'{full} approved', f'{words} ({dated(src)})'); save(w); print(f"{id}: {step_of(w, cards())}")
 def leave(w, why):
     """The cards of a piece that has ended go from in progress by themselves, so what stands there is what goes on."""
     is_of = lambda c, x: names(c, x) or x['source'] == f"card {c.get('short')}"
@@ -480,7 +489,7 @@ def page(id):
         said += [(x['sent'], ('no' if x.get('is') == 'no' else 'yes') + (f": {c['asks'][n]}" if n is not None and n < len(c.get('asks') or []) else '')) for n, x in [(None, a.get('yes')), *enumerate(a.get('each') or []), *((None, x) for x in a.get('past') or [])] if x and x.get('sent') and x.get('is')]
         for t, text in sorted(said, key=lambda s: s[0]): print(f'  - {stamp(t)} {one_line(text)}')
 def check(whole=False):
-    bad, perhaps, all = [], [], all_work(); skips = WORK / 'skipped.txt'; skipped = skips.read_text(errors='replace') if skips.exists() else ''; known = {w['source'] for w in all} | {m for w in all for r in w['reports'] for m in re.findall(r'\(((?:ledger|card|log|note) [^)]*)\)', r)}
+    bad, perhaps, all = [], [], all_work(); skips = WORK / 'skipped.txt'; skipped = skips.read_text(errors='replace') if skips.exists() else ''; known = {dated(s) for s in {w['source'] for w in all} | {m for w in all for r in w['reports'] for m in re.findall(r'\(((?:ledger|card|log|note) [^)]*)\)', r)}}
     bad += [f"{id}: its page cannot be read: {why}. Put {WORK / id}.md right by hand" for id, why in sorted(UNREAD.items())]
     for w in all:
         if why := source(w['source']) or says(w['yes'], w['source']): bad.append(f"{w['id']}: {why}")
@@ -492,8 +501,8 @@ def check(whole=False):
         if f'ledger {m[1]}' not in known and f'ledger {m[1]}' not in skipped and not (card and f'card {card[1]}' in known) and not any(says_unread(i, f'ledger {m[1]}', *([f'card {card[1]}'] if card else [])) for i in UNREAD): bad.append(f"ledger {m[1]}: a yes{' on card ' + card[1] if card else ''} without a piece of work, and no line why not")
     # An ok in their own words, on a card, on a page or in the chat. Which of them are a yes only somebody who reads them can say.
     OK = r'\b(yes|ye?p|yeah|ok|okay|approved?|agreed?|lgtm|do it|go ahead|looks? good|sounds good|let\'?s (?:do|go))\b'; mark = lambda s, text: s not in known and s not in skipped and perhaps.append(f'{s}: perhaps a yes, "{one_line(text)[:90]}"')
-    for m in re.finditer(r'^- (\d{4}-\d\d-)(\d\d \d\d:\d\d) UTC, (?:the host user|he) said: (.*)', LOG.read_text(errors='replace') if LOG.exists() else '', re.M):
-        if (m[1] + m[2])[:10] >= first_day and re.search(OK, m[3], re.I) and not re.match(r'On ("|the (Phactory )?[Ff]loor)', m[3]): mark(f'log {m[2]}', m[3])
+    for m in re.finditer(r'^- (\d{4}-\d\d-)(\d\d \d\d:\d\d) UTC, (?:the host user|he) said: (.*)', log(), re.M):
+        if (m[1] + m[2])[:10] >= first_day and re.search(OK, m[3], re.I) and not re.match(r'On ("|the (Phactory )?[Ff]loor)', m[3]): f'log {m[2]}:' in skipped or mark(f'log {m[1]}{m[2]}', m[3])
     for f in sorted((PH / 'notes').glob('*.txt')):
         if stamp(f.stat().st_mtime)[:10] < first_day: continue
         for n, l in enumerate(f.read_text(errors='replace').split('\n'), 1):
@@ -509,7 +518,7 @@ def check(whole=False):
     sys.exit(bool(bad))
 def skip(src, why=''):
     if bad := source(src): refuse(bad)
-    why or refuse('WHY does that yes need no piece?'); WORK.mkdir(parents=True, exist_ok=True); open(WORK / 'skipped.txt', 'a').write(f'{src}: {one_line(why)}\n')
+    why or refuse('WHY does that yes need no piece?'); WORK.mkdir(parents=True, exist_ok=True); open(WORK / 'skipped.txt', 'a').write(f'{dated(src)}: {one_line(why)}\n')
 
 if __name__ == '__main__':
     a = sys.argv[1:]; mine = {'add': lambda *v: add(list(v)), 'first': first, 'give': give, 'approved': approved, 'end': end, 'drop': drop, 'skip': skip, 'import': bring, 'yes': reword}
