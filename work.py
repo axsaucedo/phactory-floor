@@ -298,7 +298,7 @@ def standing(w, panes, floor, all):
         asks, at = p.get('state') == 'blocked' or bool(p.get('needs')), is_at(w, p, all)
         if asks and at: return 'waits for the host user', f'{who} asks'
         if p.get('state') == 'working' and at: return 'at work', who
-        if p.get('state') == 'working' and at is None and last_word(w)[0] != 'done': return 'unknown', f'{who} works, has several pieces and names none of them in ph about'
+        if p.get('state') == 'working' and at is None and last_word(w)[0] not in ('done', 'waits'): return 'unknown', f'{who} works, has several pieces and names none of them in ph about'
     word, what = last_word(w); still = [x['id'] for x in all if x['state'] in OPEN]
     if word == 'waits' and what.startswith('run '): return 'waits for a test run', what[4:]
     if word == 'waits' and what in still: return 'waits for another piece', what
