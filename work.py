@@ -379,22 +379,22 @@ def from_card(short):
     if not yes and not (its and (each if c.get('asks') else sent(a.get('yes')))): return   # no answer is no no
     said = [x['text'] for k in ('comments', 'whole') for x in a.get(k) or [] if sent(x) and x['sent'] >= c.get('asked', 0)]; words, src, yes0 = ' ... '.join(yes + said), f'card {short}', yes
     comment = f" The host user wrote beside the yes: \"{one_line(' / '.join(said))}\". If the comment changes what is to be done, ask the phantom before you begin." if said else ''; waits = bool(said) and c.get('kind') == 'permission'
-    quiet = c['id'] in kept_here([c], BOARD)
+    quiet = c['id'] in kept_here([c], BOARD, WORK)
     there = lambda pane: pane and pane in (sessions() or {}); written = one_line(' / '.join(said)); tell = []
     for id, own in alone.items():
         yes = [n for n, is_ in own if is_ != 'no'] if own else yes0; words = ' ... '.join(yes + said)
         try: w = read(id)
         except Unread as e: print(f'the page of {id} cannot be read: {e}. The yes stands on card {short} and nobody else was told of it: put {path(id)} right by hand, and tell its session'); continue
         if w['state'] not in OPEN: print(f"{id} is {w['state']}, and the yes changes nothing there"); continue
-        off = [n for n, is_ in own or [] if is_ == 'no']
+        off = [n for n, is_ in own or [] if is_ == 'no']; theirs = 'yes' if quiet else words   # the head of the page has only what they said yes to
         if quiet: words = 'yes' + (' and no' if off else '')   # git keeps the card on this machine, and the page of the piece may go further
         elif yes and off: words = f"{' ... '.join(yes)} ... no: {' ... '.join([*off, *said])}"
         if not yes:
             report(w, 'answered', f"no ({src})" if quiet else f"no: {' ... '.join(off + said)} ({src})"); save(w); print(f'{id} has a no' + ('' if w['session'] else f". If it's off: ph work end {id} \"no: {src}\" phantom")); continue
-        report(w, 'answered', f'{words} ({src})'); w['yes'] or w.update({'yes': words, 'source': src, 'yes at': said_at(src)}); save(w); pane = w['session']; print(f'{id} has the answer')
+        report(w, 'answered', f'{words} ({src})'); w['yes'] or w.update({'yes': theirs, 'source': src, 'yes at': said_at(src)}); save(w); pane = w['session']; print(f'{id} has the answer')
         if waits: print(f'it waits for you, since a comment stands beside the yes: "{written}". Then: ph work give {id} {pane or "PANE"}'); continue
         if not there(pane): print(f"no session has it: {pane or 'none'} is not there"); continue
-        tell.append((pane, f"From the phantom, the host user said yes on card {short} to your piece {id}, {w['title']}: {' and '.join(yes)}{'' if yes[-1].endswith('.') else '.'}{comment}{' The card asked about other pieces too, and the comment may be about those.' if comment and len(its) > 1 else ''} It stands at {step_of(w, cards())} now, and ph work {id} prints its page and its cards."))
+        tell.append((pane, f"From the phantom, the host user said yes on card {short} to your piece {id}, {w['title']}: {' and '.join(yes)}{'' if yes[-1].endswith('.') else '.'}{f' They said no to: {one_line(chr(32).join(off))}' if off else ''}{comment}{' The card asked about other pieces too, and the comment may be about those.' if comment and len(its) > 1 else ''} It stands at {step_of(w, cards())} now, and ph work {id} prints its page and its cards."))
     for pane, text in tell: ph('tell', pane, text); print(f'{pane} was told')   # after all writing, since the first word to ph lets others write
     if c.get('work'): return
     if quiet and (WORK / 'priority.md').exists(): return print(f'no piece is made, since git keeps the card on this machine and a new page would not stay here. Make it with ph work add "TITLE" TAG --here, and then: ph work give ID {c["gives"]}')

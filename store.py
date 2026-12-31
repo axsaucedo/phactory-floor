@@ -151,14 +151,14 @@ def project_of(pane):
     try: rows = json.loads((DIR / '.work').read_text())
     except (OSError, ValueError): return ''
     return next((w['project'] for w in rows if w['session'] == pane and w.get('at')), '')
-def kept_here(all, at=None):
+def kept_here(all, at=None, to=None):
     """The IDs of the cards that git keeps on this machine. A page of the Floor may go further than they do, but not where git keeps the whole
-    folder here. Where git gives no answer it is all of them."""
+    folder here. Where git gives no answer it is all of them. TO is the folder that something of them is written into, if it is another one."""
     all, at = list(all), pathlib.Path(at or DIR).resolve()
-    try: r = subprocess.run(['git', '-C', str(at), 'check-ignore', '--no-index', '-z', '--stdin'], input='\0'.join([str(at), *(f"{e['id']}{x}" for e in all for x in ('.json', '.md'))]), capture_output=True, text=True, timeout=20, env={**os.environ, 'LC_ALL': 'C'})
+    try: r = subprocess.run(['git', '-C', str(at), 'check-ignore', '--no-index', '-z', '--stdin'], input='\0'.join([str(at), *([str(pathlib.Path(to).resolve())] if to else []), *(f"{e['id']}{x}" for e in all for x in ('.json', '.md'))]), capture_output=True, text=True, timeout=20, env={**os.environ, 'LC_ALL': 'C'})
     except (OSError, subprocess.TimeoutExpired): return {e['id'] for e in all}
     if r.returncode not in (0, 1): return set() if 'not a git repository' in r.stderr else {e['id'] for e in all}
-    gone = r.stdout.split('\0'); return set() if str(at) in gone else {p.rsplit('.', 1)[0] for p in gone if p}
+    gone = r.stdout.split('\0'); return (set() if not to or str(pathlib.Path(to).resolve()) in gone else {e['id'] for e in all}) if str(at) in gone else {p.rsplit('.', 1)[0] for p in gone if p}
 def its_cards(w, all):
     """The cards of a piece, the older first: their IDs, their titles, and what became of each. They are those that name it, and those that its page names. They are
     looked up each time, and the piece keeps nothing of them. What is picked and not sent is no answer."""
@@ -298,7 +298,7 @@ def add(v, given=''):
     had = str(json.loads(f.read_text()).get('work') or '').split() if f.exists() and not (a.work or a.gives) else []   # one that comes up again is about the same
     its, there = a.work.split() or (had if len(had) in (1, len(a.ask)) else []), pages(DIR.parent / 'work'); a.work = ' '.join(its)
     if none := [i for i in its if i not in there]: refuse(f'there is no work {none[0]}. ph work lists it')
-    if over := [i for i in its if i not in had and re.search(r'^ended: \S', there[i].read_text(errors='replace').split('\n\n')[0], re.M)]: refuse(f'{over[0]} has ended, so an answer would change nothing there. ph work add makes a new piece')
+    if over := [i for i in its if re.search(r'^ended: \S', there[i].read_text(errors='replace').split('\n\n')[0], re.M)]: refuse(f'{over[0]} has ended, so an answer would change nothing there. ph work add makes a new piece')
     if len(its) > 1 and len(its) != len(a.ask): refuse(f'--work names 1 piece, or 1 for each --ask in their order. There are {len(its)} for {len(a.ask)} --ask')
     if not (its or a.gives or a.holds or a.blocks or go) and places(): refuse('--work ID is missing: which piece of work it is about, or 1 for each --ask. A new thought gets its piece first: ph work add "TITLE" TAG')
     if a.gives and (go or a.work): refuse('--gives makes a new piece of work out of the yes: a card that enters its answer in a session, or that has its --work, needs none')
