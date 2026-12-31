@@ -1214,6 +1214,8 @@ struct App {
     wide: [bool; LIST],
     /// The work is on the screen and not the floor, and which entry was chosen on the other one.
     at_work: bool,
+    /// The one workstream that is shown of it, by Tab. Empty is all.
+    tag: String,
     other: String,
     otop: f64,
     otop_to: i64,
@@ -1450,7 +1452,7 @@ pub fn run(mut tty: Tty, store: PathBuf, dir: PathBuf, size: Size) -> Result<(),
     tty.write("\x1b[2J");
     let mut a = App {
         pace, tty, size, left: 0, theme, dir, entries, pics: HashMap::new(), picked: Default::default(), next: 1, stamp: 0, tmp, old: Vec::new(), out: String::new(), after: String::new(), last: Vec::new(), made: false, uid: Cell::new(1),
-        at_work: false, other: String::new(), lit: None, named: (String::new(), asks::letters()), one: false, ids: String::new(), card_foot: None, linked: false, over: None, over_hits: Vec::new(), sel: 0, cards, wide: std::array::from_fn(|g| kept.contains(&g.to_string())), otop: 0.0, otop_to: 0, list_top: 0, osel: 0.0, foot: None, typed: Typed::default(), line: (String::new(), None), head: None, yes: HashMap::new(), bare: None, open: None, at: At::Page, spare: (None, None), entry: false, trans: None, places: HashMap::new(), says: String::new(), moved: Instant::now(),
+        at_work: false, tag: String::new(), other: String::new(), lit: None, named: (String::new(), asks::letters()), one: false, ids: String::new(), card_foot: None, linked: false, over: None, over_hits: Vec::new(), sel: 0, cards, wide: std::array::from_fn(|g| kept.contains(&g.to_string())), otop: 0.0, otop_to: 0, list_top: 0, osel: 0.0, foot: None, typed: Typed::default(), line: (String::new(), None), head: None, yes: HashMap::new(), bare: None, open: None, at: At::Page, spare: (None, None), entry: false, trans: None, places: HashMap::new(), says: String::new(), moved: Instant::now(),
         jobs: Some(jobs), cut_rows, row_words: HashMap::new(), pending, errs, unsaved: HashMap::new(), own: Default::default(), theirs: HashMap::new(), lists, away: HashMap::new(), doubts, unproved, returns: Default::default(), replies: (rep_tx, rep_rx), later: HashMap::new(), states: asks::Answers::default(), given: HashMap::new(), tries: HashMap::new(), whose: HashMap::new(), written: 0, files: 0, news: None, read_at: 0, asks: Vec::new(), asks_due: false, menus: Vec::new(), said_there: Vec::new(), answered: Vec::new(), words: Vec::new(), asked: String::new(), rows: None, wholes: Default::default(), enters, refused: None,
         graph: std::env::var("PH_GRAPH").ok().filter(|g| !g.trim().is_empty()), metrics: None, can: can(), slow: (0, None), row_was: String::new(), helping: false, asked_from: String::new(), beside: std::env::var_os("PH_NOTES").is_some(), state_file: std::env::var_os("BOARD_STATE").map(PathBuf::from), shown: String::new(),
         on: OnScreen { place: String::new(), cards: Vec::new(), since: Instant::now(), up: 0, pointer: None, quiet: Instant::now(), moved: false }, pointer: None, pressed: Some(press_tx),
@@ -3444,6 +3446,10 @@ impl App {
         if self.at_work != work {
             self.show_work(work);
         }
+        if work {
+            self.tag.clear();
+            self.over = None;
+        }
         // Showing the work can move them.
         let Some(i) = self.entries.iter().position(|e| e.short == id) else { return true };
         if self.hidden(i) {
@@ -3530,7 +3536,7 @@ impl App {
     fn hidden(&self, i: usize) -> bool {
         let work = self.entries.get(i).is_some_and(|e| e.group() == WORK);
         if self.at_work || work {
-            return self.at_work != work;
+            return self.at_work != work || !self.tagged(i);
         }
         self.entries.get(i).map(Entry::group).is_some_and(|g| g > 0 && g < LIST && !self.wide[g] && !self.lines(g) && i >= self.first(g) + FEW)
     }
@@ -3565,6 +3571,7 @@ impl App {
                 self.over = None;
                 self.remember(".view", if self.cards { "cards" } else { "lines" });
             }
+            "\t" | "\x1b[Z" if self.at_work => self.next_tag(k == "\t"),
             // The section one is in shows all of its rows, or few again.
             "\t" => {
                 if let Some(wide) = self.folds() {

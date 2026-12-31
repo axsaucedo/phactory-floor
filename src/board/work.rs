@@ -36,6 +36,9 @@ pub(super) struct Work {
     last: String,
     took: i64,
     ready: bool,
+    /// Its place in the one order of all work, from 1, and its workstream. Without that order 0 and nothing.
+    place: i64,
+    tag: String,
     /// It was at work before it came into the list, so nobody saw when it began.
     imported: bool,
 }
@@ -57,7 +60,7 @@ impl Work {
     pub fn read(j: &J) -> Work {
         let s = |k: &str| j.get(k).str().to_string();
         let n = |k: &str| j.get(k).num().unwrap_or_else(|| j.get(k).str().parse().unwrap_or(0.0)) as i64;
-        Work { is: s("is"), by: s("by"), steps: s("steps").split_whitespace().map(String::from).collect(), step: s("step"), checked: s("checked"), after: s("after"), card: s("card"), session: s("session"), at: j.get("at").yes(), last: s("last"), took: n("took"), ready: j.get("ready").yes(), imported: !s("imported").is_empty() }
+        Work { place: n("place"), tag: s("tag"), is: s("is"), by: s("by"), steps: s("steps").split_whitespace().map(String::from).collect(), step: s("step"), checked: s("checked"), after: s("after"), card: s("card"), session: s("session"), at: j.get("at").yes(), last: s("last"), took: n("took"), ready: j.get("ready").yes(), imported: !s("imported").is_empty() }
     }
     fn group(&self) -> usize {
         GROUPS.iter().position(|g| g.0 == self.is).unwrap_or(GROUPS.len())
@@ -89,6 +92,15 @@ impl Work {
             "waits for the host user" if !self.card.is_empty() => format!("card {} on the floor", self.card),
             "at work" | "done" => self.last.trim_start_matches("going: ").into(),
             _ => self.by.clone(),
+        }
+    }
+    /// Where it stands, in words, for the list that has no groups.
+    fn stands(&self) -> String {
+        match (self.is.as_str(), self.by.as_str()) {
+            ("next", _) => self.now(),
+            ("waits for the host user", by) => format!("waits for you, {by}"),
+            (is, "") => is.into(),
+            (is, by) => format!("{is}, {by}"),
         }
     }
     fn times(&self) -> String {
@@ -133,6 +145,9 @@ impl App {
         let blue = self.theme.lead[1];
         m.words("\u{3c6}actory Work", 23.0, WHITE, true, (left, ch * 0.55), w, ch * 1.4, true);
         m.one(&self.beside("\u{3c6}actory Work", vec![self.sum()]), 12.0, DIM, false, (right, ch * 0.75), w * 0.6, ch, true);
+        if self.ordered() {
+            return self.work_listed(m);
+        }
         let mut y = ch * 2.0;
         let mut rows = Vec::new();
         // Where the columns begin in a wide window: the session, since the project stands in the title, then the steps, what is now, and the time.
@@ -180,6 +195,71 @@ impl App {
         (c, y + ch)
     }
 
+    /// There is one order of all work, so the list has that and no groups.
+    fn ordered(&self) -> bool {
+        self.entries.iter().any(|e| e.work.as_ref().is_some_and(|w| w.place > 0))
+    }
+    /// Whether it is in the workstream that is shown.
+    pub(super) fn tagged(&self, i: usize) -> bool {
+        self.tag.is_empty() || self.entries.get(i).and_then(|e| e.work.as_ref()).is_none_or(|w| w.tag == self.tag)
+    }
+    /// Tab: the next workstream by its name, and all again behind the last one.
+    pub(super) fn next_tag(&mut self, on: bool) {
+        let mut all: Vec<String> = self.entries.iter().filter_map(|e| e.work.as_ref()).map(|w| w.tag.clone()).collect();
+        all.push(String::new());
+        all.sort();
+        all.dedup();
+        let at = all.iter().position(|t| *t == self.tag).unwrap_or(0);
+        self.tag = all[(at + if on { 1 } else { all.len() - 1 }) % all.len()].clone();
+        self.over = None;
+        if self.hidden(self.sel) {
+            self.sel = (0..self.entries.len()).find(|i| !self.hidden(*i)).unwrap_or(self.sel);
+        }
+    }
+
+    /// The pieces that are shown, in their order, each with the heading it stands under.
+    fn in_order(&self) -> Vec<(usize, &Entry, &Work, &'static str)> {
+        let under = |w: &Work| if w.group() == DONE { "Done today" } else { match w.place { ..=30 => "Curated", 31..=60 => "Rough", _ => "Piled" } };
+        self.entries.iter().enumerate().filter(|(i, _)| self.tagged(*i)).filter_map(|(i, e)| e.work.as_ref().map(|w| (i, e, w, under(w)))).collect()
+    }
+
+    /// Two lines for each piece: its place, ID and title, and below them its workstream and where it stands.
+    fn work_listed(&mut self, mut m: Sheet) -> (Rc<Canvas>, f64) {
+        let (u, w, ch) = self.dims();
+        let (left, right, blue, lead) = (30.0 * u, w - 30.0 * u, self.theme.lead[1], self.theme.lead[2]);
+        let (mut y, mut rows, mut was) = (ch * 2.0, Vec::new(), "");
+        for (i, e, p, under) in self.in_order() {
+            if under != was {
+                let name = if self.tag.is_empty() { under.to_uppercase() } else { format!("{} #{}", under.to_uppercase(), self.tag) };
+                let long = m.one(&name, 10.5, lead, true, (left, y + ch * 0.9), w, ch, false) + 12.0 * u;
+                m.fill(Rect { x: left + long, y: y + ch * 1.4, w: right - left - long, h: u }, LINE, 0.0);
+                y += ch * 2.0;
+                was = under;
+            }
+            let quiet = p.group() == DONE;
+            let ink = match p.is.as_str() {
+                "waits for the host user" => ORANGE,
+                "at work" => GREEN,
+                "next" if p.ready => blue,
+                _ => DIM,
+            };
+            if !quiet {
+                m.one(&p.place.to_string(), 12.5, DIM, false, (left + 20.0 * u, y), 30.0 * u, ch, true);
+            }
+            m.one(&e.short, 12.5, blue, true, (left + 29.0 * u, y), 36.0 * u, ch, false);
+            let x = left + 66.0 * u;
+            m.one(&e.title, 13.5, if quiet { SOFT } else { WHITE }, !quiet, (x, y), right - x, ch, false);
+            let long = if p.tag.is_empty() { 0.0 } else { m.one(&format!("#{}", p.tag), 11.5, lead, false, (x, y + ch), right - x, ch, false) + 9.0 * u };
+            m.one(&p.stands(), 11.5, ink, false, (x + long, y + ch), right - x - long, ch, false);
+            rows.push(Listed { e: i, y, high: ch * 2.0, title: (x, y + ch / 2.0, 13.5) });
+            y += ch * 2.0;
+        }
+        self.over_hits = Vec::new();
+        let c = self.keep(m);
+        self.over = Some((c.clone(), rows, y + ch));
+        (c, y + ch)
+    }
+
     /// The steps of a piece from there on, and where they end.
     fn steps(&self, m: &mut Sheet, p: &Work, x: f64, y: f64, wide: f64) -> f64 {
         let (u, ch) = (self.size.unit(), self.size.cell.1 as f64);
@@ -201,6 +281,17 @@ impl App {
     /// The same in words, for whoever looks at .shown.txt.
     pub(super) fn work_words(&self) -> String {
         let mut out = format!("the work\n{}\n", self.sum());
+        if self.ordered() {
+            let mut was = "";
+            for (i, e, p, under) in self.in_order() {
+                if under != was {
+                    out += &format!("{under}\n");
+                    was = under;
+                }
+                out += &format!("{} {} {} {} #{}: {}\n", if i == self.sel { ">" } else { " " }, p.place, e.short, e.title, p.tag, p.stands());
+            }
+            return out;
+        }
         for (g, (_, name)) in GROUPS.iter().enumerate() {
             let all = self.pieces(g);
             if all.is_empty() {

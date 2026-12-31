@@ -144,6 +144,8 @@ impl App {
             &[("1 2 3 4", "now, day, week, month"), ("t", "the target"), ("left right", "earlier, later"), ("enter", "who waits for you, and there"), ("backspace", "one step back")]
         } else if self.entry {
             &[("C-a C-a", "the buttons show their keys, and the next key answers:"), ("  y  n", "send yes, send no, with your comments"), ("  enter", "send the comments, and what is marked"), ("enter", "write a comment here"), ("C", "a comment on the whole card"), ("l  e", "the cursor, to go over words"), ("v", "mark words with the keys"), ("/", "search"), ("arrows", "each of several questions, C-a C-a y and n mark it"), ("tab", "yes and no, and the parts"), ("up  down", "the links"), ("a", "all of a long command, or in short"), ("t", "to the tab of its session")]
+        } else if self.at_work {
+            &[("j  k", "down, up"), ("enter", "open: its words, cards and checks"), ("tab", "the next workstream, and all"), ("q", "back to the Floor")]
         } else {
             &[("j  k", "down, up"), ("enter", "open, and there answer it"), ("tab", "all of a section, or five"), ("v", "cards or lines"), ("p", "the pace at the top, or not"), ("t", "to the tab of its session"), ("q", if self.beside { "to the phantom" } else { "close" })]
         };

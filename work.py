@@ -474,7 +474,13 @@ def unread():
     return [{**dict.fromkeys(HEAD, ''), 'id': id, 'title': 'Its page cannot be read', 'state': '', 'step': '', 'checked': '', 'is': 'unknown', 'by': why, 'at': False, 'card': '', 'end': '', 'took': 0, 'rest': 0, 'last': '', 'ready': False} for id, why in sorted(UNREAD.items()) if re.fullmatch(f'[{SIGNS}]{{3}}', id)]
 def show(as_json=False):
     rs = rows()
-    if as_json: return print(json.dumps(rs + unread(), ensure_ascii=False, indent=1))
+    if as_json:
+        rs += unread()
+        if (f := WORK / 'priority.md').exists():   # with the one order of all work the Floor shows that, and the folder of a piece is its tag
+            at = {i: n for n, i in enumerate(re.findall(r'^\d+\. (\w{3}) ', f.read_text(errors='replace'), re.M), 1)}; there = pages(WORK)
+            for r in rs: r['place'] = at.get(r['id'], len(at) + 1); r['tag'] = there[r['id']].parent.name if r['id'] in there and r['is'] not in ('done', 'dropped') else r['workstream']
+            rs.sort(key=lambda r: (r['is'] in ('done', 'dropped'), r['place']))
+        return print(json.dumps(rs, ensure_ascii=False, indent=1))
     if UNREAD: print(f"missing here, since {'its page' if len(UNREAD) == 1 else 'their pages'} cannot be read: {', '.join(sorted(UNREAD))}. ph work check says why")
     for l in broken(): print(l)
     n = lambda p: sum(r['is'] == p for r in rs); print(', '.join(f'{n(p)} {p}' for p in PLACES[:-2] if n(p)) or 'no work is open'); was = ''

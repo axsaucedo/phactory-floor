@@ -151,19 +151,27 @@ def project_of(pane):
     try: rows = json.loads((DIR / '.work').read_text())
     except (OSError, ValueError): return ''
     return next((w['project'] for w in rows if w['session'] == pane and w.get('at')), '')
+def its_cards(w, all):
+    """Its cards as lines of its page: those that name it, and those that its page names. They are looked up each time, and the piece keeps nothing of them."""
+    out = []
+    for e in sorted((e for e in all if w['id'] in str(e.get('work') or '').split() or e.get('short') and e['short'] in w.get('cards', '').split()), key=lambda e: e.get('asked') or 0):
+        try: yes = answer_of(e['id'])['yes'] or {}
+        except (OSError, ValueError, TypeError, KeyError): yes = {'is': 'an answer that cannot be read'}
+        out.append(f"- `{e.get('short')}` {e['title']} **{'Waits for you' if e.get('state') == 'open' and not yes else 'Your ' + yes['is'] if yes.get('is') in ('yes', 'no') else yes.get('is') or 'In progress'}**" + (time.strftime(', %Y-%m-%d %H:%M', time.gmtime(yes['sent'])) if yes.get('sent') else ''))
+    return '## Its cards\n\n' + '\n'.join(out) + '\n\n' if out else ''
 @functools.cache   # each piece looks itself up here: without it each page was read once for each piece
 def works():
     """The accepted work as ph work has it (the floor writes it down), each piece as a page to read and comment on. It stands on a screen of its own."""
     try: rows = json.loads((DIR / '.work').read_text())
     except (OSError, ValueError): return []
-    out, there = [], pages(DIR.parent / 'work')
+    out, there, cards = [], pages(DIR.parent / 'work'), all_of_them()
     for n, w in enumerate(rows):
         if w['is'] == 'dropped' or w['is'] == 'done' and w['ended'][:10] != time.strftime('%Y-%m-%d', time.gmtime()): continue
         if not (p := there.get(w['id'])): continue
         _, _, rest = words_of(p).partition('\n\n')
         facts = [('Your words', f"\"{w['yes']}\", {w['yes at']}, {w['source']}" if w['yes'] else ''), ('It ends when', w['ends']), ('Now', w['is'] + (f": {w['by']}" if w.get('by') else '')), ('Step', w['step'] + (f", {w['checked']} checked" if w['checked'] else '')), ('Its branch', w.get('branch')), ('Its page', f"[{w['page']}]({w['page']})" if w['page'].startswith(('/', 'http')) else w['page']), ('With', w['session']), ('Work', f"{w['took']} min, and {w['rest']} min of rest" if w['started'] and not w['imported'] else ''), ('After', w['after']), ('Found in', w['found in']), ('Proof', w['proof'] + (f", seen by {w['seen by']}" if w['proof'] else '')), ('Why it took so long, or so short', w['why'])]
-        id = f"work-{w['id']}"; put(DIR / '.tasks' / f'{id}.md', f"# {w['title']}\n\n`{w['id']}` \u00b7 {w['project']}\n\n" + '\n'.join(f'- **{k}:** {v}' for k, v in facts if v) + '\n\n' + re.sub(r'## (?:Pieces, each with its check|Reports)\n\s*(?=##|\Z)', '', rest))
-        out.append({'id': id, 'short': w['id'], 'project': w['project'], 'title': named(w['project'], w['title']), 'asked': n, 'holds': False, 'state': 'work', 'work': w, 'parts': [{'name': 'The piece', 'file': f'.tasks/{id}.md'}], 'yes': ''})
+        id = f"work-{w['id']}"; put(DIR / '.tasks' / f'{id}.md', f"# {w['title']}\n\n`{w['id']}` \u00b7 {w['project']}\n\n" + '\n'.join(f'- **{k}:** {v}' for k, v in facts if v) + '\n\n' + its_cards(w, cards) + re.sub(r'## (?:Pieces, each with its check|Reports)\n\s*(?=##|\Z)', '', rest))
+        out.append({'id': id, 'short': w['id'], 'project': w['project'], 'title': w['title'] if w.get('place') else named(w['project'], w['title']), 'asked': n, 'holds': False, 'state': 'work', 'work': w, 'parts': [{'name': 'The piece', 'file': f'.tasks/{id}.md'}], 'yes': ''})
     return out
 PICTURES = ('.png', '.jpg', '.jpeg', '.gif', '.webp', '.heic')   # as in src/entry.rs, beside()
 def words_of(p):
