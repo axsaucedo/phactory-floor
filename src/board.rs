@@ -1201,8 +1201,6 @@ struct App {
     list_top: i64,
     osel: f64,
     foot: Option<Foot>,
-    /// The row that says how many more wait below, for that number.
-    more: Option<(usize, Rc<Canvas>, Rc<Canvas>)>,
     /// The same on an open card, and whether the last key went to a link.
     card_foot: Option<Foot>,
     linked: bool,
@@ -1432,7 +1430,7 @@ pub fn run(mut tty: Tty, store: PathBuf, dir: PathBuf, size: Size) -> Result<(),
     tty.write("\x1b[2J");
     let mut a = App {
         pace, tty, size, left: 0, theme, dir, entries, pics: HashMap::new(), picked: Default::default(), next: 1, stamp: 0, tmp, old: Vec::new(), out: String::new(), after: String::new(), last: Vec::new(), made: false, uid: Cell::new(1),
-        at_work: false, other: String::new(), lit: None, named: (String::new(), asks::letters()), one: false, ids: String::new(), card_foot: None, more: None, linked: false, over: None, over_hits: Vec::new(), sel: 0, cards, wide: std::array::from_fn(|g| kept.contains(&g.to_string())), otop: 0.0, otop_to: 0, list_top: 0, osel: 0.0, foot: None, typed: Typed::default(), line: (String::new(), None), head: None, yes: HashMap::new(), bare: None, open: None, at: At::Page, spare: (None, None), entry: false, trans: None, places: HashMap::new(), says: String::new(), moved: Instant::now(),
+        at_work: false, other: String::new(), lit: None, named: (String::new(), asks::letters()), one: false, ids: String::new(), card_foot: None, linked: false, over: None, over_hits: Vec::new(), sel: 0, cards, wide: std::array::from_fn(|g| kept.contains(&g.to_string())), otop: 0.0, otop_to: 0, list_top: 0, osel: 0.0, foot: None, typed: Typed::default(), line: (String::new(), None), head: None, yes: HashMap::new(), bare: None, open: None, at: At::Page, spare: (None, None), entry: false, trans: None, places: HashMap::new(), says: String::new(), moved: Instant::now(),
         jobs: Some(jobs), cut_rows, row_words: HashMap::new(), pending, errs, unsaved: HashMap::new(), own: Default::default(), theirs: HashMap::new(), lists, away: HashMap::new(), doubts, unproved, returns: Default::default(), replies: (rep_tx, rep_rx), later: HashMap::new(), states: asks::Answers::default(), given: HashMap::new(), tries: HashMap::new(), whose: HashMap::new(), written: 0, files: 0, news: None, read_at: 0, asks: Vec::new(), asks_due: false, menus: Vec::new(), said_there: Vec::new(), answered: Vec::new(), words: Vec::new(), asked: String::new(), rows: None, wholes: Default::default(), enters, refused: None,
         graph: std::env::var("PH_GRAPH").ok().filter(|g| !g.trim().is_empty()), metrics: None, can: can(), slow: (0, None), row_was: String::new(), helping: false, asked_from: String::new(), beside: std::env::var_os("PH_NOTES").is_some(), state_file: std::env::var_os("BOARD_STATE").map(PathBuf::from), shown: String::new(),
         on: OnScreen { place: String::new(), cards: Vec::new(), since: Instant::now(), up: 0, pointer: None, quiet: Instant::now(), moved: false }, pointer: None, pressed: Some(press_tx),
@@ -1808,46 +1806,11 @@ impl App {
         if y == self.size.rows as i64 - 1 {
             return self.foot_row();
         }
-        // While the list moves it is whole.
-        if let Some((n, at)) = self.below().filter(|b| y >= b.1 && self.otop == self.otop_to as f64) {
-            return self.more_row(n, y == at);
-        }
         let (c, _) = self.overview();
         let ch = self.size.cell.1 as f64;
         let top = (self.otop.round() as i64 + y) as f64 * ch;
         let tints = self.mark((self.osel + 3.0, self.osel_high() - 6.0), top, self.theme.lead[0]);
         self.pict(&[(c, top, 0.0, ch)], &tints)
-    }
-
-    /// How many that wait stand under the last row of the screen, also those behind "and N more", and the row of the screen that says so, right under the last card
-    /// that is there whole. None if nothing comes below, also where "and N more" is all that is left.
-    fn below(&self) -> Option<(usize, i64)> {
-        let ch = self.size.cell.1 as f64;
-        let after = |rows: i64| {
-            let end = (self.otop_to + rows) as f64 * ch;
-            let all = &self.over.as_ref().filter(|_| !self.at_work)?.1;
-            let last = all.iter().take_while(|r| r.y + r.high <= end + 1.0).count();
-            let (last, next) = (all.get(last.checked_sub(1)?)?, all.get(last)?);
-            let n = self.entries.iter().skip(last.e + 1).filter(|e| e.group() < 3).count();
-            (n > 0 && self.entries.get(next.e)?.group() < 3).then(|| (n, ((last.y + last.high) / ch).ceil() as i64 - self.otop_to))
-        };
-        let rows = self.size.rows as i64 - 1;
-        after(rows).and_then(|_| after(rows - 1)).map(|(n, y)| (n, y.min(rows - 1)))
-    }
-
-    /// How many more wait below, whatever else the floor has to say, and nothing under it: half a card would show half of its yes and no. A click goes on to them.
-    fn more_row(&mut self, n: usize, says: bool) -> u32 {
-        if self.more.as_ref().is_none_or(|m| m.0 != n) {
-            let ((u, w, ch), words) = (self.dims(), format!("{n} more card{} below", if n == 1 { "" } else { "s" }));
-            let wide = self.blank().one(&words, 14.0, self.theme.lead[1], true, (0.0, 0.0), w, ch, false);
-            let mut m = self.blank();
-            m.one(&words, 14.0, self.theme.lead[1], true, ((w - wide) / 2.0, 0.0), w - 30.0 * u, ch, false);
-            let none = self.blank();
-            self.more = Some((n, self.keep(m), self.keep(none)));
-        }
-        let m = self.more.as_ref().unwrap();
-        let c = if says { m.1.clone() } else { m.2.clone() };
-        self.plain(&c, 0.0)
     }
 
     // ---- the keys at the foot, and the head of an entry ----
@@ -3393,7 +3356,7 @@ impl App {
             self.otop_to = row - 3;
         }
         let below = row + (self.osel_high() / ch) as i64;
-        // The last row may be the one that says how many more there are.
+        // One row of what comes next stays in sight.
         if below >= self.otop_to + rows - 1 {
             self.otop_to = below + 2 - rows;
         }
@@ -3568,25 +3531,12 @@ impl App {
                     self.remember(".wide", &kept);
                 }
             }
-            // Half a screen, and the entry that is there.
-            "\x04" | "\x15" => {
-                let by = self.size.rows as f64 / 2.0 * self.size.cell.1 as f64;
-                let to = self.osel_to() + if k == "\x04" { by } else { -by };
+            // Half a screen or a whole one, and the entry that is there.
+            "\x04" | "\x15" | "\x1b[6~" | "\x1b[5~" => {
+                let by = self.size.rows as f64 * self.size.cell.1 as f64 / if k.len() == 1 { 2.0 } else { 1.0 };
+                let to = self.osel_to() + if matches!(k, "\x04" | "\x1b[6~") { by } else { -by };
                 let near = self.over.as_ref().and_then(|o| o.1.iter().min_by(|a, b| (a.y - to).abs().total_cmp(&(b.y - to).abs()))).map(|r| r.e);
                 self.sel = near.unwrap_or(self.sel);
-            }
-            // The first that waits below the screen comes to its top. Where only hidden ones are left, their section opens.
-            "\x1b[6~" if self.below().is_some() => {
-                let from = self.entries.iter().filter(|e| e.group() < 3).count() - self.below().map_or(0, |b| b.0);
-                if let Some(i) = (from..n).find(|i| !self.hidden(*i) && self.entries[*i].group() < 3) {
-                    self.sel = i;
-                    self.otop_to = i64::MAX / 2;
-                } else {
-                    self.sel = from.saturating_sub(1);
-                    if self.folds() == Some(false) {
-                        return self.over_key("\t");
-                    }
-                }
             }
             "j" | "\x1b[B" => self.sel = (self.sel + 1..n).find(|i| !self.hidden(*i)).unwrap_or(self.sel),
             "k" | "\x1b[A" => self.sel = (0..self.sel).rfind(|i| !self.hidden(*i)).unwrap_or(self.sel),
@@ -3805,20 +3755,20 @@ impl App {
             let key = self.foot.as_ref().and_then(|f| f.2.iter().find(|h| x >= h.0 && x < h.1)).map(|h| h.2);
             return key.map_or((), |k| self.key(k));
         }
-        if self.below().is_some_and(|b| row >= b.1) {
-            return self.key("\x1b[6~");
-        }
         let at = y + self.otop.round() * ch;
         if let Some((i, k)) = self.over_hits.iter().find(|h| h.0.has(x, at)).map(|h| (h.1, h.2)) {
             let answers = matches!(k, "y" | "n") && !self.entries[i].ask && self.entries[i].go.is_empty();
             if !answers && !self.stands(&self.entries[i].id.clone(), false) {
                 return self.says = LOOK.into();
             }
+            // Of a card that the edge of the screen cuts not all has been seen, so its Yes and No only open it.
+            let (from, rows) = (self.otop.round() * ch, (self.size.rows - 1) as f64 * ch);
+            let whole = self.over.as_ref().and_then(|o| o.1.iter().find(|r| r.e == i)).is_some_and(|r| r.y >= from && r.y + r.high <= from + rows + 1.0);
             self.sel = i;
             return match k {
                 // It is answered only where all of it stands.
                 // Beside an answer goes what is not sent on it, and the row has only the number of that: what was not typed here is read first.
-                "y" | "n" if answers && !self.entries[i].unsent_words().into_iter().any(|w| !self.own.contains(&(self.entries[i].id.clone(), w))) => self.pick(i, k),
+                "y" | "n" if answers && whole && !self.entries[i].unsent_words().into_iter().any(|w| !self.own.contains(&(self.entries[i].id.clone(), w))) => self.pick(i, k),
                 "y" | "n" => self.show(i, 0),
                 _ => self.over_key(k),
             };
@@ -4046,9 +3996,6 @@ impl App {
                     out += &format!("section {g}: and {more} more\n");
                 }
             }
-            if let Some((n, _)) = self.below() {
-                out += &format!("{n} more below the screen\n");
-            }
             return out;
         };
         let e = &self.entries[o.e];
@@ -4162,7 +4109,7 @@ impl App {
         self.last.clear();
         self.yes.clear();
         self.spare = (None, None);
-        (self.over, self.head, self.bare, self.foot, self.card_foot, self.trans, self.more) = (None, None, None, None, None, None, None);
+        (self.over, self.head, self.bare, self.foot, self.card_foot, self.trans) = (None, None, None, None, None, None);
         // The reader keeps the line one is at, and what is being typed.
         self.fit();
         if seen { self.settle() } else { self.keep_in() }

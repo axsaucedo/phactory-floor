@@ -241,6 +241,42 @@ fn an_answer_goes_to_its_own_card_and_the_mark_to_the_next() {
     }
 }
 
+/// The list goes on to the last row above the keys, and a click on the Yes or No of a card answers it only where all of the card is on the screen. Each place
+/// of the list is played, by the wheel, with each such button that is in view.
+#[test]
+fn a_click_answers_only_a_card_that_is_whole() {
+    let cards = || (0..9).for_each(|i| card(&format!("c{i}"), &["--title", &format!("Is it {i}?{}", " The shop opens again in a week, and nobody has looked at it since.".repeat(i % 3)), "--place", &(i + 1).to_string()], ""));
+    let (mut whole, mut above, mut below) = (0, 0, 0);
+    for down in 0..14 {
+        for n in 0.. {
+            let mut g = Ground::new(100, 40, cards);
+            for _ in 0..down {
+                g.comes(In::Mouse(65, 300.0, 700.0, true));
+            }
+            assert_eq!(g.a.otop_to, down, "the check itself: the list is too short");
+            g.rest(1500);
+            let ch = g.a.size.cell.1 as f64;
+            let (from, to) = (down as f64 * ch, (down + g.a.size.rows as i64 - 1) as f64 * ch);
+            let place = |i: usize| g.a.over.as_ref().unwrap().1.iter().find(|l| l.e == i).map(|l| (l.y >= from && l.y + l.high <= to, l.y < from)).unwrap();
+            let mut there: Vec<_> = g.a.over_hits.iter().filter(|h| matches!(h.2, "y" | "n") && h.0.y >= from && h.0.y + h.0.h <= to).map(|h| (h.0, h.1, h.2)).collect();
+            // Each of a card that is cut, and of the whole ones the Yes of the first and of the last.
+            let ends = [there.iter().find(|h| place(h.1).0).map(|h| h.1), there.iter().rfind(|h| place(h.1).0).map(|h| h.1)];
+            there.retain(|h| !place(h.1).0 || h.2 == "y" && ends.contains(&Some(h.1)));
+            let Some(&(r, i, k)) = there.get(n) else { break };
+            let (all, over) = place(i);
+            let id = g.a.entries[i].id.clone();
+            let (x, y) = (r.x + r.w / 2.0 + (g.a.left * g.a.size.cell.0) as f64, r.y + r.h / 2.0 - from + g.a.pace.rows as f64 * ch);
+            g.comes(In::Mouse(0, x, y, true));
+            g.comes(In::Mouse(0, x, y, false));
+            g.rest(1500);
+            let (sent, open) = (g.sent().contains(&format!("Is it {}?", &id[1..])), g.state("screen") == "entry" && g.state("id") == id);
+            assert_eq!((sent, open), (all, !all), "{down} rows down, {k} of {id}, which is {}", if all { "whole" } else { "cut" });
+            *if all { &mut whole } else if over { &mut above } else { &mut below } += 1;
+        }
+    }
+    assert!(whole > 9 && above > 3, "the check itself: {whole} whole, {above} cut at the top, {below} at the bottom");
+}
+
 /// What a session asks: the title, what one can do, and which answer ph gets for a yes and a no.
 #[test]
 fn a_question_of_a_session_gets_its_own_answer() {
