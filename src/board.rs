@@ -3045,6 +3045,10 @@ impl App {
         let still = was.get(self.sel).and_then(|w| place(&w.0));
         self.on.moved |= still.is_none();
         self.sel = still.unwrap_or(self.sel.min(self.entries.len().saturating_sub(1)));
+        // The last piece of the workstream that is shown may be gone, and then all are shown.
+        if !self.entries.iter().any(|e| e.work.as_ref().is_some_and(|w| w.tag == self.tag)) {
+            self.tag.clear();
+        }
         if !self.entry && self.hidden(self.sel) {
             let near = (0..self.entries.len()).find(|i| !self.hidden(*i)).unwrap_or(self.sel);
             self.sel = if self.at_work || self.entries[self.sel].group() == WORK { near } else { self.first(self.entries[self.sel].group()) + FEW - 1 };

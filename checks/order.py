@@ -56,7 +56,8 @@ r = answered('lamp', None, ['yes', 'no']); t = told.read_text(); p = (W / 'yard/
 (G / '.gitignore').write_text('/board/**/safe.*\n'); r = add('safe', '--yes', 'The key lies under the stone.', '--no', 'It stays.', '--work', 'd2d'); r = answered('safe', 'yes', []); p = (W / 'shop/d2d.md').read_text(); ok('the words of a card that stays on this machine are not on the page of its piece', 'under the stone' not in p and 'answered: yes (card' in p, (r, p)); (G / '.gitignore').unlink()
 if not (hand.ROOT / 'target/release/board').exists(): print('not played: the screen, since target/release/board is not built'); print('failed:', ', '.join(bad) or 'none'); sys.exit(1)
 [f.unlink() for n in ('both', 'box', 'lamp', 'last', 'safe', 'same', 'shut', 'steps', 'third') for f in d.glob(f'{n}.*')]   # they were for what is above, and would stand before the cards that the screen is asked for
-subprocess.run([sys.executable, str(hand.ROOT / 'store.py'), 'add', 'shelf', '--project', 'shop', '--kind', 'decision', '--title', 'Which shelf?', '--summary', 'The lamps need a place. A yes costs an hour.', '--yes', 'The long one.', '--no', 'None.', '--work', 'b2b'], input='Two are there.', capture_output=True, text=True, env={**env, 'BOARD_DIR': str(d)}); SHELF = json.loads((d / 'shelf.json').read_text())['short']
+r = add('shelf', '--yes', 'The long one stands there.', '--no', 'There is none.', '--work', 'b2b'); assert r.returncode == 0, r.stderr
+SHELF = json.loads((d / 'shelf.json').read_text())['short']
 h = hand.Hand(d, 65, 47, PH_BIN=str(ph), PH_NOTES=str(D / 'sent.txt'), PH_DIR=str(P)); st, words = h.state, lambda: (d / '.shown.txt').read_text() if (d / '.shown.txt').exists() else ''; until = lambda f: hand.until(h, f, 20); ids = lambda: [l.split()[1 + (l[0] == '>')] for l in words().split('\n') if ' #' in l and ': ' in l]
 try:
     until(lambda: st().get('screen') == 'overview'); h.does('w', 700); ok('w shows all in their order, under 3 headings and what is done', until(lambda: ids() == [*ORDER, 'e2e']) and [l for l in words().split('\n') if l in ('Curated', 'Rough', 'Piled', 'Done today')] == ['Curated', 'Rough', 'Done today'], words())
@@ -69,6 +70,7 @@ try:
     h.does('\r', 800); ok('Enter opens the piece, with its cards', until(lambda: st().get('screen') == 'entry' and st().get('id') == 'work-c2c'), st())
     if len(sys.argv) > 1: h.settle(900); h.shot(sys.argv[1] + '-piece.png')
     h.does('\x7f', 700); h.does('\t', 500); ok('behind the last one all are there again', until(lambda: ids() == [*ORDER, 'e2e']), words()); h.does('\x1b[Z', 500); ok('Shift Tab goes the other way', until(lambda: ids() == ['c2c', 'a2a']), words())
+    [p.rename(W / 'shop' / p.name) for p in (W / 'yard').glob('???.md')]; ok('a workstream whose last piece has gone elsewhere shows all again', until(lambda: ids() == [*ORDER, 'e2e']) and st().get('screen') == 'work', words())
     n = d / '.open.n'; n.write_text('b2b\n'); n.rename(d / '.open'); ok('a piece that is opened by its ID is found, also from another workstream', until(lambda: st().get('id') == 'work-b2b' and st().get('screen') == 'entry'), st())
 finally: h.kill()
 print('failed:', ', '.join(bad) or 'none'); sys.exit(bool(bad))
