@@ -355,6 +355,7 @@ def made(v, before=(), names={}):
     if at not in steps: refuse(f"--begins is one of its steps, {' '.join(steps)}")
     w = dict.fromkeys(HEAD, '') | {'id': new_id([w['id'] for w in before]), 'title': a.title, 'project': a.project, 'state': 'next', 'steps': ' '.join(steps), 'ends': a.ends, 'yes': a.yes, 'yes at': said_at(a.source), 'source': a.source, 'guess': a.guess or '', 'after': a.after, 'found in': a.found_in, 'order': max([int(x['order'] or 0) for x in there] or [0]) + 1, 'pieces': [(False, one_line(x), '') for x in a.piece], 'reports': []}
     for s in steps[:steps.index(at)]: report(w, f'{STEPS[s]} approved', f'{a.yes} ({a.source})')
+    if unsure(a.source): report(w, 'note', f'{UNSURE} ({a.source})')
     return w, a.name
 def add(v): w, _ = made(v); save(w); print(f"{w['id']} is accepted: {w['title']}")
 def bring(file):
@@ -388,21 +389,30 @@ def reword(id, words='', *src):
     w = load(id); src = ' '.join(src)
     if not words or not src: refuse('it needs THE WORDS and their SOURCE')
     if why := source(src) or says(words, src): refuse(why)
-    src = dated(src); report(w, 'the yes is', f"now {words} ({src}), and was {w['yes']} ({w['source']})"); w.update({'yes': words, 'source': src, 'yes at': said_at(src)}); save(w); print(f'{id}: {words} ({src})')
+    src = dated(src); report(w, 'the yes is', f"now {words} ({src}), and was {w['yes']} ({w['source']})"); w.update({'yes': words, 'source': src, 'yes at': said_at(src)}); unsure(src) and report(w, 'note', f'{UNSURE} ({src})'); save(w); print(f'{id}: {words} ({src})')
 def give(id, pane, comment=''):
     w = load(id); panes = sessions()
     if panes is None: refuse('ph does not say which sessions there are')
     if w['state'] not in OPEN: refuse(f"{id} is {w['state']}")
     if pane not in panes: refuse(f'there is no session {pane}')
     w.update(session=pane, state='going', started=w['started'] or stamp()); report(w, 'given', f'to {pane}'); save(w)
-    ph('tell', pane, f"From the phantom, a piece of work for you, {id}: {w['title']}{'' if w['title'][-1] in '.?!' else '.'}{comment} It ends when: {w['ends']}. Its page: {path(id)} , and ph work {id} prints it with its cards and their answers. Once you have a branch, say it once, in its folder: ph work {id} branch. Report with: ph work {id} going, review, question, stuck or done, and your words behind it; ph work {id} piece \"WHAT: ITS CHECK\" for what you build, and ph work {id} checked N \"PROOF\" once a piece has passed its check against the real thing."); print(f'{id} is with {pane}')
+    unsafe = f" {UNSURE[0].upper()}{UNSURE[1:]} ({w['source']}), so ask the phantom before you do what can't be undone." if any(l.endswith(f"{UNSURE} ({w['source']})") for l in w['reports']) else ''
+    ph('tell', pane, f"From the phantom, a piece of work for you, {id}: {w['title']}{'' if w['title'][-1] in '.?!' else '.'}{comment}{unsafe} It ends when: {w['ends']}. Its page: {path(id)} , and ph work {id} prints it with its cards and their answers. Once you have a branch, say it once, in its folder: ph work {id} branch. Report with: ph work {id} going, review, question, stuck or done, and your words behind it; ph work {id} piece \"WHAT: ITS CHECK\" for what you build, and ph work {id} checked N \"PROOF\" once a piece has passed its check against the real thing."); print(f'{id} is with {pane}')
 def typed(c, a):
     """The messages of this card that the host user typed, by when they went out. ph says it, at this moment and out of its memory: the answer file is only what it is asked for."""
     return {t['sent']: t for t in a.get('told') or [] if isinstance(t, dict) and t.get('sent') and t.get('id') and store.whose(t['id'], t.get('text') or '') == 'typed'}
 def allowed(c, x, n, theirs):
     """Whether they typed this answer, the Nth on the card, to the card as it stands now. The end of the ID says to what it was (allows in src/board.rs)."""
-    m = re.fullmatch(r'[^.]+\.([0-9a-f]{16})\.([yn-]+)', theirs.get(x['sent'], {}).get('id', '')); store.DIR = BOARD
-    return bool(m) and m[1] == store.asked_as(c['id']) and len(m[2]) == max(1, len(c.get('asks') or [])) and m[2][n] == ('n' if x.get('is') == 'no' else 'y')
+    t = theirs.get(x['sent']) or {'id': '', 'text': ''}; m = re.fullmatch(r'[^.]+\.([0-9a-f]{16})\.(\d+)\.([yn-]+)', t['id']); store.DIR = BOARD
+    of_it = t['text'].split('\n')[0].endswith(f", entry {c['id']}), the owner says:")   # 2 cards that say the same have the same fingerprint
+    return bool(m) and of_it and m[1] == store.asked_as(c['id']) and int(m[2]) == int(c.get('asked', 0) * 1000) and len(m[3]) == max(1, len(c.get('asks') or [])) and m[3][n] == ('n' if x.get('is') == 'no' else 'y')
+UNSURE = 'ph does not confirm this yes'
+def unsure(src):
+    """Whether ph can't confirm a yes that is taken from a card. The page says so then."""
+    c = next((c for c in cards() if src == f"card {c.get('short')}"), None)
+    if not c: return False
+    a = answer(c) or {}; each = (a.get('each') or [])[:len(c.get('asks') or [])]; keyed = typed(c, a); its = each if c.get('asks') else [a.get('yes')]
+    return not (its and any(x and x.get('is') != 'no' for x in its) and all(x and x.get('sent') and allowed(c, x, n, keyed) for n, x in enumerate(its)))
 def from_card(short):
     """The yes that was sent on a card: a new piece for the session that the card names, or the next step of the piece it is about."""
     c = next((c for c in cards() if c.get('short') == short), None) or refuse(f'there is no card {short}'); a = answer(c)
@@ -450,7 +460,7 @@ def approved(id, name, words='', *src):
     if full not in [STEPS[s] for s in mine]: refuse(f"{id} has the steps {w['steps']}")
     if not words or not src: refuse('a yes to a step needs its words and their source')
     if why := source(src) or says(words, src): refuse(why)
-    report(w, f'{full} approved', f'{words} ({dated(src)})'); save(w); print(f"{id}: {step_of(w, cards())}")
+    report(w, f'{full} approved', f'{words} ({dated(src)})'); unsure(src) and report(w, 'note', f'{UNSURE} ({src})'); save(w); print(f"{id}: {step_of(w, cards())}")
 def leave(w, why):
     """The cards of a piece that has ended go from in progress by themselves, so what stands there is what goes on."""
     is_of = lambda c, x: names(c, x) or x['source'] == f"card {c.get('short')}"

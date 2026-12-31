@@ -194,7 +194,7 @@ def asked_of(id, e=None):
     their key (changed in src/board.rs). The time, the score and the place are not in it, and of the pages behind the card only their names: a session may still write on them."""
     if not file(id).exists(): return None   # the Phactory Work asks nothing
     e = e or json.loads(file(id).read_text()); words = [words_of(DIR / x) for x in (f'{id}.md', f'{id}.summary.md', *[p['file'] for p in e.get('parts', [])[:1]])]   # the first page is what is new, on a card that comes back
-    return [e['title'], e.get('yes'), e.get('no'), e.get('asks'), *[e.get(k) for k in ('go', 'enter', 'enter_no', 'ways', 'gives', 'ends', 'guess', 'work', 'step', 'project', 'parts')], *words]
+    return [e['title'], e.get('yes'), e.get('no'), e.get('asks'), *[e.get(k) for k in ('go', 'enter', 'enter_no', 'ways', 'gives', 'ends', 'guess', 'work', 'step', 'project', 'parts', 'kind')], *words]
 def asked_as(id, e=None): of = asked_of(id, e); return hashlib.sha256(json.dumps(of).encode()).hexdigest()[:16] if of else ''
 def waits(es):
     """The sessions that stand still until the host user comes, from what ph says (the floor writes it down). None of one that goes on or is closed, no page that is open for reading, and none twice:
@@ -359,10 +359,14 @@ def top(id, n):
     e = json.loads(file(id).read_text()) if file(id).exists() else {}
     if its := [i for i in str(e.get('work') or '').split() if i in places() and not e.get('holds')]: refuse(f'it stands where its piece does. ph work move {its[0]} PLACE moves both')
     stand(id, number(n)); show(open_only=True)
+def aside(id):
+    """What was answered before is kept in the file, and the card takes a new answer."""
+    a = answer_of(id); old = [x for x in [a['yes'], *(a.get('each') or [])] if x and x.get('sent')]
+    if old: dump(file(id, '.answer'), {**a, 'yes': None if (a['yes'] or {}).get('sent') else a['yes'], 'each': [None if x and x.get('sent') else x for x in a.get('each') or []], 'past': a.get('past', []) + old})
 def back(id, n=''):
     """What has their answer waits for them again: a card, or the question of a session by its three signs or its pane."""
     its = named_by(id); id = whole(id)
-    if file(id).exists(): n = n and number(n); dump(file(id), {**json.loads(file(id).read_text()), 'state': 'open', 'asked': time.time()}); n and stand(id, n); return
+    if file(id).exists(): n = n and number(n); aside(id); dump(file(id), {**json.loads(file(id).read_text()), 'state': 'open', 'asked': time.time()}); n and stand(id, n); return
     f = DIR / '.wrote'; all = f.read_text(errors='replace').splitlines() if f.exists() else []; left = [l for l in all if l.split(' ')[0] not in (f'wait-{id}', id, *its) and not l.startswith(f'ask-{id}-')]
     rows = {l.split(' ')[0] for l in all if l not in left and ' back ' not in l}
     if not rows: refuse(f'nothing of {id} has an answer here')
@@ -398,20 +402,21 @@ def hand_over(text):
         except (OSError, subprocess.TimeoutExpired): r = None
         if r and r.returncode == 0 and r.stdout.strip() in ('typed', 'not typed'): return
     with open(notes or DIR / 'sent-to-the-phantom.txt', 'a') as f: f.write(text)
-def whose(id, text):
+def whose(id, text, tries=2):
     """Whether the host user typed this answer, by ph's memory and by no file: typed, not typed or not known. Nothing if ph does not answer that."""
     ask = json.dumps({'op': 'whose', 'v': 5, 'id': id, 'text': text}).encode()
     try:
         with socket.socket(socket.AF_UNIX) as s:
             s.settimeout(5); s.connect(os.environ.get('PH_SOCK') or str(pathlib.Path(os.environ.get('PH_DIR') or pathlib.Path.home() / '.ph') / 'ph.sock')); s.sendall(b'J' + struct.pack('>I', len(ask)) + ask)
             with s.makefile('rb') as f: r = json.loads(f.read(struct.unpack('>I', f.read(5)[1:])[0]))
+    except socket.timeout: return whose(id, text, tries - 1) if tries else ''   # ph is slow for a moment
     except (OSError, ValueError, struct.error): return ''
     return r['text'] if isinstance(r, dict) and r.get('ok') is True and r.get('text') in ('typed', 'not typed', 'not known') else ''
 def answer_of(id): f = file(id, '.answer'); return {'comments': [], 'whole': [], 'yes': None, **(json.loads(f.read_text()) if f.exists() else {})}
 def is_booked(a, keys): return any(c and c.get('sent') == keys['sent'] for c in [a['yes'], *(a.get('each') or []), *a['comments'], *a['whole'], *a.get('past', [])])
 def book(id, keys):
     """ph has it: what was in the message is written down as sent, and nothing else is, whatever they wrote and the phantom changed since. KEYS is what the floor wrote down at their key. A second time changes nothing."""
-    if any([keys['yes'], *keys['each']]) and whose(keys.get('tell') or '', keys.get('text') or '') in ('not typed', 'not known'): refuse('ph does not know that the host user typed this answer')
+    if any([keys['yes'], *keys['each']]) and whose(keys.get('tell') or '', keys.get('text') or '') in ('not typed', 'not known'): refuse('ph has no proof that it was your key')   # to the letter NO_PROOF in src/board/asks.rs
     a = answer_of(id); now = keys['sent']; f = file(id); e = json.loads(f.read_text()) if f.exists() else {}; booked = is_booked(a, keys)
     asked = e.get('asked', 0) <= now; same = asked and keys['asked_as'] == asked_as(id); had = a.get('each') or []; past = a.get('past', [])
     if not booked:

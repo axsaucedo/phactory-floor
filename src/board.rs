@@ -508,7 +508,7 @@ impl Entry {
         };
         let mut texts = vec![text(&format!("{}.md", self.id)), text(&format!("{}.summary.md", self.id))];
         texts.extend(j.get("parts").arr().first().map(|p| text(p.get("file").str())));
-        let now = ["title", "yes", "no", "asks", "go", "enter", "enter_no", "ways", "gives", "ends", "guess", "work", "step", "project", "parts"].iter().map(|k| j.get(k)).chain(&texts);
+        let now = ["title", "yes", "no", "asks", "go", "enter", "enter_no", "ways", "gives", "ends", "guess", "work", "step", "project", "parts", "kind"].iter().map(|k| j.get(k)).chain(&texts);
         !now.eq(self.asked_of.arr())
     }
     /// All that is new on it as the message for the phantom, to the letter of store.py send. The first line is not set in and the others are: so ph
@@ -545,12 +545,12 @@ impl Entry {
         }
         text.trim_end().into()
     }
-    /// What the new answers in the message are, and to which card as it stands here: the fingerprint of all that it asks and begins, and y or n for each
-    /// thing it asks. work.py compares it with the card before any work begins. Nothing for a message with no new answer.
+    /// What the new answers in the message are, and to which card as it stands here: the fingerprint of all that it asks and begins, when it was asked, and
+    /// y or n for each thing it asks. work.py compares it with the card before any work begins. Nothing for a message with no new answer, or for a session's question.
     fn allows(&self) -> String {
         let sign = |s: Option<(bool, Option<f64>)>| match s { Some((true, None)) => 'y', Some((false, None)) => 'n', _ => '-' };
         let all: String = if self.each.is_empty() { sign(self.said).into() } else { self.each.iter().map(|q| sign(q.said)).collect() };
-        if self.asked_as.len() == 16 && all.contains(['y', 'n']) { format!(".{}.{all}", self.asked_as) } else { String::new() }
+        if !self.ask && self.asked_as.len() == 16 && all.contains(['y', 'n']) { format!(".{}.{}.{all}", self.asked_as, (self.asked * 1000.0) as i64) } else { String::new() }
     }
     /// The message and all that is in it, as it is on the disk before it goes out: store.py send writes just this down. ID is what its session knows it
     /// by and TELL the phantom, and OLD is the record before it. If that one CAME, TEXT leaves out its words, and else it names it.
@@ -622,7 +622,9 @@ impl Entry {
         if let Some(old) = json::parse(j.get("old").str()) {
             e = if j.get("came").yes() { e.without(&old) } else { e.beside(&old) };
         }
-        e.message() == j.get("text").str()
+        let (name, ends) = (j.get("tell").str(), e.allows());
+        // The end of its name counts at ph and in work.py, so it has to be that of this very card.
+        e.message() == j.get("text").str() && if ends.is_empty() { !name.contains('.') } else { name.ends_with(&ends) }
     }
     /// What goes out behind a message in doubt, by its name (KEY) in what ph has.
     fn behind(&self, record: &str, key: &str, all: &asks::Answers) -> Behind {

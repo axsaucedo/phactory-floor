@@ -73,7 +73,7 @@ def letters(text, cols):
 class Ph:
     """Stands in for ph's socket: keeps what it is told and by which process, and answers with `reply`, or with what `then` gives. One that is slow holds up no other."""
     def __init__(self, path):
-        self.slow = 0; self.typed = {}; self.then = self.state = None; self.got, self.named, self.by, self.reply = [], [], [], {'ok': True, 'text': ''}; path.unlink(missing_ok=True); self.s = socket.socket(socket.AF_UNIX); self.s.bind(str(path)); self.s.listen(); threading.Thread(target=self.run, daemon=True).start()
+        self.slow = 0; self.typed, self.forgets = {}, False; self.then = self.state = None; self.got, self.named, self.by, self.reply = [], [], [], {'ok': True, 'text': ''}; path.unlink(missing_ok=True); self.s = socket.socket(socket.AF_UNIX); self.s.bind(str(path)); self.s.listen(); threading.Thread(target=self.run, daemon=True).start()
     def run(self):
         while True:
             c, _ = self.s.accept(); threading.Thread(target=self.one, args=(c,), daemon=True).start()
@@ -83,7 +83,7 @@ class Ph:
         if j.get('op') == 'whose': return self.says(c, {'ok': False, 'err': 'unknown op whose'} if self.typed is None else {'ok': True, 'text': 'typed' if self.typed.get(j['id']) == j['text'].rstrip() else 'not known'})   # None is a ph from before
         names = j.get('text') == 'ready' and 'data' in j; names or self.by.append(struct.unpack('i', c.getsockopt(0, 2, 4))[0]); (self.named if names else self.got).append((h[:1], j))   # the letters that it names are no answer
         r = self.then and self.then(json.loads(b)); time.sleep(self.slow); r = r if isinstance(r, dict) else self.reply
-        if j.get('op') == 'floor' and j.get('id') and r.get('ok') and r.get('text') != 'not typed' and self.typed is not None: self.typed[j['id']] = j['text'].rstrip()
+        if j.get('op') == 'floor' and j.get('id') and r.get('ok') and r.get('text') != 'not typed' and self.typed is not None and not self.forgets: self.typed[j['id']] = j['text'].rstrip()
         self.says(c, r)
     def says(self, c, r):
         r = json.dumps(r).encode()
@@ -94,9 +94,9 @@ class Ph:
 def typed(ph, b, id):
     """The answers in this file, which a check wrote there, count as typed: ph remembers them, and the file says what it is asked for."""
     sys.path.insert(0, str(ROOT)); import store
-    store.DIR = pathlib.Path(b); f = store.DIR / f'{id}.answer.json'; a = json.loads(f.read_text()); all = a.get('each') or [a.get('yes')]; words = [c for k in ('comments', 'whole') for c in a.get(k) or []]; told = []
+    store.DIR = pathlib.Path(b); f = store.DIR / f'{id}.answer.json'; asked = int(json.loads((store.DIR / f'{id}.json').read_text()).get('asked', 0) * 1000); a = json.loads(f.read_text()); all = a.get('each') or [a.get('yes')]; words = [c for k in ('comments', 'whole') for c in a.get(k) or []]; told = []
     for t in sorted({x['sent'] for x in [*all, *words] if x and x.get('sent')}):
-        signs = ''.join('-' if not x or x.get('sent') != t else 'n' if x.get('is') == 'no' else 'y' for x in all); told.append({'sent': t, 'id': f'r{len(ph.typed)}' + (f'.{store.asked_as(id)}.{signs}' if signs.strip('-') else ''), 'text': 'They said:\n' + '\n'.join('    ' + c['text'] for c in words if c.get('sent') == t)}); ph.typed[told[-1]['id']] = told[-1]['text'].rstrip()
+        signs = ''.join('-' if not x or x.get('sent') != t else 'n' if x.get('is') == 'no' else 'y' for x in all); told.append({'sent': t, 'id': f'r{len(ph.typed)}' + (f'.{store.asked_as(id)}.{asked}.{signs}' if signs.strip('-') else ''), 'text': f'On the Phactory Floor, "X" (shop, entry {id}), the owner says:\n' + '\n'.join('    ' + c['text'] for c in words if c.get('sent') == t)}); ph.typed[told[-1]['id']] = told[-1]['text'].rstrip()
     f.write_text(json.dumps({**a, 'told': told}))
 
 def floor(D):

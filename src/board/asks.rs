@@ -1157,6 +1157,21 @@ impl App {
     fn arrived(&mut self, id: String, why: Option<String>) {
         let Some(a) = self.away.get_mut(&id) else { return };
         let (first, record, at) = (!a.has, a.record.clone(), a.at);
+        // That is the last word of ph, so it's no use to try it again: the card waits for a key once more, and the next try has a new name.
+        if !first && why.as_ref().is_some_and(|w| unproved(w)) {
+            let (name, mark) = (a.name.clone(), a.mark.clone());
+            let _ = strike(&self.dir, &mark);
+            self.not_sent(&id, NO_PROOF.into());
+            // Its session has it all the same, under a name of its own, so the next key sends only the message, and that under a new one.
+            let j = json::parse(&record).unwrap_or(J::Null);
+            if let Some(i) = self.entries.iter().position(|e| e.id == id).filter(|_| j.get("tell").str() != name) {
+                let (e, text) = (&self.entries[i], j.get("text").str());
+                let record = e.record(&name, &self.name_with(i, text, &e.allows()), &mark, text, at, j.get("old").str(), j.get("came").yes());
+                let _ = super::write_typed(&self.dir, &id, "doubt", &record);
+                self.doubts.insert(id, super::Doubt { record, away: None });
+            }
+            return;
+        }
         a.has = true;
         if first {
             self.says = why.map_or(format!("sent: {}", a.what), |why| format!("its session has it, and the phantom does not: {why}"));
