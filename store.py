@@ -463,8 +463,22 @@ def given():
     try: return sys.stdin.read()
     finally: signal.alarm(0)
 
+def moved():
+    """The folder gets its new name, whole and at once, and the old name leads to it. No file is opened. Who writes at that moment has the lock, and who waits for it goes on in the same folder."""
+    old = DIR.with_name('board')
+    if old.is_dir() and not old.is_symlink():
+        if os.path.lexists(DIR): refuse(f'{old} and {DIR} are both there. Nothing was moved: look at what is in them')
+        with open(old / '.lock', 'w') as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX); old.rename(DIR)
+            try: old.symlink_to(DIR.name)
+            except OSError: DIR.rename(old); raise
+    # A power cut can come between the two.
+    elif DIR.is_dir() and not os.path.lexists(old): old.symlink_to(DIR.name)
+
 def main():
-    cmd, *a = sys.argv[1:] or ['help']; DIR.mkdir(parents=True, exist_ok=True)
+    cmd, *a = sys.argv[1:] or ['help']
+    if cmd == 'moved': return moved()
+    DIR.mkdir(parents=True, exist_ok=True)
     if cmd == 'goes-on' and a: return goes_on(*a[:2])
     text = given() if cmd in ('save', 'tell', 'send', 'unsent', 'add') else ''
     with open(DIR / '.lock', 'w') as lock:

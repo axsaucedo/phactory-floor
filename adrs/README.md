@@ -4,6 +4,7 @@ The Phactory Floor stands in ph beside the phantom. It shows what needs the host
 
 ## Where it is
 
+- The cards are files in `~/.ph/phantom/floor`. `bin/board` and `work.py` name that folder, and nobody else here. The first start of the Floor gives a folder of the older name, `board`, the new one by a rename under the lock of `store.py`, and leaves `board` as a link to it, so an older path still leads there. `checks/moved.py`.
 - `bin/board` is the floor, and the phantom's command for cards ([cards.md](../docs/cards.md), with how to write one). `make build`, `make test`, `make try` (made-up cards, nothing is sent).
 - `src/board.rs`: the list, cards, head, moves and sending. `src/entry.rs`: one page of all parts of a card, and its comments. `src/draw.rs`: the few things that we draw. `store.py`: the files.
 - `src/board/asks.rs`: what a session asks on its screen, as a page, and the answer to it. `src/board/acts.rs`: what a command does, in words.

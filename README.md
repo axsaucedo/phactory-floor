@@ -46,7 +46,7 @@ ph close phantom               # it starts anew, in the same talk, and is told o
 ph phantom                     # go there
 ```
 
-`C-l` or a click goes over to the floor, and `q` goes back to the phantom. For a first card, tell the phantom: "Put up a card when something needs me." It does so with `bin/board add`, as [docs/cards.md](docs/cards.md) says. The cards are files in `~/.ph/phantom/board`, and the accepted work is a page for each piece in `~/.ph/phantom/work`.
+`C-l` or a click goes over to the floor, and `q` goes back to the phantom. For a first card, tell the phantom: "Put up a card when something needs me." It does so with `bin/board add`, as [docs/cards.md](docs/cards.md) says. The cards are files in `~/.ph/phantom/floor`, and the accepted work is a page for each piece in `~/.ph/phantom/work`.
 
 `ph set panel=on` puts the page of the phantom's tasks back in place of the floor, and `rm -r ~/.ph/plugins/work` takes the command `ph work` away. The cards stay.
 

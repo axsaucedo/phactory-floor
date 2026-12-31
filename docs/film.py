@@ -8,7 +8,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]; sys.path.insert(0, str(ROOT 
 from PIL import Image, ImageDraw, ImageFont
 import hand
 WIDTH, BAR, TYPED, SIZE = 1000, 48, 70, (100, 34)
-D = hand.TMP / 'film'; shutil.rmtree(D, ignore_errors=True); P = D / 'ph'; d = P / 'phantom/board'; d.mkdir(parents=True)
+D = hand.TMP / 'film'; shutil.rmtree(D, ignore_errors=True); P = D / 'ph'; d = P / 'phantom/floor'; d.mkdir(parents=True)
 now = time.time(); stamp = lambda ago: time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime(now - ago * 60))
 states = (('harbour', 80, 'working'), ('harbour', 10, 'idle'), ('shop', 48, 'working'), ('bakery', 90, 'working'))
 (D / 'ls.json').write_text(json.dumps([{'pane': p, 'state': s} for p, s in (('harbour', 'idle'), ('shop', 'working'), ('bakery', 'working'))]))
