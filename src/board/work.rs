@@ -6,7 +6,7 @@ use super::*;
 const NONE: &str = "No work is accepted yet. A yes on a card that names a session for its work puts it here.";
 
 /// The groups in their order, as ph work names them, and what stands over them.
-const GROUPS: [(&str, &str); 8] = [
+const GROUPS: [(&str, &str); 9] = [
     ("waits for the host user", "waits for you"),
     ("to be ended", "to be ended"),
     ("waits for a merge", "waits for a merge"),
@@ -14,9 +14,10 @@ const GROUPS: [(&str, &str); 8] = [
     ("unknown", "unknown"),
     ("at work", "at work"),
     ("next", "next"),
+    ("needs a card", "needs a card"),
     ("done", "done today"),
 ];
-const DONE: usize = 7;
+const DONE: usize = 8;
 
 /// What ph work says of a piece.
 #[derive(Default, Clone)]

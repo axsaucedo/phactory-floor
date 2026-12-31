@@ -11,7 +11,7 @@
 
 All else is written in the files by whoever knows it: the words of the yes, the session, the checks, what comes first. A line of priority.md may be moved by
 hand too: the next ph work puts the numbers, the headings, the titles and the tags right. A folder is a workstream, and a new one is made by hand."""
-import argparse, datetime, fcntl, json, os, pathlib, re, subprocess, sys, time
+import argparse, datetime, fcntl, os, pathlib, re, subprocess, sys, time
 PHANTOM = pathlib.Path(os.environ.get('PH_DIR') or pathlib.Path.home() / '.ph') / 'phantom'; WORK = pathlib.Path(os.environ.get('PH_WORK') or PHANTOM / 'work')
 os.environ.setdefault('BOARD_DIR', str(next((p for p in (PHANTOM / 'floor', PHANTOM / 'board') if p.exists()), PHANTOM / 'floor')))
 import store   # the cards, and one pool of IDs for them and the pieces
@@ -30,7 +30,13 @@ def files():
     for p in sorted(WORK.glob('*/???.md')):
         if p.parent != DONE and re.fullmatch(ID, p.stem): out[p.stem] = p if p.stem not in out else refuse(f'{p.stem} is there twice: {out[p.stem]} and {p}. Put one of them away by hand')
     return out
-def ended(): return {p.stem for p in DONE.glob('*/???.md')} | {m for p in DONE.glob('*.md') for m in re.findall(rf'^- ({ID}) ', p.read_text(), re.M)}
+def ended(): return store.ever(WORK) - {*files()}
+def private(paths):
+    """Those that git keeps on this Mac. The list and the weeks go to GitHub, so they say nothing of such a piece. Where git gives no answer nothing is written."""
+    r = subprocess.run(['git', '-C', str(WORK), 'check-ignore', '--no-index', '-z', '--stdin'], input='\0'.join(map(str, paths)), capture_output=True, text=True, env={**os.environ, 'LC_ALL': 'C'})
+    if r.returncode not in (0, 1) and 'not a git repository' not in r.stderr: refuse(f'git does not say which pages stay on this Mac: {one_line(r.stderr)[:200]}')
+    return {pathlib.Path(p) for p in r.stdout.split('\0') if p}
+def words(id, path, here): return f'{id} on this Mac' if path in here else f'{id} {one_line(head(path).get("title", "no title"))} #{path.parent.name}'
 def order(all):
     """The IDs as they stand in the list, then those that it doesn't name. A line that says nothing we know stops all writing: somebody meant something by it."""
     ids, was = [], LIST.read_text() if LIST.exists() else ''
@@ -42,36 +48,26 @@ def order(all):
         else: refuse(f'line {n} of {LIST} names no open piece: {l[:70]}. Take it out, or put its file back')
     return ids + [i for i in all if i not in ids]
 def write(ids, all):
-    out, n = [TOP], 0
+    out, n, here = [TOP], 0, private(all.values())
     for name, upto in LEVELS:
         if n and n >= len(ids): break
-        out.append(f'\n## {name}\n\n' + ''.join(f'{n + k}. {i} {one_line(head(all[i]).get("title", "no title"))} #{all[i].parent.name}\n' for k, i in enumerate(ids[n:upto], 1))); n = upto or len(ids)
+        out.append(f'\n## {name}\n\n' + ''.join(f'{n + k}. {words(i, all[i], here)}\n' for k, i in enumerate(ids[n:upto], 1))); n = upto or len(ids)
     store.put(LIST, ''.join(out))
 def at(ids, place): return int(place) - 1 if re.fullmatch(r'[1-9]\d*', str(place)) else refuse('a place is a number, 1 or more')
 def told(ids, id):
     n = ids.index(id); return f'{id} is at place {n + 1} of {len(ids)}' + (f', before {ids[n + 1]}' if n + 1 < len(ids) else ', the last one')
 
 def standing(all):
-    """Where each one stands, looked up: a session that works on it, then an open card, then whether it has its yes."""
-    try: panes = {p['pane']: p for p in json.loads(subprocess.run([os.environ.get('PH_BIN', 'ph'), 'ls', '--json'], capture_output=True, text=True, timeout=20).stdout)}
-    except (OSError, ValueError, subprocess.TimeoutExpired): panes = None
-    cards = [c for c in store.all_of_them() if c['state'] == 'open']; w = {i: head(p) for i, p in all.items()}; has = {}
-    for i in w: has.setdefault(w[i].get('session'), []).append(i)
-    def one(i):
-        mine = [c.get('short') for c in cards if i in str(c.get('work') or '').split() or c.get('short') in w[i].get('cards', '').split()]; who = w[i].get('session', ''); p = (panes or {}).get(who); wait = f'card {" ".join(mine)}'
-        named = [x for x in has[w[i].get('session')] if re.search(rf'\b{x}\b', f"{p.get('needs') or ''} {p.get('about') or ''}")] if p else []
-        if p and p.get('state') == 'working' and (i in named or has[who] == [i]): return f'at work, {who}' + (f', {wait}' if mine else '')
-        if mine: return f'waits for you, {wait}'
-        if (after := w[i].get('after')) in all: return f'after {after}'
-        if not w[i].get('yes'): return 'needs a card'
-        if who and panes is None: return 'unknown, ph does not answer'
-        if p and p.get('state') == 'working' and not named: return f'unknown, {who} has {len(has[who])} pieces and names none in ph about'
-        return f'ready, {who} ' + ('is at another piece' if p and p.get('state') == 'working' else 'rests' if p else 'was closed') if who else 'ready'
-    return {i: one(i) for i in all}
+    """Where each one stands, as work.py looks it up for the Floor too, so that the list and the Floor never say two things."""
+    os.environ['WORK_BOARD'] = str(store.DIR); import work
+    say = {'waits for the host user': 'waits for you', 'next': 'ready'}; out = {}
+    for r in work.rows() + work.unread():
+        out[r['id']] = f'after {r["after"]}' if r['is'] == 'next' and not r['ready'] else say.get(r['is'], r['is']) + (f', {r["by"]}' if r['by'] else '')
+    return {i: out.get(i, 'unknown') for i in all}
 def show(ids, all, only=None):
     if not ids: return print('No work yet. Tell the phantom what you want, and it gets a place here.')
-    rows = [(n, i) for n, i in enumerate(ids, 1) if (n <= 30 if only is None else only == 'all' or all[i].parent.name == only)]; is_ = standing(all)
-    for n, i in rows: print(f'{n:3} {i} {one_line(head(all[i]).get("title", "no title"))} #{all[i].parent.name} · {is_[i]}')
+    rows = [(n, i) for n, i in enumerate(ids, 1) if (n <= 30 if only is None else only == 'all' or all[i].parent.name == only)]; is_, here = standing(all), private(all.values())
+    for n, i in rows: print(f'{n:3} {words(i, all[i], here)} · {is_[i]}')
     if len(rows) < len(ids): print(f'{len(rows)} of {len(ids)}. ph work all prints every piece')
 
 def proof(s):
@@ -96,13 +92,14 @@ def clean():
     if not days: return print(f'nothing in {DONE} is over {KEPT} days old')
     if (r := git('fetch', '-q', 'origin', 'main')).returncode: refuse(f'GitHub does not answer, so nothing goes: {one_line(r.stderr)[:200]}')
     for d in days:
-        its = sorted(p for p in d.rglob('*') if not p.is_dir()); far = [p.name for p in its if p.is_symlink() or not (b := git('rev-parse', '-q', '--verify', f'FETCH_HEAD:./{p.relative_to(WORK)}').stdout.strip()) or b != git('hash-object', '--no-filters', str(p)).stdout.strip()]
+        its = sorted(p for p in d.rglob('*') if not p.is_dir()); stay = private(its); its = [p for p in its if p not in stay]; far = [p.name for p in its if p.is_symlink() or not (b := git('rev-parse', '-q', '--verify', f'FETCH_HEAD:./{p.relative_to(WORK)}').stdout.strip()) or b != git('hash-object', '--no-filters', str(p)).stdout.strip()]
         if far: warn(f'{d.name} stays: GitHub does not have {len(far)} of its {len(its)} files as they are here, first {far[0]}'); continue
         y, w, _ = datetime.date.fromisoformat(d.name).isocalendar(); week = DONE / f'{y}-w{w:02}.md'; had = week.read_text() if week.exists() else f'# Ended in week {w} of {y}\n\n'
         for p in its:
             h = head(p); line = f'- {p.stem} {one_line(h.get("title", ""))} #{h.get("workstream", "")} · {d.name} · yes: {one_line(h.get("yes", ""))[:120]} ({h.get("source", "")}) · {h.get("proof", "")}\n'
             if re.fullmatch(ID, p.stem) and f'- {p.stem} ' not in had: had += line
-        store.put(week, had); [p.unlink() for p in its]; [x.rmdir() for x in sorted((x for x in d.rglob('*') if x.is_dir()), reverse=True)]; d.rmdir(); print(f'{d.name}: {len(its)} files went, and their lines stand in {week.name}')
+        store.put(week, had); [p.unlink() for p in its]; [x.rmdir() for x in sorted((x for x in d.rglob('*') if x.is_dir()), reverse=True) if not any(x.iterdir())]; any(d.iterdir()) or d.rmdir()
+        if its: print(f'{d.name}: {len(its)} files went, and their lines stand in {week.name}')
 
 if __name__ == '__main__':
     cmd, v = (sys.argv[1], sys.argv[2:]) if len(sys.argv) > 1 else (None, [])
@@ -114,7 +111,7 @@ if __name__ == '__main__':
         tags = sorted(d.name for d in WORK.iterdir() if d.is_dir() and d != DONE and not d.name.startswith('.'))
         if tag not in tags: refuse(f'there is no workstream {tag}. There are: {", ".join(tags) or "none"}. A new one is a folder in {WORK}, made by hand')
         if not (title := one_line(a.title)): refuse('a piece needs a title')
-        id = store.a_new_one(store.taken() | {*all} | ended()) or refuse('no ID is left'); f = WORK / tag / f'{id}.md'; store.put(f, f'id: {id}\ntitle: {title}\n\n## Checks\n\n'); all[id] = f; ids.insert(n, id); write(ids, all); print(f'{told(ids, id)}. Its file: {f}')
+        id = store.a_new_one(store.taken() | {*all} | ended()) or refuse('no ID is left'); f = WORK / tag / f'{id}.md'; store.put(f, f'id: {id}\ntitle: {title}\n\n## Pieces, each with its check\n\n## Reports\n\n'); all[id] = f; ids.insert(n, id); write(ids, all); print(f'{told(ids, id)}. Its file: {f}')
     elif cmd == 'move':
         if len(v) != 2 or v[0] not in all: refuse('move takes the ID of an open piece and its PLACE')
         n = at(ids, v[1]); ids.remove(v[0]); ids.insert(n, v[0]); write(ids, all); print(told(ids, v[0]))

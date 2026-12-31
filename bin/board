@@ -3,7 +3,12 @@
 # With a command it is for the phantom: board add, board end, board ls. Nothing is built here: make build does that.
 HERE=$(cd "$(dirname "$0")/.." && pwd)
 export BOARD_STORE="$HERE/store.py"
-export BOARD_DIR="${BOARD_DIR:-${PH_DIR:-$HOME/.ph}/phantom/board}"
+# The cards are in phantom/floor. A folder of the older name, board, becomes it when the Floor itself starts, and until then a command goes on in the older one.
+if [ -z "$BOARD_DIR" ]; then
+  export BOARD_DIR="${PH_DIR:-$HOME/.ph}/phantom/floor"
+  if [ $# = 0 ]; then python3 "$BOARD_STORE" moved || exit 1; fi
+  if [ ! -d "$BOARD_DIR" ] && [ -d "${BOARD_DIR%floor}board" ]; then BOARD_DIR="${BOARD_DIR%floor}board"; fi
+fi
 unset BOARD_KEY
 if [ $# -gt 0 ]; then exec python3 "$BOARD_STORE" "$@"; fi
 # The metrics: the command that their make install puts there, or their folder beside this one. In a worktree that is beside the main folder.
