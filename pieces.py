@@ -65,9 +65,8 @@ def at(ids, place): return int(place) - 1 if re.fullmatch(r'[1-9]\d*', str(place
 def told(ids, id):
     n = ids.index(id); return f'{id} is at place {n + 1} of {len(ids)}' + (f', before {ids[n + 1]}' if n + 1 < len(ids) else ', the last one')
 
-def runs(ids, all, queue=None):
-    """A run goes by the piece that it names, else by that of its session, else of the one that started the session. Of several pieces the lowest counts, so that nobody
-    gets ahead by not saying which. Among the runs of one piece the older one is first, and a run without a piece is last."""
+def queued(queue=None):
+    """The runs that wait, and who started which session. Both may take long, so they are asked before anything is locked."""
     text = pathlib.Path(queue).read_text() if queue else sys.stdin.read()
     try:
         if queue and (not isinstance(q := json.loads(text), list) or [x for x in q if not isinstance(x, list) or not x]): raise ValueError
@@ -75,6 +74,10 @@ def runs(ids, all, queue=None):
     except (ValueError, TypeError, IndexError, KeyError): refuse(f'{queue} is no list of [SESSION, MINUTES, WHAT]')
     try: parent = {p['pane']: p.get('parent') for p in json.loads(subprocess.run([os.environ.get('PH_BIN', 'ph'), 'ls', '--json'], capture_output=True, text=True, timeout=20).stdout)}
     except (OSError, ValueError, subprocess.TimeoutExpired): parent = {}; warn('ph does not answer, so the runs of workers whose session has the piece stand last')
+    return its, parent
+def runs(ids, all, its, parent):
+    """A run goes by the piece that it names, else by that of its session, else of the one that started the session. Of several pieces the lowest counts, so that nobody
+    gets ahead by not saying which. Among the runs of one piece the older one is first, and a run without a piece is last."""
     has = {}
     for i in ids: has.setdefault(head(all[i]).get('session'), []).append(i)
     def of(who, what):
@@ -134,6 +137,7 @@ def clean():
 if __name__ == '__main__':
     cmd, v = (sys.argv[1], sys.argv[2:]) if len(sys.argv) > 1 else (None, [])
     if cmd in ('help', '--help', '-h'): print(__doc__); sys.exit()
+    asked = queued(*v[:1]) if cmd == 'runs' else None
     WORK.mkdir(parents=True, exist_ok=True); lock = open(WORK / '.lock', 'w'); fcntl.flock(lock, fcntl.LOCK_EX); all = files(); ids = order(all)
     if LIST.exists() and (lost := [p.name for p in WORK.glob('???.md')]): warn(f'{", ".join(lost)} in {WORK} belongs into the folder of a workstream')
     if cmd in ('add', 'move', 'end', 'clean') and os.environ.get('PH_PANE', 'phantom') != 'phantom': refuse('only the phantom changes the order. ph tell phantom "TEXT" reaches it')
@@ -150,7 +154,7 @@ if __name__ == '__main__':
         n = at(ids, v[1]); ids.remove(v[0]); ids.insert(n, v[0]); write(ids, all); print(told(ids, v[0]))
     elif cmd == 'end': end(ids, all, *v) if len(v) == 3 else refuse('end takes the ID, its PROOF and WHO has looked at it')
     elif cmd == 'clean': clean()
-    elif cmd == 'runs': runs(ids, all, *v[:1])
+    elif cmd == 'runs': runs(ids, all, *asked)
     elif cmd in all: print(f'{told(ids, cmd)}. {all[cmd]}\n\n{all[cmd].read_text().rstrip()}')
     elif cmd is None or cmd == 'all' or (cmd != 'done' and (WORK / cmd).is_dir()): write(ids, all); fcntl.flock(lock, fcntl.LOCK_UN); show(ids, all, cmd)
     else: refuse(f'there is no piece, workstream or command {cmd}. ph work help lists them')
