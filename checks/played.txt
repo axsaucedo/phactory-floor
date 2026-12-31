@@ -515,9 +515,9 @@ keys enter C "only on Sunday" enter
     card lamp: open, yes: -
       not sent, on the whole: "only on Sunday"
 keys C-a y
-    state: screen=overview id=lamp row=0 entries=1 list=0 bar=sent:_yes,_with_1_comment keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
-    card lamp: progress, yes: yes sent
-      sent, on the whole: "only on Sunday"
+    state: screen=overview id=lamp row=0 entries=1 list=0 bar=May_the_lantern_move?:_your_yes_didn't_arrive_as_yours keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
+    card lamp: open, yes: yes not sent
+      not sent, on the whole: "only on Sunday"
     to the phantom: On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
           Yes: The red one is bought.
           On the whole: only on Sunday
@@ -525,9 +525,6 @@ keys C-a y
           Yes: The red one is bought.
           On the whole: only on Sunday |
 ph becomes read "without proof that you typed it"
-    state: screen=overview id=lamp row=0 entries=1 list=0 bar=May_the_lantern_move?:_your_yes_didn't_arrive_as_yours keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
-    card lamp: open, yes: yes not sent
-      not sent, on the whole: "only on Sunday"
 look
     > the list
     > > a0b Top 5 open, your yes didn't arrive as yours, press y once more, Permission: May the lantern move? (1 comment, 2 not sent, score 1)

@@ -108,101 +108,117 @@ the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;
   822    60  21.0 bold #ff9e42 "BLOCKING"
   822   183  21.0 #ff9e42 "1"
   838   216  box #2a2340 round 0 1324x2
-  856    60  card #b070ff at 0.08, line #ff9e42, round 18 1480x43
-  860    84  23.0 bold #00b0ff "#acb"
-  860   156  26.0 bold #ffffff "May the key be copied?"
-  860  1403  23.0 bold #ffffff "1"
-  860  1474  23.0 #ff9e42 "13 h"
-  863  1432  box #00b0ff round 2 6x4
-  864  1434  box #00b0ff round 0 3x6
-  869  1424  box #00b0ff round 6 22x18
-  875  1429  hole round 2 4x5
-  875  1437  hole round 2 4x5
-  921    60  21.0 bold #b070ff "OPEN"
-  921   133  21.0 #b070ff "7"
-  937   168  box #2a2340 round 0 1372x2
-  963    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
-  969    84  23.0 bold #00b0ff "#a5b"
-  969   158  23.0 bold #ff5e87 "Permission"
-  969  1389  23.0 bold #ffffff "0.2"
-  969  1484  23.0 #8f8aa3 "6 h"
-  971  1442  box #00b0ff round 2 6x4
-  972  1443  box #00b0ff round 0 3x6
-  977  1434  box #00b0ff round 6 22x18
-  983  1439  hole round 2 4x5
-  983  1447  hole round 2 4x5
- 1003    84  31.0 bold #ffffff "Is the shop open on day 1?"
- 1040    84  23.0 #a08ed6 "shop"
- 1040  1342  21.0 bold #8f8aa3 "○"
- 1040  1372  23.0 bold #68de96 "Yes"
- 1040  1442  21.0 bold #8f8aa3 "○"
- 1040  1472  23.0 bold #ff5e87 "No"
- 1095    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
- 1101    84  23.0 bold #00b0ff "#a6b"
- 1101   159  23.0 bold #ff5e87 "Permission"
- 1101  1391  23.0 bold #ffffff "0.2"
- 1101  1485  23.0 #8f8aa3 "7 h"
- 1103  1444  box #00b0ff round 2 6x4
- 1104  1445  box #00b0ff round 0 3x6
- 1109  1436  box #00b0ff round 6 22x18
- 1115  1441  hole round 2 4x5
- 1115  1449  hole round 2 4x5
- 1135    84  31.0 bold #ffffff "Is the shop open on day 2?"
- 1172    84  23.0 #a08ed6 "shop"
- 1172  1342  21.0 bold #8f8aa3 "○"
- 1172  1372  23.0 bold #68de96 "Yes"
- 1172  1442  21.0 bold #8f8aa3 "○"
- 1172  1472  23.0 bold #ff5e87 "No"
- 1227    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
- 1233    84  23.0 bold #00b0ff "#a7b"
- 1233   157  23.0 bold #ff5e87 "Permission"
- 1233  1389  23.0 bold #ffffff "0.2"
- 1233  1484  23.0 #8f8aa3 "8 h"
- 1235  1442  box #00b0ff round 2 6x4
- 1236  1444  box #00b0ff round 0 3x6
- 1241  1434  box #00b0ff round 6 22x18
- 1247  1439  hole round 2 4x5
- 1247  1447  hole round 2 4x5
- 1267    84  31.0 bold #ffffff "Is the shop open on day 3?"
- 1304    84  23.0 #a08ed6 "shop"
- 1304  1342  21.0 bold #8f8aa3 "○"
- 1304  1372  23.0 bold #68de96 "Yes"
- 1304  1442  21.0 bold #8f8aa3 "○"
- 1304  1472  23.0 bold #ff5e87 "No"
- 1359    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
- 1365    84  23.0 bold #00b0ff "#a8b"
- 1365   159  23.0 bold #ff5e87 "Permission"
- 1365  1389  23.0 bold #ffffff "0.2"
- 1365  1484  23.0 #8f8aa3 "9 h"
- 1367  1442  box #00b0ff round 2 6x4
- 1368  1443  box #00b0ff round 0 3x6
- 1373  1434  box #00b0ff round 6 22x18
- 1379  1439  hole round 2 4x5
- 1379  1447  hole round 2 4x5
- 1399    84  31.0 bold #ffffff "Is the shop open on day 4?"
- 1436    84  23.0 #a08ed6 "shop"
- 1436  1342  21.0 bold #8f8aa3 "○"
- 1436  1372  23.0 bold #68de96 "Yes"
- 1436  1442  21.0 bold #8f8aa3 "○"
- 1436  1472  23.0 bold #ff5e87 "No"
- 1491    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
- 1497    84  23.0 bold #00b0ff "#a9b"
- 1497   159  23.0 bold #ff5e87 "Permission"
- 1497  1379  23.0 bold #ffffff "0.2"
- 1497  1474  23.0 #8f8aa3 "10 h"
- 1499  1432  box #00b0ff round 2 6x4
- 1500  1433  box #00b0ff round 0 3x6
- 1505  1424  box #00b0ff round 6 22x18
- 1511  1429  hole round 2 4x5
- 1511  1437  hole round 2 4x5
- 1531    84  31.0 bold #ffffff "Is the shop open on day 5?"
- 1568    84  23.0 #a08ed6 "shop"
- 1568  1342  21.0 bold #8f8aa3 "○"
- 1568  1372  23.0 bold #68de96 "Yes"
- 1568  1442  21.0 bold #8f8aa3 "○"
- 1568  1472  23.0 bold #ff5e87 "No"
- 1617    88  25.0 bold #00b0ff "and 2 more"
- 1617   242  22.0 #8f8aa3 "tab"
+  864    60  card #b070ff at 0.08, line #ff9e42, round 18 1480x120
+  870    84  23.0 bold #00b0ff "#acb"
+  870   170  21.0 bold #0b0912 "Blocking"
+  870   288  23.0 bold #ff5e87 "Permission"
+  870  1403  23.0 bold #ffffff "1"
+  870  1474  23.0 #ff9e42 "13 h"
+  871   156  card #ff9e42 at 1.00, line #ff9e42, round 15 113x30
+  872  1432  box #00b0ff round 2 6x4
+  873  1434  box #00b0ff round 0 3x6
+  878  1424  box #00b0ff round 6 22x18
+  884  1429  hole round 2 4x5
+  884  1437  hole round 2 4x5
+  904    84  31.0 bold #ffffff "May the key be copied?"
+  941    84  23.0 #a08ed6 "shop"
+  941  1342  21.0 bold #8f8aa3 "○"
+  941  1372  23.0 bold #68de96 "Yes"
+  941  1442  21.0 bold #8f8aa3 "○"
+  941  1472  23.0 bold #ff5e87 "No"
+ 1020    60  21.0 bold #b070ff "OPEN"
+ 1020   133  21.0 #b070ff "7"
+ 1036   168  box #2a2340 round 0 1372x2
+ 1062    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1068    84  23.0 bold #00b0ff "#a5b"
+ 1068   158  23.0 bold #ff5e87 "Permission"
+ 1068  1389  23.0 bold #ffffff "0.2"
+ 1068  1484  23.0 #8f8aa3 "6 h"
+ 1070  1442  box #00b0ff round 2 6x4
+ 1071  1443  box #00b0ff round 0 3x6
+ 1076  1434  box #00b0ff round 6 22x18
+ 1082  1439  hole round 2 4x5
+ 1082  1447  hole round 2 4x5
+ 1102    84  31.0 bold #ffffff "Is the shop open on day 1?"
+ 1139    84  23.0 #a08ed6 "shop"
+ 1139  1342  21.0 bold #8f8aa3 "○"
+ 1139  1372  23.0 bold #68de96 "Yes"
+ 1139  1442  21.0 bold #8f8aa3 "○"
+ 1139  1472  23.0 bold #ff5e87 "No"
+ 1194    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1200    84  23.0 bold #00b0ff "#a6b"
+ 1200   159  23.0 bold #ff5e87 "Permission"
+ 1200  1391  23.0 bold #ffffff "0.2"
+ 1200  1485  23.0 #8f8aa3 "7 h"
+ 1202  1444  box #00b0ff round 2 6x4
+ 1203  1445  box #00b0ff round 0 3x6
+ 1208  1436  box #00b0ff round 6 22x18
+ 1214  1441  hole round 2 4x5
+ 1214  1449  hole round 2 4x5
+ 1234    84  31.0 bold #ffffff "Is the shop open on day 2?"
+ 1271    84  23.0 #a08ed6 "shop"
+ 1271  1342  21.0 bold #8f8aa3 "○"
+ 1271  1372  23.0 bold #68de96 "Yes"
+ 1271  1442  21.0 bold #8f8aa3 "○"
+ 1271  1472  23.0 bold #ff5e87 "No"
+ 1326    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1332    84  23.0 bold #00b0ff "#a7b"
+ 1332   157  23.0 bold #ff5e87 "Permission"
+ 1332  1389  23.0 bold #ffffff "0.2"
+ 1332  1484  23.0 #8f8aa3 "8 h"
+ 1334  1442  box #00b0ff round 2 6x4
+ 1335  1444  box #00b0ff round 0 3x6
+ 1340  1434  box #00b0ff round 6 22x18
+ 1346  1439  hole round 2 4x5
+ 1346  1447  hole round 2 4x5
+ 1366    84  31.0 bold #ffffff "Is the shop open on day 3?"
+ 1403    84  23.0 #a08ed6 "shop"
+ 1403  1342  21.0 bold #8f8aa3 "○"
+ 1403  1372  23.0 bold #68de96 "Yes"
+ 1403  1442  21.0 bold #8f8aa3 "○"
+ 1403  1472  23.0 bold #ff5e87 "No"
+ 1458    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1464    84  23.0 bold #00b0ff "#a8b"
+ 1464   159  23.0 bold #ff5e87 "Permission"
+ 1464  1389  23.0 bold #ffffff "0.2"
+ 1464  1484  23.0 #8f8aa3 "9 h"
+ 1466  1442  box #00b0ff round 2 6x4
+ 1467  1443  box #00b0ff round 0 3x6
+ 1472  1434  box #00b0ff round 6 22x18
+ 1478  1439  hole round 2 4x5
+ 1478  1447  hole round 2 4x5
+ 1498    84  31.0 bold #ffffff "Is the shop open on day 4?"
+ 1535    84  23.0 #a08ed6 "shop"
+ 1535  1342  21.0 bold #8f8aa3 "○"
+ 1535  1372  23.0 bold #68de96 "Yes"
+ 1535  1442  21.0 bold #8f8aa3 "○"
+ 1535  1472  23.0 bold #ff5e87 "No"
+ 1590    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1596    84  23.0 bold #00b0ff "#a9b"
+ 1596   159  23.0 bold #ff5e87 "Permission"
+ 1596  1379  23.0 bold #ffffff "0.2"
+ 1596  1474  23.0 #8f8aa3 "10 h"
+ 1598  1432  box #00b0ff round 2 6x4
+ 1599  1433  box #00b0ff round 0 3x6
+ 1604  1424  box #00b0ff round 6 22x18
+ 1610  1429  hole round 2 4x5
+ 1610  1437  hole round 2 4x5
+ 1630    84  31.0 bold #ffffff "Is the shop open on day 5?"
+ 1667    84  23.0 #a08ed6 "shop"
+ 1667  1342  21.0 bold #8f8aa3 "○"
+ 1667  1372  23.0 bold #68de96 "Yes"
+ 1667  1442  21.0 bold #8f8aa3 "○"
+ 1667  1472  23.0 bold #ff5e87 "No"
+ 1722    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1728    84  23.0 bold #00b0ff "#aab"
+ 1728   156  23.0 bold #ff5e87 "Permission"
+ 1728  1383  23.0 bold #ffffff "0.2"
+ 1728  1478  23.0 #8f8aa3 "11 h"
+ 1730  1436  box #00b0ff round 2 6x4
+ 1731  1437  box #00b0ff round 0 3x6
+ 1736  1428  box #00b0ff round 6 22x18
+ 1742  1433  hole round 2 4x5
+ 1742  1441  hole round 2 4x5
  1749     0  box #2a2340 round 0 1600x2
  1749    60  23.0 bold #00b0ff "enter"
  1749   129  23.0 #8f8aa3 "open"
@@ -223,7 +239,8 @@ the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;
   >   a7b open, Permission: Is the shop open on day 3? (0 comments, 0 not sent, score 0.2)
   >   a8b open, Permission: Is the shop open on day 4? (0 comments, 0 not sent, score 0.2)
   >   a9b open, Permission: Is the shop open on day 5? (0 comments, 0 not sent, score 0.2)
-  > section 2: and 2 more
+  >   aab open, Permission: Is the shop open on day 6? (0 comments, 0 not sent, score 0.2)
+  >   abb open, Permission: Is the shop open on day 7? (0 comments, 0 not sent, score 0.2)
 
 ==== the list: 3 down
    18    60  46.0 bold #ffffff "φactory Floor" in 3 colours
@@ -321,101 +338,117 @@ the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;
   822    60  21.0 bold #ff9e42 "BLOCKING"
   822   183  21.0 #ff9e42 "1"
   838   216  box #2a2340 round 0 1324x2
-  856    60  card #b070ff at 0.08, line #ff9e42, round 18 1480x43
-  860    84  23.0 bold #00b0ff "#acb"
-  860   156  26.0 bold #ffffff "May the key be copied?"
-  860  1403  23.0 bold #ffffff "1"
-  860  1474  23.0 #ff9e42 "13 h"
-  863  1432  box #00b0ff round 2 6x4
-  864  1434  box #00b0ff round 0 3x6
-  869  1424  box #00b0ff round 6 22x18
-  875  1429  hole round 2 4x5
-  875  1437  hole round 2 4x5
-  921    60  21.0 bold #b070ff "OPEN"
-  921   133  21.0 #b070ff "7"
-  937   168  box #2a2340 round 0 1372x2
-  963    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
-  969    84  23.0 bold #00b0ff "#a5b"
-  969   158  23.0 bold #ff5e87 "Permission"
-  969  1389  23.0 bold #ffffff "0.2"
-  969  1484  23.0 #8f8aa3 "6 h"
-  971  1442  box #00b0ff round 2 6x4
-  972  1443  box #00b0ff round 0 3x6
-  977  1434  box #00b0ff round 6 22x18
-  983  1439  hole round 2 4x5
-  983  1447  hole round 2 4x5
- 1003    84  31.0 bold #ffffff "Is the shop open on day 1?"
- 1040    84  23.0 #a08ed6 "shop"
- 1040  1342  21.0 bold #8f8aa3 "○"
- 1040  1372  23.0 bold #68de96 "Yes"
- 1040  1442  21.0 bold #8f8aa3 "○"
- 1040  1472  23.0 bold #ff5e87 "No"
- 1095    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
- 1101    84  23.0 bold #00b0ff "#a6b"
- 1101   159  23.0 bold #ff5e87 "Permission"
- 1101  1391  23.0 bold #ffffff "0.2"
- 1101  1485  23.0 #8f8aa3 "7 h"
- 1103  1444  box #00b0ff round 2 6x4
- 1104  1445  box #00b0ff round 0 3x6
- 1109  1436  box #00b0ff round 6 22x18
- 1115  1441  hole round 2 4x5
- 1115  1449  hole round 2 4x5
- 1135    84  31.0 bold #ffffff "Is the shop open on day 2?"
- 1172    84  23.0 #a08ed6 "shop"
- 1172  1342  21.0 bold #8f8aa3 "○"
- 1172  1372  23.0 bold #68de96 "Yes"
- 1172  1442  21.0 bold #8f8aa3 "○"
- 1172  1472  23.0 bold #ff5e87 "No"
- 1227    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
- 1233    84  23.0 bold #00b0ff "#a7b"
- 1233   157  23.0 bold #ff5e87 "Permission"
- 1233  1389  23.0 bold #ffffff "0.2"
- 1233  1484  23.0 #8f8aa3 "8 h"
- 1235  1442  box #00b0ff round 2 6x4
- 1236  1444  box #00b0ff round 0 3x6
- 1241  1434  box #00b0ff round 6 22x18
- 1247  1439  hole round 2 4x5
- 1247  1447  hole round 2 4x5
- 1267    84  31.0 bold #ffffff "Is the shop open on day 3?"
- 1304    84  23.0 #a08ed6 "shop"
- 1304  1342  21.0 bold #8f8aa3 "○"
- 1304  1372  23.0 bold #68de96 "Yes"
- 1304  1442  21.0 bold #8f8aa3 "○"
- 1304  1472  23.0 bold #ff5e87 "No"
- 1359    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
- 1365    84  23.0 bold #00b0ff "#a8b"
- 1365   159  23.0 bold #ff5e87 "Permission"
- 1365  1389  23.0 bold #ffffff "0.2"
- 1365  1484  23.0 #8f8aa3 "9 h"
- 1367  1442  box #00b0ff round 2 6x4
- 1368  1443  box #00b0ff round 0 3x6
- 1373  1434  box #00b0ff round 6 22x18
- 1379  1439  hole round 2 4x5
- 1379  1447  hole round 2 4x5
- 1399    84  31.0 bold #ffffff "Is the shop open on day 4?"
- 1436    84  23.0 #a08ed6 "shop"
- 1436  1342  21.0 bold #8f8aa3 "○"
- 1436  1372  23.0 bold #68de96 "Yes"
- 1436  1442  21.0 bold #8f8aa3 "○"
- 1436  1472  23.0 bold #ff5e87 "No"
- 1491    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
- 1497    84  23.0 bold #00b0ff "#a9b"
- 1497   159  23.0 bold #ff5e87 "Permission"
- 1497  1379  23.0 bold #ffffff "0.2"
- 1497  1474  23.0 #8f8aa3 "10 h"
- 1499  1432  box #00b0ff round 2 6x4
- 1500  1433  box #00b0ff round 0 3x6
- 1505  1424  box #00b0ff round 6 22x18
- 1511  1429  hole round 2 4x5
- 1511  1437  hole round 2 4x5
- 1531    84  31.0 bold #ffffff "Is the shop open on day 5?"
- 1568    84  23.0 #a08ed6 "shop"
- 1568  1342  21.0 bold #8f8aa3 "○"
- 1568  1372  23.0 bold #68de96 "Yes"
- 1568  1442  21.0 bold #8f8aa3 "○"
- 1568  1472  23.0 bold #ff5e87 "No"
- 1617    88  25.0 bold #00b0ff "and 2 more"
- 1617   242  22.0 #8f8aa3 "tab"
+  864    60  card #b070ff at 0.08, line #ff9e42, round 18 1480x120
+  870    84  23.0 bold #00b0ff "#acb"
+  870   170  21.0 bold #0b0912 "Blocking"
+  870   288  23.0 bold #ff5e87 "Permission"
+  870  1403  23.0 bold #ffffff "1"
+  870  1474  23.0 #ff9e42 "13 h"
+  871   156  card #ff9e42 at 1.00, line #ff9e42, round 15 113x30
+  872  1432  box #00b0ff round 2 6x4
+  873  1434  box #00b0ff round 0 3x6
+  878  1424  box #00b0ff round 6 22x18
+  884  1429  hole round 2 4x5
+  884  1437  hole round 2 4x5
+  904    84  31.0 bold #ffffff "May the key be copied?"
+  941    84  23.0 #a08ed6 "shop"
+  941  1342  21.0 bold #8f8aa3 "○"
+  941  1372  23.0 bold #68de96 "Yes"
+  941  1442  21.0 bold #8f8aa3 "○"
+  941  1472  23.0 bold #ff5e87 "No"
+ 1020    60  21.0 bold #b070ff "OPEN"
+ 1020   133  21.0 #b070ff "7"
+ 1036   168  box #2a2340 round 0 1372x2
+ 1062    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1068    84  23.0 bold #00b0ff "#a5b"
+ 1068   158  23.0 bold #ff5e87 "Permission"
+ 1068  1389  23.0 bold #ffffff "0.2"
+ 1068  1484  23.0 #8f8aa3 "6 h"
+ 1070  1442  box #00b0ff round 2 6x4
+ 1071  1443  box #00b0ff round 0 3x6
+ 1076  1434  box #00b0ff round 6 22x18
+ 1082  1439  hole round 2 4x5
+ 1082  1447  hole round 2 4x5
+ 1102    84  31.0 bold #ffffff "Is the shop open on day 1?"
+ 1139    84  23.0 #a08ed6 "shop"
+ 1139  1342  21.0 bold #8f8aa3 "○"
+ 1139  1372  23.0 bold #68de96 "Yes"
+ 1139  1442  21.0 bold #8f8aa3 "○"
+ 1139  1472  23.0 bold #ff5e87 "No"
+ 1194    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1200    84  23.0 bold #00b0ff "#a6b"
+ 1200   159  23.0 bold #ff5e87 "Permission"
+ 1200  1391  23.0 bold #ffffff "0.2"
+ 1200  1485  23.0 #8f8aa3 "7 h"
+ 1202  1444  box #00b0ff round 2 6x4
+ 1203  1445  box #00b0ff round 0 3x6
+ 1208  1436  box #00b0ff round 6 22x18
+ 1214  1441  hole round 2 4x5
+ 1214  1449  hole round 2 4x5
+ 1234    84  31.0 bold #ffffff "Is the shop open on day 2?"
+ 1271    84  23.0 #a08ed6 "shop"
+ 1271  1342  21.0 bold #8f8aa3 "○"
+ 1271  1372  23.0 bold #68de96 "Yes"
+ 1271  1442  21.0 bold #8f8aa3 "○"
+ 1271  1472  23.0 bold #ff5e87 "No"
+ 1326    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1332    84  23.0 bold #00b0ff "#a7b"
+ 1332   157  23.0 bold #ff5e87 "Permission"
+ 1332  1389  23.0 bold #ffffff "0.2"
+ 1332  1484  23.0 #8f8aa3 "8 h"
+ 1334  1442  box #00b0ff round 2 6x4
+ 1335  1444  box #00b0ff round 0 3x6
+ 1340  1434  box #00b0ff round 6 22x18
+ 1346  1439  hole round 2 4x5
+ 1346  1447  hole round 2 4x5
+ 1366    84  31.0 bold #ffffff "Is the shop open on day 3?"
+ 1403    84  23.0 #a08ed6 "shop"
+ 1403  1342  21.0 bold #8f8aa3 "○"
+ 1403  1372  23.0 bold #68de96 "Yes"
+ 1403  1442  21.0 bold #8f8aa3 "○"
+ 1403  1472  23.0 bold #ff5e87 "No"
+ 1458    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1464    84  23.0 bold #00b0ff "#a8b"
+ 1464   159  23.0 bold #ff5e87 "Permission"
+ 1464  1389  23.0 bold #ffffff "0.2"
+ 1464  1484  23.0 #8f8aa3 "9 h"
+ 1466  1442  box #00b0ff round 2 6x4
+ 1467  1443  box #00b0ff round 0 3x6
+ 1472  1434  box #00b0ff round 6 22x18
+ 1478  1439  hole round 2 4x5
+ 1478  1447  hole round 2 4x5
+ 1498    84  31.0 bold #ffffff "Is the shop open on day 4?"
+ 1535    84  23.0 #a08ed6 "shop"
+ 1535  1342  21.0 bold #8f8aa3 "○"
+ 1535  1372  23.0 bold #68de96 "Yes"
+ 1535  1442  21.0 bold #8f8aa3 "○"
+ 1535  1472  23.0 bold #ff5e87 "No"
+ 1590    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1596    84  23.0 bold #00b0ff "#a9b"
+ 1596   159  23.0 bold #ff5e87 "Permission"
+ 1596  1379  23.0 bold #ffffff "0.2"
+ 1596  1474  23.0 #8f8aa3 "10 h"
+ 1598  1432  box #00b0ff round 2 6x4
+ 1599  1433  box #00b0ff round 0 3x6
+ 1604  1424  box #00b0ff round 6 22x18
+ 1610  1429  hole round 2 4x5
+ 1610  1437  hole round 2 4x5
+ 1630    84  31.0 bold #ffffff "Is the shop open on day 5?"
+ 1667    84  23.0 #a08ed6 "shop"
+ 1667  1342  21.0 bold #8f8aa3 "○"
+ 1667  1372  23.0 bold #68de96 "Yes"
+ 1667  1442  21.0 bold #8f8aa3 "○"
+ 1667  1472  23.0 bold #ff5e87 "No"
+ 1722    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1728    84  23.0 bold #00b0ff "#aab"
+ 1728   156  23.0 bold #ff5e87 "Permission"
+ 1728  1383  23.0 bold #ffffff "0.2"
+ 1728  1478  23.0 #8f8aa3 "11 h"
+ 1730  1436  box #00b0ff round 2 6x4
+ 1731  1437  box #00b0ff round 0 3x6
+ 1736  1428  box #00b0ff round 6 22x18
+ 1742  1433  hole round 2 4x5
+ 1742  1441  hole round 2 4x5
  1749     0  box #2a2340 round 0 1600x2
  1749    60  23.0 bold #00b0ff "enter"
  1749   129  23.0 #8f8aa3 "open"
@@ -436,452 +469,470 @@ the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;
   >   a7b open, Permission: Is the shop open on day 3? (0 comments, 0 not sent, score 0.2)
   >   a8b open, Permission: Is the shop open on day 4? (0 comments, 0 not sent, score 0.2)
   >   a9b open, Permission: Is the shop open on day 5? (0 comments, 0 not sent, score 0.2)
-  > section 2: and 2 more
-
-==== the list: the last
-   18    60  46.0 bold #ffffff "φactory Floor" in 3 colours
-   25  1316  24.0 #8f8aa3 "1 blocking   ·   12 open"
-   96    60  21.0 bold #00b0ff "TOP 5"
-  112   143  box #2a2340 round 0 1397x2
-  138    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
-  144    84  23.0 bold #00b0ff "#a0b"
-  144   159  23.0 bold #ff5e87 "Permission"
-  144  1382  23.0 bold #ffffff "3"
-  144  1438  23.0 #8f8aa3 "12"
-  144  1488  23.0 #8f8aa3 "1 h"
-  146  1414  box #00b0ff round 2 6x4
-  147  1416  box #00b0ff round 0 3x6
-  152  1406  box #00b0ff round 6 22x18
-  158  1411  hole round 2 4x5
-  158  1419  hole round 2 4x5
-  178    84  31.0 bold #ffffff "May the lamps in the shop be changed?"
-  215    84  23.0 #a08ed6 "shop"
-  215  1342  21.0 bold #8f8aa3 "○"
-  215  1372  23.0 bold #68de96 "Yes"
-  215  1442  21.0 bold #8f8aa3 "○"
-  215  1472  23.0 bold #ff5e87 "No"
-  270    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
-  276    84  23.0 bold #00b0ff "#a1b"
-  276   155  23.0 bold #ff5e87 "Permission"
-  276  1414  23.0 bold #ffffff "1"
-  276  1485  23.0 #8f8aa3 "2 h"
-  278  1443  box #00b0ff round 2 6x4
-  279  1444  box #00b0ff round 0 3x6
-  284  1435  box #00b0ff round 6 22x18
-  290  1440  hole round 2 4x5
-  290  1448  hole round 2 4x5
-  310    84  31.0 bold #ffffff "Which door gets the new sign, the one at the front or the one that leads to the yard?"
-  347    84  23.0 #a08ed6 "shop"
-  347  1342  21.0 bold #8f8aa3 "○"
-  347  1372  23.0 bold #68de96 "Yes"
-  347  1442  21.0 bold #8f8aa3 "○"
-  347  1472  23.0 bold #ff5e87 "No"
-  402    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
-  408    84  23.0 bold #00b0ff "#a2b"
-  408   158  23.0 bold #ff5e87 "Permission"
-  408  1413  23.0 bold #ffffff "1"
-  408  1484  23.0 #8f8aa3 "3 h"
-  410  1442  box #00b0ff round 2 6x4
-  411  1444  box #00b0ff round 0 3x6
-  416  1434  box #00b0ff round 6 22x18
-  422  1439  hole round 2 4x5
-  422  1447  hole round 2 4x5
-  442    84  31.0 bold #ffffff "Which of the lamps go?"
-  479    84  23.0 #a08ed6 "shop"
-  479   157  23.0 #8f8aa3 "2 things"
-  479  1342  21.0 bold #8f8aa3 "○"
-  479  1372  23.0 bold #68de96 "Yes"
-  479  1442  21.0 bold #8f8aa3 "○"
-  479  1472  23.0 bold #ff5e87 "No"
-  534    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
-  540    84  23.0 bold #00b0ff "#a3b"
-  540   158  23.0 bold #00b0ff "Review"
-  540   262  23.0 #8f8aa3 "R"
-  540   294  23.0 #8f8aa3 "A"
-  540   326  23.0 bold #000000 "V"
-  540   363  23.0 bold #00b0ff "Verification, 2 of 4 checked"
-  540  1413  23.0 bold #ffffff "1"
-  540  1484  23.0 #8f8aa3 "4 h"
-  541   319  box #00b0ff round 8 30x30
-  542  1442  box #00b0ff round 2 6x4
-  543  1444  box #00b0ff round 0 3x6
-  548  1434  box #00b0ff round 6 22x18
-  554  1439  hole round 2 4x5
-  554  1447  hole round 2 4x5
-  574    84  31.0 bold #ffffff "Is the window done?"
-  611    84  23.0 #a08ed6 "shop"
-  611  1342  21.0 bold #8f8aa3 "○"
-  611  1372  23.0 bold #68de96 "Yes"
-  611  1442  21.0 bold #8f8aa3 "○"
-  611  1472  23.0 bold #ff5e87 "No"
-  666    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
-  672    84  23.0 bold #00b0ff "#a4b"
-  672   159  23.0 bold #ff5e87 "Permission"
-  672  1390  23.0 bold #ffffff "0.2"
-  672  1485  23.0 #8f8aa3 "5 h"
-  674  1443  box #00b0ff round 2 6x4
-  675  1444  box #00b0ff round 0 3x6
-  680  1435  box #00b0ff round 6 22x18
-  686  1440  hole round 2 4x5
-  686  1448  hole round 2 4x5
-  706    84  31.0 bold #ffffff "Is the shop open on day 0?"
-  743    84  23.0 #a08ed6 "shop"
-  743  1342  21.0 bold #8f8aa3 "○"
-  743  1372  23.0 bold #68de96 "Yes"
-  743  1442  21.0 bold #8f8aa3 "○"
-  743  1472  23.0 bold #ff5e87 "No"
-  822    60  21.0 bold #ff9e42 "BLOCKING"
-  822   183  21.0 #ff9e42 "1"
-  838   216  box #2a2340 round 0 1324x2
-  856    60  card #b070ff at 0.08, line #ff9e42, round 18 1480x43
-  860    84  23.0 bold #00b0ff "#acb"
-  860   156  26.0 bold #ffffff "May the key be copied?"
-  860  1403  23.0 bold #ffffff "1"
-  860  1474  23.0 #ff9e42 "13 h"
-  863  1432  box #00b0ff round 2 6x4
-  864  1434  box #00b0ff round 0 3x6
-  869  1424  box #00b0ff round 6 22x18
-  875  1429  hole round 2 4x5
-  875  1437  hole round 2 4x5
-  921    60  21.0 bold #b070ff "OPEN"
-  921   133  21.0 #b070ff "7"
-  937   168  box #2a2340 round 0 1372x2
-  963    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
-  969    84  23.0 bold #00b0ff "#a5b"
-  969   158  23.0 bold #ff5e87 "Permission"
-  969  1389  23.0 bold #ffffff "0.2"
-  969  1484  23.0 #8f8aa3 "6 h"
-  971  1442  box #00b0ff round 2 6x4
-  972  1443  box #00b0ff round 0 3x6
-  977  1434  box #00b0ff round 6 22x18
-  983  1439  hole round 2 4x5
-  983  1447  hole round 2 4x5
- 1003    84  31.0 bold #ffffff "Is the shop open on day 1?"
- 1040    84  23.0 #a08ed6 "shop"
- 1040  1342  21.0 bold #8f8aa3 "○"
- 1040  1372  23.0 bold #68de96 "Yes"
- 1040  1442  21.0 bold #8f8aa3 "○"
- 1040  1472  23.0 bold #ff5e87 "No"
- 1095    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
- 1101    84  23.0 bold #00b0ff "#a6b"
- 1101   159  23.0 bold #ff5e87 "Permission"
- 1101  1391  23.0 bold #ffffff "0.2"
- 1101  1485  23.0 #8f8aa3 "7 h"
- 1103  1444  box #00b0ff round 2 6x4
- 1104  1445  box #00b0ff round 0 3x6
- 1109  1436  box #00b0ff round 6 22x18
- 1115  1441  hole round 2 4x5
- 1115  1449  hole round 2 4x5
- 1135    84  31.0 bold #ffffff "Is the shop open on day 2?"
- 1172    84  23.0 #a08ed6 "shop"
- 1172  1342  21.0 bold #8f8aa3 "○"
- 1172  1372  23.0 bold #68de96 "Yes"
- 1172  1442  21.0 bold #8f8aa3 "○"
- 1172  1472  23.0 bold #ff5e87 "No"
- 1227    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
- 1233    84  23.0 bold #00b0ff "#a7b"
- 1233   157  23.0 bold #ff5e87 "Permission"
- 1233  1389  23.0 bold #ffffff "0.2"
- 1233  1484  23.0 #8f8aa3 "8 h"
- 1235  1442  box #00b0ff round 2 6x4
- 1236  1444  box #00b0ff round 0 3x6
- 1241  1434  box #00b0ff round 6 22x18
- 1247  1439  hole round 2 4x5
- 1247  1447  hole round 2 4x5
- 1267    84  31.0 bold #ffffff "Is the shop open on day 3?"
- 1304    84  23.0 #a08ed6 "shop"
- 1304  1342  21.0 bold #8f8aa3 "○"
- 1304  1372  23.0 bold #68de96 "Yes"
- 1304  1442  21.0 bold #8f8aa3 "○"
- 1304  1472  23.0 bold #ff5e87 "No"
- 1359    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
- 1365    84  23.0 bold #00b0ff "#a8b"
- 1365   159  23.0 bold #ff5e87 "Permission"
- 1365  1389  23.0 bold #ffffff "0.2"
- 1365  1484  23.0 #8f8aa3 "9 h"
- 1367  1442  box #00b0ff round 2 6x4
- 1368  1443  box #00b0ff round 0 3x6
- 1373  1434  box #00b0ff round 6 22x18
- 1379  1439  hole round 2 4x5
- 1379  1447  hole round 2 4x5
- 1399    84  31.0 bold #ffffff "Is the shop open on day 4?"
- 1436    84  23.0 #a08ed6 "shop"
- 1436  1342  21.0 bold #8f8aa3 "○"
- 1436  1372  23.0 bold #68de96 "Yes"
- 1436  1442  21.0 bold #8f8aa3 "○"
- 1436  1472  23.0 bold #ff5e87 "No"
- 1488    28  mark 6x126 #b070ff
- 1491    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
- 1497    84  23.0 bold #00b0ff "#a9b"
- 1497   159  23.0 bold #ff5e87 "Permission"
- 1497  1379  23.0 bold #ffffff "0.2"
- 1497  1474  23.0 #8f8aa3 "10 h"
- 1499  1432  box #00b0ff round 2 6x4
- 1500  1433  box #00b0ff round 0 3x6
- 1505  1424  box #00b0ff round 6 22x18
- 1511  1429  hole round 2 4x5
- 1511  1437  hole round 2 4x5
- 1531    84  31.0 bold #ffffff "Is the shop open on day 5?"
- 1568    84  23.0 #a08ed6 "shop"
- 1568  1342  21.0 bold #8f8aa3 "○"
- 1568  1372  23.0 bold #68de96 "Yes"
- 1568  1442  21.0 bold #8f8aa3 "○"
- 1568  1472  23.0 bold #ff5e87 "No"
- 1617    88  25.0 bold #00b0ff "and 2 more"
- 1617   242  22.0 #8f8aa3 "tab"
- 1749     0  box #2a2340 round 0 1600x2
- 1749    60  23.0 bold #00b0ff "tab"
- 1749   107  23.0 #8f8aa3 "show all"
- 1749   223  23.0 bold #00b0ff "enter"
- 1749   292  23.0 #8f8aa3 "open"
- 1749   378  23.0 bold #00b0ff "v"
- 1749   402  23.0 #8f8aa3 "lines"
- 1749   484  23.0 bold #00b0ff "q"
- 1749   510  23.0 #8f8aa3 "to the phantom"
-the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;0;176;255mw^[38;2;236;233;246m Work ^[0m   ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
-  > the list
-  >   a0b Top 5 open, Permission: May the lamps in the shop be changed? (0 comments, 0 not sent, score 3, later 12)
-  >   a1b Top 5 open, Permission: Which door gets the new sign, the one at the front or the one that leads to the yard? (0 comments, 0 not sent, score 1)
-  >   a2b Top 5 open, Permission: Which of the lamps go? (0 comments, 0 not sent, score 1)
-  >   a3b Top 5 open, Review: Verification: Is the window done? (0 comments, 0 not sent, score 1)
-  >   a4b Top 5 open, Permission: Is the shop open on day 0? (0 comments, 0 not sent, score 0.2)
-  >   acb blocking, Permission: May the key be copied? (0 comments, 0 not sent, score 1)
-  >   a5b open, Permission: Is the shop open on day 1? (0 comments, 0 not sent, score 0.2)
-  >   a6b open, Permission: Is the shop open on day 2? (0 comments, 0 not sent, score 0.2)
-  >   a7b open, Permission: Is the shop open on day 3? (0 comments, 0 not sent, score 0.2)
-  >   a8b open, Permission: Is the shop open on day 4? (0 comments, 0 not sent, score 0.2)
-  > > a9b open, Permission: Is the shop open on day 5? (0 comments, 0 not sent, score 0.2)
-  > section 2: and 2 more
-
-==== the list: its section opened
-   18    60  46.0 bold #ffffff "φactory Floor" in 3 colours
-   25  1316  24.0 #8f8aa3 "1 blocking   ·   12 open"
-   96    60  21.0 bold #00b0ff "TOP 5"
-  112   143  box #2a2340 round 0 1397x2
-  138    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
-  144    84  23.0 bold #00b0ff "#a0b"
-  144   159  23.0 bold #ff5e87 "Permission"
-  144  1382  23.0 bold #ffffff "3"
-  144  1438  23.0 #8f8aa3 "12"
-  144  1488  23.0 #8f8aa3 "1 h"
-  146  1414  box #00b0ff round 2 6x4
-  147  1416  box #00b0ff round 0 3x6
-  152  1406  box #00b0ff round 6 22x18
-  158  1411  hole round 2 4x5
-  158  1419  hole round 2 4x5
-  178    84  31.0 bold #ffffff "May the lamps in the shop be changed?"
-  215    84  23.0 #a08ed6 "shop"
-  215  1342  21.0 bold #8f8aa3 "○"
-  215  1372  23.0 bold #68de96 "Yes"
-  215  1442  21.0 bold #8f8aa3 "○"
-  215  1472  23.0 bold #ff5e87 "No"
-  270    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
-  276    84  23.0 bold #00b0ff "#a1b"
-  276   155  23.0 bold #ff5e87 "Permission"
-  276  1414  23.0 bold #ffffff "1"
-  276  1485  23.0 #8f8aa3 "2 h"
-  278  1443  box #00b0ff round 2 6x4
-  279  1444  box #00b0ff round 0 3x6
-  284  1435  box #00b0ff round 6 22x18
-  290  1440  hole round 2 4x5
-  290  1448  hole round 2 4x5
-  310    84  31.0 bold #ffffff "Which door gets the new sign, the one at the front or the one that leads to the yard?"
-  347    84  23.0 #a08ed6 "shop"
-  347  1342  21.0 bold #8f8aa3 "○"
-  347  1372  23.0 bold #68de96 "Yes"
-  347  1442  21.0 bold #8f8aa3 "○"
-  347  1472  23.0 bold #ff5e87 "No"
-  402    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
-  408    84  23.0 bold #00b0ff "#a2b"
-  408   158  23.0 bold #ff5e87 "Permission"
-  408  1413  23.0 bold #ffffff "1"
-  408  1484  23.0 #8f8aa3 "3 h"
-  410  1442  box #00b0ff round 2 6x4
-  411  1444  box #00b0ff round 0 3x6
-  416  1434  box #00b0ff round 6 22x18
-  422  1439  hole round 2 4x5
-  422  1447  hole round 2 4x5
-  442    84  31.0 bold #ffffff "Which of the lamps go?"
-  479    84  23.0 #a08ed6 "shop"
-  479   157  23.0 #8f8aa3 "2 things"
-  479  1342  21.0 bold #8f8aa3 "○"
-  479  1372  23.0 bold #68de96 "Yes"
-  479  1442  21.0 bold #8f8aa3 "○"
-  479  1472  23.0 bold #ff5e87 "No"
-  534    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
-  540    84  23.0 bold #00b0ff "#a3b"
-  540   158  23.0 bold #00b0ff "Review"
-  540   262  23.0 #8f8aa3 "R"
-  540   294  23.0 #8f8aa3 "A"
-  540   326  23.0 bold #000000 "V"
-  540   363  23.0 bold #00b0ff "Verification, 2 of 4 checked"
-  540  1413  23.0 bold #ffffff "1"
-  540  1484  23.0 #8f8aa3 "4 h"
-  541   319  box #00b0ff round 8 30x30
-  542  1442  box #00b0ff round 2 6x4
-  543  1444  box #00b0ff round 0 3x6
-  548  1434  box #00b0ff round 6 22x18
-  554  1439  hole round 2 4x5
-  554  1447  hole round 2 4x5
-  574    84  31.0 bold #ffffff "Is the window done?"
-  611    84  23.0 #a08ed6 "shop"
-  611  1342  21.0 bold #8f8aa3 "○"
-  611  1372  23.0 bold #68de96 "Yes"
-  611  1442  21.0 bold #8f8aa3 "○"
-  611  1472  23.0 bold #ff5e87 "No"
-  666    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
-  672    84  23.0 bold #00b0ff "#a4b"
-  672   159  23.0 bold #ff5e87 "Permission"
-  672  1390  23.0 bold #ffffff "0.2"
-  672  1485  23.0 #8f8aa3 "5 h"
-  674  1443  box #00b0ff round 2 6x4
-  675  1444  box #00b0ff round 0 3x6
-  680  1435  box #00b0ff round 6 22x18
-  686  1440  hole round 2 4x5
-  686  1448  hole round 2 4x5
-  706    84  31.0 bold #ffffff "Is the shop open on day 0?"
-  743    84  23.0 #a08ed6 "shop"
-  743  1342  21.0 bold #8f8aa3 "○"
-  743  1372  23.0 bold #68de96 "Yes"
-  743  1442  21.0 bold #8f8aa3 "○"
-  743  1472  23.0 bold #ff5e87 "No"
-  822    60  21.0 bold #ff9e42 "BLOCKING"
-  822   183  21.0 #ff9e42 "1"
-  838   216  box #2a2340 round 0 1324x2
-  856    60  card #b070ff at 0.08, line #ff9e42, round 18 1480x43
-  860    84  23.0 bold #00b0ff "#acb"
-  860   156  26.0 bold #ffffff "May the key be copied?"
-  860  1403  23.0 bold #ffffff "1"
-  860  1474  23.0 #ff9e42 "13 h"
-  863  1432  box #00b0ff round 2 6x4
-  864  1434  box #00b0ff round 0 3x6
-  869  1424  box #00b0ff round 6 22x18
-  875  1429  hole round 2 4x5
-  875  1437  hole round 2 4x5
-  921    60  21.0 bold #b070ff "OPEN"
-  921   133  21.0 #b070ff "7"
-  937   168  box #2a2340 round 0 1372x2
-  963    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
-  969    84  23.0 bold #00b0ff "#a5b"
-  969   158  23.0 bold #ff5e87 "Permission"
-  969  1389  23.0 bold #ffffff "0.2"
-  969  1484  23.0 #8f8aa3 "6 h"
-  971  1442  box #00b0ff round 2 6x4
-  972  1443  box #00b0ff round 0 3x6
-  977  1434  box #00b0ff round 6 22x18
-  983  1439  hole round 2 4x5
-  983  1447  hole round 2 4x5
- 1003    84  31.0 bold #ffffff "Is the shop open on day 1?"
- 1040    84  23.0 #a08ed6 "shop"
- 1040  1342  21.0 bold #8f8aa3 "○"
- 1040  1372  23.0 bold #68de96 "Yes"
- 1040  1442  21.0 bold #8f8aa3 "○"
- 1040  1472  23.0 bold #ff5e87 "No"
- 1095    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
- 1101    84  23.0 bold #00b0ff "#a6b"
- 1101   159  23.0 bold #ff5e87 "Permission"
- 1101  1391  23.0 bold #ffffff "0.2"
- 1101  1485  23.0 #8f8aa3 "7 h"
- 1103  1444  box #00b0ff round 2 6x4
- 1104  1445  box #00b0ff round 0 3x6
- 1109  1436  box #00b0ff round 6 22x18
- 1115  1441  hole round 2 4x5
- 1115  1449  hole round 2 4x5
- 1135    84  31.0 bold #ffffff "Is the shop open on day 2?"
- 1172    84  23.0 #a08ed6 "shop"
- 1172  1342  21.0 bold #8f8aa3 "○"
- 1172  1372  23.0 bold #68de96 "Yes"
- 1172  1442  21.0 bold #8f8aa3 "○"
- 1172  1472  23.0 bold #ff5e87 "No"
- 1227    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
- 1233    84  23.0 bold #00b0ff "#a7b"
- 1233   157  23.0 bold #ff5e87 "Permission"
- 1233  1389  23.0 bold #ffffff "0.2"
- 1233  1484  23.0 #8f8aa3 "8 h"
- 1235  1442  box #00b0ff round 2 6x4
- 1236  1444  box #00b0ff round 0 3x6
- 1241  1434  box #00b0ff round 6 22x18
- 1247  1439  hole round 2 4x5
- 1247  1447  hole round 2 4x5
- 1267    84  31.0 bold #ffffff "Is the shop open on day 3?"
- 1304    84  23.0 #a08ed6 "shop"
- 1304  1342  21.0 bold #8f8aa3 "○"
- 1304  1372  23.0 bold #68de96 "Yes"
- 1304  1442  21.0 bold #8f8aa3 "○"
- 1304  1472  23.0 bold #ff5e87 "No"
- 1359    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
- 1365    84  23.0 bold #00b0ff "#a8b"
- 1365   159  23.0 bold #ff5e87 "Permission"
- 1365  1389  23.0 bold #ffffff "0.2"
- 1365  1484  23.0 #8f8aa3 "9 h"
- 1367  1442  box #00b0ff round 2 6x4
- 1368  1443  box #00b0ff round 0 3x6
- 1373  1434  box #00b0ff round 6 22x18
- 1379  1439  hole round 2 4x5
- 1379  1447  hole round 2 4x5
- 1399    84  31.0 bold #ffffff "Is the shop open on day 4?"
- 1436    84  23.0 #a08ed6 "shop"
- 1436  1342  21.0 bold #8f8aa3 "○"
- 1436  1372  23.0 bold #68de96 "Yes"
- 1436  1442  21.0 bold #8f8aa3 "○"
- 1436  1472  23.0 bold #ff5e87 "No"
- 1488    28  mark 6x126 #b070ff
- 1491    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
- 1497    84  23.0 bold #00b0ff "#a9b"
- 1497   159  23.0 bold #ff5e87 "Permission"
- 1497  1379  23.0 bold #ffffff "0.2"
- 1497  1474  23.0 #8f8aa3 "10 h"
- 1499  1432  box #00b0ff round 2 6x4
- 1500  1433  box #00b0ff round 0 3x6
- 1505  1424  box #00b0ff round 6 22x18
- 1511  1429  hole round 2 4x5
- 1511  1437  hole round 2 4x5
- 1531    84  31.0 bold #ffffff "Is the shop open on day 5?"
- 1568    84  23.0 #a08ed6 "shop"
- 1568  1342  21.0 bold #8f8aa3 "○"
- 1568  1372  23.0 bold #68de96 "Yes"
- 1568  1442  21.0 bold #8f8aa3 "○"
- 1568  1472  23.0 bold #ff5e87 "No"
- 1623    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
- 1629    84  23.0 bold #00b0ff "#aab"
- 1629   156  23.0 bold #ff5e87 "Permission"
- 1629  1383  23.0 bold #ffffff "0.2"
- 1629  1478  23.0 #8f8aa3 "11 h"
- 1631  1436  box #00b0ff round 2 6x4
- 1632  1437  box #00b0ff round 0 3x6
- 1637  1428  box #00b0ff round 6 22x18
- 1643  1433  hole round 2 4x5
- 1643  1441  hole round 2 4x5
- 1663    84  31.0 bold #ffffff "Is the shop open on day 6?"
- 1700    84  23.0 #a08ed6 "shop"
- 1700  1342  21.0 bold #8f8aa3 "○"
- 1700  1372  23.0 bold #68de96 "Yes"
- 1700  1442  21.0 bold #8f8aa3 "○"
- 1700  1472  23.0 bold #ff5e87 "No"
- 1749     0  box #2a2340 round 0 1600x2
- 1749    60  23.0 bold #00b0ff "tab"
- 1749   107  23.0 #8f8aa3 "only 5"
- 1749   204  23.0 bold #00b0ff "enter"
- 1749   272  23.0 #8f8aa3 "open"
- 1749   358  23.0 bold #00b0ff "v"
- 1749   383  23.0 #8f8aa3 "lines"
- 1749   464  23.0 bold #00b0ff "q"
- 1749   490  23.0 #8f8aa3 "to the phantom"
-the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;0;176;255mw^[38;2;236;233;246m Work ^[0m   ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
-  > the list
-  >   a0b Top 5 open, Permission: May the lamps in the shop be changed? (0 comments, 0 not sent, score 3, later 12)
-  >   a1b Top 5 open, Permission: Which door gets the new sign, the one at the front or the one that leads to the yard? (0 comments, 0 not sent, score 1)
-  >   a2b Top 5 open, Permission: Which of the lamps go? (0 comments, 0 not sent, score 1)
-  >   a3b Top 5 open, Review: Verification: Is the window done? (0 comments, 0 not sent, score 1)
-  >   a4b Top 5 open, Permission: Is the shop open on day 0? (0 comments, 0 not sent, score 0.2)
-  >   acb blocking, Permission: May the key be copied? (0 comments, 0 not sent, score 1)
-  >   a5b open, Permission: Is the shop open on day 1? (0 comments, 0 not sent, score 0.2)
-  >   a6b open, Permission: Is the shop open on day 2? (0 comments, 0 not sent, score 0.2)
-  >   a7b open, Permission: Is the shop open on day 3? (0 comments, 0 not sent, score 0.2)
-  >   a8b open, Permission: Is the shop open on day 4? (0 comments, 0 not sent, score 0.2)
-  > > a9b open, Permission: Is the shop open on day 5? (0 comments, 0 not sent, score 0.2)
   >   aab open, Permission: Is the shop open on day 6? (0 comments, 0 not sent, score 0.2)
   >   abb open, Permission: Is the shop open on day 7? (0 comments, 0 not sent, score 0.2)
+
+==== the list: the last
+    6    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+   12    84  23.0 bold #00b0ff "#a1b"
+   12   155  23.0 bold #ff5e87 "Permission"
+   12  1414  23.0 bold #ffffff "1"
+   12  1485  23.0 #8f8aa3 "2 h"
+   14  1443  box #00b0ff round 2 6x4
+   15  1444  box #00b0ff round 0 3x6
+   20  1435  box #00b0ff round 6 22x18
+   26  1440  hole round 2 4x5
+   26  1448  hole round 2 4x5
+   46    84  31.0 bold #ffffff "Which door gets the new sign, the one at the front or the one that leads to the yard?"
+   83    84  23.0 #a08ed6 "shop"
+   83  1342  21.0 bold #8f8aa3 "○"
+   83  1372  23.0 bold #68de96 "Yes"
+   83  1442  21.0 bold #8f8aa3 "○"
+   83  1472  23.0 bold #ff5e87 "No"
+  138    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+  144    84  23.0 bold #00b0ff "#a2b"
+  144   158  23.0 bold #ff5e87 "Permission"
+  144  1413  23.0 bold #ffffff "1"
+  144  1484  23.0 #8f8aa3 "3 h"
+  146  1442  box #00b0ff round 2 6x4
+  147  1444  box #00b0ff round 0 3x6
+  152  1434  box #00b0ff round 6 22x18
+  158  1439  hole round 2 4x5
+  158  1447  hole round 2 4x5
+  178    84  31.0 bold #ffffff "Which of the lamps go?"
+  215    84  23.0 #a08ed6 "shop"
+  215   157  23.0 #8f8aa3 "2 things"
+  215  1342  21.0 bold #8f8aa3 "○"
+  215  1372  23.0 bold #68de96 "Yes"
+  215  1442  21.0 bold #8f8aa3 "○"
+  215  1472  23.0 bold #ff5e87 "No"
+  270    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+  276    84  23.0 bold #00b0ff "#a3b"
+  276   158  23.0 bold #00b0ff "Review"
+  276   262  23.0 #8f8aa3 "R"
+  276   294  23.0 #8f8aa3 "A"
+  276   326  23.0 bold #000000 "V"
+  276   363  23.0 bold #00b0ff "Verification, 2 of 4 checked"
+  276  1413  23.0 bold #ffffff "1"
+  276  1484  23.0 #8f8aa3 "4 h"
+  277   319  box #00b0ff round 8 30x30
+  278  1442  box #00b0ff round 2 6x4
+  279  1444  box #00b0ff round 0 3x6
+  284  1434  box #00b0ff round 6 22x18
+  290  1439  hole round 2 4x5
+  290  1447  hole round 2 4x5
+  310    84  31.0 bold #ffffff "Is the window done?"
+  347    84  23.0 #a08ed6 "shop"
+  347  1342  21.0 bold #8f8aa3 "○"
+  347  1372  23.0 bold #68de96 "Yes"
+  347  1442  21.0 bold #8f8aa3 "○"
+  347  1472  23.0 bold #ff5e87 "No"
+  402    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+  408    84  23.0 bold #00b0ff "#a4b"
+  408   159  23.0 bold #ff5e87 "Permission"
+  408  1390  23.0 bold #ffffff "0.2"
+  408  1485  23.0 #8f8aa3 "5 h"
+  410  1443  box #00b0ff round 2 6x4
+  411  1444  box #00b0ff round 0 3x6
+  416  1435  box #00b0ff round 6 22x18
+  422  1440  hole round 2 4x5
+  422  1448  hole round 2 4x5
+  442    84  31.0 bold #ffffff "Is the shop open on day 0?"
+  479    84  23.0 #a08ed6 "shop"
+  479  1342  21.0 bold #8f8aa3 "○"
+  479  1372  23.0 bold #68de96 "Yes"
+  479  1442  21.0 bold #8f8aa3 "○"
+  479  1472  23.0 bold #ff5e87 "No"
+  558    60  21.0 bold #ff9e42 "BLOCKING"
+  558   183  21.0 #ff9e42 "1"
+  574   216  box #2a2340 round 0 1324x2
+  600    60  card #b070ff at 0.08, line #ff9e42, round 18 1480x120
+  606    84  23.0 bold #00b0ff "#acb"
+  606   170  21.0 bold #0b0912 "Blocking"
+  606   288  23.0 bold #ff5e87 "Permission"
+  606  1403  23.0 bold #ffffff "1"
+  606  1474  23.0 #ff9e42 "13 h"
+  607   156  card #ff9e42 at 1.00, line #ff9e42, round 15 113x30
+  608  1432  box #00b0ff round 2 6x4
+  609  1434  box #00b0ff round 0 3x6
+  614  1424  box #00b0ff round 6 22x18
+  620  1429  hole round 2 4x5
+  620  1437  hole round 2 4x5
+  640    84  31.0 bold #ffffff "May the key be copied?"
+  677    84  23.0 #a08ed6 "shop"
+  677  1342  21.0 bold #8f8aa3 "○"
+  677  1372  23.0 bold #68de96 "Yes"
+  677  1442  21.0 bold #8f8aa3 "○"
+  677  1472  23.0 bold #ff5e87 "No"
+  756    60  21.0 bold #b070ff "OPEN"
+  756   133  21.0 #b070ff "7"
+  772   168  box #2a2340 round 0 1372x2
+  798    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+  804    84  23.0 bold #00b0ff "#a5b"
+  804   158  23.0 bold #ff5e87 "Permission"
+  804  1389  23.0 bold #ffffff "0.2"
+  804  1484  23.0 #8f8aa3 "6 h"
+  806  1442  box #00b0ff round 2 6x4
+  807  1443  box #00b0ff round 0 3x6
+  812  1434  box #00b0ff round 6 22x18
+  818  1439  hole round 2 4x5
+  818  1447  hole round 2 4x5
+  838    84  31.0 bold #ffffff "Is the shop open on day 1?"
+  875    84  23.0 #a08ed6 "shop"
+  875  1342  21.0 bold #8f8aa3 "○"
+  875  1372  23.0 bold #68de96 "Yes"
+  875  1442  21.0 bold #8f8aa3 "○"
+  875  1472  23.0 bold #ff5e87 "No"
+  930    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+  936    84  23.0 bold #00b0ff "#a6b"
+  936   159  23.0 bold #ff5e87 "Permission"
+  936  1391  23.0 bold #ffffff "0.2"
+  936  1485  23.0 #8f8aa3 "7 h"
+  938  1444  box #00b0ff round 2 6x4
+  939  1445  box #00b0ff round 0 3x6
+  944  1436  box #00b0ff round 6 22x18
+  950  1441  hole round 2 4x5
+  950  1449  hole round 2 4x5
+  970    84  31.0 bold #ffffff "Is the shop open on day 2?"
+ 1007    84  23.0 #a08ed6 "shop"
+ 1007  1342  21.0 bold #8f8aa3 "○"
+ 1007  1372  23.0 bold #68de96 "Yes"
+ 1007  1442  21.0 bold #8f8aa3 "○"
+ 1007  1472  23.0 bold #ff5e87 "No"
+ 1062    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1068    84  23.0 bold #00b0ff "#a7b"
+ 1068   157  23.0 bold #ff5e87 "Permission"
+ 1068  1389  23.0 bold #ffffff "0.2"
+ 1068  1484  23.0 #8f8aa3 "8 h"
+ 1070  1442  box #00b0ff round 2 6x4
+ 1071  1444  box #00b0ff round 0 3x6
+ 1076  1434  box #00b0ff round 6 22x18
+ 1082  1439  hole round 2 4x5
+ 1082  1447  hole round 2 4x5
+ 1102    84  31.0 bold #ffffff "Is the shop open on day 3?"
+ 1139    84  23.0 #a08ed6 "shop"
+ 1139  1342  21.0 bold #8f8aa3 "○"
+ 1139  1372  23.0 bold #68de96 "Yes"
+ 1139  1442  21.0 bold #8f8aa3 "○"
+ 1139  1472  23.0 bold #ff5e87 "No"
+ 1194    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1200    84  23.0 bold #00b0ff "#a8b"
+ 1200   159  23.0 bold #ff5e87 "Permission"
+ 1200  1389  23.0 bold #ffffff "0.2"
+ 1200  1484  23.0 #8f8aa3 "9 h"
+ 1202  1442  box #00b0ff round 2 6x4
+ 1203  1443  box #00b0ff round 0 3x6
+ 1208  1434  box #00b0ff round 6 22x18
+ 1214  1439  hole round 2 4x5
+ 1214  1447  hole round 2 4x5
+ 1234    84  31.0 bold #ffffff "Is the shop open on day 4?"
+ 1271    84  23.0 #a08ed6 "shop"
+ 1271  1342  21.0 bold #8f8aa3 "○"
+ 1271  1372  23.0 bold #68de96 "Yes"
+ 1271  1442  21.0 bold #8f8aa3 "○"
+ 1271  1472  23.0 bold #ff5e87 "No"
+ 1326    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1332    84  23.0 bold #00b0ff "#a9b"
+ 1332   159  23.0 bold #ff5e87 "Permission"
+ 1332  1379  23.0 bold #ffffff "0.2"
+ 1332  1474  23.0 #8f8aa3 "10 h"
+ 1334  1432  box #00b0ff round 2 6x4
+ 1335  1433  box #00b0ff round 0 3x6
+ 1340  1424  box #00b0ff round 6 22x18
+ 1346  1429  hole round 2 4x5
+ 1346  1437  hole round 2 4x5
+ 1366    84  31.0 bold #ffffff "Is the shop open on day 5?"
+ 1403    84  23.0 #a08ed6 "shop"
+ 1403  1342  21.0 bold #8f8aa3 "○"
+ 1403  1372  23.0 bold #68de96 "Yes"
+ 1403  1442  21.0 bold #8f8aa3 "○"
+ 1403  1472  23.0 bold #ff5e87 "No"
+ 1458    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1464    84  23.0 bold #00b0ff "#aab"
+ 1464   156  23.0 bold #ff5e87 "Permission"
+ 1464  1383  23.0 bold #ffffff "0.2"
+ 1464  1478  23.0 #8f8aa3 "11 h"
+ 1466  1436  box #00b0ff round 2 6x4
+ 1467  1437  box #00b0ff round 0 3x6
+ 1472  1428  box #00b0ff round 6 22x18
+ 1478  1433  hole round 2 4x5
+ 1478  1441  hole round 2 4x5
+ 1498    84  31.0 bold #ffffff "Is the shop open on day 6?"
+ 1535    84  23.0 #a08ed6 "shop"
+ 1535  1342  21.0 bold #8f8aa3 "○"
+ 1535  1372  23.0 bold #68de96 "Yes"
+ 1535  1442  21.0 bold #8f8aa3 "○"
+ 1535  1472  23.0 bold #ff5e87 "No"
+ 1587    28  mark 6x126 #b070ff
+ 1590    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1596    84  23.0 bold #00b0ff "#abb"
+ 1596   158  23.0 bold #ff5e87 "Permission"
+ 1596  1380  23.0 bold #ffffff "0.2"
+ 1596  1475  23.0 #8f8aa3 "12 h"
+ 1598  1433  box #00b0ff round 2 6x4
+ 1599  1434  box #00b0ff round 0 3x6
+ 1604  1425  box #00b0ff round 6 22x18
+ 1610  1430  hole round 2 4x5
+ 1610  1438  hole round 2 4x5
+ 1630    84  31.0 bold #ffffff "Is the shop open on day 7?"
+ 1667    84  23.0 #a08ed6 "shop"
+ 1667  1342  21.0 bold #8f8aa3 "○"
+ 1667  1372  23.0 bold #68de96 "Yes"
+ 1667  1442  21.0 bold #8f8aa3 "○"
+ 1667  1472  23.0 bold #ff5e87 "No"
+ 1749     0  box #2a2340 round 0 1600x2
+ 1749    60  23.0 bold #00b0ff "enter"
+ 1749   129  23.0 #8f8aa3 "open"
+ 1749   215  23.0 bold #00b0ff "v"
+ 1749   239  23.0 #8f8aa3 "lines"
+ 1749   321  23.0 bold #00b0ff "q"
+ 1749   347  23.0 #8f8aa3 "to the phantom"
+the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;0;176;255mw^[38;2;236;233;246m Work ^[0m   ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
+  > the list
+  >   a0b Top 5 open, Permission: May the lamps in the shop be changed? (0 comments, 0 not sent, score 3, later 12)
+  >   a1b Top 5 open, Permission: Which door gets the new sign, the one at the front or the one that leads to the yard? (0 comments, 0 not sent, score 1)
+  >   a2b Top 5 open, Permission: Which of the lamps go? (0 comments, 0 not sent, score 1)
+  >   a3b Top 5 open, Review: Verification: Is the window done? (0 comments, 0 not sent, score 1)
+  >   a4b Top 5 open, Permission: Is the shop open on day 0? (0 comments, 0 not sent, score 0.2)
+  >   acb blocking, Permission: May the key be copied? (0 comments, 0 not sent, score 1)
+  >   a5b open, Permission: Is the shop open on day 1? (0 comments, 0 not sent, score 0.2)
+  >   a6b open, Permission: Is the shop open on day 2? (0 comments, 0 not sent, score 0.2)
+  >   a7b open, Permission: Is the shop open on day 3? (0 comments, 0 not sent, score 0.2)
+  >   a8b open, Permission: Is the shop open on day 4? (0 comments, 0 not sent, score 0.2)
+  >   a9b open, Permission: Is the shop open on day 5? (0 comments, 0 not sent, score 0.2)
+  >   aab open, Permission: Is the shop open on day 6? (0 comments, 0 not sent, score 0.2)
+  > > abb open, Permission: Is the shop open on day 7? (0 comments, 0 not sent, score 0.2)
+
+==== the list: its section opened
+    6    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+   12    84  23.0 bold #00b0ff "#a1b"
+   12   155  23.0 bold #ff5e87 "Permission"
+   12  1414  23.0 bold #ffffff "1"
+   12  1485  23.0 #8f8aa3 "2 h"
+   14  1443  box #00b0ff round 2 6x4
+   15  1444  box #00b0ff round 0 3x6
+   20  1435  box #00b0ff round 6 22x18
+   26  1440  hole round 2 4x5
+   26  1448  hole round 2 4x5
+   46    84  31.0 bold #ffffff "Which door gets the new sign, the one at the front or the one that leads to the yard?"
+   83    84  23.0 #a08ed6 "shop"
+   83  1342  21.0 bold #8f8aa3 "○"
+   83  1372  23.0 bold #68de96 "Yes"
+   83  1442  21.0 bold #8f8aa3 "○"
+   83  1472  23.0 bold #ff5e87 "No"
+  138    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+  144    84  23.0 bold #00b0ff "#a2b"
+  144   158  23.0 bold #ff5e87 "Permission"
+  144  1413  23.0 bold #ffffff "1"
+  144  1484  23.0 #8f8aa3 "3 h"
+  146  1442  box #00b0ff round 2 6x4
+  147  1444  box #00b0ff round 0 3x6
+  152  1434  box #00b0ff round 6 22x18
+  158  1439  hole round 2 4x5
+  158  1447  hole round 2 4x5
+  178    84  31.0 bold #ffffff "Which of the lamps go?"
+  215    84  23.0 #a08ed6 "shop"
+  215   157  23.0 #8f8aa3 "2 things"
+  215  1342  21.0 bold #8f8aa3 "○"
+  215  1372  23.0 bold #68de96 "Yes"
+  215  1442  21.0 bold #8f8aa3 "○"
+  215  1472  23.0 bold #ff5e87 "No"
+  270    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+  276    84  23.0 bold #00b0ff "#a3b"
+  276   158  23.0 bold #00b0ff "Review"
+  276   262  23.0 #8f8aa3 "R"
+  276   294  23.0 #8f8aa3 "A"
+  276   326  23.0 bold #000000 "V"
+  276   363  23.0 bold #00b0ff "Verification, 2 of 4 checked"
+  276  1413  23.0 bold #ffffff "1"
+  276  1484  23.0 #8f8aa3 "4 h"
+  277   319  box #00b0ff round 8 30x30
+  278  1442  box #00b0ff round 2 6x4
+  279  1444  box #00b0ff round 0 3x6
+  284  1434  box #00b0ff round 6 22x18
+  290  1439  hole round 2 4x5
+  290  1447  hole round 2 4x5
+  310    84  31.0 bold #ffffff "Is the window done?"
+  347    84  23.0 #a08ed6 "shop"
+  347  1342  21.0 bold #8f8aa3 "○"
+  347  1372  23.0 bold #68de96 "Yes"
+  347  1442  21.0 bold #8f8aa3 "○"
+  347  1472  23.0 bold #ff5e87 "No"
+  402    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+  408    84  23.0 bold #00b0ff "#a4b"
+  408   159  23.0 bold #ff5e87 "Permission"
+  408  1390  23.0 bold #ffffff "0.2"
+  408  1485  23.0 #8f8aa3 "5 h"
+  410  1443  box #00b0ff round 2 6x4
+  411  1444  box #00b0ff round 0 3x6
+  416  1435  box #00b0ff round 6 22x18
+  422  1440  hole round 2 4x5
+  422  1448  hole round 2 4x5
+  442    84  31.0 bold #ffffff "Is the shop open on day 0?"
+  479    84  23.0 #a08ed6 "shop"
+  479  1342  21.0 bold #8f8aa3 "○"
+  479  1372  23.0 bold #68de96 "Yes"
+  479  1442  21.0 bold #8f8aa3 "○"
+  479  1472  23.0 bold #ff5e87 "No"
+  558    60  21.0 bold #ff9e42 "BLOCKING"
+  558   183  21.0 #ff9e42 "1"
+  574   216  box #2a2340 round 0 1324x2
+  600    60  card #b070ff at 0.08, line #ff9e42, round 18 1480x120
+  606    84  23.0 bold #00b0ff "#acb"
+  606   170  21.0 bold #0b0912 "Blocking"
+  606   288  23.0 bold #ff5e87 "Permission"
+  606  1403  23.0 bold #ffffff "1"
+  606  1474  23.0 #ff9e42 "13 h"
+  607   156  card #ff9e42 at 1.00, line #ff9e42, round 15 113x30
+  608  1432  box #00b0ff round 2 6x4
+  609  1434  box #00b0ff round 0 3x6
+  614  1424  box #00b0ff round 6 22x18
+  620  1429  hole round 2 4x5
+  620  1437  hole round 2 4x5
+  640    84  31.0 bold #ffffff "May the key be copied?"
+  677    84  23.0 #a08ed6 "shop"
+  677  1342  21.0 bold #8f8aa3 "○"
+  677  1372  23.0 bold #68de96 "Yes"
+  677  1442  21.0 bold #8f8aa3 "○"
+  677  1472  23.0 bold #ff5e87 "No"
+  756    60  21.0 bold #b070ff "OPEN"
+  756   133  21.0 #b070ff "7"
+  772   168  box #2a2340 round 0 1372x2
+  798    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+  804    84  23.0 bold #00b0ff "#a5b"
+  804   158  23.0 bold #ff5e87 "Permission"
+  804  1389  23.0 bold #ffffff "0.2"
+  804  1484  23.0 #8f8aa3 "6 h"
+  806  1442  box #00b0ff round 2 6x4
+  807  1443  box #00b0ff round 0 3x6
+  812  1434  box #00b0ff round 6 22x18
+  818  1439  hole round 2 4x5
+  818  1447  hole round 2 4x5
+  838    84  31.0 bold #ffffff "Is the shop open on day 1?"
+  875    84  23.0 #a08ed6 "shop"
+  875  1342  21.0 bold #8f8aa3 "○"
+  875  1372  23.0 bold #68de96 "Yes"
+  875  1442  21.0 bold #8f8aa3 "○"
+  875  1472  23.0 bold #ff5e87 "No"
+  930    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+  936    84  23.0 bold #00b0ff "#a6b"
+  936   159  23.0 bold #ff5e87 "Permission"
+  936  1391  23.0 bold #ffffff "0.2"
+  936  1485  23.0 #8f8aa3 "7 h"
+  938  1444  box #00b0ff round 2 6x4
+  939  1445  box #00b0ff round 0 3x6
+  944  1436  box #00b0ff round 6 22x18
+  950  1441  hole round 2 4x5
+  950  1449  hole round 2 4x5
+  970    84  31.0 bold #ffffff "Is the shop open on day 2?"
+ 1007    84  23.0 #a08ed6 "shop"
+ 1007  1342  21.0 bold #8f8aa3 "○"
+ 1007  1372  23.0 bold #68de96 "Yes"
+ 1007  1442  21.0 bold #8f8aa3 "○"
+ 1007  1472  23.0 bold #ff5e87 "No"
+ 1062    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1068    84  23.0 bold #00b0ff "#a7b"
+ 1068   157  23.0 bold #ff5e87 "Permission"
+ 1068  1389  23.0 bold #ffffff "0.2"
+ 1068  1484  23.0 #8f8aa3 "8 h"
+ 1070  1442  box #00b0ff round 2 6x4
+ 1071  1444  box #00b0ff round 0 3x6
+ 1076  1434  box #00b0ff round 6 22x18
+ 1082  1439  hole round 2 4x5
+ 1082  1447  hole round 2 4x5
+ 1102    84  31.0 bold #ffffff "Is the shop open on day 3?"
+ 1139    84  23.0 #a08ed6 "shop"
+ 1139  1342  21.0 bold #8f8aa3 "○"
+ 1139  1372  23.0 bold #68de96 "Yes"
+ 1139  1442  21.0 bold #8f8aa3 "○"
+ 1139  1472  23.0 bold #ff5e87 "No"
+ 1194    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1200    84  23.0 bold #00b0ff "#a8b"
+ 1200   159  23.0 bold #ff5e87 "Permission"
+ 1200  1389  23.0 bold #ffffff "0.2"
+ 1200  1484  23.0 #8f8aa3 "9 h"
+ 1202  1442  box #00b0ff round 2 6x4
+ 1203  1443  box #00b0ff round 0 3x6
+ 1208  1434  box #00b0ff round 6 22x18
+ 1214  1439  hole round 2 4x5
+ 1214  1447  hole round 2 4x5
+ 1234    84  31.0 bold #ffffff "Is the shop open on day 4?"
+ 1271    84  23.0 #a08ed6 "shop"
+ 1271  1342  21.0 bold #8f8aa3 "○"
+ 1271  1372  23.0 bold #68de96 "Yes"
+ 1271  1442  21.0 bold #8f8aa3 "○"
+ 1271  1472  23.0 bold #ff5e87 "No"
+ 1326    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1332    84  23.0 bold #00b0ff "#a9b"
+ 1332   159  23.0 bold #ff5e87 "Permission"
+ 1332  1379  23.0 bold #ffffff "0.2"
+ 1332  1474  23.0 #8f8aa3 "10 h"
+ 1334  1432  box #00b0ff round 2 6x4
+ 1335  1433  box #00b0ff round 0 3x6
+ 1340  1424  box #00b0ff round 6 22x18
+ 1346  1429  hole round 2 4x5
+ 1346  1437  hole round 2 4x5
+ 1366    84  31.0 bold #ffffff "Is the shop open on day 5?"
+ 1403    84  23.0 #a08ed6 "shop"
+ 1403  1342  21.0 bold #8f8aa3 "○"
+ 1403  1372  23.0 bold #68de96 "Yes"
+ 1403  1442  21.0 bold #8f8aa3 "○"
+ 1403  1472  23.0 bold #ff5e87 "No"
+ 1458    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1464    84  23.0 bold #00b0ff "#aab"
+ 1464   156  23.0 bold #ff5e87 "Permission"
+ 1464  1383  23.0 bold #ffffff "0.2"
+ 1464  1478  23.0 #8f8aa3 "11 h"
+ 1466  1436  box #00b0ff round 2 6x4
+ 1467  1437  box #00b0ff round 0 3x6
+ 1472  1428  box #00b0ff round 6 22x18
+ 1478  1433  hole round 2 4x5
+ 1478  1441  hole round 2 4x5
+ 1498    84  31.0 bold #ffffff "Is the shop open on day 6?"
+ 1535    84  23.0 #a08ed6 "shop"
+ 1535  1342  21.0 bold #8f8aa3 "○"
+ 1535  1372  23.0 bold #68de96 "Yes"
+ 1535  1442  21.0 bold #8f8aa3 "○"
+ 1535  1472  23.0 bold #ff5e87 "No"
+ 1587    28  mark 6x126 #b070ff
+ 1590    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1596    84  23.0 bold #00b0ff "#abb"
+ 1596   158  23.0 bold #ff5e87 "Permission"
+ 1596  1380  23.0 bold #ffffff "0.2"
+ 1596  1475  23.0 #8f8aa3 "12 h"
+ 1598  1433  box #00b0ff round 2 6x4
+ 1599  1434  box #00b0ff round 0 3x6
+ 1604  1425  box #00b0ff round 6 22x18
+ 1610  1430  hole round 2 4x5
+ 1610  1438  hole round 2 4x5
+ 1630    84  31.0 bold #ffffff "Is the shop open on day 7?"
+ 1667    84  23.0 #a08ed6 "shop"
+ 1667  1342  21.0 bold #8f8aa3 "○"
+ 1667  1372  23.0 bold #68de96 "Yes"
+ 1667  1442  21.0 bold #8f8aa3 "○"
+ 1667  1472  23.0 bold #ff5e87 "No"
+ 1749     0  box #2a2340 round 0 1600x2
+ 1749    60  23.0 bold #00b0ff "enter"
+ 1749   129  23.0 #8f8aa3 "open"
+ 1749   215  23.0 bold #00b0ff "v"
+ 1749   239  23.0 #8f8aa3 "lines"
+ 1749   321  23.0 bold #00b0ff "q"
+ 1749   347  23.0 #8f8aa3 "to the phantom"
+the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;0;176;255mw^[38;2;236;233;246m Work ^[0m   ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
+  > the list
+  >   a0b Top 5 open, Permission: May the lamps in the shop be changed? (0 comments, 0 not sent, score 3, later 12)
+  >   a1b Top 5 open, Permission: Which door gets the new sign, the one at the front or the one that leads to the yard? (0 comments, 0 not sent, score 1)
+  >   a2b Top 5 open, Permission: Which of the lamps go? (0 comments, 0 not sent, score 1)
+  >   a3b Top 5 open, Review: Verification: Is the window done? (0 comments, 0 not sent, score 1)
+  >   a4b Top 5 open, Permission: Is the shop open on day 0? (0 comments, 0 not sent, score 0.2)
+  >   acb blocking, Permission: May the key be copied? (0 comments, 0 not sent, score 1)
+  >   a5b open, Permission: Is the shop open on day 1? (0 comments, 0 not sent, score 0.2)
+  >   a6b open, Permission: Is the shop open on day 2? (0 comments, 0 not sent, score 0.2)
+  >   a7b open, Permission: Is the shop open on day 3? (0 comments, 0 not sent, score 0.2)
+  >   a8b open, Permission: Is the shop open on day 4? (0 comments, 0 not sent, score 0.2)
+  >   a9b open, Permission: Is the shop open on day 5? (0 comments, 0 not sent, score 0.2)
+  >   aab open, Permission: Is the shop open on day 6? (0 comments, 0 not sent, score 0.2)
+  > > abb open, Permission: Is the shop open on day 7? (0 comments, 0 not sent, score 0.2)
 
 ==== the list: as lines
    18    60  46.0 bold #ffffff "φactory Floor" in 3 colours
@@ -1104,8 +1155,6 @@ the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;
  1087  1360  hole round 2 4x5
  1087  1369  hole round 2 4x5
  1092   116  22.0 #8f8aa3 "Permission   ·   yes: It moves to the window."
- 1122    88  25.0 bold #00b0ff "only 5"
- 1122   183  22.0 #8f8aa3 "tab"
  1749     0  box #2a2340 round 0 1600x2
  1749    60  23.0 bold #00b0ff "enter"
  1749   129  23.0 #8f8aa3 "open"
@@ -1225,115 +1274,117 @@ the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;
   822    60  21.0 bold #ff9e42 "BLOCKING"
   822   183  21.0 #ff9e42 "1"
   838   216  box #2a2340 round 0 1324x2
-  856    60  card #b070ff at 0.08, line #ff9e42, round 18 1480x43
-  860    84  23.0 bold #00b0ff "#acb"
-  860   156  26.0 bold #ffffff "May the key be copied?"
-  860  1403  23.0 bold #ffffff "1"
-  860  1474  23.0 #ff9e42 "13 h"
-  863  1432  box #00b0ff round 2 6x4
-  864  1434  box #00b0ff round 0 3x6
-  869  1424  box #00b0ff round 6 22x18
-  875  1429  hole round 2 4x5
-  875  1437  hole round 2 4x5
-  921    60  21.0 bold #b070ff "OPEN"
-  921   133  21.0 #b070ff "7"
-  937   168  box #2a2340 round 0 1372x2
-  963    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
-  969    84  23.0 bold #00b0ff "#a5b"
-  969   158  23.0 bold #ff5e87 "Permission"
-  969  1389  23.0 bold #ffffff "0.2"
-  969  1484  23.0 #8f8aa3 "6 h"
-  971  1442  box #00b0ff round 2 6x4
-  972  1443  box #00b0ff round 0 3x6
-  977  1434  box #00b0ff round 6 22x18
-  983  1439  hole round 2 4x5
-  983  1447  hole round 2 4x5
- 1003    84  31.0 bold #ffffff "Is the shop open on day 1?"
- 1040    84  23.0 #a08ed6 "shop"
- 1040  1342  21.0 bold #8f8aa3 "○"
- 1040  1372  23.0 bold #68de96 "Yes"
- 1040  1442  21.0 bold #8f8aa3 "○"
- 1040  1472  23.0 bold #ff5e87 "No"
- 1095    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
- 1101    84  23.0 bold #00b0ff "#a6b"
- 1101   159  23.0 bold #ff5e87 "Permission"
- 1101  1391  23.0 bold #ffffff "0.2"
- 1101  1485  23.0 #8f8aa3 "7 h"
- 1103  1444  box #00b0ff round 2 6x4
- 1104  1445  box #00b0ff round 0 3x6
- 1109  1436  box #00b0ff round 6 22x18
- 1115  1441  hole round 2 4x5
- 1115  1449  hole round 2 4x5
- 1135    84  31.0 bold #ffffff "Is the shop open on day 2?"
- 1172    84  23.0 #a08ed6 "shop"
- 1172  1342  21.0 bold #8f8aa3 "○"
- 1172  1372  23.0 bold #68de96 "Yes"
- 1172  1442  21.0 bold #8f8aa3 "○"
- 1172  1472  23.0 bold #ff5e87 "No"
- 1227    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
- 1233    84  23.0 bold #00b0ff "#a7b"
- 1233   157  23.0 bold #ff5e87 "Permission"
- 1233  1389  23.0 bold #ffffff "0.2"
- 1233  1484  23.0 #8f8aa3 "8 h"
- 1235  1442  box #00b0ff round 2 6x4
- 1236  1444  box #00b0ff round 0 3x6
- 1241  1434  box #00b0ff round 6 22x18
- 1247  1439  hole round 2 4x5
- 1247  1447  hole round 2 4x5
- 1267    84  31.0 bold #ffffff "Is the shop open on day 3?"
- 1304    84  23.0 #a08ed6 "shop"
- 1304  1342  21.0 bold #8f8aa3 "○"
- 1304  1372  23.0 bold #68de96 "Yes"
- 1304  1442  21.0 bold #8f8aa3 "○"
- 1304  1472  23.0 bold #ff5e87 "No"
- 1359    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
- 1365    84  23.0 bold #00b0ff "#a8b"
- 1365   159  23.0 bold #ff5e87 "Permission"
- 1365  1389  23.0 bold #ffffff "0.2"
- 1365  1484  23.0 #8f8aa3 "9 h"
- 1367  1442  box #00b0ff round 2 6x4
- 1368  1443  box #00b0ff round 0 3x6
- 1373  1434  box #00b0ff round 6 22x18
- 1379  1439  hole round 2 4x5
- 1379  1447  hole round 2 4x5
- 1399    84  31.0 bold #ffffff "Is the shop open on day 4?"
- 1436    84  23.0 #a08ed6 "shop"
- 1436  1342  21.0 bold #8f8aa3 "○"
- 1436  1372  23.0 bold #68de96 "Yes"
- 1436  1442  21.0 bold #8f8aa3 "○"
- 1436  1472  23.0 bold #ff5e87 "No"
- 1491    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
- 1497    84  23.0 bold #00b0ff "#a9b"
- 1497   159  23.0 bold #ff5e87 "Permission"
- 1497  1379  23.0 bold #ffffff "0.2"
- 1497  1474  23.0 #8f8aa3 "10 h"
- 1499  1432  box #00b0ff round 2 6x4
- 1500  1433  box #00b0ff round 0 3x6
- 1505  1424  box #00b0ff round 6 22x18
- 1511  1429  hole round 2 4x5
- 1511  1437  hole round 2 4x5
- 1531    84  31.0 bold #ffffff "Is the shop open on day 5?"
- 1568    84  23.0 #a08ed6 "shop"
- 1568  1342  21.0 bold #8f8aa3 "○"
- 1568  1372  23.0 bold #68de96 "Yes"
- 1568  1442  21.0 bold #8f8aa3 "○"
- 1568  1472  23.0 bold #ff5e87 "No"
- 1623    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
- 1629    84  23.0 bold #00b0ff "#aab"
- 1629   156  23.0 bold #ff5e87 "Permission"
- 1629  1383  23.0 bold #ffffff "0.2"
- 1629  1478  23.0 #8f8aa3 "11 h"
- 1631  1436  box #00b0ff round 2 6x4
- 1632  1437  box #00b0ff round 0 3x6
- 1637  1428  box #00b0ff round 6 22x18
- 1643  1433  hole round 2 4x5
- 1643  1441  hole round 2 4x5
- 1663    84  31.0 bold #ffffff "Is the shop open on day 6?"
- 1700    84  23.0 #a08ed6 "shop"
- 1700  1342  21.0 bold #8f8aa3 "○"
- 1700  1372  23.0 bold #68de96 "Yes"
- 1700  1442  21.0 bold #8f8aa3 "○"
- 1700  1472  23.0 bold #ff5e87 "No"
+  864    60  card #b070ff at 0.08, line #ff9e42, round 18 1480x120
+  870    84  23.0 bold #00b0ff "#acb"
+  870   170  21.0 bold #0b0912 "Blocking"
+  870   288  23.0 bold #ff5e87 "Permission"
+  870  1403  23.0 bold #ffffff "1"
+  870  1474  23.0 #ff9e42 "13 h"
+  871   156  card #ff9e42 at 1.00, line #ff9e42, round 15 113x30
+  872  1432  box #00b0ff round 2 6x4
+  873  1434  box #00b0ff round 0 3x6
+  878  1424  box #00b0ff round 6 22x18
+  884  1429  hole round 2 4x5
+  884  1437  hole round 2 4x5
+  904    84  31.0 bold #ffffff "May the key be copied?"
+  941    84  23.0 #a08ed6 "shop"
+  941  1342  21.0 bold #8f8aa3 "○"
+  941  1372  23.0 bold #68de96 "Yes"
+  941  1442  21.0 bold #8f8aa3 "○"
+  941  1472  23.0 bold #ff5e87 "No"
+ 1020    60  21.0 bold #b070ff "OPEN"
+ 1020   133  21.0 #b070ff "7"
+ 1036   168  box #2a2340 round 0 1372x2
+ 1062    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1068    84  23.0 bold #00b0ff "#a5b"
+ 1068   158  23.0 bold #ff5e87 "Permission"
+ 1068  1389  23.0 bold #ffffff "0.2"
+ 1068  1484  23.0 #8f8aa3 "6 h"
+ 1070  1442  box #00b0ff round 2 6x4
+ 1071  1443  box #00b0ff round 0 3x6
+ 1076  1434  box #00b0ff round 6 22x18
+ 1082  1439  hole round 2 4x5
+ 1082  1447  hole round 2 4x5
+ 1102    84  31.0 bold #ffffff "Is the shop open on day 1?"
+ 1139    84  23.0 #a08ed6 "shop"
+ 1139  1342  21.0 bold #8f8aa3 "○"
+ 1139  1372  23.0 bold #68de96 "Yes"
+ 1139  1442  21.0 bold #8f8aa3 "○"
+ 1139  1472  23.0 bold #ff5e87 "No"
+ 1194    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1200    84  23.0 bold #00b0ff "#a6b"
+ 1200   159  23.0 bold #ff5e87 "Permission"
+ 1200  1391  23.0 bold #ffffff "0.2"
+ 1200  1485  23.0 #8f8aa3 "7 h"
+ 1202  1444  box #00b0ff round 2 6x4
+ 1203  1445  box #00b0ff round 0 3x6
+ 1208  1436  box #00b0ff round 6 22x18
+ 1214  1441  hole round 2 4x5
+ 1214  1449  hole round 2 4x5
+ 1234    84  31.0 bold #ffffff "Is the shop open on day 2?"
+ 1271    84  23.0 #a08ed6 "shop"
+ 1271  1342  21.0 bold #8f8aa3 "○"
+ 1271  1372  23.0 bold #68de96 "Yes"
+ 1271  1442  21.0 bold #8f8aa3 "○"
+ 1271  1472  23.0 bold #ff5e87 "No"
+ 1326    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1332    84  23.0 bold #00b0ff "#a7b"
+ 1332   157  23.0 bold #ff5e87 "Permission"
+ 1332  1389  23.0 bold #ffffff "0.2"
+ 1332  1484  23.0 #8f8aa3 "8 h"
+ 1334  1442  box #00b0ff round 2 6x4
+ 1335  1444  box #00b0ff round 0 3x6
+ 1340  1434  box #00b0ff round 6 22x18
+ 1346  1439  hole round 2 4x5
+ 1346  1447  hole round 2 4x5
+ 1366    84  31.0 bold #ffffff "Is the shop open on day 3?"
+ 1403    84  23.0 #a08ed6 "shop"
+ 1403  1342  21.0 bold #8f8aa3 "○"
+ 1403  1372  23.0 bold #68de96 "Yes"
+ 1403  1442  21.0 bold #8f8aa3 "○"
+ 1403  1472  23.0 bold #ff5e87 "No"
+ 1458    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1464    84  23.0 bold #00b0ff "#a8b"
+ 1464   159  23.0 bold #ff5e87 "Permission"
+ 1464  1389  23.0 bold #ffffff "0.2"
+ 1464  1484  23.0 #8f8aa3 "9 h"
+ 1466  1442  box #00b0ff round 2 6x4
+ 1467  1443  box #00b0ff round 0 3x6
+ 1472  1434  box #00b0ff round 6 22x18
+ 1478  1439  hole round 2 4x5
+ 1478  1447  hole round 2 4x5
+ 1498    84  31.0 bold #ffffff "Is the shop open on day 4?"
+ 1535    84  23.0 #a08ed6 "shop"
+ 1535  1342  21.0 bold #8f8aa3 "○"
+ 1535  1372  23.0 bold #68de96 "Yes"
+ 1535  1442  21.0 bold #8f8aa3 "○"
+ 1535  1472  23.0 bold #ff5e87 "No"
+ 1590    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1596    84  23.0 bold #00b0ff "#a9b"
+ 1596   159  23.0 bold #ff5e87 "Permission"
+ 1596  1379  23.0 bold #ffffff "0.2"
+ 1596  1474  23.0 #8f8aa3 "10 h"
+ 1598  1432  box #00b0ff round 2 6x4
+ 1599  1433  box #00b0ff round 0 3x6
+ 1604  1424  box #00b0ff round 6 22x18
+ 1610  1429  hole round 2 4x5
+ 1610  1437  hole round 2 4x5
+ 1630    84  31.0 bold #ffffff "Is the shop open on day 5?"
+ 1667    84  23.0 #a08ed6 "shop"
+ 1667  1342  21.0 bold #8f8aa3 "○"
+ 1667  1372  23.0 bold #68de96 "Yes"
+ 1667  1442  21.0 bold #8f8aa3 "○"
+ 1667  1472  23.0 bold #ff5e87 "No"
+ 1722    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1728    84  23.0 bold #00b0ff "#aab"
+ 1728   156  23.0 bold #ff5e87 "Permission"
+ 1728  1383  23.0 bold #ffffff "0.2"
+ 1728  1478  23.0 #8f8aa3 "11 h"
+ 1730  1436  box #00b0ff round 2 6x4
+ 1731  1437  box #00b0ff round 0 3x6
+ 1736  1428  box #00b0ff round 6 22x18
+ 1742  1433  hole round 2 4x5
+ 1742  1441  hole round 2 4x5
  1749     0  box #2a2340 round 0 1600x2
  1749    60  23.0 bold #00b0ff "enter"
  1749   129  23.0 #8f8aa3 "open"
@@ -1358,7 +1409,7 @@ the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;
   >   abb open, Permission: Is the shop open on day 7? (0 comments, 0 not sent, score 0.2)
 
 ==== the list: help
-^[2;4H^[38;2;255;255;255mOn the Floor^[0m^[4;4H^[38;2;0;176;255mj  k       ^[38;2;236;233;246mdown, up^[0m^[5;4H^[38;2;0;176;255menter      ^[38;2;236;233;246mopen, and there answer it^[0m^[6;4H^[38;2;0;176;255mtab        ^[38;2;236;233;246mall of a section, or five^[0m^[7;4H^[38;2;0;176;255mv          ^[38;2;236;233;246mcards or lines^[0m^[8;4H^[38;2;0;176;255mp          ^[38;2;236;233;246mthe pace at the top, or not^[0m^[9;4H^[38;2;0;176;255mt          ^[38;2;236;233;246mto the tab of its session^[0m^[10;4H^[38;2;0;176;255mq          ^[38;2;236;233;246mto the phantom^[0m^[54;4H^[38;2;0;176;255many key    ^[38;2;236;233;246mleads back^[0mthe row of keys: ^[0m  ^[38;2;0;176;255mf^[38;2;236;233;246m Floor ^[0m   ^[38;2;0;176;255mw^[38;2;236;233;246m Work ^[0m  ^[48;2;176;112;255m^[38;2;20;14;36m ? Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
+^[2;4H^[38;2;255;255;255mOn the Floor^[0m^[4;4H^[38;2;0;176;255mj  k       ^[38;2;236;233;246mdown, up^[0m^[5;4H^[38;2;0;176;255menter      ^[38;2;236;233;246mopen, and there answer it^[0m^[6;4H^[38;2;0;176;255mtab        ^[38;2;236;233;246mall that is in progress, or five^[0m^[7;4H^[38;2;0;176;255mv          ^[38;2;236;233;246mcards or lines^[0m^[8;4H^[38;2;0;176;255mp          ^[38;2;236;233;246mthe pace at the top, or not^[0m^[9;4H^[38;2;0;176;255mt          ^[38;2;236;233;246mto the tab of its session^[0m^[10;4H^[38;2;0;176;255mq          ^[38;2;236;233;246mto the phantom^[0m^[54;4H^[38;2;0;176;255many key    ^[38;2;236;233;246mleads back^[0mthe row of keys: ^[0m  ^[38;2;0;176;255mf^[38;2;236;233;246m Floor ^[0m   ^[38;2;0;176;255mw^[38;2;236;233;246m Work ^[0m  ^[48;2;176;112;255m^[38;2;20;14;36m ? Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
   > the keys are shown, in place of the screen, and any key leads back
 
 ==== the list: the work
@@ -1480,16 +1531,18 @@ the row of keys: ^[0m  ^[38;2;0;176;255mf^[38;2;236;233;246m Floor ^[0m  ^[48;2;
   855    60  21.0 bold #ff9e42 "BLOCKING"
   855   183  21.0 #ff9e42 "1"
   871   216  box #2a2340 round 0 684x2
-  889    60  card #b070ff at 0.08, line #ff9e42, round 18 840x43
-  893    84  23.0 bold #00b0ff "#acb"
-  893   156  26.0 bold #ffffff "May the key be copied?"
-  893   763  23.0 bold #ffffff "1"
-  893   834  23.0 #ff9e42 "13 h"
-  896   792  box #00b0ff round 2 6x4
-  897   794  box #00b0ff round 0 3x6
-  902   784  box #00b0ff round 6 22x18
-  908   789  hole round 2 4x5
-  908   797  hole round 2 4x5
+  897    60  card #b070ff at 0.08, line #ff9e42, round 18 840x120
+  903    84  23.0 bold #00b0ff "#acb"
+  903   170  21.0 bold #0b0912 "Blocking"
+  903   288  23.0 bold #ff5e87 "Permission"
+  903   763  23.0 bold #ffffff "1"
+  903   834  23.0 #ff9e42 "13 h"
+  904   156  card #ff9e42 at 1.00, line #ff9e42, round 15 113x30
+  905   792  box #00b0ff round 2 6x4
+  906   794  box #00b0ff round 0 3x6
+  911   784  box #00b0ff round 6 22x18
+  917   789  hole round 2 4x5
+  917   797  hole round 2 4x5
   924     0  box #2a2340 round 0 960x2
   924    60  23.0 bold #00b0ff "enter"
   924   129  23.0 #8f8aa3 "open"
@@ -1609,133 +1662,139 @@ the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;
   822    60  21.0 bold #ff9e42 "BLOCKING"
   822   183  21.0 #ff9e42 "1"
   838   216  box #2a2340 round 0 1516x2
-  856    60  card #b070ff at 0.08, line #ff9e42, round 18 1672x43
-  860    84  23.0 bold #00b0ff "#acb"
-  860   156  26.0 bold #ffffff "May the key be copied?"
-  860  1595  23.0 bold #ffffff "1"
-  860  1666  23.0 #ff9e42 "13 h"
-  863  1624  box #00b0ff round 2 6x4
-  864  1626  box #00b0ff round 0 3x6
-  869  1616  box #00b0ff round 6 22x18
-  875  1621  hole round 2 4x5
-  875  1629  hole round 2 4x5
-  921    60  21.0 bold #b070ff "OPEN"
-  921   133  21.0 #b070ff "7"
-  937   168  box #2a2340 round 0 1564x2
-  963    60  card #b070ff at 0.08, line #4f3272, round 18 1672x120
-  969    84  23.0 bold #00b0ff "#a5b"
-  969   158  23.0 bold #ff5e87 "Permission"
-  969  1581  23.0 bold #ffffff "0.2"
-  969  1676  23.0 #8f8aa3 "6 h"
-  971  1634  box #00b0ff round 2 6x4
-  972  1635  box #00b0ff round 0 3x6
-  977  1626  box #00b0ff round 6 22x18
-  983  1631  hole round 2 4x5
-  983  1639  hole round 2 4x5
- 1003    84  31.0 bold #ffffff "Is the shop open on day 1?"
- 1040    84  23.0 #a08ed6 "shop"
- 1040  1534  21.0 bold #8f8aa3 "○"
- 1040  1564  23.0 bold #68de96 "Yes"
- 1040  1634  21.0 bold #8f8aa3 "○"
- 1040  1664  23.0 bold #ff5e87 "No"
- 1095    60  card #b070ff at 0.08, line #4f3272, round 18 1672x120
- 1101    84  23.0 bold #00b0ff "#a6b"
- 1101   159  23.0 bold #ff5e87 "Permission"
- 1101  1583  23.0 bold #ffffff "0.2"
- 1101  1677  23.0 #8f8aa3 "7 h"
- 1103  1636  box #00b0ff round 2 6x4
- 1104  1637  box #00b0ff round 0 3x6
- 1109  1628  box #00b0ff round 6 22x18
- 1115  1633  hole round 2 4x5
- 1115  1641  hole round 2 4x5
- 1135    84  31.0 bold #ffffff "Is the shop open on day 2?"
- 1172    84  23.0 #a08ed6 "shop"
- 1172  1534  21.0 bold #8f8aa3 "○"
- 1172  1564  23.0 bold #68de96 "Yes"
- 1172  1634  21.0 bold #8f8aa3 "○"
- 1172  1664  23.0 bold #ff5e87 "No"
- 1227    60  card #b070ff at 0.08, line #4f3272, round 18 1672x120
- 1233    84  23.0 bold #00b0ff "#a7b"
- 1233   157  23.0 bold #ff5e87 "Permission"
- 1233  1581  23.0 bold #ffffff "0.2"
- 1233  1676  23.0 #8f8aa3 "8 h"
- 1235  1634  box #00b0ff round 2 6x4
- 1236  1636  box #00b0ff round 0 3x6
- 1241  1626  box #00b0ff round 6 22x18
- 1247  1631  hole round 2 4x5
- 1247  1639  hole round 2 4x5
- 1267    84  31.0 bold #ffffff "Is the shop open on day 3?"
- 1304    84  23.0 #a08ed6 "shop"
- 1304  1534  21.0 bold #8f8aa3 "○"
- 1304  1564  23.0 bold #68de96 "Yes"
- 1304  1634  21.0 bold #8f8aa3 "○"
- 1304  1664  23.0 bold #ff5e87 "No"
- 1359    60  card #b070ff at 0.08, line #4f3272, round 18 1672x120
- 1365    84  23.0 bold #00b0ff "#a8b"
- 1365   159  23.0 bold #ff5e87 "Permission"
- 1365  1581  23.0 bold #ffffff "0.2"
- 1365  1676  23.0 #8f8aa3 "9 h"
- 1367  1634  box #00b0ff round 2 6x4
- 1368  1635  box #00b0ff round 0 3x6
- 1373  1626  box #00b0ff round 6 22x18
- 1379  1631  hole round 2 4x5
- 1379  1639  hole round 2 4x5
- 1399    84  31.0 bold #ffffff "Is the shop open on day 4?"
- 1436    84  23.0 #a08ed6 "shop"
- 1436  1534  21.0 bold #8f8aa3 "○"
- 1436  1564  23.0 bold #68de96 "Yes"
- 1436  1634  21.0 bold #8f8aa3 "○"
- 1436  1664  23.0 bold #ff5e87 "No"
- 1491    60  card #b070ff at 0.08, line #4f3272, round 18 1672x120
- 1497    84  23.0 bold #00b0ff "#a9b"
- 1497   159  23.0 bold #ff5e87 "Permission"
- 1497  1571  23.0 bold #ffffff "0.2"
- 1497  1666  23.0 #8f8aa3 "10 h"
- 1499  1624  box #00b0ff round 2 6x4
- 1500  1625  box #00b0ff round 0 3x6
- 1505  1616  box #00b0ff round 6 22x18
- 1511  1621  hole round 2 4x5
- 1511  1629  hole round 2 4x5
- 1531    84  31.0 bold #ffffff "Is the shop open on day 5?"
- 1568    84  23.0 #a08ed6 "shop"
- 1568  1534  21.0 bold #8f8aa3 "○"
- 1568  1564  23.0 bold #68de96 "Yes"
- 1568  1634  21.0 bold #8f8aa3 "○"
- 1568  1664  23.0 bold #ff5e87 "No"
- 1623    60  card #b070ff at 0.08, line #4f3272, round 18 1672x120
- 1629    84  23.0 bold #00b0ff "#aab"
- 1629   156  23.0 bold #ff5e87 "Permission"
- 1629  1575  23.0 bold #ffffff "0.2"
- 1629  1670  23.0 #8f8aa3 "11 h"
- 1631  1628  box #00b0ff round 2 6x4
- 1632  1629  box #00b0ff round 0 3x6
- 1637  1620  box #00b0ff round 6 22x18
- 1643  1625  hole round 2 4x5
- 1643  1633  hole round 2 4x5
- 1663    84  31.0 bold #ffffff "Is the shop open on day 6?"
- 1700    84  23.0 #a08ed6 "shop"
- 1700  1534  21.0 bold #8f8aa3 "○"
- 1700  1564  23.0 bold #68de96 "Yes"
- 1700  1634  21.0 bold #8f8aa3 "○"
- 1700  1664  23.0 bold #ff5e87 "No"
- 1755    60  card #b070ff at 0.08, line #4f3272, round 18 1672x120
- 1761    84  23.0 bold #00b0ff "#abb"
- 1761   158  23.0 bold #ff5e87 "Permission"
- 1761  1572  23.0 bold #ffffff "0.2"
- 1761  1667  23.0 #8f8aa3 "12 h"
- 1763  1625  box #00b0ff round 2 6x4
- 1764  1626  box #00b0ff round 0 3x6
- 1769  1617  box #00b0ff round 6 22x18
- 1775  1622  hole round 2 4x5
- 1775  1630  hole round 2 4x5
- 1795    84  31.0 bold #ffffff "Is the shop open on day 7?"
- 1832    84  23.0 #a08ed6 "shop"
- 1832  1534  21.0 bold #8f8aa3 "○"
- 1832  1564  23.0 bold #68de96 "Yes"
- 1832  1634  21.0 bold #8f8aa3 "○"
- 1832  1664  23.0 bold #ff5e87 "No"
- 1881    88  25.0 bold #00b0ff "only 5"
- 1881   183  22.0 #8f8aa3 "tab"
+  864    60  card #b070ff at 0.08, line #ff9e42, round 18 1672x120
+  870    84  23.0 bold #00b0ff "#acb"
+  870   170  21.0 bold #0b0912 "Blocking"
+  870   288  23.0 bold #ff5e87 "Permission"
+  870  1595  23.0 bold #ffffff "1"
+  870  1666  23.0 #ff9e42 "13 h"
+  871   156  card #ff9e42 at 1.00, line #ff9e42, round 15 113x30
+  872  1624  box #00b0ff round 2 6x4
+  873  1626  box #00b0ff round 0 3x6
+  878  1616  box #00b0ff round 6 22x18
+  884  1621  hole round 2 4x5
+  884  1629  hole round 2 4x5
+  904    84  31.0 bold #ffffff "May the key be copied?"
+  941    84  23.0 #a08ed6 "shop"
+  941  1534  21.0 bold #8f8aa3 "○"
+  941  1564  23.0 bold #68de96 "Yes"
+  941  1634  21.0 bold #8f8aa3 "○"
+  941  1664  23.0 bold #ff5e87 "No"
+ 1020    60  21.0 bold #b070ff "OPEN"
+ 1020   133  21.0 #b070ff "7"
+ 1036   168  box #2a2340 round 0 1564x2
+ 1062    60  card #b070ff at 0.08, line #4f3272, round 18 1672x120
+ 1068    84  23.0 bold #00b0ff "#a5b"
+ 1068   158  23.0 bold #ff5e87 "Permission"
+ 1068  1581  23.0 bold #ffffff "0.2"
+ 1068  1676  23.0 #8f8aa3 "6 h"
+ 1070  1634  box #00b0ff round 2 6x4
+ 1071  1635  box #00b0ff round 0 3x6
+ 1076  1626  box #00b0ff round 6 22x18
+ 1082  1631  hole round 2 4x5
+ 1082  1639  hole round 2 4x5
+ 1102    84  31.0 bold #ffffff "Is the shop open on day 1?"
+ 1139    84  23.0 #a08ed6 "shop"
+ 1139  1534  21.0 bold #8f8aa3 "○"
+ 1139  1564  23.0 bold #68de96 "Yes"
+ 1139  1634  21.0 bold #8f8aa3 "○"
+ 1139  1664  23.0 bold #ff5e87 "No"
+ 1194    60  card #b070ff at 0.08, line #4f3272, round 18 1672x120
+ 1200    84  23.0 bold #00b0ff "#a6b"
+ 1200   159  23.0 bold #ff5e87 "Permission"
+ 1200  1583  23.0 bold #ffffff "0.2"
+ 1200  1677  23.0 #8f8aa3 "7 h"
+ 1202  1636  box #00b0ff round 2 6x4
+ 1203  1637  box #00b0ff round 0 3x6
+ 1208  1628  box #00b0ff round 6 22x18
+ 1214  1633  hole round 2 4x5
+ 1214  1641  hole round 2 4x5
+ 1234    84  31.0 bold #ffffff "Is the shop open on day 2?"
+ 1271    84  23.0 #a08ed6 "shop"
+ 1271  1534  21.0 bold #8f8aa3 "○"
+ 1271  1564  23.0 bold #68de96 "Yes"
+ 1271  1634  21.0 bold #8f8aa3 "○"
+ 1271  1664  23.0 bold #ff5e87 "No"
+ 1326    60  card #b070ff at 0.08, line #4f3272, round 18 1672x120
+ 1332    84  23.0 bold #00b0ff "#a7b"
+ 1332   157  23.0 bold #ff5e87 "Permission"
+ 1332  1581  23.0 bold #ffffff "0.2"
+ 1332  1676  23.0 #8f8aa3 "8 h"
+ 1334  1634  box #00b0ff round 2 6x4
+ 1335  1636  box #00b0ff round 0 3x6
+ 1340  1626  box #00b0ff round 6 22x18
+ 1346  1631  hole round 2 4x5
+ 1346  1639  hole round 2 4x5
+ 1366    84  31.0 bold #ffffff "Is the shop open on day 3?"
+ 1403    84  23.0 #a08ed6 "shop"
+ 1403  1534  21.0 bold #8f8aa3 "○"
+ 1403  1564  23.0 bold #68de96 "Yes"
+ 1403  1634  21.0 bold #8f8aa3 "○"
+ 1403  1664  23.0 bold #ff5e87 "No"
+ 1458    60  card #b070ff at 0.08, line #4f3272, round 18 1672x120
+ 1464    84  23.0 bold #00b0ff "#a8b"
+ 1464   159  23.0 bold #ff5e87 "Permission"
+ 1464  1581  23.0 bold #ffffff "0.2"
+ 1464  1676  23.0 #8f8aa3 "9 h"
+ 1466  1634  box #00b0ff round 2 6x4
+ 1467  1635  box #00b0ff round 0 3x6
+ 1472  1626  box #00b0ff round 6 22x18
+ 1478  1631  hole round 2 4x5
+ 1478  1639  hole round 2 4x5
+ 1498    84  31.0 bold #ffffff "Is the shop open on day 4?"
+ 1535    84  23.0 #a08ed6 "shop"
+ 1535  1534  21.0 bold #8f8aa3 "○"
+ 1535  1564  23.0 bold #68de96 "Yes"
+ 1535  1634  21.0 bold #8f8aa3 "○"
+ 1535  1664  23.0 bold #ff5e87 "No"
+ 1590    60  card #b070ff at 0.08, line #4f3272, round 18 1672x120
+ 1596    84  23.0 bold #00b0ff "#a9b"
+ 1596   159  23.0 bold #ff5e87 "Permission"
+ 1596  1571  23.0 bold #ffffff "0.2"
+ 1596  1666  23.0 #8f8aa3 "10 h"
+ 1598  1624  box #00b0ff round 2 6x4
+ 1599  1625  box #00b0ff round 0 3x6
+ 1604  1616  box #00b0ff round 6 22x18
+ 1610  1621  hole round 2 4x5
+ 1610  1629  hole round 2 4x5
+ 1630    84  31.0 bold #ffffff "Is the shop open on day 5?"
+ 1667    84  23.0 #a08ed6 "shop"
+ 1667  1534  21.0 bold #8f8aa3 "○"
+ 1667  1564  23.0 bold #68de96 "Yes"
+ 1667  1634  21.0 bold #8f8aa3 "○"
+ 1667  1664  23.0 bold #ff5e87 "No"
+ 1722    60  card #b070ff at 0.08, line #4f3272, round 18 1672x120
+ 1728    84  23.0 bold #00b0ff "#aab"
+ 1728   156  23.0 bold #ff5e87 "Permission"
+ 1728  1575  23.0 bold #ffffff "0.2"
+ 1728  1670  23.0 #8f8aa3 "11 h"
+ 1730  1628  box #00b0ff round 2 6x4
+ 1731  1629  box #00b0ff round 0 3x6
+ 1736  1620  box #00b0ff round 6 22x18
+ 1742  1625  hole round 2 4x5
+ 1742  1633  hole round 2 4x5
+ 1762    84  31.0 bold #ffffff "Is the shop open on day 6?"
+ 1799    84  23.0 #a08ed6 "shop"
+ 1799  1534  21.0 bold #8f8aa3 "○"
+ 1799  1564  23.0 bold #68de96 "Yes"
+ 1799  1634  21.0 bold #8f8aa3 "○"
+ 1799  1664  23.0 bold #ff5e87 "No"
+ 1854    60  card #b070ff at 0.08, line #4f3272, round 18 1672x120
+ 1860    84  23.0 bold #00b0ff "#abb"
+ 1860   158  23.0 bold #ff5e87 "Permission"
+ 1860  1572  23.0 bold #ffffff "0.2"
+ 1860  1667  23.0 #8f8aa3 "12 h"
+ 1862  1625  box #00b0ff round 2 6x4
+ 1863  1626  box #00b0ff round 0 3x6
+ 1868  1617  box #00b0ff round 6 22x18
+ 1874  1622  hole round 2 4x5
+ 1874  1630  hole round 2 4x5
+ 1894    84  31.0 bold #ffffff "Is the shop open on day 7?"
+ 1931    84  23.0 #a08ed6 "shop"
+ 1931  1534  21.0 bold #8f8aa3 "○"
+ 1931  1564  23.0 bold #68de96 "Yes"
+ 1931  1634  21.0 bold #8f8aa3 "○"
+ 1931  1664  23.0 bold #ff5e87 "No"
  2244     0  box #2a2340 round 0 1792x2
  2244    60  23.0 bold #00b0ff "enter"
  2244   129  23.0 #8f8aa3 "open"
@@ -1855,115 +1914,117 @@ the row of keys: ^[0m                         ^[48;2;176;112;255m^[38;2;20;14;36
   822    60  21.0 bold #ff9e42 "BLOCKING"
   822   183  21.0 #ff9e42 "1"
   838   216  box #2a2340 round 0 1324x2
-  856    60  card #b070ff at 0.08, line #ff9e42, round 18 1480x43
-  860    84  23.0 bold #00b0ff "#acb"
-  860   156  26.0 bold #ffffff "May the key be copied?"
-  860  1403  23.0 bold #ffffff "1"
-  860  1474  23.0 #ff9e42 "13 h"
-  863  1432  box #00b0ff round 2 6x4
-  864  1434  box #00b0ff round 0 3x6
-  869  1424  box #00b0ff round 6 22x18
-  875  1429  hole round 2 4x5
-  875  1437  hole round 2 4x5
-  921    60  21.0 bold #b070ff "OPEN"
-  921   133  21.0 #b070ff "7"
-  937   168  box #2a2340 round 0 1372x2
-  963    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
-  969    84  23.0 bold #00b0ff "#a5b"
-  969   158  23.0 bold #ff5e87 "Permission"
-  969  1389  23.0 bold #ffffff "0.2"
-  969  1484  23.0 #8f8aa3 "6 h"
-  971  1442  box #00b0ff round 2 6x4
-  972  1443  box #00b0ff round 0 3x6
-  977  1434  box #00b0ff round 6 22x18
-  983  1439  hole round 2 4x5
-  983  1447  hole round 2 4x5
- 1003    84  31.0 bold #ffffff "Is the shop open on day 1?"
- 1040    84  23.0 #a08ed6 "shop"
- 1040  1342  21.0 bold #8f8aa3 "○"
- 1040  1372  23.0 bold #68de96 "Yes"
- 1040  1442  21.0 bold #8f8aa3 "○"
- 1040  1472  23.0 bold #ff5e87 "No"
- 1095    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
- 1101    84  23.0 bold #00b0ff "#a6b"
- 1101   159  23.0 bold #ff5e87 "Permission"
- 1101  1391  23.0 bold #ffffff "0.2"
- 1101  1485  23.0 #8f8aa3 "7 h"
- 1103  1444  box #00b0ff round 2 6x4
- 1104  1445  box #00b0ff round 0 3x6
- 1109  1436  box #00b0ff round 6 22x18
- 1115  1441  hole round 2 4x5
- 1115  1449  hole round 2 4x5
- 1135    84  31.0 bold #ffffff "Is the shop open on day 2?"
- 1172    84  23.0 #a08ed6 "shop"
- 1172  1342  21.0 bold #8f8aa3 "○"
- 1172  1372  23.0 bold #68de96 "Yes"
- 1172  1442  21.0 bold #8f8aa3 "○"
- 1172  1472  23.0 bold #ff5e87 "No"
- 1227    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
- 1233    84  23.0 bold #00b0ff "#a7b"
- 1233   157  23.0 bold #ff5e87 "Permission"
- 1233  1389  23.0 bold #ffffff "0.2"
- 1233  1484  23.0 #8f8aa3 "8 h"
- 1235  1442  box #00b0ff round 2 6x4
- 1236  1444  box #00b0ff round 0 3x6
- 1241  1434  box #00b0ff round 6 22x18
- 1247  1439  hole round 2 4x5
- 1247  1447  hole round 2 4x5
- 1267    84  31.0 bold #ffffff "Is the shop open on day 3?"
- 1304    84  23.0 #a08ed6 "shop"
- 1304  1342  21.0 bold #8f8aa3 "○"
- 1304  1372  23.0 bold #68de96 "Yes"
- 1304  1442  21.0 bold #8f8aa3 "○"
- 1304  1472  23.0 bold #ff5e87 "No"
- 1359    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
- 1365    84  23.0 bold #00b0ff "#a8b"
- 1365   159  23.0 bold #ff5e87 "Permission"
- 1365  1389  23.0 bold #ffffff "0.2"
- 1365  1484  23.0 #8f8aa3 "9 h"
- 1367  1442  box #00b0ff round 2 6x4
- 1368  1443  box #00b0ff round 0 3x6
- 1373  1434  box #00b0ff round 6 22x18
- 1379  1439  hole round 2 4x5
- 1379  1447  hole round 2 4x5
- 1399    84  31.0 bold #ffffff "Is the shop open on day 4?"
- 1436    84  23.0 #a08ed6 "shop"
- 1436  1342  21.0 bold #8f8aa3 "○"
- 1436  1372  23.0 bold #68de96 "Yes"
- 1436  1442  21.0 bold #8f8aa3 "○"
- 1436  1472  23.0 bold #ff5e87 "No"
- 1491    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
- 1497    84  23.0 bold #00b0ff "#a9b"
- 1497   159  23.0 bold #ff5e87 "Permission"
- 1497  1379  23.0 bold #ffffff "0.2"
- 1497  1474  23.0 #8f8aa3 "10 h"
- 1499  1432  box #00b0ff round 2 6x4
- 1500  1433  box #00b0ff round 0 3x6
- 1505  1424  box #00b0ff round 6 22x18
- 1511  1429  hole round 2 4x5
- 1511  1437  hole round 2 4x5
- 1531    84  31.0 bold #ffffff "Is the shop open on day 5?"
- 1568    84  23.0 #a08ed6 "shop"
- 1568  1342  21.0 bold #8f8aa3 "○"
- 1568  1372  23.0 bold #68de96 "Yes"
- 1568  1442  21.0 bold #8f8aa3 "○"
- 1568  1472  23.0 bold #ff5e87 "No"
- 1623    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
- 1629    84  23.0 bold #00b0ff "#aab"
- 1629   156  23.0 bold #ff5e87 "Permission"
- 1629  1383  23.0 bold #ffffff "0.2"
- 1629  1478  23.0 #8f8aa3 "11 h"
- 1631  1436  box #00b0ff round 2 6x4
- 1632  1437  box #00b0ff round 0 3x6
- 1637  1428  box #00b0ff round 6 22x18
- 1643  1433  hole round 2 4x5
- 1643  1441  hole round 2 4x5
- 1663    84  31.0 bold #ffffff "Is the shop open on day 6?"
- 1700    84  23.0 #a08ed6 "shop"
- 1700  1342  21.0 bold #8f8aa3 "○"
- 1700  1372  23.0 bold #68de96 "Yes"
- 1700  1442  21.0 bold #8f8aa3 "○"
- 1700  1472  23.0 bold #ff5e87 "No"
+  864    60  card #b070ff at 0.08, line #ff9e42, round 18 1480x120
+  870    84  23.0 bold #00b0ff "#acb"
+  870   170  21.0 bold #0b0912 "Blocking"
+  870   288  23.0 bold #ff5e87 "Permission"
+  870  1403  23.0 bold #ffffff "1"
+  870  1474  23.0 #ff9e42 "13 h"
+  871   156  card #ff9e42 at 1.00, line #ff9e42, round 15 113x30
+  872  1432  box #00b0ff round 2 6x4
+  873  1434  box #00b0ff round 0 3x6
+  878  1424  box #00b0ff round 6 22x18
+  884  1429  hole round 2 4x5
+  884  1437  hole round 2 4x5
+  904    84  31.0 bold #ffffff "May the key be copied?"
+  941    84  23.0 #a08ed6 "shop"
+  941  1342  21.0 bold #8f8aa3 "○"
+  941  1372  23.0 bold #68de96 "Yes"
+  941  1442  21.0 bold #8f8aa3 "○"
+  941  1472  23.0 bold #ff5e87 "No"
+ 1020    60  21.0 bold #b070ff "OPEN"
+ 1020   133  21.0 #b070ff "7"
+ 1036   168  box #2a2340 round 0 1372x2
+ 1062    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1068    84  23.0 bold #00b0ff "#a5b"
+ 1068   158  23.0 bold #ff5e87 "Permission"
+ 1068  1389  23.0 bold #ffffff "0.2"
+ 1068  1484  23.0 #8f8aa3 "6 h"
+ 1070  1442  box #00b0ff round 2 6x4
+ 1071  1443  box #00b0ff round 0 3x6
+ 1076  1434  box #00b0ff round 6 22x18
+ 1082  1439  hole round 2 4x5
+ 1082  1447  hole round 2 4x5
+ 1102    84  31.0 bold #ffffff "Is the shop open on day 1?"
+ 1139    84  23.0 #a08ed6 "shop"
+ 1139  1342  21.0 bold #8f8aa3 "○"
+ 1139  1372  23.0 bold #68de96 "Yes"
+ 1139  1442  21.0 bold #8f8aa3 "○"
+ 1139  1472  23.0 bold #ff5e87 "No"
+ 1194    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1200    84  23.0 bold #00b0ff "#a6b"
+ 1200   159  23.0 bold #ff5e87 "Permission"
+ 1200  1391  23.0 bold #ffffff "0.2"
+ 1200  1485  23.0 #8f8aa3 "7 h"
+ 1202  1444  box #00b0ff round 2 6x4
+ 1203  1445  box #00b0ff round 0 3x6
+ 1208  1436  box #00b0ff round 6 22x18
+ 1214  1441  hole round 2 4x5
+ 1214  1449  hole round 2 4x5
+ 1234    84  31.0 bold #ffffff "Is the shop open on day 2?"
+ 1271    84  23.0 #a08ed6 "shop"
+ 1271  1342  21.0 bold #8f8aa3 "○"
+ 1271  1372  23.0 bold #68de96 "Yes"
+ 1271  1442  21.0 bold #8f8aa3 "○"
+ 1271  1472  23.0 bold #ff5e87 "No"
+ 1326    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1332    84  23.0 bold #00b0ff "#a7b"
+ 1332   157  23.0 bold #ff5e87 "Permission"
+ 1332  1389  23.0 bold #ffffff "0.2"
+ 1332  1484  23.0 #8f8aa3 "8 h"
+ 1334  1442  box #00b0ff round 2 6x4
+ 1335  1444  box #00b0ff round 0 3x6
+ 1340  1434  box #00b0ff round 6 22x18
+ 1346  1439  hole round 2 4x5
+ 1346  1447  hole round 2 4x5
+ 1366    84  31.0 bold #ffffff "Is the shop open on day 3?"
+ 1403    84  23.0 #a08ed6 "shop"
+ 1403  1342  21.0 bold #8f8aa3 "○"
+ 1403  1372  23.0 bold #68de96 "Yes"
+ 1403  1442  21.0 bold #8f8aa3 "○"
+ 1403  1472  23.0 bold #ff5e87 "No"
+ 1458    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1464    84  23.0 bold #00b0ff "#a8b"
+ 1464   159  23.0 bold #ff5e87 "Permission"
+ 1464  1389  23.0 bold #ffffff "0.2"
+ 1464  1484  23.0 #8f8aa3 "9 h"
+ 1466  1442  box #00b0ff round 2 6x4
+ 1467  1443  box #00b0ff round 0 3x6
+ 1472  1434  box #00b0ff round 6 22x18
+ 1478  1439  hole round 2 4x5
+ 1478  1447  hole round 2 4x5
+ 1498    84  31.0 bold #ffffff "Is the shop open on day 4?"
+ 1535    84  23.0 #a08ed6 "shop"
+ 1535  1342  21.0 bold #8f8aa3 "○"
+ 1535  1372  23.0 bold #68de96 "Yes"
+ 1535  1442  21.0 bold #8f8aa3 "○"
+ 1535  1472  23.0 bold #ff5e87 "No"
+ 1590    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1596    84  23.0 bold #00b0ff "#a9b"
+ 1596   159  23.0 bold #ff5e87 "Permission"
+ 1596  1379  23.0 bold #ffffff "0.2"
+ 1596  1474  23.0 #8f8aa3 "10 h"
+ 1598  1432  box #00b0ff round 2 6x4
+ 1599  1433  box #00b0ff round 0 3x6
+ 1604  1424  box #00b0ff round 6 22x18
+ 1610  1429  hole round 2 4x5
+ 1610  1437  hole round 2 4x5
+ 1630    84  31.0 bold #ffffff "Is the shop open on day 5?"
+ 1667    84  23.0 #a08ed6 "shop"
+ 1667  1342  21.0 bold #8f8aa3 "○"
+ 1667  1372  23.0 bold #68de96 "Yes"
+ 1667  1442  21.0 bold #8f8aa3 "○"
+ 1667  1472  23.0 bold #ff5e87 "No"
+ 1722    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1728    84  23.0 bold #00b0ff "#aab"
+ 1728   156  23.0 bold #ff5e87 "Permission"
+ 1728  1383  23.0 bold #ffffff "0.2"
+ 1728  1478  23.0 #8f8aa3 "11 h"
+ 1730  1436  box #00b0ff round 2 6x4
+ 1731  1437  box #00b0ff round 0 3x6
+ 1736  1428  box #00b0ff round 6 22x18
+ 1742  1433  hole round 2 4x5
+ 1742  1441  hole round 2 4x5
  1749     0  box #2a2340 round 0 1600x2
  1749    60  23.0 bold #00b0ff "enter"
  1749   129  23.0 #8f8aa3 "open"
@@ -2719,104 +2780,117 @@ the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;
   822    60  21.0 bold #ff9e42 "BLOCKING"
   822   183  21.0 #ff9e42 "1"
   838   216  box #2a2340 round 0 1324x2
-  856    60  card #b070ff at 0.08, line #ff9e42, round 18 1480x43
-  860    84  23.0 bold #00b0ff "#acb"
-  860   156  26.0 bold #ffffff "May the key be copied?"
-  860  1403  23.0 bold #ffffff "1"
-  860  1474  23.0 #ff9e42 "13 h"
-  863  1432  box #00b0ff round 2 6x4
-  864  1434  box #00b0ff round 0 3x6
-  869  1424  box #00b0ff round 6 22x18
-  875  1429  hole round 2 4x5
-  875  1437  hole round 2 4x5
-  921    60  21.0 bold #b070ff "OPEN"
-  921   133  21.0 #b070ff "6"
-  937   170  box #2a2340 round 0 1370x2
-  963    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
-  969    84  23.0 bold #00b0ff "#a6b"
-  969   159  23.0 bold #ff5e87 "Permission"
-  969  1391  23.0 bold #ffffff "0.2"
-  969  1485  23.0 #8f8aa3 "7 h"
-  971  1444  box #00b0ff round 2 6x4
-  972  1445  box #00b0ff round 0 3x6
-  977  1436  box #00b0ff round 6 22x18
-  983  1441  hole round 2 4x5
-  983  1449  hole round 2 4x5
- 1003    84  31.0 bold #ffffff "Is the shop open on day 2?"
- 1040    84  23.0 #a08ed6 "shop"
- 1040  1342  21.0 bold #8f8aa3 "○"
- 1040  1372  23.0 bold #68de96 "Yes"
- 1040  1442  21.0 bold #8f8aa3 "○"
- 1040  1472  23.0 bold #ff5e87 "No"
- 1095    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
- 1101    84  23.0 bold #00b0ff "#a7b"
- 1101   157  23.0 bold #ff5e87 "Permission"
- 1101  1389  23.0 bold #ffffff "0.2"
- 1101  1484  23.0 #8f8aa3 "8 h"
- 1103  1442  box #00b0ff round 2 6x4
- 1104  1444  box #00b0ff round 0 3x6
- 1109  1434  box #00b0ff round 6 22x18
- 1115  1439  hole round 2 4x5
- 1115  1447  hole round 2 4x5
- 1135    84  31.0 bold #ffffff "Is the shop open on day 3?"
- 1172    84  23.0 #a08ed6 "shop"
- 1172  1342  21.0 bold #8f8aa3 "○"
- 1172  1372  23.0 bold #68de96 "Yes"
- 1172  1442  21.0 bold #8f8aa3 "○"
- 1172  1472  23.0 bold #ff5e87 "No"
- 1227    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
- 1233    84  23.0 bold #00b0ff "#a8b"
- 1233   159  23.0 bold #ff5e87 "Permission"
- 1233  1389  23.0 bold #ffffff "0.2"
- 1233  1484  23.0 #8f8aa3 "9 h"
- 1235  1442  box #00b0ff round 2 6x4
- 1236  1443  box #00b0ff round 0 3x6
- 1241  1434  box #00b0ff round 6 22x18
- 1247  1439  hole round 2 4x5
- 1247  1447  hole round 2 4x5
- 1267    84  31.0 bold #ffffff "Is the shop open on day 4?"
- 1304    84  23.0 #a08ed6 "shop"
- 1304  1342  21.0 bold #8f8aa3 "○"
- 1304  1372  23.0 bold #68de96 "Yes"
- 1304  1442  21.0 bold #8f8aa3 "○"
- 1304  1472  23.0 bold #ff5e87 "No"
- 1359    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
- 1365    84  23.0 bold #00b0ff "#a9b"
- 1365   159  23.0 bold #ff5e87 "Permission"
- 1365  1379  23.0 bold #ffffff "0.2"
- 1365  1474  23.0 #8f8aa3 "10 h"
- 1367  1432  box #00b0ff round 2 6x4
- 1368  1433  box #00b0ff round 0 3x6
- 1373  1424  box #00b0ff round 6 22x18
- 1379  1429  hole round 2 4x5
- 1379  1437  hole round 2 4x5
- 1399    84  31.0 bold #ffffff "Is the shop open on day 5?"
- 1436    84  23.0 #a08ed6 "shop"
- 1436  1342  21.0 bold #8f8aa3 "○"
- 1436  1372  23.0 bold #68de96 "Yes"
- 1436  1442  21.0 bold #8f8aa3 "○"
- 1436  1472  23.0 bold #ff5e87 "No"
- 1491    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
- 1497    84  23.0 bold #00b0ff "#aab"
- 1497   156  23.0 bold #ff5e87 "Permission"
- 1497  1383  23.0 bold #ffffff "0.2"
- 1497  1478  23.0 #8f8aa3 "11 h"
- 1499  1436  box #00b0ff round 2 6x4
- 1500  1437  box #00b0ff round 0 3x6
- 1505  1428  box #00b0ff round 6 22x18
- 1511  1433  hole round 2 4x5
- 1511  1441  hole round 2 4x5
- 1531    84  31.0 bold #ffffff "Is the shop open on day 6?"
- 1568    84  23.0 #a08ed6 "shop"
- 1568  1342  21.0 bold #8f8aa3 "○"
- 1568  1372  23.0 bold #68de96 "Yes"
- 1568  1442  21.0 bold #8f8aa3 "○"
- 1568  1472  23.0 bold #ff5e87 "No"
- 1617    88  25.0 bold #00b0ff "and 1 more"
- 1617   238  22.0 #8f8aa3 "tab"
- 1713    60  21.0 bold #00b0ff "IN PROGRESS"
- 1713   213  21.0 #00b0ff "1"
- 1729   246  box #2a2340 round 0 1294x2
+  864    60  card #b070ff at 0.08, line #ff9e42, round 18 1480x120
+  870    84  23.0 bold #00b0ff "#acb"
+  870   170  21.0 bold #0b0912 "Blocking"
+  870   288  23.0 bold #ff5e87 "Permission"
+  870  1403  23.0 bold #ffffff "1"
+  870  1474  23.0 #ff9e42 "13 h"
+  871   156  card #ff9e42 at 1.00, line #ff9e42, round 15 113x30
+  872  1432  box #00b0ff round 2 6x4
+  873  1434  box #00b0ff round 0 3x6
+  878  1424  box #00b0ff round 6 22x18
+  884  1429  hole round 2 4x5
+  884  1437  hole round 2 4x5
+  904    84  31.0 bold #ffffff "May the key be copied?"
+  941    84  23.0 #a08ed6 "shop"
+  941  1342  21.0 bold #8f8aa3 "○"
+  941  1372  23.0 bold #68de96 "Yes"
+  941  1442  21.0 bold #8f8aa3 "○"
+  941  1472  23.0 bold #ff5e87 "No"
+ 1020    60  21.0 bold #b070ff "OPEN"
+ 1020   133  21.0 #b070ff "6"
+ 1036   170  box #2a2340 round 0 1370x2
+ 1062    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1068    84  23.0 bold #00b0ff "#a6b"
+ 1068   159  23.0 bold #ff5e87 "Permission"
+ 1068  1391  23.0 bold #ffffff "0.2"
+ 1068  1485  23.0 #8f8aa3 "7 h"
+ 1070  1444  box #00b0ff round 2 6x4
+ 1071  1445  box #00b0ff round 0 3x6
+ 1076  1436  box #00b0ff round 6 22x18
+ 1082  1441  hole round 2 4x5
+ 1082  1449  hole round 2 4x5
+ 1102    84  31.0 bold #ffffff "Is the shop open on day 2?"
+ 1139    84  23.0 #a08ed6 "shop"
+ 1139  1342  21.0 bold #8f8aa3 "○"
+ 1139  1372  23.0 bold #68de96 "Yes"
+ 1139  1442  21.0 bold #8f8aa3 "○"
+ 1139  1472  23.0 bold #ff5e87 "No"
+ 1194    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1200    84  23.0 bold #00b0ff "#a7b"
+ 1200   157  23.0 bold #ff5e87 "Permission"
+ 1200  1389  23.0 bold #ffffff "0.2"
+ 1200  1484  23.0 #8f8aa3 "8 h"
+ 1202  1442  box #00b0ff round 2 6x4
+ 1203  1444  box #00b0ff round 0 3x6
+ 1208  1434  box #00b0ff round 6 22x18
+ 1214  1439  hole round 2 4x5
+ 1214  1447  hole round 2 4x5
+ 1234    84  31.0 bold #ffffff "Is the shop open on day 3?"
+ 1271    84  23.0 #a08ed6 "shop"
+ 1271  1342  21.0 bold #8f8aa3 "○"
+ 1271  1372  23.0 bold #68de96 "Yes"
+ 1271  1442  21.0 bold #8f8aa3 "○"
+ 1271  1472  23.0 bold #ff5e87 "No"
+ 1326    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1332    84  23.0 bold #00b0ff "#a8b"
+ 1332   159  23.0 bold #ff5e87 "Permission"
+ 1332  1389  23.0 bold #ffffff "0.2"
+ 1332  1484  23.0 #8f8aa3 "9 h"
+ 1334  1442  box #00b0ff round 2 6x4
+ 1335  1443  box #00b0ff round 0 3x6
+ 1340  1434  box #00b0ff round 6 22x18
+ 1346  1439  hole round 2 4x5
+ 1346  1447  hole round 2 4x5
+ 1366    84  31.0 bold #ffffff "Is the shop open on day 4?"
+ 1403    84  23.0 #a08ed6 "shop"
+ 1403  1342  21.0 bold #8f8aa3 "○"
+ 1403  1372  23.0 bold #68de96 "Yes"
+ 1403  1442  21.0 bold #8f8aa3 "○"
+ 1403  1472  23.0 bold #ff5e87 "No"
+ 1458    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1464    84  23.0 bold #00b0ff "#a9b"
+ 1464   159  23.0 bold #ff5e87 "Permission"
+ 1464  1379  23.0 bold #ffffff "0.2"
+ 1464  1474  23.0 #8f8aa3 "10 h"
+ 1466  1432  box #00b0ff round 2 6x4
+ 1467  1433  box #00b0ff round 0 3x6
+ 1472  1424  box #00b0ff round 6 22x18
+ 1478  1429  hole round 2 4x5
+ 1478  1437  hole round 2 4x5
+ 1498    84  31.0 bold #ffffff "Is the shop open on day 5?"
+ 1535    84  23.0 #a08ed6 "shop"
+ 1535  1342  21.0 bold #8f8aa3 "○"
+ 1535  1372  23.0 bold #68de96 "Yes"
+ 1535  1442  21.0 bold #8f8aa3 "○"
+ 1535  1472  23.0 bold #ff5e87 "No"
+ 1590    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1596    84  23.0 bold #00b0ff "#aab"
+ 1596   156  23.0 bold #ff5e87 "Permission"
+ 1596  1383  23.0 bold #ffffff "0.2"
+ 1596  1478  23.0 #8f8aa3 "11 h"
+ 1598  1436  box #00b0ff round 2 6x4
+ 1599  1437  box #00b0ff round 0 3x6
+ 1604  1428  box #00b0ff round 6 22x18
+ 1610  1433  hole round 2 4x5
+ 1610  1441  hole round 2 4x5
+ 1630    84  31.0 bold #ffffff "Is the shop open on day 6?"
+ 1667    84  23.0 #a08ed6 "shop"
+ 1667  1342  21.0 bold #8f8aa3 "○"
+ 1667  1372  23.0 bold #68de96 "Yes"
+ 1667  1442  21.0 bold #8f8aa3 "○"
+ 1667  1472  23.0 bold #ff5e87 "No"
+ 1722    60  card #b070ff at 0.08, line #4f3272, round 18 1480x120
+ 1728    84  23.0 bold #00b0ff "#abb"
+ 1728   158  23.0 bold #ff5e87 "Permission"
+ 1728  1380  23.0 bold #ffffff "0.2"
+ 1728  1475  23.0 #8f8aa3 "12 h"
+ 1730  1433  box #00b0ff round 2 6x4
+ 1731  1434  box #00b0ff round 0 3x6
+ 1736  1425  box #00b0ff round 6 22x18
+ 1742  1430  hole round 2 4x5
+ 1742  1438  hole round 2 4x5
  1749     0  box #2a2340 round 0 1600x2
  1749    60  23.0 bold #00b0ff "enter"
  1749   129  23.0 #8f8aa3 "open"
@@ -2838,8 +2912,8 @@ the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;
   >   a8b open, Permission: Is the shop open on day 4? (0 comments, 0 not sent, score 0.2)
   >   a9b open, Permission: Is the shop open on day 5? (0 comments, 0 not sent, score 0.2)
   >   aab open, Permission: Is the shop open on day 6? (0 comments, 0 not sent, score 0.2)
+  >   abb open, Permission: Is the shop open on day 7? (0 comments, 0 not sent, score 0.2)
   >   a0b in progress, you answered 00:00, it has arrived, Permission: May the lamps in the shop be changed? (1 comment, 0 not sent, score 3, later 12)
-  > section 2: and 1 more
 
 ######## other cards
 
