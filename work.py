@@ -53,7 +53,7 @@ ME = os.environ.get('PH_PANE', ''); NOW = float(os.environ.get('WORK_NOW') or ti
 STEPS = {'R': 'Research', 'A': 'ADRs', 'V': 'Verification'}; SIGNS = 'abcdefghjkmnpqrstuvwxyz23456789'   # as on the cards
 HEAD = ('id', 'title', 'project', 'session', 'branch', 'steps', 'page', 'ends', 'yes', 'yes at', 'source', 'cards', 'thought', 'guess', 'after', 'found in', 'order', 'started', 'ended', 'took', 'rest', 'imported', 'why', 'proof', 'seen by', 'replaced by', 'workstream')
 OPEN = ('next', 'going'); LOCK = []
-PLACES = ('waits for the host user', 'to be ended', 'waits for a merge', 'waits for a test run', 'waits for another piece', 'stands still', 'unknown', 'at work', 'next', 'needs a card', 'done', 'dropped')
+PLACES = ('waits for the host user', 'to be ended', 'waits for a merge', 'waits for a test run', 'waits for another piece', 'waits', 'stands still', 'unknown', 'at work', 'next', 'needs a card', 'done', 'dropped')
 
 def refuse(why): sys.exit(f'work: refused, {why}')
 def stamp(t=None): return time.strftime('%Y-%m-%d %H:%M', time.gmtime(NOW if t is None else t))
@@ -295,12 +295,14 @@ def standing(w, panes, floor, all):
     who = w['session']; p, at, asks = None, None, False; word, what = last_word(w); still = [x['id'] for x in all if x['state'] in OPEN]
     held = ('waits for a test run', what[4:]) if word == 'waits' and what.startswith('run ') else ('waits for another piece', what) if word == 'waits' and what in still else None
     after = ('waits for another piece', w['after']) if w['after'] in still and word != 'done' else None
+    fresh = any(NOW - when(r[:16]) <= 20 * 60 for r in w['reports'] if re.match(r'.{16} (going|review|question|stuck|piece|checked|failed)\b', r))
     if who and panes is None: return 'unknown', 'ph does not say what its session does'
     if p := (panes or {}).get(who) if who else None:
         asks, at = p.get('state') == 'blocked' or bool(p.get('needs')), is_at(w, p, all)
         if asks and at: return 'waits for the host user', f'{who} asks'
         if p.get('state') == 'working' and at: return 'at work', who
-        if p.get('state') == 'working' and at is None and word != 'done' and not held: return 'unknown', f'{who} works, has several pieces and names none of them in ph about'
+        if at and not held and (m := re.search(r'\bwaits? for (.+)', p.get('about') or '')): held = 'waits', one_line(m[1])[:80]
+        if p.get('state') == 'working' and at is None and word != 'done' and not held and not fresh: return 'unknown', f'{who} works, has several pieces and names none of them in ph about'
     git, by = built(w)   # what is true now counts before what was said once
     if git == 'unknown': return git, by
     if git == 'merged': return 'to be ended', 'its branch is in main'
@@ -312,16 +314,18 @@ def standing(w, panes, floor, all):
     if not w['yes']: return 'needs a card', ''
     if not who: return 'next', ''
     if after: return after
+    if fresh: return 'at work', who
     if at is False and p.get('state') == 'working': return 'stands still', f'{who} is at another piece'
     log = [t for t, _ in log_of(who) if t <= NOW]; m = round((NOW - max(log)) / 60) if log else None
     if m is None: return 'unknown', f'ph has no word on when {who} went to rest'
+    if at and m <= 20: return 'at work', who   # it has just ended a turn, and says that it is at this one
     return 'stands still', f'{who} rests for ' + (f'{m} min' if m < 60 else f'{m // 60} h')
 def in_words(r):
     """The 6 states that everybody reads: Running, Waits for, You, Ready, Stopped and Done. What has no yes yet is a You without a card, what still needs its end is
     Running, and what nobody can tell is Stopped with the reason: nobody is known to be on it."""
     is_, by = r['is'], r['by']
     return {'at work': f'Running {by}', 'to be ended': ' '.join(['Running', r['session']]).strip() + ', its proof is still to come', 'waits for the host user': f'You, {by}', 'needs a card': 'You', 'waits for a test run': f'Waits for a test run, {by}',
-        'waits for a merge': f'Waits for a merge, {by}', 'waits for another piece': f'Waits for {by}', 'next': 'Ready' if r['ready'] else f"Waits for {r['after']}", 'done': 'Done', 'dropped': 'Dropped'}.get(is_, f'Stopped, {by}')
+        'waits for a merge': f'Waits for a merge, {by}', 'waits for another piece': f'Waits for {by}', 'waits': f'Waits for {by}', 'next': 'Ready' if r['ready'] else f"Waits for {r['after']}", 'done': 'Done', 'dropped': 'Dropped'}.get(is_, f'Stopped, {by}')
 def ending(w):
     """The command that ends it, with what can be looked up filled in."""
     git, by = built(w); return f"ph work end {w['id']} {shlex.quote(by) if git == 'merged' else 'PROOF'} WHO"

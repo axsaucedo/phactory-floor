@@ -25,30 +25,31 @@ The first line that fits says where a piece is.
 1. **It has ended or was dropped.**
 2. **waits for the host user:** a card that names it is open. A card that only is the source of its yes does not count.
 3. **waits for the host user** or **at work:** its session asks something or works, and is at this piece. It is, if it has no other open one, or if what it says of itself (`ph about`, `ph needs`) names this one.
-4. **unknown:** its session works, has several open pieces and names none of them, and its last word on this one is neither "done" nor what it waits for.
+4. **unknown:** its session works, has several open pieces and names none of them, and its last word on this one is neither "done" nor what it waits for, and no report of the last 20 minutes.
 5. **to be ended:** all of its branches are in main. The command that ends it stands under it, filled in as far as it can be looked up.
 6. **waits for the host user:** its session asks something and does not say about which piece. One whose last word is "done" does not wait for that.
 7. **stands still:** its session was closed. A branch with commits that main does not have, a last word "done" and a missing yes count before that.
-8. **waits for a test run** or **waits for another piece:** the last word of its session says so (`ph work ID waits`), that session is still there, and so is that piece.
+8. **waits for a test run** or **waits for another piece:** the last word of its session says so (`ph work ID waits`), that session is still there, and so is that piece. If its session is at this piece and says "waits for" in `ph about`, it waits for what stands behind that.
 9. **waits for a merge:** its branch has commits that main does not have. If the piece it comes after is open, and its session has not said "done", it **waits for another piece**.
 10. **to be ended:** the last word of its session is "done".
 11. **needs a card:** it has no yes.
 12. **next:** no session has it.
 13. **waits for another piece:** the one it comes after is open.
-14. **stands still:** its session rests, also for a minute only, or is at another piece.
+14. **at work:** its session reported on it in the last 20 minutes, or is at this piece and has rested for no longer than that. A turn that has just ended is no stop.
+15. **stands still:** nothing has come for longer, or its session is at another piece.
 
 In the one order of all work, on the Floor and on the page of a piece everybody reads only 6 states, made of these in 1 place (`in_words` in `work.py`):
 
-- **Running WHO:** its session is at work on it. Also what is to be ended, until its proof is in, whoever had it: that is the phantom's wording, with the host user's yes.
-- **Waits for WHAT:** a test run, a merge, or another piece by its ID, also one that nobody has begun.
+- **Running WHO:** its session is at work on it, or was in the last 20 minutes. Also what is to be ended, until its proof is in, whoever had it: that is the phantom's wording, with the host user's yes.
+- **Waits for WHAT:** a test run, a merge, what its session names, or another piece by its ID, also one that nobody has begun.
 - **You:** with the card or the session that asks, and without either if it has no yes and no card yet.
 - **Ready:** it has its yes, and nobody has it.
-- **Stopped, WHY:** it had begun and nobody is on it. Also where nobody can tell, with what could not be looked up.
+- **Stopped, WHY:** it had begun, and no open session has it or nothing has come for more than 20 minutes. Also where nobody can tell, with what could not be looked up.
 - **Done:** it leaves the list, and its page stays.
 
 Where there is no order yet, `ph work` and the Floor still list the pieces in groups by the names above.
 
-So what is true now counts before what was said once, and a piece that is held up never looks like one at work. `ph work check` names pieces that wait for each other.
+So what is true now counts before what was said once, and a piece whose session says what holds it up never looks like one at work. `ph work check` names pieces that wait for each other.
 
 A source that is needed for a line and cannot be read gives **unknown**, with the reason, and no later line is looked at. A card that cannot be read is named at the top of the list, since any piece may be on it. A page that cannot be read hides no other piece: the list names it, `ph work check` says why, no command changes it, its ID stays taken, and what comes after it isn't ready. An answer that cannot be read is never taken for none: the step is unknown, its card stays when the piece ends, and a yes there makes no piece before the file is put right. `checks/unread.py` plays each kind.
 
