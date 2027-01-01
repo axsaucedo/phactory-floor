@@ -9,7 +9,7 @@ EDITOR_FROM ?= https://github.com/axsaucedo/md-editor.git
 EDITOR_AT := 8a5af521725ecef77b16d8c9a4e31c6805d889de
 export CARGO_NET_OFFLINE ?= true
 
-.PHONY: help setup build run try test lint speed film plugin clean
+.PHONY: help setup build run try quick test lint speed film plugin clean
 help: ## what there is
 	@grep -hE '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed 's/:.*## /	/' | expand -t 10
 setup: ## once: fetch our reader, its engines and the crates
@@ -26,6 +26,8 @@ try: build ## the floor with made-up cards, in this terminal. Nothing is sent an
 # The longest first. Each suite has a folder, sockets and programs of its own in tmp/checks/NAME, so they run side by side: most of their time is waiting.
 SUITES := at_key fast moved which_card questions starts entries words top seen states typed answers keys asks answered play guard pace work at_once key_time kept row panel ways where unread beside away again gives screen store days options scores mark links project deletes pieces order whose
 JOBS ?= 11
+quick: ## after each change: the board without a terminal, all its checks but the chance sequences, in seconds
+	@python3 $(HERE)/checks/fast.py quick
 test: build ## all checks, side by side, in terminals and a ph of their own. ph has to be installed. What is red beside the others plays once more alone, and red there is red. ONLY="top keys" plays those
 	@mkdir -p $(HERE)/tmp/checks; s=$$(date +%s); (cd "$$HERE" && rm -f tmp/checks/*.red); $(MAKE) --no-print-directory -k -j$(JOBS) $(addprefix suite-,$(or $(ONLY),$(SUITES))); bad=$$?; \
 	[ $$bad = 0 ] || { bad=0; for r in $$(cd $(HERE)/tmp/checks && ls | sed -n 's/\.red$$//p'); do echo "-- $$r once more, alone"; $(MAKE) --no-print-directory suite-$$r || bad=1; done; }; echo "$$(( $$(date +%s) - s )) seconds"; exit $$bad
