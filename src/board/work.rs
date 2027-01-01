@@ -6,7 +6,7 @@ use super::*;
 const NONE: &str = "No work is accepted yet. A yes on a card that names a session for its work puts it here.";
 
 /// The groups in their order, as ph work names them, and what stands over them.
-const GROUPS: [(&str, &str); 9] = [
+const GROUPS: [(&str, &str); 10] = [
     ("waits for the host user", "waits for you"),
     ("to be ended", "to be ended"),
     ("waits for a merge", "waits for a merge"),
@@ -15,9 +15,10 @@ const GROUPS: [(&str, &str); 9] = [
     ("at work", "at work"),
     ("next", "next"),
     ("needs a card", "needs a card"),
+    ("not in use", "finished, not in use"),
     ("done", "done today"),
 ];
-const DONE: usize = 8;
+const DONE: usize = 9;
 
 /// What ph work says of a piece.
 #[derive(Default, Clone)]
@@ -25,7 +26,7 @@ pub(super) struct Work {
     is: String,
     /// What says so: a card, a session, a branch.
     by: String,
-    /// Both in the words that everybody reads: Running, Waits for, You, Ready, Stopped or Done, and the rest of it.
+    /// Both in the words that everybody reads: Running, Waits for, You, Ready, Stopped, Nobody has it, Finished or Done, and the rest of it.
     says: String,
     steps: Vec<String>,
     step: String,
@@ -125,7 +126,8 @@ impl App {
         if self.ordered() {
             let all: Vec<&str> = self.entries.iter().filter_map(|e| e.work.as_ref()).map(|w| w.says.as_str()).collect();
             let of = |word: &str| all.iter().filter(|s| s.starts_with(word)).count();
-            return format!("{} open, {} running, {} for you", all.len(), of("Running"), of("You"));
+            let none = of("Nobody");
+            return format!("{} open, {} running, {} for you", all.len(), of("Running"), of("You")) + &if none > 0 { format!(", {none} that nobody has") } else { String::new() };
         }
         let n = |g: usize| self.pieces(g).len();
         let mut a = format!("{} open", (0..DONE).map(n).sum::<usize>());
@@ -157,7 +159,7 @@ impl App {
             if all.is_empty() {
                 continue;
             }
-            let inks: [_; GROUPS.len()] = [ORANGE, self.theme.lead[2], self.theme.lead[2], self.theme.lead[2], DIM, blue, self.theme.lead[0], DIM, DIM]; // one for each, or it is not built
+            let inks: [_; GROUPS.len()] = [ORANGE, self.theme.lead[2], self.theme.lead[2], self.theme.lead[2], DIM, blue, self.theme.lead[0], DIM, self.theme.lead[2], DIM]; // one for each, or it is not built
             let ink = inks[g];
             let long = m.one(&name.to_uppercase(), 10.5, ink, true, (left, y + ch * 0.9), w, ch, false) + 8.0 * u;
             let long = long + m.one(&all.len().to_string(), 10.5, ink, false, (left + long, y + ch * 0.9), w, ch, false) + 12.0 * u;
