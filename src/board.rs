@@ -4119,9 +4119,10 @@ impl App {
         }
     }
 
-    /// The first line of what sessions read, on every screen.
+    /// The first line of what sessions read, on every screen. ph work takes from it which commit runs here.
     fn program(&self) -> String {
-        format!("program {} of {}, {}\n", std::process::id(), env!("CARGO_PKG_VERSION"), self.pace.says())
+        let at = std::env::var("FLOOR_AT").ok().filter(|a| !a.is_empty()).map(|a| format!(" at {a}")).unwrap_or_default();
+        format!("program {}{at} of {}, {}\n", std::process::id(), env!("CARGO_PKG_VERSION"), self.pace.says())
     }
 
     /// What is on the screen, in words, for sessions: they cannot read pictures. Of a comment only its line and whether it
