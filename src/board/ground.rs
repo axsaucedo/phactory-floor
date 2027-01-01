@@ -481,7 +481,7 @@ impl Ground {
     }
     /// One value of what the board says of itself, as `screen` or `id`.
     pub fn state(&self, k: &str) -> String {
-        let all = std::fs::read_to_string(place_of_ours().at.join("state")).unwrap_or_default();
+        let all = said_there(&place_of_ours().at.join("state"));
         all.split([' ', '\n']).find_map(|w| w.strip_prefix(k)?.strip_prefix('=')).unwrap_or("").into()
     }
     /// A card as store.py has it.

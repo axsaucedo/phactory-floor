@@ -817,6 +817,23 @@ fn write_whole(file: &Path, words: &str) -> std::io::Result<()> {
     std::fs::write(&new, words).and_then(|_| std::fs::rename(new, file)).or_else(|_| std::fs::write(file, words))
 }
 
+/// What is on the screen, for others: anew with each picture.
+#[cfg(not(test))]
+fn says_it(file: &Path, words: &str) {
+    let _ = write_whole(file, words);
+}
+/// Nobody but the check itself asks for it there, and 2 files with each picture were a quarter of its time.
+#[cfg(test)]
+fn says_it(file: &Path, words: &str) {
+    SAID.lock().unwrap().insert(file.into(), words.into());
+}
+#[cfg(test)]
+static SAID: std::sync::Mutex<std::collections::BTreeMap<PathBuf, String>> = std::sync::Mutex::new(std::collections::BTreeMap::new());
+#[cfg(test)]
+fn said_there(file: &Path) -> String {
+    SAID.lock().unwrap().get(file).cloned().unwrap_or_default()
+}
+
 /// Each key and click that answers has a line in .pressed, beside the cards and on this Mac alone. About 2000 are kept.
 fn write_pressed(rx: mpsc::Receiver<String>, file: PathBuf) {
     for line in rx {
@@ -4012,13 +4029,13 @@ impl App {
                 }
                 None => format!("screen={} id={} row={} entries={} list={} bar={} keys={}\n", if self.at_work { "work" } else { "overview" }, self.entries.get(self.sel).map_or("", |e| &e.id), self.sel, self.entries.len(), self.otop_to, self.says.replace(' ', "_"), self.foot.as_ref().map_or("", |f| &f.3)),
             };
-            let _ = write_whole(f, &format!("{} {}\n", s.trim_end(), self.pace_state()));
+            says_it(f, &format!("{} {}\n", s.trim_end(), self.pace_state()));
         }
     }
 
     fn tell(&mut self, shown: String) {
         if shown != self.shown {
-            let _ = write_whole(&self.dir.join(".shown.txt"), &shown);
+            says_it(&self.dir.join(".shown.txt"), &shown);
             self.shown = shown;
         }
     }
