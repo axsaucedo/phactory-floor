@@ -77,7 +77,7 @@ fn work(g: &Ground) -> String {
 
 /// All that came of it so far, each thing by its name.
 fn came(g: &Ground, ids: &[String]) -> Vec<(String, String)> {
-    let state = std::fs::read_to_string(g.a.state_file.as_ref().unwrap()).unwrap_or_default();
+    let state = said_there(g.a.state_file.as_ref().unwrap());
     // How many pictures there are is nobody's business.
     let mut all = vec![("state".into(), state.split_whitespace().filter(|w| !w.starts_with("pics=")).collect::<Vec<_>>().join(" "))];
     // Which cards the board has, in their order, also while one of them is open.

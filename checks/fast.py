@@ -7,8 +7,9 @@ of src/board/ground.rs, which knows ls and tell.
 
 A check that takes longer than LIMIT seconds (30) is ended and red. A red chance sequence is not cut down here, since that takes up to half a minute: ANY_CUT=30 does it.
 It says how much of the time was work, of the checks and of store.py. The rest was waiting: for an event, a file, or a core of a busy Mac.
-NAME... plays only checks with that in their name. serve SOCKET is for a test program that nobody gave a server (cargo test)."""
+quick leaves the chance sequences out. NAME... plays only checks with that in their name. serve SOCKET is for a test program that nobody gave a server (cargo test)."""
 import io, json, os, pathlib, random, socket, subprocess, sys, tempfile, time, traceback
+import argparse, datetime, fcntl, functools, gzip, hashlib, re, shlex, signal, struct, zlib  # noqa: F401  store.py and work.py use these: a fork that has to load them needs 9 ms more
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CODE = {}
 real_run, real_popen = subprocess.run, subprocess.Popen
@@ -65,7 +66,6 @@ def popen(a, **k):
 
 def serve(path, parent):
     """Ends with the process that wanted it."""
-    import signal
     signal.signal(signal.SIGCHLD, signal.SIG_IGN)
     s = socket.socket(socket.AF_UNIX); s.bind(path); s.listen(128); s.settimeout(.5); [code(str(ROOT / n)) for n in ('store.py', 'work.py')]
     while os.getppid() == parent:
@@ -92,8 +92,12 @@ def ended(p):
     return p[1].returncode is not None
 
 
+# What one check does is shared by so many programs, so that none of them takes long. The list of the click repeats each 4 rows, so it is not 4 there.
+SHARED = ('board::played::', 7), ('board::screens::', 6), ('board::decides::a_click_answers', 6)
+
+
 def main():
-    began = time.time(); wanted = sys.argv[1:]
+    began = time.time(); quick = sys.argv[1:2] == ['quick']; wanted = sys.argv[1 + quick:]
     b = real_run(['cargo', 'test', '--no-run', '--locked', '--offline', '--quiet', '--message-format=json', '--bin', 'board'], cwd=ROOT, stdout=subprocess.PIPE, text=True)
     if b.returncode: sys.exit(b.returncode)
     program = [json.loads(l)['executable'] for l in b.stdout.splitlines() if '"executable":"' in l][-1]; built = time.time()
@@ -102,15 +106,17 @@ def main():
     while not sock.exists(): time.sleep(.002)
     there = real_run([program, '--list'], capture_output=True, text=True); names = [l[:-6] for l in there.stdout.splitlines() if l.endswith(': test')]
     if none := [w for w in wanted if not any(w in n for n in names)] if names and not there.returncode else ['any name']: sock.unlink(missing_ok=True); sys.exit(f'nothing was played: no check has {" or ".join(none)} in its name')
-    names = [n for n in names if not wanted or any(w in n for w in wanted)]; long = 'board::ground::any::whatever_is_done_nothing_is_lost_and_nothing_goes_out_unasked'
+    long = 'board::ground::any::whatever_is_done_nothing_is_lost_and_nothing_goes_out_unasked'; names = [n for n in names if (not wanted or any(w in n for w in wanted)) and not (quick and n == long)]
+    if not names: sock.unlink(missing_ok=True); sys.exit('nothing was played: quick leaves the chance sequences out')
     whole = os.environ.pop('WHOLE', '')   # to make the texts anew: tmp/screens.txt and tmp/played.txt then have all pieces
-    parts = [([n], {}) for n in names if n.startswith(('board::played::', 'board::screens::'))] if whole else [([n], {'PART': f'{k}/{of}'}) for n in names for w, of in (('board::played::', 7), ('board::screens::', 6)) if n.startswith(w) for k in range(of)]
-    parts += [([n], {}) for n in names if n != long and not n.startswith(('board::played::', 'board::screens::'))]
+    parts = [([n], {}) for n in names if n.startswith(('board::played::', 'board::screens::'))] if whole else [([n], {'PART': f'{k}/{of}'}) for n in names for w, of in SHARED if n.startswith(w) for k in range(of)]
+    parts += [([n], {}) for n in names if n != long and not n.startswith(tuple(w for w, _ in SHARED[:2 if whole else None]))]
     parts += [([long], {'ANY_FROM': str(n), 'ANY_RUNS': '2'}) for n in range(1, 41, 2)] if long in names else []
-    env = {'ANY_CUT': '0', **os.environ, 'FLOOR_FAST': str(sock)}; limit = float(os.environ.get('LIMIT') or 30); go, red, took, all_, did, most = [], [], [], [], {}, int(os.environ.get('JOBS') or os.cpu_count())
+    env = {'ANY_CUT': '0', **os.environ, 'FLOOR_FAST': str(sock)}; limit = float(os.environ.get('LIMIT') or 30); go, red, took, all_, cut, did, most = [], [], [], [], [], {}, int(os.environ.get('JOBS') or os.cpu_count())
     def end(p):
         p[3].seek(0); out = p[3].read().decode(errors='replace'); p[3].close(); code = p[1].returncode or int('1 passed' not in out); took.append((time.time() - p[2], p[0][0][0].split('::')[-1], p[0][1].get('ANY_FROM') or p[0][1].get('PART', ''))); all_.append([*took[-1][1:], round(p[2] - built, 2), round(time.time() - built, 2), code, p[4], 'the second time it is another text' in out, round(p[5], 3), p[1].pid])
         for l in out.splitlines():
+            if 'cut in view: ' in l: cut.append([int(x) for x in l.split('cut in view: ')[1].split()])
             if ' sequences from seed ' in l and l.endswith('}'):
                 for k, v in json.loads(l[l.index('{'):]).items(): did[k] = did.get(k, 0) + v
         if code: red.append(f'== {" ".join(p[0][0])} {p[0][1] or ""}{" OVER THE LIMIT" if p[4] else ""}\n{out}')
@@ -123,7 +129,10 @@ def main():
         for p in [p for p in go if ended(p)]: go.remove(p); end(p)
         time.sleep(.003)
     # Each part of the made-up sequences is too short to say that enough happened in it. All of them together are not.
-    few = [k for k in ('words', 'answers', 'comments sent', 'new starts', 'ph falters') if did.get(k, 0) < 5] if long in names and not any(k.startswith('ANY_') for k in os.environ) else []
+    few = [k for k in ('words', 'answers', 'comments sent', 'new starts', 'ph falters') if did.get(k, 0) < 5] if long in names and not any(k.startswith('ANY_') for k in os.environ) and not quick else []
+    # So is each part of the click check: together they have to see more than 3 cards that are cut at the top, and at the bottom.
+    clicks = [n for n in names if 'a_click_answers' in n]
+    if clicks and min((sum(x) for x in zip(*cut)), default=0) <= 3: red.append(f'== {clicks[0]}\ntoo few cards were cut at the top and at the bottom in all parts together: {cut}')
     if few: red.append(f'== {long}\ntoo little happened in all sequences together, of {", ".join(few)}: {did}')
     work = {}; said = pathlib.Path(f'{sock}.work')
     for l in said.read_text().splitlines() if said.exists() else []: pid, s = l.split(); work[pid] = work.get(pid, 0) + float(s)
