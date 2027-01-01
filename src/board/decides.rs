@@ -437,6 +437,13 @@ fn a_card_stays_in_its_frame_at_each_width() {
             if cols >= 55 && name.contains("settled") {
                 assert!(all.contains("1 comment to send") && all.contains("from before: answer it again"), "{at}: what they have to do is cut: {all}");
             }
+            // At the narrowest both are cut, and neither is gone without a sign.
+            if name.contains("settled") {
+                assert!(all.contains("\"1 co") && all.contains(" from"), "{at}: what they have to do is gone: {all}");
+            }
+            if name.contains("did not get in") {
+                assert!(all.contains("\"your"), "{at}: nothing says that the answer did not get in: {all}");
+            }
             if name.contains("question of a session") {
                 assert!(all.contains("\"Yes\"") && all.contains("\"No\""), "{at}: no Yes and No: {all}");
             }

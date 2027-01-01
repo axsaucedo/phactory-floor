@@ -153,11 +153,17 @@ impl Ask {
     /// The words of this answer as they stand on the screen, of a question whose yes is remembered and that ph answers with keys: of its rows only 1 may begin as a yes, or as a no.
     fn row(&self, yes: bool) -> Option<&str> {
         let bare = |l: &str| l.len() - l.trim_start_matches(|c: char| " \u{276f}\u{203a}.".contains(c) || c.is_ascii_digit()).len();
-        let mut all = self.text.lines().map(|l| l[bare(l)..].trim_end()).filter(|l| l.split([' ', ',']).next() == Some(if yes { "Yes" } else { "No" }));
+        // Codex says "Trust and continue". The first row can begin so too, and is a question.
+        let begins: &[&str] = if yes { &["Yes", "Trust"] } else { &["No"] };
+        let mut all = self.text.lines().map(|l| l[bare(l)..].trim_end()).filter(|l| !l.ends_with('?') && begins.contains(&l.split([' ', ',']).next().unwrap_or_default()));
         all.next().filter(|_| self.lasting && self.can(yes) && all.next().is_none())
     }
     /// Whether ph can give this answer. Else it can only be given in the tab.
     fn can(&self, yes: bool) -> bool {
+        // ph presses no yes for what it could not read whole.
+        if yes && self.cut && self.dialog {
+            return false;
+        }
         !self.dialog || self.gone || self.picks().is_some() || self.line(yes).is_some() || !if yes { &self.keys.0 } else { &self.keys.1 }.is_empty()
     }
     /// What ph gets as the answer.
@@ -186,6 +192,11 @@ impl Ask {
         };
         let what = flat(&what);
         format!("{}?", if what.chars().count() > 70 { format!("{}\u{2026}", what.chars().take(69).collect::<String>().trim_end()) } else { what })
+    }
+    /// The same where others may ask alike: for what is trusted for good with the row below it, which says for what.
+    fn named(&self) -> String {
+        let below = self.text.lines().filter(|l| !l.trim().is_empty()).nth(1).filter(|_| self.lasting && self.options.is_empty());
+        below.map_or(self.what(), |b| format!("{} {}", self.what(), flat(b)))
     }
     /// Who asks: by what ph says, or by what stands in the question.
     fn who(&self) -> &'static str {
@@ -301,15 +312,15 @@ fn card(asks: &[&Ask], words: Option<&Words>, beside: &[(String, String, String)
     let lines = |a: &Ask| [true, false].map(|yes| said(a, yes));
     let differ = asks.iter().any(|a| lines(a) != lines(first));
     e.in_tab = differ || asks.iter().any(|a| !a.can(true));
-    e.tab_only = differ || asks.iter().any(|a| !a.can(true) && !a.can(false));
+    e.tab_only = differ || asks.iter().any(|a| !a.can(false));
     in_its_tab(&mut e);
-    if asks.iter().any(|a| a.ends) {
+    if !e.tab_only && asks.iter().any(|a| a.ends) {
         e.no = format!("{} It ends the whole turn of that session.", e.no.trim_end());
     }
     // The session went on without it: nothing stands still for this, so it does not stand with what does.
     (e.past, e.failed_as) = (first.gone, asks.iter().map(|a| plain(&a.failed)).find(|f| !f.is_empty()).unwrap_or_default());
     let names = asks.iter().map(|a| plain(&a.name)).collect::<Vec<_>>().join(", ");
-    let (mut page, tab) = (String::new(), whose(asks, e.tab_only, e.in_tab));
+    let (mut page, tab) = (String::new(), whose(asks, e.tab_only && e.in_tab, e.in_tab));
     if let Some(b) = &body {
         let b = b.trim_end_matches(['-', '\n', ' ']);
         let (head, rest) = if b.starts_with("# ") { b.split_once('\n').unwrap_or((b, "")) } else { ("", b) };
@@ -434,7 +445,10 @@ fn whose(asks: &[&Ask], tab_only: bool, in_tab: bool) -> String {
         return String::new();
     }
     let panes = asks.iter().map(|a| flat(&a.pane)).collect::<Vec<_>>().join(", ");
-    let ask = if first.picks().is_some() { "go on from a summary?".into() } else { first.what() };
+    // Each question that 1 key answers for several sessions is named.
+    let mut all: Vec<String> = asks.iter().map(|a| if a.picks().is_some() { "go on from a summary?".into() } else { a.named() }).collect();
+    all.dedup();
+    let ask = all.join("\", \"");
     if tab_only && first.options.is_empty() {
         return super::menus::first(&panes, None);
     }
@@ -1056,7 +1070,7 @@ impl App {
             return refuse(self, "not sent: the question is over. Your words are kept".into());
         }
         // No key comes here with such an answer. It is the last look before something is pressed.
-        if self.entries[was].tab_only || its.iter().any(|a| !a.can(yes)) {
+        if its.iter().any(|a| !a.can(yes)) {
             return refuse(self, "not sent: only its tab can answer this. Your words are kept".into());
         }
         let to = self.replies.0.clone();

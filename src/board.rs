@@ -1760,8 +1760,8 @@ impl App {
         if !e.short.is_empty() {
             at += m.one(&format!("#{}", e.short), 11.5, blue, true, (at, line), room - at, one, false) + 9.0 * u;
         }
-        // Without room for it the colour of the frame says so.
-        if e.holds && at + 72.0 * u < room {
+        // Without room for it the colour of the frame says so, and where an answer did not get in that goes first.
+        if e.holds && at + 72.0 * u < room && e.failed_as.is_empty() {
             let long = m.one("Blocking", 10.5, DARK, true, (at + 7.0 * u, line), 80.0 * u, one, false) + 14.0 * u;
             m.ground(Rect { x: at, y: line + 0.5 * u, w: long, h: 15.0 * u }, (ORANGE, 1.0), ORANGE, 7.5 * u);
             at += long + 9.0 * u;
@@ -1787,10 +1787,17 @@ impl App {
             }
         }
         let title = m.words(&e.headline(), 15.5, WHITE, true, (x, line + 17.0 * u), right - x, 18.5 * u, false);
+        let (n, own) = (e.notes.len() + e.whole.len(), e.drafts() - e.picks());
+        let picked = e.picks() > 0;
+        let says: Vec<(String, Rgb)> = [(if own > 0 && !e.doubt && e.no_proof().is_none() { format!("{} {}", many(own), e.to_send()) } else if let Some(mine) = e.mine() { self.brief(mine) } else if n > 0 { many(n) } else { String::new() }, if own > 0 || e.no_proof().is_some() { pink } else { DIM }), (if picked { "C-a C-a Enter sends it".into() } else if e.each.is_empty() { String::new() } else { format!("{} things", e.each.len()) }, if picked { pink } else { DIM })].into_iter().filter(|s| !s.0.is_empty()).collect();
+        // What they still have to do keeps its room, and whose it is has what is left.
+        let mut blank = self.blank();
+        let need: f64 = says.iter().filter(|s| s.1 == pink).map(|s| blank.one(&s.0, 11.5, pink, true, (0.0, 0.0), 1e6, one, false) + 12.0 * u).sum();
         // The last line ends with the two answers, or with the one that was given.
         let mut end = right;
         if let Some((says, new)) = e.answered().filter(|s| !s.1 || e.all_said().is_none()) {
-            end -= m.one(&says, 11.5, if new { pink } else { GREEN }, true, (end, title), right - x, one, true) + 12.0 * u;
+            // Beside a comment that isn't sent it's cut, so that both are there.
+            end -= m.one(&says, 11.5, if new { pink } else { GREEN }, true, (end, title), right - x - need.min((right - x) * 0.45), one, true) + 12.0 * u;
         } else if e.asks() {
             for (key, word, yes) in [("n", "No", false), ("y", "Yes", true)] {
                 let (on, ink) = (matches!(e.all_said(), Some((s, _)) if s == yes), if yes { GREEN } else { pink });
@@ -1806,12 +1813,6 @@ impl App {
             end -= 9.0 * u;
         }
         let whose = if e.work_id.is_empty() { e.project.clone() } else { format!("{}, work #{}", e.project, e.work_id) };
-        let (n, own) = (e.notes.len() + e.whole.len(), e.drafts() - e.picks());
-        let picked = e.picks() > 0;
-        let says: Vec<(String, Rgb)> = [(if own > 0 && !e.doubt && e.no_proof().is_none() { format!("{} {}", many(own), e.to_send()) } else if let Some(mine) = e.mine() { self.brief(mine) } else if n > 0 { many(n) } else { String::new() }, if own > 0 || e.no_proof().is_some() { pink } else { DIM }), (if picked { "C-a C-a Enter sends it".into() } else if e.each.is_empty() { String::new() } else { format!("{} things", e.each.len()) }, if picked { pink } else { DIM })].into_iter().filter(|s| !s.0.is_empty()).collect();
-        // What they still have to do keeps its room, and whose it is has what is left.
-        let mut blank = self.blank();
-        let need: f64 = says.iter().filter(|s| s.1 == pink).map(|s| blank.one(&s.0, 11.5, pink, true, (0.0, 0.0), 1e6, one, false) + 12.0 * u).sum();
         let mut at = x;
         if end - need - at > LEAST * u {
             at += m.one(&whose, 11.5, (160, 142, 214), false, (at, title), end - need - at, one, false) + 12.0 * u;
@@ -4124,6 +4125,9 @@ impl App {
             out += "a comment is open for typing\n";
         }
         out += &format!("entry {} {}, {}: {}\n{at}\n", e.short, e.id, e.label(), e.told());
+        if e.asks() {
+            out += &format!("yes: {}\nno: {}\n", asks::flat(&e.yes), asks::flat(&e.no));
+        }
         out += &e.score_says().map_or(String::new(), |s| s + "\n");
         for (i, (name, _)) in sections.iter().enumerate() {
             out += &format!("part {}: {name}\n", i + 1);
