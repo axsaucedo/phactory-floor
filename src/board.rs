@@ -1782,7 +1782,7 @@ impl App {
         let mut end = right;
         if let Some((says, new)) = e.answered().filter(|s| !s.1 || e.all_said().is_none()) {
             end -= m.one(&says, 11.5, if new { pink } else { GREEN }, true, (end, title), right - x, one, true) + 12.0 * u;
-        } else if e.asks() && e.go.is_empty() {
+        } else if e.asks() {
             for (key, word, yes) in [("n", "No", false), ("y", "Yes", true)] {
                 let (on, ink) = (matches!(e.all_said(), Some((s, _)) if s == yes), if yes { GREEN } else { pink });
                 let long = 21.0 * u + m.one(word, 11.5, if on { WHITE } else { ink }, true, (end - 7.0 * u, title), 40.0 * u, one, true) + 7.0 * u;
