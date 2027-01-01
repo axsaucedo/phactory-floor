@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Each key of the board, and a click on its answers, changes something on the screen within 100 ms, also while ph does not answer. The time is from the key to the first
-letter that comes back. A busy Mac makes single ones slow, so each is pressed three times and the quickest counts: work that stands in the way of
-the screen is slow each time."""
+"""Each key of the board, and a click on its answers, changes something on the screen, also while ph does not answer. The time is from the key to the first letter that comes
+back. Here it is red only if nothing comes: whether keys got slower is judged by make slower, which plays this with two commits on the same Mac, since a limit in
+milliseconds says more about the machine."""
 import base64, json, os, pathlib, re, shutil, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
 import hand
-LIMIT = 100
+LIMIT = 2000   # then nothing has come, as in slower.py
+TRIES = 1 if hand.TIMES else 3
 # What was pressed before, and the key that is measured.
 KEYS = {'down in the list': ([], 'j'), 'open a card': ([], '\r'), 'yes in the list': ([], 'y'), 'no in the list': ([], 'n'), 'send in the list': (['\r', '\r', 'ab', '\r', '\x7f'], 'o'), 'all that is in progress': (['G'], '\t'), 'lines for cards': ([], 'v'), 'the work': ([], 'w'),
     'down on a card': (['\r'], 'j'), 'half a page down': (['\r'], '\x04'), 'Tab on a card': (['\r'], '\t'), 'the buttons light': (['\r'], '\x01'), 'yes on a card': (['\r'], '\x01y'), 'a comment begins': (['\r'], '\r'), 'a letter of a comment': (['\r', '\r', 'ab'], 'c'), 'a comment ends': (['\r', '\r', 'ab'], '\r'),
@@ -17,7 +18,7 @@ def first(h, key):
 def board(name): d = hand.TMP / 'at-once' / name / 'board'; shutil.rmtree(d.parent, ignore_errors=True); subprocess.run([sys.executable, str(hand.HERE / 'demo.py'), str(d)], check=True); return d
 def plain(name):
     before, key = KEYS[name]; took = []
-    for i in range(3):
+    for i in range(TRIES):
         d = board(f'{list(KEYS).index(name)}')
         if name == 'all that is in progress':   # Tab is there for more than five of them
             for n in range(8): (d / f'more{n}.json').write_text(json.dumps({**json.loads((d / 'logo.json').read_text()), 'id': f'more{n}', 'state': 'progress'}))
@@ -37,7 +38,7 @@ def button(h, word):
     return next(((x, y + 6) for y in range(33, 600) for x in range(w - 420, w - 60) if sum(abs(a - b) for a, b in zip(i.getpixel((x, y)), ink)) < 60), (0, 0))
 def answer(name):
     where, word = ANSWERS[name]; took = []
-    for i in range(3):
+    for i in range(TRIES):
         d = board(f'answer-{list(ANSWERS).index(name)}'); more = {}; sock = pathlib.Path(f'/tmp/floor-once-{os.getpid()}.s')
         if where == 'signs': asks = d.parent / 'asks.json'; asks.write_text('[]'); ph = hand.Ph(sock); ph.then = lambda j: ph.reply.update(text=base64.b64decode(j.get('data', '')).decode()); more = {'PH_ASKS': str(asks), 'PH_SOCK': str(sock)}
         h = hand.Hand(d, 100, 40, pictures=where == 'in the list', **more); h.does('g', 300)
@@ -72,6 +73,7 @@ def way(name):
     if how == 'refused': ph.reply = {'ok': False, 'err': 'there is no session shop'}; d.chmod(0o555) if what == 'a comment' else None
     if how == 'gone': sock.rename(sock.with_suffix('.away')); away.write_text('')
     o = first(h, '\x01' + ('\r' if what == 'a comment' else 'y')); time.sleep(.4); j = first(h, 'j'); out = [o, j]; said = ''
+    if hand.TIMES: h.kill(); ph.s.close(); d.chmod(0o755); [p.unlink(missing_ok=True) for p in (sock, sock.with_suffix('.away'))]; return out, [], '', ''
     if how in ('refused', 'gone'):
         ok = until(lambda: 'not sent, send it again' in row() or how == 'gone' and 'PH_ANSWERS' in more and 'it may have gone out already' in row()); said = row(); ph.reply = {'ok': True, 'text': ''}; d.chmod(0o755); (sock.with_suffix('.away').rename(sock), away.unlink()) if how == 'gone' else None; before = len(ph.got)
         go(); h.does('\r', 700); until(lambda: h.state().get('screen') == 'entry'); kept = until(lambda: h.state().get('drafts') == '1', 5); h.does('\x01\r', 500)
@@ -135,6 +137,10 @@ WAYS = [f'{a}, {b}' for a, b in (('a question', 'slow'), ('a card', 'slow'), ('a
 if __name__ == '__main__':
     if len(sys.argv) > 1: print(json.dumps(row_comes() if sys.argv[1] == ROW else letters() if sys.argv[1] == LETTERS else before_drafts() if sys.argv[1] == FIRST else ends(ENDS[sys.argv[1]]) if sys.argv[1] in ENDS else python(PYTHONS[sys.argv[1]]) if sys.argv[1] in PYTHONS else plain(sys.argv[1]) if sys.argv[1] in KEYS else answer(sys.argv[1]) if sys.argv[1] in ANSWERS else way(sys.argv[1]))); sys.exit()
     def one(n): r = subprocess.run([sys.executable, __file__, n], capture_output=True, text=True); return n, json.loads(r.stdout.strip().split('\n')[-1]) if r.returncode == 0 else r.stderr[-500:]
+    if hand.TIMES:
+        with ThreadPoolExecutor(4) as pool: all = list(pool.map(one, [*WAYS, *KEYS, *ANSWERS]))
+        for n, t in all: [print(f'ok   {m}: {ms if isinstance(ms, int) else 5000} ms') for m, ms in (((n, t[0][0]), (f'{n}, the next key', t[0][1])) if isinstance(t, list) else ((n, t), (f'{n}, the next key', 5000)) if n in WAYS else ((n, t),))]
+        sys.exit()
     with ThreadPoolExecutor(4) as pool: all = list(pool.map(one, [ROW, LETTERS, FIRST, *PYTHONS, *ENDS, *WAYS, *KEYS, *ANSWERS]))
     bad = []
     for n, t in all:

@@ -8,7 +8,7 @@ def ok(what, good, more=''):
     print('ok  ' if good else 'FAIL', what, '' if good else more, flush=True)
     if not good: bad.append(what)
 D = hand.TMP / 'work'; shutil.rmtree(D, ignore_errors=True); P = D / 'ph'; W, B = P / 'phantom/work', P / 'phantom/board'; B.mkdir(parents=True); told, ls, log = D / 'told', D / 'ls.json', P / 'log.jsonl'; told.write_text(''); ls.write_text('[]'); log.write_text('')
-ph = D / 'ph-stand-in'; ph.write_text(f'#!/bin/sh\n[ "$1" = ls ] && cat {ls} && exit\nprintf "%s|" "$PH_PANE" "$@" >> {told}; echo >> {told}\n'); ph.chmod(0o755)
+ph = D / 'ph-stand-in'; ph.write_text(f'#!/bin/sh\n[ "$1" = ls ] && cat {ls} && exit\nprintf "%s|" "$PH_PANE" "$@" >> {told}; echo >> {told}\n'); ph.chmod(0o755); (D / 'ph-stand-in.json').write_text(json.dumps({'ls': str(ls), 'told': str(told)}))   # fast.py plays it by this, without starting it
 (P / 'mandate-ledger.md').write_text('- 2026-12-28 09:00:05 UTC: the host user answered on the Phactory Floor, by keys from a terminal window: "On the Phactory Floor, a2b \\"A sign?\\" (shop, entry sign), the owner says:\\n    Yes: it is hung"\n'); (B / 'sign.json').write_text(json.dumps({'id': 'sign', 'short': 'a2b', 'title': 'A sign?', 'state': 'progress', 'yes': 'it is hung'})); (B / 'sign.answer.json').write_text(json.dumps({'yes': {'is': 'yes', 'sent': 5}, 'comments': [], 'whole': []}))
 T0 = 1798440000.0; clock = [T0]
 def work(*a, by='phantom'):
@@ -79,14 +79,15 @@ card('oil', 'Oil for the lamp?', '--work', one1); card('oil-open', 'And oil for 
 r = work('drop', one1, 'card a2b'); ok('when a piece ends its card goes from in progress', stands('oil') == 'done', r.stdout + r.stderr); ok('but not one that is open, nor that of another piece', stands('oil-open') == 'open' and stands('oil-other') == 'progress', r.stdout); ok('nor one with words that are not sent, and it says so', stands('oil-words') == 'progress' and f'card {s} stays' in r.stdout, r.stdout)
 work('give', two2, 'cart'); later(9); r = work('end', two2, f'file {ph}', 'phantom'); ok('it goes with an end as with a drop', stands('oil-other') == 'done', r.stdout + r.stderr); [f.unlink() for f in (*B.glob('oil*'), W / f'{two2}.md')]
 # ---- two at the same moment
-BELL = piece('The two who report at once'); work('give', BELL, 'shop'); slow = D / 'ph-slow'; slow.write_text(f'#!/bin/sh\n[ "$1" = ls ] && cat {ls} && exit\ntouch {D}/told-now; sleep 4\n'); slow.chmod(0o755)
-def begin(text, by='shop', ph=ph): return subprocess.Popen([sys.executable, str(hand.ROOT / 'work.py'), BELL, 'going', text], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env={**{k: v for k, v in os.environ.items() if not k.startswith('PH_')}, 'PH_DIR': str(P), 'PH_BIN': str(ph), 'PH_PANE': by, 'WORK_NOW': str(clock[0])})
-said = [f'pull {n} by {by}.' for n in range(20) for by in ('hand', 'rope')]; errs = []
-for left, right in zip(said[::2], said[1::2]): both = begin(left), begin(right); errs += [x.communicate()[1] for x in both]
-ok('two reports at the same moment: none fails', not any(errs), [e[-200:] for e in errs if e][:2]); ok('and none is lost', all(x in page(BELL) for x in said), [x for x in said if x not in page(BELL)])
-r = begin('it is slow', ph=slow); t = time.time()
-while not (D / 'told-now').exists() and time.time() - t < 10: time.sleep(.02)
-t = time.time(); work(BELL, 'going', 'and this one goes on', by='shop'); took = time.time() - t; ok('a ph that takes long holds up no other report', took < 3 and r.poll() is None and 'and this one goes on' in page(BELL), took); r.wait(); work('drop', BELL, 'card a2b')
+if not hand.SHORT:   # 40 programs of their own, and a ph that takes 4 s
+    BELL = piece('The two who report at once'); work('give', BELL, 'shop'); slow = D / 'ph-slow'; slow.write_text(f'#!/bin/sh\n[ "$1" = ls ] && cat {ls} && exit\ntouch {D}/told-now; sleep 4\n'); slow.chmod(0o755)
+    def begin(text, by='shop', ph=ph): return subprocess.Popen([sys.executable, str(hand.ROOT / 'work.py'), BELL, 'going', text], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env={**{k: v for k, v in os.environ.items() if not k.startswith('PH_')}, 'PH_DIR': str(P), 'PH_BIN': str(ph), 'PH_PANE': by, 'WORK_NOW': str(clock[0])})
+    said = [f'pull {n} by {by}.' for n in range(20) for by in ('hand', 'rope')]; errs = []
+    for left, right in zip(said[::2], said[1::2]): both = begin(left), begin(right); errs += [x.communicate()[1] for x in both]
+    ok('two reports at the same moment: none fails', not any(errs), [e[-200:] for e in errs if e][:2]); ok('and none is lost', all(x in page(BELL) for x in said), [x for x in said if x not in page(BELL)])
+    r = begin('it is slow', ph=slow); t = time.time()
+    while not (D / 'told-now').exists() and time.time() - t < 10: time.sleep(.02)
+    t = time.time(); work(BELL, 'going', 'and this one goes on', by='shop'); took = time.time() - t; ok('a ph that takes long holds up no other report', took < 3 and r.poll() is None and 'and this one goes on' in page(BELL), took); r.wait(); work('drop', BELL, 'card a2b')
 # ---- many at once
 F = D / 'many'; line = lambda title, more='': f'add --title "{title}" --project shop --yes "it is hung" --source "ledger 2026-12-28 09:00:05" --ends "it is there" --guess 10 {more}\n'; have = lambda: {f.name: f.read_text() for f in W.glob('*') if f.is_file()}
 F.write_text('# made up\n\n' + line('The rope', '--as rope') + line('The knot', '--after rope --steps V') + 'skip "ledger 2026-12-28 10:00:01" "none"\n' + line('The wind').replace('hung', 'blown') + 'add --title "open\n'); was = have(); r = work('import', F); ok('one wrong line, and nothing is written; each is named with its reason', r.returncode == 1 and have() == was and all(x in r.stdout for x in ('line 5: ledger 2026-12-28 10:00:01 is not there', 'line 6: the words', 'line 7: No closing quotation')) and 'line 3' not in r.stdout, r.stdout + r.stderr)
@@ -97,15 +98,16 @@ I = two['The knot']['id']; work('drop', two['The rope']['id'], 'card a2b'); work
 K = two['The rope']['id']; refused('other words that do not stand there', work('yes', K, 'hang ten', 'card a2b'), 'do not stand in'); r = work('yes', K, 'yes: it is hung', 'card', 'a2b'); ok('the words and the source can be put right, and the page says what they were', r.returncode == 0 and 'source: card a2b' in page(K) and 'and was it is hung (ledger 2026-12-28 09:00:05)' in page(K), page(K)); [work('drop', w['id'], 'card a2b') for w in two.values() if w['title'] == 'The rope']
 E1 = page(ID); (W / f'{ID}.md').write_text(E1.replace(f'proof: file {ph}', 'proof: file /gone')); r = work('check'); ok('a proof that no longer holds is found', r.returncode == 1 and ID in r.stdout, r.stdout); (W / f'{ID}.md').write_text(E1)
 # ---- the same as a plugin, called in a pane of a real ph
-import house
-class H(house.House):
-    def before(self):
-        subprocess.run(['make', '-s', '-C', str(hand.ROOT), 'plugin'], env={**os.environ, 'PH_DIR': str(house.P)}, check=True, stdout=subprocess.DEVNULL); f = house.P / 'plugins/work'; here = [p for p in f.rglob('*') if p.is_file() and str(hand.ROOT) in p.read_text()]; ok('make plugin puts a whole copy there, which names no folder of this Mac', not here and (f / 'bin/work').is_file(), here); w = house.P / 'phantom/work'; w.mkdir(parents=True); (w / 'k3k.md').write_text(E1.replace(f'id: {ID}', 'id: k3k').replace('session: shop', 'session: p1').replace('\nended: ', '\nwhy: '))
-h = H()
-try:
-    pane = json.loads(h.ph('ls', '--json').stdout)[0]['pane']; f = house.P / 'phantom/work/k3k.md'; f.write_text(f.read_text().replace('session: p1', f'session: {pane}')); h.ph('send', pane, 'ph work k3k question "may the bell ring?"'); h.ph('send', pane, '--key', 'Enter')
-    me = lambda: next(p for p in json.loads(h.ph('ls', '--json').stdout) if p['pane'] == pane); end = time.time() + 15
-    while not me()['needs'] and time.time() < end: h.window(0.2)
-    ok('called in a pane, ph work puts its question before ph for that pane', 'may the bell ring?' in me()['needs'], (me(), h.ph('read', pane).stdout[-600:]))
-finally: h.close()
+if not hand.SHORT:
+    import house
+    class H(house.House):
+        def before(self):
+            subprocess.run(['make', '-s', '-C', str(hand.ROOT), 'plugin'], env={**os.environ, 'PH_DIR': str(house.P)}, check=True, stdout=subprocess.DEVNULL); f = house.P / 'plugins/work'; here = [p for p in f.rglob('*') if p.is_file() and str(hand.ROOT) in p.read_text()]; ok('make plugin puts a whole copy there, which names no folder of this Mac', not here and (f / 'bin/work').is_file(), here); w = house.P / 'phantom/work'; w.mkdir(parents=True); (w / 'k3k.md').write_text(E1.replace(f'id: {ID}', 'id: k3k').replace('session: shop', 'session: p1').replace('\nended: ', '\nwhy: '))
+    h = H()
+    try:
+        pane = json.loads(h.ph('ls', '--json').stdout)[0]['pane']; f = house.P / 'phantom/work/k3k.md'; f.write_text(f.read_text().replace('session: p1', f'session: {pane}')); h.ph('send', pane, 'ph work k3k question "may the bell ring?"'); h.ph('send', pane, '--key', 'Enter')
+        me = lambda: next(p for p in json.loads(h.ph('ls', '--json').stdout) if p['pane'] == pane); end = time.time() + 15
+        while not me()['needs'] and time.time() < end: h.window(0.2)
+        ok('called in a pane, ph work puts its question before ph for that pane', 'may the bell ring?' in me()['needs'], (me(), h.ph('read', pane).stdout[-600:]))
+    finally: h.close()
 print('failed:', ', '.join(bad) or 'none'); sys.exit(bool(bad))

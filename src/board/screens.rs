@@ -5,11 +5,19 @@
 //! `cp tmp/screens.txt checks/screens.txt`, and git shows what became different.
 //!
 //! The page of the reader is md-editor's: here it is said which rows it has, what its text and its comments are, and a number for how it is drawn.
-//! If only that number is another one, the reader draws the page in another way, as after an update of md-editor. The widths of words are those of this
-//! Mac's font, so another version of macOS can move them. On such a Mac FLOOR_OTHER_MAC=1 leaves that number out, and nothing else (ground.rs).
-use super::ground::{Ground, SUM, as_it_was, card, fix, fix_ask, hide};
+//! The same number is there for all that the board draws itself: a shadow, a clip or a height that is wrong is in no word.
+//! If only the number of the page is another one, the reader draws the page in another way, as after an update of md-editor. The widths of words are those of this
+//! Mac's font, so another version of macOS can move them. On such a Mac FLOOR_OTHER_MAC=1 leaves these numbers out, and nothing else (ground.rs).
+use super::ground::{Ground, OWN, SUM, as_it_was, card, fix, fix_ask, hide, work};
 use super::*;
 use std::collections::BTreeSet;
+
+/// Whether the rows are painted too. Only this check wants their number, and for the others it would be work for nothing.
+pub static PAINTS: AtomicBool = AtomicBool::new(false);
+/// FNV-1a over a picture, by 2 points at once.
+pub fn sum(px: &[u8]) -> u64 {
+    px.chunks_exact(8).fold(0xcbf2_9ce4_8422_2325_u64, |h, p| (h ^ u64::from_le_bytes(p.try_into().unwrap())).wrapping_mul(0x100_0000_01b3))
+}
 
 /// What the row of a picture shows: from the top of the row, from the left, and in words.
 pub type Shown = Vec<(f64, f64, String)>;
@@ -48,7 +56,7 @@ impl App {
     fn screen(&self) -> String {
         let high = self.size.cell.1 as f64;
         // What reaches over several rows is in each of them, and stands here once.
-        let (mut all, mut pages) = (BTreeSet::new(), Vec::new());
+        let (mut all, mut pages, mut own) = (BTreeSet::new(), Vec::new(), 0_u64);
         for (y, (id, next, from)) in self.last.iter().enumerate() {
             // In the move from one card to the next each row has a piece of both.
             let moves = *from > 0;
@@ -57,16 +65,23 @@ impl App {
             }
             for id in std::iter::once(id).chain(moves.then_some(next)) {
                 match self.seen.get(id) {
-                    Some(s) => all.extend(s.iter().map(|(top, x, what)| {
-                        let (what, time) = no_times(what);
-                        ((y as f64 * high + top).round() as i64, if time { -1 } else { x.round() as i64 }, what)
-                    })),
+                    Some((s, drawn)) => {
+                        // A row with a time of day looks different each time.
+                        if !s.iter().any(|s| no_times(&s.2).1) {
+                            own = own.rotate_left(1) ^ drawn;
+                        }
+                        all.extend(s.iter().map(|(top, x, what)| {
+                            let (what, time) = no_times(what);
+                            ((y as f64 * high + top).round() as i64, if time { -1 } else { x.round() as i64 }, what)
+                        }));
+                    }
                     None if *id > 0 => pages.push(y),
                     None => {}
                 }
             }
         }
         let mut out: String = all.iter().map(|(y, x, what)| format!("{y:5} {x:5}  {what}\n")).collect();
+        out += &format!("{OWN}{own:016x}\n");
         if let (Some(a), Some(b)) = (pages.first(), pages.last()) {
             out += &format!("the page in rows {a} to {b}, {} of them\n", pages.len());
         }
@@ -128,6 +143,43 @@ fn all_kinds() {
     }
 }
 
+/// The pieces of the work of each kind in their groups, and then in the one order of all work.
+fn the_work(s: &mut Screens) {
+    let mut g = Ground::new(100, 55, || {
+        work(&[
+            ("w1a", "The sign over the door, the one that is seen from the road and from the yard", r#""is": "waits for the host user", "by": "card a2b", "says": "You, card a2b", "step": "ADRs", "card": "a2b", "session": "smith", "took": 59"#),
+            ("w2b", "The gate", r#""is": "to be ended", "by": "smith", "says": "Ready", "step": "Verification", "checked": "2 of 2", "session": "smith", "took": 60"#),
+            ("w3c", "The lamp", r#""is": "waits for a merge", "by": "branch lamp", "says": "Ready, branch lamp", "step": "Verification", "checked": "1 of 2", "session": "the one with a long name for a session", "took": 61, "ready": true"#),
+            ("w4d", "The bell", r#""is": "stands still", "by": "cook", "says": "Stopped, cook is closed", "step": "Research", "session": "cook", "took": 125"#),
+            ("w5e", "The rope", r#""is": "at work", "by": "baker", "says": "Running baker", "step": "Verification", "checked": "1 of 2", "session": "baker", "at": true, "last": "two hooks are in", "took": 7"#),
+            ("w6f", "The oil", r#""is": "next", "says": "Waits for w5e", "step": "Research", "after": "w5e""#),
+            ("w7g", "The nail", r#""is": "needs a card", "says": "Waits for a card", "step": "ADRs""#),
+            ("w8h", "The key", r#""is": "done", "says": "Done", "step": "Verification", "session": "smith", "took": 180, "proof": "file key", "seen by": "phantom""#),
+        ]);
+        card("lamp", &["--title", "May the lamps in the shop be changed?"], "");
+        fix("lamp", "a0b", 90.0);
+    });
+    s.keys("the work", &mut g, &[("in groups", "w"), ("2 down", "j j"), ("a piece", "\r"), ("back", "\x1b")]);
+    g.resize(60, 30);
+    g.rest(700);
+    s.put("the work in a narrow window", &g);
+    drop(g); // 1 board at a time
+    let mut g = Ground::new(100, 55, || {
+        work(&[
+            ("o1a", "The sign over the door, the one that is seen from the road and from the yard", r#""is": "at work", "says": "Running baker", "step": "Research", "session": "baker", "place": 1, "tag": "shop""#),
+            ("o2b", "The gate", r#""is": "waits for the host user", "says": "You, card a2b", "step": "ADRs", "place": 30, "tag": "yard""#),
+            ("o3c", "The lamp", r#""is": "waits for a merge", "says": "Ready, branch lamp", "step": "Verification", "place": 31, "tag": "shop""#),
+            ("o4d", "The bell", r#""is": "next", "says": "Waits for o3c", "step": "Research", "place": 61, "tag": "" "#),
+        ]);
+        card("lamp", &["--title", "May the lamps in the shop be changed?"], "");
+        fix("lamp", "a0b", 90.0);
+    });
+    s.keys("the order", &mut g, &[("of all", "w"), ("1 workstream", "\t"), ("the next", "\t"), ("the last one there", "G")]);
+    g.resize(60, 30);
+    g.rest(700);
+    s.put("the order in a narrow window", &g);
+}
+
 /// To a card of the list and into it, by the keys that a person has for it.
 fn into(g: &mut Ground, id: &str) {
     g.key("g");
@@ -142,12 +194,13 @@ fn into(g: &mut Ground, id: &str) {
 
 #[test]
 fn every_screen_is_as_it_was() {
+    PAINTS.store(true, Relaxed);
     as_it_was("screens", "######## ", all_screens);
 }
 
 /// In pieces that need nothing of each other, so that several programs can share them.
 fn all_screens(wanted: &dyn Fn(usize) -> bool) -> String {
-    let all: [(&str, &dyn Fn(&mut Screens)); 6] = [("the list", &the_list), ("a card", &a_card), ("other cards", &other_cards), ("asks 1", &|s| a_question(s, 0)), ("asks 2", &|s| a_question(s, 1)), ("asks 3", &|s| a_question(s, 2))];
+    let all: [(&str, &dyn Fn(&mut Screens)); 7] = [("the list", &the_list), ("a card", &a_card), ("other cards", &other_cards), ("asks 1", &|s| a_question(s, 0)), ("asks 2", &|s| a_question(s, 1)), ("asks 3", &|s| a_question(s, 2)), ("the work", &the_work)];
     let mut s = Screens(String::new());
     for (_, (name, make)) in all.iter().enumerate().filter(|(i, _)| wanted(*i)) {
         s.0 += &format!("######## {name}\n\n");
@@ -198,6 +251,19 @@ fn other_cards(s: &mut Screens) {
         s.put(&format!("the card {id}"), &g);
         if id == "two" {
             s.keys("the card two", &mut g, &[("1 of 2 marked", "\t \t \t \r")]);
+            // At 75 columns its head says more than below, and on another screen each size is another one.
+            g.resize(75, 40);
+            g.rest(700);
+            s.put("the card two on 75 x 40", &g);
+            g.cell(8, 17);
+            g.rest(700);
+            s.put("the card two where a cell has 8 x 17 points", &g);
+            g.key("\x7f");
+            g.rest(700);
+            s.put("the list where a cell has 8 x 17 points", &g);
+            g.cell(16, 33);
+            g.resize(100, 55);
+            into(&mut g, id);
         }
         g.key("\x7f");
         g.rest(700);

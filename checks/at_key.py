@@ -55,6 +55,7 @@ def text(name):
 # The Floor is killed on the way. Meanwhile they have written one more comment, which saves the card anew. A file is no key: at the next start nothing is
 # written down as sent, the card says that it may have gone out, and their next key sends only what ph does not have.
 DOUBT = 'it may have gone out already'
+TO = r'\n    To version [0-9a-f]{4} of the card, asked \d{4}-\d\d-\d\d \d\d:\d\d UTC'
 def cut(f, how='[ "$2" = send ] && { sleep 1; exit 1; }'): f.slow(how); f.h.does('\x01y', 300); f.until(f.got); f.h.settle(800); f.kill(); time.sleep(1.5); f.slow(); f.start(); f.h.settle(1500)
 def in_doubt(f, words=('the green one',)):
     a = f.card(); f.ok('nothing is written down as sent by a start', f.drafts() == sorted(words) and not f.sent() and a['state'] == 'open' and not (a['answer']['yes'] or {}).get('sent'), a); f.ok('and the row says that it may have gone out', f.until(lambda: DOUBT in f.row(), 5), f.row())
@@ -73,7 +74,7 @@ def ready(name, *a):
 def doubt(name):
     f = ready(name); cut(f); in_doubt(f); had = f.got(); a = f.D / 'answers.json'; new = lambda: f.got()[len(had):]
     if name == 'doubt, once more': f.open(); f.ok('the open card says which answer it is', f.until(lambda: 'Yes, ' + DOUBT in f.h.state().get('bar', '').replace('_', ' '), 5), f.h.state()); f.h.does('\x01y', 700); all_sent(f, ('the green one',)); f.ok('ph has it once', f.got() == had, f.got())
-    if name == 'doubt, now no': f.open(); f.h.does('\x01n', 700); f.until(new); f.ok('the no says what it takes back, and has the words with it', re.fullmatch(r'On the Phactory Floor[^\n]*\n    No, in place of the yes of \d\d:\d\d: The place stays empty\.\n    On the whole: the green one\s*', new()), new()); all_sent(f, ('the green one',)); f.ok('it is a no', f.card()['answer']['yes']['is'] == 'no', f.card()['answer'])
+    if name == 'doubt, now no': f.open(); f.h.does('\x01n', 700); f.until(new); f.ok('the no says what it takes back, and has the words with it', re.fullmatch(r'On the Phactory Floor[^\n]*\n    No, in place of the yes of \d\d:\d\d: The place stays empty\.\n    On the whole: the green one' + TO + r'\s*', new()), new()); all_sent(f, ('the green one',)); f.ok('it is a no', f.card()['answer']['yes']['is'] == 'no', f.card()['answer'])
     if name == 'doubt, only words': f.open(); f.comment('and a shade'); f.until(lambda: len(f.drafts()) == 2); f.h.does('\x01\r', 700); f.h.settle(1500); f.ok('it wants the yes or no first', not new() and 'y or n' in f.h.state().get('bar', '').replace('_', ' '), (new(), f.h.state()))
     if name == 'doubt, no list':
         kept = a.read_text(); a.unlink(); f.open(); f.h.does('\x01y', 700); f.h.settle(1500); f.ok('nothing goes out while the list of ph cannot be read', not new() and not f.sent(), (new(), f.card())); f.ok('and the card says so', 'cannot be read' in f.h.state().get('bar', '').replace('_', ' '), f.h.state())
@@ -160,7 +161,7 @@ def mind(name, again):
     if name == 'taken away' or again: f.h.does('\x1b', 300); reads(f); f.h.does(ONE, 400); f.h.does('\x01' + ('y' if name == 'on another' else then), 500)
     if name == 'on another' and again: f.h.does(DOWN, 400); f.h.does('\x01n', 500)
     f.h.does('\x01\r', 700); f.until(new); want = f'No, {SECOND}' if name == 'on another' else f'{word(then)}, {FIRST}, in place of the {old} of [0-9][0-9]:[0-9][0-9]'
-    f.ok('one message says just that', re.fullmatch(r'On the Phactory Floor[^\n]*\n    ' + want + r'\s*', new()), new()); end = [('yes', True), ('no', True), None] if name == 'on another' else [(word(then).lower(), True), None, None]
+    f.ok('one message says just that', re.fullmatch(r'On the Phactory Floor[^\n]*\n    ' + want + TO + r'\s*', new()), new()); end = [('yes', True), ('no', True), None] if name == 'on another' else [(word(then).lower(), True), None, None]
     f.ok('and it is written down as sent', f.until(lambda: picks(f) == end), picks(f)); f.h.settle(1500); f.ok('and stays so', picks(f) == end, picks(f)); f.ok('the first went out once', len(re.findall(f'    {word(first)}, {FIRST}(?!, in place)', f.got())) == 1, f.got()); f.ok('and nothing is left beside the cards', f.until(lambda: not list((f.d / '.typed').glob('*'))), list((f.d / '.typed').glob('*'))); return f.end()
 # A card with one yes or no has a new pick that is not sent when the list of ph could not be read at their key.
 def mind_one():

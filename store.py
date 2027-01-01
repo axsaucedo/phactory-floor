@@ -206,6 +206,11 @@ def asked_of(id, e=None):
     return [e['title'], e.get('yes'), e.get('no'), e.get('asks'), *[e.get(k) for k in ('go', 'enter', 'enter_no', 'ways', 'gives', 'ends', 'guess', 'work', 'step', 'project', 'parts', 'kind')], *words]
 def sign_of(of): return hashlib.sha256(json.dumps(of).encode()).hexdigest()[:16] if of else ''
 def asked_as(id, e=None): return sign_of(asked_of(id, e))
+def when(t): at = time.localtime(t); return time.strftime('%H:%M' if at[:3] == time.localtime()[:3] else '%-d %b %H:%M', at)   # as clock() in src/board.rs
+def older(a, now):
+    """That a yes or a no was to another text than the card has NOW (asked_as), or nothing. An answer from before they had a version (as) says nothing of it."""
+    x = next((x for x in [a.get('yes'), *(a.get('each') or [])] if x and x.get('sent') and x.get('as', now) != now), None)
+    return f"Your {'no' if x.get('is') == 'no' else 'yes'} of {when(x['sent'])} was to an older text of this card" if x else ''
 def waits(es):
     """The sessions that stand still until the host user comes, from what ph says (the floor writes it down). None of one that goes on or is closed, no page that is open for reading, and none twice:
     what a session needs stands on its card if it has one. A menu in its tab is another thing, unless the card is about just that, and is one entry with what is asked beside it."""
@@ -267,7 +272,7 @@ def listed(rows=None):
     asks = [json.loads(r) for r in rows or [] if r[:1] == '[']; sure = rows is not None; rows = [r if r[:1] != '[' else json.loads(r)[0] for r in rows] if sure else None
     here = order(rows); es = sorted((settled(e) for e in go_on(all_of_them()) if e['state'] != 'done' or wrote(e['id'])), key=lambda e: (e['state'] != 'open', here.index(e['id']) if e['id'] in here else 0, e.get('asked', 0)))
     # Made of the very card that is shown, and not of its file once more.
-    return [{'asked_as': sign_of(of), 'asked_of': of, **shown(e)} for e in es for of in [asked_of(e['id'], e)]] + signed(waits([e for e in es if not e.get('over')]), asks, sure) + [shown(f) for f in works()]
+    return [{'asked_as': sign_of(of), 'asked_of': of, 'older': older(one['answer'], sign_of(of)), **one} for e in es for of, one in [(asked_of(e['id'], e), shown(e))]] + signed(waits([e for e in es if not e.get('over')]), asks, sure) + [shown(f) for f in works()]
 
 def stands_still(pane):
     """Whether a session waits, by what ph says and not by what anybody thinks."""
@@ -439,7 +444,7 @@ def book(id, keys):
                 fits = [n for n, d in enumerate(left) if is_(d) == is_(c)]   # of 2 that say the same on the same words, the one on this line or the nearest
                 if fits: left.pop(min(fits, key=lambda n: abs(left[n].get('line', 0) - c.get('line', 0))))
             a[k] = [c for c in a[k] if c.get('sent')] + new + left
-        picked = lambda k: {'at': now, 'sent': now, 'is': k}
+        picked = lambda k: {'at': now, 'sent': now, 'is': k, 'as': keys['asked_as'], 'asked': keys.get('asked', e.get('asked'))}   # which text of the card it was to, and since when that was asked
         if same:
             if keys['yes'] and not (a['yes'] or {}).get('sent'): a['yes'] = picked(keys['yes'])
             if keys['each']: a['each'] = [picked(k) if k and not (x or {}).get('sent') else x for x, k in zip(had + [None] * 6, keys['each'])]
@@ -470,7 +475,7 @@ def send(id, keys):
     e = load(id); a = e['answer']; now = time.time(); names = {p['file']: p['name'] for p in e['parts']}; out = []
     left, found = False, a
     same = keys.get('asked_as') == asked_as(id)
-    pressed = lambda k: {'at': now, 'sent': None, 'is': k} if same and k in ('yes', 'no') else None
+    pressed = lambda k: {'at': now, 'sent': None, 'is': k, 'as': keys['asked_as'], 'asked': e.get('asked')} if same and k in ('yes', 'no') else None
     a = {**a, 'yes': a['yes'] if a['yes'] and a['yes']['sent'] else pressed(keys.get('yes')), 'each': [x if x and x['sent'] else pressed(k) for x, k in zip((a.get('each') or []) + [None] * 6, keys.get('each', []))]}
     left = not same and any(k in ('yes', 'no') for k in [keys.get('yes'), *keys.get('each', [])])
     if a['yes'] and not a['yes']['sent']: out.append(f'No: {e.get("no") or e.get("enter_no") or "not this, " + e["yes"]}' if a['yes'].get('is') == 'no' else f'Yes{", " + e["ways"] if e.get("ways") else ""}: {e["yes"] or e.get("enter")}' + (' (the comment beside it counts where it says something else)' if e.get('ways') and any(not c['sent'] for c in a['comments'] + a['whole']) else '')); a['yes']['sent'] = now
@@ -478,11 +483,12 @@ def send(id, keys):
     if all_one := new and len(new) == len(each) and len({x['is'] for x in new}) == 1: out.append(f'No to all: {e["no"]}' if new[0]['is'] == 'no' else f'Yes to all: {e["yes"]}')
     for name, x in zip(e.get('asks', []), each):
         if x and not x['sent']: all_one and e['no' if x['is'] == 'no' else 'yes'] or out.append(f'{"No" if x["is"] == "no" else "Yes"}, {name}'); x['sent'] = now
-    out = [one(o) for o in out]   # only their own words have lines of their own
+    out = [one(o) for o in out]; version = [f"To version {keys['asked_as'][:4]} of the card, asked {time.strftime('%Y-%m-%d %H:%M', time.gmtime(e.get('asked', 0)))} UTC"] if out else []   # only their own words have lines of their own
     for c in a['comments']:
         if not c['sent']: out.append(f'{one(names.get(c["part"], c["part"]))}, line {c["line"]}, on "{one(c["quote"])}": {c["text"]}'); c['sent'] = now
     for c in a['whole']:
         if not c['sent']: out.append(f'On the whole: {c["text"]}'); c['sent'] = now
+    out += version
     if not out: refuse('the card has changed since: press y or n once more' if left else 'nothing new to send')
     # If this cannot be written down as sent, it is not sent: else it would go out twice.
     probe = DIR / '.can-write'; probe.write_text(''); probe.unlink()
@@ -523,7 +529,7 @@ def show(open_only=False):
         if f'{i}.json' in BAD: print(f'{n}     {i:20} cannot be read, and keeps its place'); continue
         print(f'{n} {e.get("short", "")} {i:20} {"holds up work" if e["holds"] else "open":14} {e.get("project", "")}: {e["title"]}{words(e.get("score"))}' if e else f'{n} {signs.get(i, ""):3} {i:20} a question of a session')
     for e in es.values():
-        if not open_only and e['state'] not in ('open', 'done'): print(f'  {e.get("short", "")} {e["id"]:20} {e["state"]:14} {e.get("project", "")}: {e["title"]}{words(e.get("score"))}')
+        if not open_only and e['state'] not in ('open', 'done'): print(f'  {e.get("short", "")} {e["id"]:20} {e["state"]:14} {e.get("project", "")}: {e["title"]}{words(e.get("score"))}{(says := older(load(e["id"])["answer"], asked_as(e["id"], e))) and f"  ({says})"}')
     [read(p) for p in DIR.glob('*.answer.json')]
     for n, why in sorted(BAD.items()): print(f'  {n} cannot be read: {why}. Put it right by hand, no command changes it')
     for p in sorted(DIR.glob('*.answer.before-*')): print(f'  {p.name} has older words that were not sent. Nothing of that card goes out until somebody has looked there and moved it away')

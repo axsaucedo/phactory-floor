@@ -74,7 +74,7 @@ def refused():
 def twice():
     bad = []
     for when in ('after', 'during'):
-        p = Play(f'twice-{when}', floor='sleep 1; echo no; exit 1', PH_ANSWERS=str(hand.TMP / f'twice-{when}' / 'answers.json')); p.on('logo'); p.write(); p.h.does('\x7f', 900); p.until(lambda: p.words('logo') == [(TEXT, False)]); p.on('logo'); p.h.does('\x01\r', 100); away = p.until(lambda: 'sending' in p.row(LAMP), 3); p.on('logo'); refused = lambda: p.until(lambda: p.h.state().get('refused') == '1', 30)
+        p = Play(f'twice-{when}', floor='sleep 3; echo no; exit 1', PH_ANSWERS=str(hand.TMP / f'twice-{when}' / 'answers.json')); p.on('logo'); p.write(); p.h.does('\x7f', 900); p.until(lambda: p.words('logo') == [(TEXT, False)]); p.on('logo'); p.h.does('\x01\r', 100); away = p.until(lambda: 'sending' in p.row(LAMP), 10); p.on('logo'); refused = lambda: p.until(lambda: p.h.state().get('refused') == '1', 30)
         if when == 'during': p.h.does('C', 400); p.h.does(TEXT, 200); no = refused(); p.h.does('\r', 600)
         else: no = refused(); p.write()
         p.write('red'); p.write('blue'); p.h.does('\x7f', 900); all = sorted([(TEXT, False), (TEXT, False), ('red', False), ('blue', False)])

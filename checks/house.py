@@ -21,14 +21,25 @@ class House:
         (P / 'settings.json').write_text('{"phantom": "off"}'); (P / 'bin').mkdir()
         (P / 'bin/claude').write_text('#!/bin/sh\nexec cat\n'); (P / 'bin/claude').chmod(0o755); self.env['PATH'] = f'{P / "bin"}:{self.env["PATH"]}'
         self.before(); assert self.env['HOME'] == str(hand.HOME), 'a ph of a check never starts in the home of a person'
-        self.daemon = subprocess.Popen([PH, 'daemon', str(self.sock), str(P / 'layout.json'), str(P / 'log.jsonl')], env=self.env, cwd=P, stdin=subprocess.DEVNULL, stdout=open(P / 'daemon.log', 'w'), stderr=subprocess.STDOUT)
-        for _ in range(100):
-            if self.sock.exists(): break
-            time.sleep(0.1)
-        self.s = socket.socket(socket.AF_UNIX); self.s.connect(str(self.sock))
+        self.size = cols, rows; self.starts()
+
+    def starts(self, *more):
+        """The daemon, and a window of it."""
+        self.daemon = subprocess.Popen([PH, 'daemon', str(self.sock), str(P / 'layout.json'), str(P / 'log.jsonl'), *more], env=self.env, cwd=P, stdin=subprocess.DEVNULL, stdout=open(P / 'daemon.log', 'a'), stderr=subprocess.STDOUT)
+        for n in range(100):   # the socket of one that has ended may still be there
+            self.s = socket.socket(socket.AF_UNIX)
+            try: self.s.connect(str(self.sock)); break
+            except OSError:
+                self.s.close()
+                if n == 99: raise
+                time.sleep(0.1)
         facts = {'fg': '', 'bg': '', 'cursor': '', 'palette': [], 'cell_w': 16, 'cell_h': 33}
-        self.frame(b'J', json.dumps({'op': 'ui', 'cols': cols, 'rows': rows, 'pane': '', 'ascii': False, 'kitty': True, 'shader': False, 'other_shader': False, 'pictures': True, 'tty': '', 'hint': None, 'cwd': str(P), 'facts': facts, 'v': 5}).encode())
+        self.frame(b'J', json.dumps({'op': 'ui', 'cols': self.size[0], 'rows': self.size[1], 'pane': '', 'ascii': False, 'kitty': True, 'shader': False, 'other_shader': False, 'pictures': True, 'tty': '', 'hint': None, 'cwd': str(P), 'facts': facts, 'v': 5}).encode())
         self.buf = b''; self.window(1)
+
+    def again(self, between=lambda: None):
+        """ph ends as at a logout, by the id of our own daemon, and starts with what it had: that is what `ph restart` does."""
+        self.daemon.send_signal(signal.SIGTERM); self.daemon.wait(20); self.s.close(); between(); self.starts('restore')
 
     def before(self): """Something more before ph starts."""
     def frame(self, kind, b): self.s.sendall(kind + len(b).to_bytes(4, 'big') + b)
