@@ -20,7 +20,7 @@ SETUP_OFFLINE ?= false
 build: ## the program, into target/release/board
 	@cargo build --release --quiet --manifest-path "$$HERE/Cargo.toml"
 	@# Of which commit it is, for ph work. With changes that are in no commit nobody can say.
-	@cd "$$HERE" && { git diff --quiet HEAD 2>/dev/null && git rev-parse HEAD || echo; } > target/release/board.at
+	@cd "$$HERE" && mkdir -p target/release && { git diff --quiet HEAD 2>/dev/null && git rev-parse HEAD || echo; } > target/release/board.at
 run: build ## the floor with your own cards, those of ~/.ph/phantom/floor
 	@$(HERE)/bin/board
 try: build ## the floor with made-up cards, in this terminal. Nothing is sent anywhere
