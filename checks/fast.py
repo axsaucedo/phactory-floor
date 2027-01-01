@@ -93,7 +93,7 @@ def ended(p):
 
 
 # What one check does is shared by so many programs, so that none of them takes long. The list of the click repeats each 4 rows, so it is not 4 there.
-SHARED = ('board::played::', 7), ('board::screens::', 6), ('board::decides::a_click_answers', 3)
+SHARED = ('board::played::', 7), ('board::screens::', 6), ('board::decides::a_click_answers', 6)
 
 
 def main():

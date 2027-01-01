@@ -101,7 +101,9 @@ def ever(work):
 def taken(): return {e.get('short') for e in all_of_them()} | {*bad_shorts()} | ever(DIR.parent / 'work') | {k[0] for k in known()}   # one pool for cards, work and questions
 def a_new_one(taken):
     """With a digit in it, it is never a word. Empty if none is left, and then the next list looks again."""
-    s = random.choice([s for s in (a + b + c for a in SIGNS for b in SIGNS for c in SIGNS) if s not in taken and any(x.isdigit() for x in s)] or ['']); s and taken.add(s); return s
+    free = lambda s: s not in taken and any(x.isdigit() for x in s)
+    # All of them are many thousands, so they are gone through only when hardly any is left.
+    s = next((s for _ in range(100) if free(s := ''.join(random.choices(SIGNS, k=3)))), '') or random.choice([s for s in (a + b + c for a in SIGNS for b in SIGNS for c in SIGNS) if free(s)] or ['']); s and taken.add(s); return s
 def shorts():
     """Three signs for each entry that has none yet. Those of ended entries stay taken, since their files stay."""
     new = [e for e in all_of_them() if not e.get('short')]; all = taken() if new else set()
