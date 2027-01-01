@@ -9,7 +9,10 @@ def ok(what, good, more=''):
     print('ok  ' if good else 'FAIL', what, '' if good else more, flush=True)
     if not good: bad.append(what)
 def pack(n, text): gzip.open(P / f'log-{day(n)}.jsonl.gz', 'wt').write(text)
-def states(): work.STATES.clear(); return [s for _, s in work.log_of('shop')]
+def states():
+    work.STATES.clear(); all = work.log_of('shop'); last = max((t for t, _ in all), default=None)
+    if work.rests_since('shop') != last: ok('read from its end the log has the same last change', False, (work.rests_since('shop'), last))
+    return [s for _, s in all]
 ok('no log at all is no fault', states() == [])
 (P / 'log.jsonl').write_text(line(0, 'done')); ok('only today, as it was', states() == ['done'], states())
 pack(3, line(3, 'working')); pack(2, line(2, 'idle')); ok('packed days come before it, the oldest first', states() == ['working', 'idle', 'done'], states())
