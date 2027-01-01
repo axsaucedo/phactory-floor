@@ -62,7 +62,7 @@ SHELF = json.loads((d / 'shelf.json').read_text())['short']
 h = hand.Hand(d, 65, 47, PH_BIN=str(ph), PH_NOTES=str(D / 'sent.txt'), PH_DIR=str(P)); st, words = h.state, lambda: (d / '.shown.txt').read_text() if (d / '.shown.txt').exists() else ''; until = lambda f: hand.until(h, f, 20); ids = lambda: [l.split()[1 + (l[0] == '>')] for l in words().split('\n') if ' #' in l and ': ' in l]
 try:
     until(lambda: st().get('screen') == 'overview'); h.does('w', 700); ok('w shows all in their order, under 2 headings, and what is done has left it', until(lambda: ids() == ORDER) and [l for l in words().split('\n') if l in ('Curated', 'Rough', 'Piled', 'Done today')] == ['Curated', 'Rough'], words())
-    ok('each says where it stands', f'1 b2b A shelf for the lamps #shop: You, card {SHELF}' in words() and '34 d2d Prices with their tax #shop: Waits for b2b' in words(), words())
+    ok('each says where it stands', until(lambda: f'1 b2b A shelf for the lamps #shop: You, card {SHELF}' in words() and '34 d2d Prices with their tax #shop: Waits for b2b' in words()), words())
     ok('the first line counts what is open, what runs and what is for you', re.search(r'^34 open, \d+ running, \d+ for you$', words(), re.M), words()[:80])
     if len(sys.argv) > 1: h.settle(600); h.shot(sys.argv[1] + '-list.png')
     ok('the foot names Tab', 'tab_1_workstream' in st().get('keys', ''), st())

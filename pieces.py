@@ -5,7 +5,7 @@
   ph work cards              the first 30 with their cards below them, and what you answered
   ph work ID                 the file of a piece, and its path
   ph work add "TITLE" TAG [--at PLACE] [--here]
-                             makes its file and its line, at the end or at that place. --here is for what may not go to GitHub: git keeps its
+                             makes its file and its line, at the end or at that place, and prints what stands around it. --here is for what may not go to GitHub: git keeps its
                              file on this Mac, and the list has only its ID
   ph work move ID PLACE      to that place, and the others close up
   ph work end ID PROOF WHO   PROOF is commit REPO SHA, file PATH, page ADDRESS, or no: REASON. WHO has looked at it, and is not its session
@@ -66,6 +66,13 @@ def write(ids, all):
 def at(ids, place): return int(place) - 1 if re.fullmatch(r'[1-9]\d*', str(place)) else refuse('a place is a number, 1 or more')
 def told(ids, id):
     n = ids.index(id); return f'{id} is at place {n + 1} of {len(ids)}' + (f', before {ids[n + 1]}' if n + 1 < len(ids) else ', the last one')
+
+def around(ids, all, id):
+    """Where a new piece stands: in the top 10 those and its neighbours in its workstream, else its neighbours in the whole order. Nothing is looked up, so it is there at once."""
+    n, here, mine = ids.index(id), private(all.values()), [i for i in ids if all[i].parent == all[id].parent]
+    def line(i): l = f'{ids.index(i) + 1}. {words(i, all[i], here).removesuffix(f" #{all[i].parent.name}")}'; return f'**{l}**' if i == id else l
+    def near(l): k = l.index(id); return [line(i) for i in l[max(0, k - 2):k + 3]]
+    return '\n'.join(['Top 10', *map(line, ids[:10]), '', f'#{all[id].parent.name}', *near(mine)] if n < 10 else near(ids))
 
 def queued(queue=None):
     """The runs that wait, and who started which session. Both may take long, so they are asked before anything is locked."""
@@ -152,7 +159,7 @@ if __name__ == '__main__':
         id = store.a_new_one(store.taken() | {*all} | ended()) or refuse('no ID is left'); f = WORK / tag / f'{id}.md'; a.here and keep_here(id)
         its = [f, *(WORK.parent / x / '.pages' / f'work-{id}.md' for x in floors())]
         if len(private(its)) != (len(its) if a.here else 0): refuse(f'git does not keep {id} as it should, so nothing was made')
-        store.put(f, f'id: {id}\ntitle: {title}\n\n## Pieces, each with its check\n\n## Reports\n\n'); all[id] = f; ids.insert(n, id); write(ids, all); print(f'{told(ids, id)}. Its file: {f}')
+        store.put(f, f'id: {id}\ntitle: {title}\n\n## Pieces, each with its check\n\n## Reports\n\n'); all[id] = f; ids.insert(n, id); write(ids, all); print(f'{told(ids, id)}. Its file: {f}\n\n{around(ids, all, id)}')
     elif cmd == 'move':
         if len(v) != 2 or v[0] not in all: refuse('move takes the ID of an open piece and its PLACE')
         n = at(ids, v[1]); ids.remove(v[0]); ids.insert(n, v[0]); write(ids, all); print(told(ids, v[0]))

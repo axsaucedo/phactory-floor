@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """A key or a click counts for the card that is shown: an answer counts once that card has stood on the screen for a moment, and else the words and marks stay and the Floor asks
-for the key again. A right answer always goes, and a new list always comes. seen.py [CASE...]."""
+for the key again. A right answer always goes, and a new list always comes. seen.py [CASE...], and FLOOR_PIECE=1 plays a piece."""
 import base64, json, os, pathlib, shutil, signal, subprocess, sys, threading, time
 from concurrent.futures import ThreadPoolExecutor
 import hand, mark
@@ -17,7 +17,9 @@ def held(name, ids, on, change, key, page=False):
     long = d.parent / 'long.md'; long.write_text('# Lamps\n' + '\nOne more of them.\n' * 90); page and f.add(on, '--file', f'Lamps={long}')
     h = f.h = hand.Hand(d, 65, 47, PATH=f'{b}:{hand.env(d)["PATH"]}'); f.st = h.state; f.to(on); page and h.does('\r', 700); h.settle(1500); key = key(f) if callable(key) else key
     slow.touch(); change(f, long); h.take(1500, until=b'never')
-    for i in range(80): h.send('Gg'[i % 2] if page else '\x1b[<65;300;700M\x1b[<64;300;700M'); time.sleep(.01)
+    for i in range(80):
+        if h.unread() > 900: break   # the Floor stands still at its full screen, and KEY still has room behind these: nobody may read before it is sent
+        h.send('Gg'[i % 2] if page else '\x1b[<65;300;700M\x1b[<64;300;700M'); time.sleep(.01)
     end = time.time() + 20
     while not came.exists() and time.time() < end: time.sleep(.05)
     time.sleep(.5); slow.unlink(); h.send(key); time.sleep(.2); h.settle(2500); time.sleep(1); return f
@@ -59,6 +61,7 @@ def ahead():
 def clicks():
     for ms in (100, 400, 700):
         f = Floor(f'clicks-{ms}', list('abcdef')); at = f.nos()[1]; f.h.send(click(*at)); f.h.take(ms, until=b'never'); f.h.send(click(*at)); said, s = end(f); ok(f'a second click on the same place after {ms} ms answers no other card', said == {'b'}, (said, s))
+def clicks_on():
     f = Floor('clicks-on', list('abcdef')); all = f.nos(); f.h.send(click(*all[1])); f.answered(1); f.h.take(350, until=b'never'); x, y = all[2]; f.h.send(f'\x1b[<35;{x};{y - 9}M' + click(x, y)); ok('one on another card counts, once the pointer has moved there', f.answered(2) and f.said() == {'b', 'd'}, (f.said(), f.st()))
     f.h.settle(1500); f.h.send(click(x, y)); ok('and one on the same place after a calm moment', f.answered(3) and f.said() == {'b', 'd', 'e'}, (f.said(), f.st())); f.h.kill()
 def session():
@@ -118,9 +121,12 @@ def whole_files():
     on = False; t.join(); ok('what the Floor writes for others is whole at each moment', not any(none.values()), {p.name: n for p, n in none.items()}); f.h.kill()
 def walks():
     f = Floor('walks', mark.MANY); f.to('c03'); os.kill(f.h.pid, signal.SIGSTOP); threading.Timer(1.5, os.kill, (f.h.pid, signal.SIGCONT)).start(); f.to('c03'); time.sleep(2); f.h.settle(); ok('a check that walks to a row stands on it, however slow the Floor is', f.at()[0] == 'c03', f.at()); f.h.kill()
-CASES = {f.__name__: f for f in (session, enter_in_list, click_in_list, click_title, yes_on_page, click_on_page, other_opens, card_moves, card_ends, lead, just_drawn, ahead, clicks, by_ph, right_ones, resized, neighbour, wheel, keeps_coming, pressed, whole_files, walks)}
+CASES = {f.__name__: f for f in (session, enter_in_list, click_in_list, click_title, yes_on_page, click_on_page, other_opens, card_moves, card_ends, lead, just_drawn, ahead, clicks, clicks_on, by_ph, right_ones, resized, neighbour, wheel, keeps_coming, pressed, whole_files, walks)}
 if __name__ == '__main__':
     if case := os.environ.get('CASE'): CASES[case](); sys.exit(bool(bad))
     def one(c): r = subprocess.run([sys.executable, __file__], env={**os.environ, 'CASE': c}, capture_output=True, text=True); print((r.stdout + r.stderr[-900:]).strip(), flush=True); return c if r.returncode else None
-    with ThreadPoolExecutor(4) as ex: bad = [c for c in ex.map(one, sys.argv[1:] or CASES) if c]
+    names = sys.argv[1:] or list(CASES)
+    hand.pieces(3)
+    if hand.PIECE: names = [names[i::3] for i in range(3)][hand.PIECE - 1]   # every third, so that the 3 pieces take about as long
+    with ThreadPoolExecutor(4) as ex: bad = [c for c in ex.map(one, names) if c]
     print('failed:', ', '.join(bad) if bad else 'none'); sys.exit(bool(bad))
