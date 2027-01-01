@@ -145,8 +145,9 @@ def asked():
 
 # The pieces, each about 2 minutes or less. Without a number all of them play.
 PIECES = [(looks,), (menus, asked), (ids, pool, again)]
+ALL = (ids, pool, again, menus, looks, asked); assert {*ALL} == {c for p in PIECES for c in p}, 'a case is in no piece, or only in a piece'
 hand.pieces(len(PIECES))
-for case in PIECES[hand.PIECE - 1] if hand.PIECE else (ids, pool, again, menus, looks, asked):
+for case in PIECES[hand.PIECE - 1] if hand.PIECE else ALL:
     try: case()
     except Exception as e: ok(f'{case.__name__} plays to its end', False, repr(e))
     for f in FLOORS: f.end()
