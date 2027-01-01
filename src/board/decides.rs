@@ -4,7 +4,7 @@
 //!
 //! `cargo test decides -- --test-threads=1`, since ground.rs sets the environment.
 use super::acts::{acts, commands, short, steps};
-use super::ground::{Ground, card, keep, part};
+use super::ground::{Ground, card, hide, keep, part, python, store_py};
 use super::*;
 
 fn dir(name: &str) -> PathBuf {
@@ -456,5 +456,125 @@ fn a_card_stays_in_its_frame_at_each_width() {
                 assert!(all.contains("\"Yes\"") && all.contains("\"No\""), "{at}: no Yes and No: {all}");
             }
         }
+    }
+    // What stands on the left of Yes and No is cut before it touches them, at whatever width.
+    let mut g = Ground::new(110, 40, || ());
+    let e = Entry { project: "the phantom of the shop with all its lamps and signs".into(), ..asks(form("asks", "")) };
+    for cols in 34..=110 {
+        g.a.size.cols = cols;
+        let (u, _, _) = g.a.dims();
+        let mut m = g.a.blank();
+        g.a.card(&mut m, &e, ORANGE, 0.0, &mut |_, _| ());
+        let texts = || m.spans.iter().filter(|s| s.1);
+        let no = texts().filter(|t| t.2.contains('\u{25cb}')).map(|t| t.0).min_by(|a, b| a.x.total_cmp(&b.x)).unwrap();
+        for (r, _, what) in texts().filter(|t| (t.0.y - no.y).abs() < 1.0 && t.0.x < no.x) {
+            assert!(no.x - (r.x + r.w) >= 17.5 * u, "{cols} columns: {what} comes as near as {:.1} to the buttons", (no.x - (r.x + r.w)) / u);
+        }
+    }
+}
+
+/// What one cannot see stands there by its number, in a command and in the words of a session: a letter without width, one that turns the direction,
+/// one that is only a blank. They are those that Unicode calls so, and not those of the list in `plain`.
+#[test]
+fn what_cannot_be_seen_is_said() {
+    let hidden = [0xad, 0x34f, 0x61c, 0x115f, 0x1160, 0x17b4, 0x17b5, 0x180b, 0x180e, 0x180f, 0x200b, 0x200d, 0x200e, 0x200f, 0x2028, 0x2029, 0x202a, 0x202e, 0x2060, 0x2064, 0x2066, 0x2069, 0x206f, 0x3164, 0xfe00, 0xfe0f, 0xfeff, 0xffa0, 0xfff0, 0xe0001, 0xe007f, 0xe01ef];
+    let blank = [0xa0, 0x2000, 0x2003, 0x200a, 0x202f, 0x205f, 0x3000];
+    for n in hidden.into_iter().chain(blank).chain([0x1b, 0x7f, 0x85]) {
+        let c = char::from_u32(n).unwrap();
+        assert_eq!(asks::plain(&format!("rm{c}x")), format!("rm<U+{n:04X}>x"), "{n:x}");
+    }
+    assert_eq!(asks::plain("caf\u{e9} \u{2014} \u{3165}\n\tx"), "caf\u{e9} \u{2014} \u{3165}\n    x", "what can be seen stays");
+}
+
+/// An answer is noted for the card that it was given to, and for no other one that waits beside it, also beside an older ph.
+#[test]
+fn an_answer_is_noted_at_its_own_card() {
+    for old in [false, true] {
+        let all = || ["lamp", "door", "sign"].iter().for_each(|c| card(c, &["--title", &format!("May the {c} go?")], ""));
+        let mut g = if old { Ground::beside_an_old_ph(100, 55, all) } else { Ground::new(100, 55, all) };
+        let e = g.a.entries.iter().position(|e| e.id == "door").unwrap();
+        g.a.decide(e, true);
+        g.rest(2500);
+        let noted: Vec<String> = asks::wrote(&g.a.dir).into_keys().map(|k| k.split(' ').next().unwrap().to_string()).collect();
+        assert_eq!(noted, ["door"], "beside an old ph: {old}");
+    }
+}
+
+/// A key that leads somewhere does so at its first press, also on a card with words that are not sent. Only a word behind it holds it back.
+#[test]
+fn a_key_acts_beside_words_that_are_not_sent() {
+    let mut g = Ground::new(100, 55, || card("lamp", &[], ""));
+    ["\r", "C"].iter().for_each(|k| g.key(k));
+    g.types("only on Sunday");
+    ["\r", "\x7f"].iter().for_each(|k| g.key(k));
+    assert_eq!((g.state("screen"), g.state("drafts"), g.a.entries[0].drafts()), ("overview".into(), String::new(), 1), "{}", g.words());
+    g.key("w");
+    assert_eq!(g.state("screen"), "work", "{}", g.words());
+    g.key("f");
+    g.types("words");
+    assert_eq!(g.state("screen"), "overview", "a word is no key: {}", g.words());
+}
+
+/// a shows all of a long command at once, and the short form again.
+#[test]
+fn a_long_command_is_shown_whole_at_its_key() {
+    let command = (0..60).map(|i| format!("echo {i}")).collect::<Vec<_>>().join("\n") + "\ntouch lamp";
+    let mut g = Ground::new(100, 55, || ());
+    g.asks(&format!(r#"[{{"code":"a1","pane":"shop","name":"the shop","folder":"/x/shop","asks":"go on?","since":1000,"text":{}}}]"#, json::quote(&format!("tool: Bash\nfolder: /x/shop\ncommand: {command}"))));
+    g.rest(700);
+    g.key("\r");
+    assert_eq!(g.state("screen"), "entry", "{}", g.words());
+    let whole = |g: &Ground| g.a.open.as_ref().unwrap().text.contains("echo 37");
+    assert!(!whole(&g), "the check itself: it is shown whole from the start");
+    for want in [true, false] {
+        // The board takes it up at its next look, and it looks once a second.
+        g.press("a", 1300);
+        assert_eq!(whole(&g), want, "want {want}: {}", g.a.open.as_ref().unwrap().text);
+    }
+}
+
+/// 1 broken file holds up no other card: the list comes, the broken card is found by its 3 signs, and a line of .shorts with a word too many ends nothing.
+#[test]
+fn a_broken_file_holds_up_no_other_card() {
+    let g = Ground::new(100, 55, || ["lamp", "door"].iter().for_each(|c| card(c, &[], "")));
+    std::fs::write(g.a.dir.join("torn.json"), "{\n \"id\": \"torn\",\n \"short\": \"t7n\",\n \"title\": \"May th").unwrap();
+    let shorts = g.a.dir.join(".shorts");
+    std::fs::write(&shorts, std::fs::read_to_string(&shorts).unwrap_or_default() + "q7q 0011 ask-a1-5 and more\n").unwrap();
+    assert_eq!((g.card("lamp").get("state").str(), g.card("door").get("state").str()), ("open", "open"));
+    card("sign", &[], "");
+    let why = store_run(&store_py(), &g.a.dir, &["end", "t7n", "it is over"], "").unwrap_err();
+    assert!(why.contains("torn") && !why.contains("Traceback"), "{}", hide(&why));
+}
+
+/// A decision whose overview has a numbered list says what a yes takes: with --ways, or with an --ask for each. 1 of them is enough, and with none it is refused.
+#[test]
+fn a_numbered_list_needs_its_way() {
+    let g = Ground::new(100, 55, || ());
+    let add = |id: &str, more: &[&str]| {
+        let all = [&["add", id, "--project", "shop", "--title", "Which lamp is it?", "--kind", "decision", "--guess", "60", "--place", "99", "--summary", "One of these:\n\n1. the red one\n2. the blue one"][..], more].concat();
+        store_run(&store_py(), &g.a.dir, &all, "")
+    };
+    let yes = ["--yes", "It is bought.", "--no", "Nothing is bought."];
+    assert!(add("none", &yes).unwrap_err().contains("numbered list"));
+    add("ways", &[&yes[..], &["--ways", "1"]].concat()).unwrap_or_else(|e| panic!("{}", hide(&e)));
+    add("asks", &[&yes[..], &["--ask", "The red one", "--ask", "The blue one"]].concat()).unwrap_or_else(|e| panic!("{}", hide(&e)));
+}
+
+/// A piece of work has their yes once each question of its card is answered, and not before.
+#[test]
+fn a_piece_has_its_yes_only_when_all_is_answered() {
+    let g = Ground::new(100, 55, || ());
+    let work = g.a.dir.with_file_name("work");
+    std::fs::create_dir_all(&work).unwrap();
+    std::fs::write(work.join("b7b.md"), "id: b7b\ntitle: New lamps\nproject: shop\nsteps: R A V\nends: they shine\nyes: do it\nyes at: 2026-12-30 14:48\nsource: log 2026-12-30 14:48\nstarted: 2026-12-30 14:49\n\n## Reports\n\n- 2026-12-30 14:49 going: it begins\n").unwrap();
+    card("lamp", &["--work", "b7b", "--step", "Research", "--ask", "The red one", "--ask", "The blue one"], "");
+    let step = |each: &str| {
+        std::fs::write(g.a.dir.join("lamp.answer.json"), format!("{{\"yes\": null, \"each\": [{each}], \"comments\": [], \"whole\": []}}")).unwrap();
+        let out = python(&store_py().with_file_name("work.py"), &["ls", "--json"], &[("WORK_BOARD", &g.a.dir.to_string_lossy())], "").unwrap_or_else(|e| panic!("work.py: {}", hide(&e)));
+        json::parse(&out).unwrap().arr()[0].get("step").str().to_string()
+    };
+    let (yes, no) = (r#"{"is": "yes", "sent": 1798800000}"#, r#"{"is": "no", "sent": 1798800000}"#);
+    for (each, want) in [("null, null".to_string(), "Research"), (format!("{yes}, null"), "Research"), (format!("{no}, {no}"), "Research"), (format!("{yes}, {no}"), "ADRs")] {
+        assert_eq!(step(&each), want, "{each}");
     }
 }
