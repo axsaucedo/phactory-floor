@@ -28,7 +28,7 @@ try: build ## the floor with made-up cards, in this terminal. Nothing is sent an
 SUITES := questions play answers keys asks typed store states row answered entries-1 order whose links top-2 top-3 kept words-4 at_key-1 top-1 seen-1 words-1 at_key-2 entries-2 words-2 fast work words-3 seen-3 screen away seen-2 at_key-4 at_key-3 guard at_once pace words-5 unread scores entries-3 panel again starts mark where pieces ways gives which_card project beside top-4 options moved key_time deletes days
 PIECED = $(sort $(foreach s,$(SUITES),$(if $(findstring -,$s),$(firstword $(subst -, ,$s)))))
 JOBS ?= 11
-quick: ## after each change: the board without a terminal, all its checks but the chance sequences, in seconds
+quick: ## after each change: the board without a terminal, the checks that find the most for their time, in seconds
 	@python3 $(HERE)/checks/fast.py quick
 # What judges time plays only on GitHub's Macs: no test gets this one for itself, and beside others its seconds say nothing. GitHub sets GITHUB_ACTIONS in each run.
 TIMED := at_once key_time pace

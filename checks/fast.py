@@ -7,7 +7,7 @@ of src/board/ground.rs, which knows ls and tell.
 
 A check that takes longer than LIMIT seconds (30) is ended and red. A red chance sequence is not cut down here, since that takes up to half a minute: ANY_CUT=30 does it.
 It says how much of the time was work, of the checks and of store.py. The rest was waiting: for an event, a file, or a core of a busy Mac.
-quick leaves the chance sequences out. NAME... plays only checks with that in their name. serve SOCKET is for a test program that nobody gave a server (cargo test)."""
+quick leaves out the chance sequences and what cost half of the work and found next to nothing that the others don't (LEFT). NAME... plays only checks with that in their name. serve SOCKET is for a test program that nobody gave a server (cargo test)."""
 import io, json, os, pathlib, random, socket, subprocess, sys, tempfile, time, traceback
 import argparse, datetime, fcntl, functools, gzip, hashlib, re, shlex, signal, struct, zlib  # noqa: F401  store.py and work.py use these: a fork that has to load them needs 9 ms more
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -109,6 +109,10 @@ def ended(p):
 # What one check does is shared by so many programs, so that none of them takes long. The list of the click repeats each 4 rows, so it is not 4 there.
 SHARED = ('board::played::', 7), ('board::screens::', 6), ('board::decides::a_click_answers', 6)
 
+# Of 41 faults that were hidden in the board the fast checks found 20, and quick finds the same 20. The click check found 3, each of them also found by another. Of the played keys 1 part found 1 that nothing else did.
+LEFT = 'board::decides::a_click_answers', 'board::played::'
+STAYS = '4/7'
+
 
 def main():
     began = time.time(); quick = sys.argv[1:2] == ['quick']; wanted = sys.argv[1 + quick:]
@@ -125,6 +129,7 @@ def main():
     whole = os.environ.pop('WHOLE', '')   # to make the texts anew: tmp/screens.txt and tmp/played.txt then have all pieces
     parts = [([n], {}) for n in names if n.startswith(('board::played::', 'board::screens::'))] if whole else [([n], {'PART': f'{k}/{of}'}) for n in names for w, of in SHARED if n.startswith(w) for k in range(of)]
     parts += [([n], {}) for n in names if n != long and not n.startswith(tuple(w for w, _ in SHARED[:2 if whole else None]))]
+    if quick and not wanted: parts = [p for p in parts if not p[0][0].startswith(LEFT) or p[1].get('PART') == STAYS and p[0][0].startswith(LEFT[1])]
     parts += [([long], {'ANY_FROM': str(n), 'ANY_RUNS': '2'}) for n in range(1, 41, 2)] if long in names else []
     env = {'ANY_CUT': '0', **os.environ, 'FLOOR_FAST': str(sock)}; limit = float(os.environ.get('LIMIT') or 30); go, red, took, all_, cut, did, most = [], [], [], [], [], {}, int(os.environ.get('JOBS') or os.cpu_count())
     def end(p):
@@ -146,7 +151,7 @@ def main():
     few = [k for k in ('words', 'answers', 'comments sent', 'new starts', 'ph falters') if did.get(k, 0) < 5] if long in names and not any(k.startswith('ANY_') for k in os.environ) and not quick else []
     # So is each part of the click check: together they have to see more than 3 cards that are cut at the top, and at the bottom.
     clicks = [n for n in names if 'a_click_answers' in n]
-    if clicks and min((sum(x) for x in zip(*cut)), default=0) <= 3: red.append(f'== {clicks[0]}\ntoo few cards were cut at the top and at the bottom in all parts together: {cut}')
+    if clicks and not (quick and not wanted) and min((sum(x) for x in zip(*cut)), default=0) <= 3: red.append(f'== {clicks[0]}\ntoo few cards were cut at the top and at the bottom in all parts together: {cut}')
     if few: red.append(f'== {long}\ntoo little happened in all sequences together, of {", ".join(few)}: {did}')
     work = {}; said = pathlib.Path(f'{sock}.work')
     for l in said.read_text().splitlines() if said.exists() else []: pid, s = l.split(); work[pid] = work.get(pid, 0) + float(s)
