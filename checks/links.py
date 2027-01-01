@@ -63,8 +63,8 @@ new = ['The door.', 'The bell.', 'The lamp.', 'The post.', 'The bell.']; lines(*
 ok('a comment has the line of its words once its card has changed: one from before, the nearer of 2 places, and one that was typed meanwhile', until(h, lambda: c11() == {'how loud?': 3, 'how red?': 5, 'how long?': 7}), c11()); ok('and the page says the same', until(h, lambda: on_page() == [3, 5, 7]), words())
 lines('The roof.', *new)
 for _ in range(5):
-    if 'how loud?' in sent(): break
     h.does('\x01\r', 900)
+    if until(h, lambda: 'how loud?' in sent(), 6): break   # a second Enter would open the next card in the list, if the first one was only late
 ok('and what goes out right after another change has the lines of that one', all(t in sent() for t in ('line 5, on "The bell.": how loud?', 'line 7, on "The lamp.": how red?', 'line 7, on "The rope.": how long?')), sent()); until(h, lambda: st().get('screen') == 'overview')
 click(short['c04']); ok('which says that it is settled', until(h, lambda: f"#{short['c04']}_is_settled" in st().get('bar', '')) and not (d / '.open').exists() and st().get('screen') == 'overview', st()); h.does('w', 500); click(short['c03']); ok('from the Work too', until(h, lambda: is_open('c03')), st())
 click('../x'); ok('what is no ID opens nothing', until(h, lambda: not (d / '.open').exists()) and is_open('c03'), st()); h.kill(); print('failed:', ', '.join(bad) or 'none'); sys.exit(bool(bad))
