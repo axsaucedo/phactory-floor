@@ -95,6 +95,7 @@ KEPT = 10000
 def known():
     """The three signs that questions of sessions have had, the oldest first: a line in .shorts has the signs, what is asked as a number without its words, and
     the ID of the entry. Of several lines for the same the last one counts."""
+    SEEN is None or SEEN.pop(DIR / '.shorts', None)   # signed() adds to it in the middle of a list
     return [l.split(' ', 2) for l in words_of(DIR / '.shorts').splitlines() if l.count(' ') > 1]
 def pages(work):
     """Every page of ph work by its ID: in the folder of its workstream, in that of the day on which it ended, or right in work as before there were any."""

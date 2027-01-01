@@ -88,7 +88,10 @@ def again():
     wait(q('Is it red?')); r = f.store('cards', 'rows', 'wait-docs', json.dumps([one, ['a=b+c'], [one]]), json.dumps([two, ['x y'], [two]])); ok('a tab may have any name that ph allows', not r.returncode and len({l[:3] for l in (d / '.shorts').read_text().split('\n') if one in l or two in l}) == 2, r.stderr[-300:])
     held = get(q('Is it red?')); all = [a + b + c for a in SIGNS for b in SIGNS for c in SIGNS if any(x.isdigit() for x in a + b + c) and a + b + c != held]; own = [l for l in (d / '.shorts').read_text().split('\n') if l[:3] == held]
     (d / '.shorts').write_text('\n'.join(own + [f'{s} {"0" * 13}{s} wait-old' for s in all]) + '\n'); r = f.store('cards', 'rows', 'wait-docs', 'wait-shop'); wait(q('Is it red?'), words('shop', 'May the bell go?')); get2 = lambda: {e['id']: e['short'] for e in json.loads(f.store('cards', 'rows', 'wait-docs', 'wait-shop').stdout or '[]')}
-    get2(); got = get2(); left = (d / '.shorts').read_text().split(); ok('when all signs are taken those of old questions are free again, and never those of one that waits', got.get('wait-docs') == held and ID.fullmatch(got.get('wait-shop', '')) and got['wait-shop'] != held and all[-1] in left, (held, got, len(left))); f.end()
+    get2(); got = get2(); left = (d / '.shorts').read_text().split(); ok('when all signs are taken those of old questions are free again, and never those of one that waits', got.get('wait-docs') == held and ID.fullmatch(got.get('wait-shop', '')) and got['wait-shop'] != held and all[-1] in left, (held, got, len(left)))
+    # 10,000 old ones, and then a new question in each of 2 lists: the second list has one too many, and throws old ones away right behind the new one.
+    (d / '.shorts').write_text('\n'.join(f'{s} {"0" * 13}{s} wait-old' for s in all[:10000]) + '\n'); wait(words('shop', 'May the bell go?')); get2(); wait(q('Is it blue?'), words('shop', 'May the bell go?')); new, then = get2().get('wait-docs'), get2().get('wait-docs')
+    ok('a new question keeps its signs when old ones are thrown away in the same list', ID.fullmatch(new or '') and new == then, (new, then)); f.end()
 
 def menus():
     f = Floor('menus'); f.says(menu('copilot'), copilot=MENU); f.start(); id = 'wait-copilot'

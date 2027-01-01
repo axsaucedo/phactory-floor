@@ -106,11 +106,12 @@ def main():
     while not sock.exists(): time.sleep(.002)
     there = real_run([program, '--list'], capture_output=True, text=True); names = [l[:-6] for l in there.stdout.splitlines() if l.endswith(': test')]
     if none := [w for w in wanted if not any(w in n for n in names)] if names and not there.returncode else ['any name']: sock.unlink(missing_ok=True); sys.exit(f'nothing was played: no check has {" or ".join(none)} in its name')
-    names = [n for n in names if not wanted or any(w in n for w in wanted)]; long = 'board::ground::any::whatever_is_done_nothing_is_lost_and_nothing_goes_out_unasked'
+    long = 'board::ground::any::whatever_is_done_nothing_is_lost_and_nothing_goes_out_unasked'; names = [n for n in names if (not wanted or any(w in n for w in wanted)) and not (quick and n == long)]
+    if not names: sock.unlink(missing_ok=True); sys.exit('nothing was played: quick leaves the chance sequences out')
     whole = os.environ.pop('WHOLE', '')   # to make the texts anew: tmp/screens.txt and tmp/played.txt then have all pieces
     parts = [([n], {}) for n in names if n.startswith(('board::played::', 'board::screens::'))] if whole else [([n], {'PART': f'{k}/{of}'}) for n in names for w, of in SHARED if n.startswith(w) for k in range(of)]
     parts += [([n], {}) for n in names if n != long and not n.startswith(tuple(w for w, _ in SHARED[:2 if whole else None]))]
-    parts += [([long], {'ANY_FROM': str(n), 'ANY_RUNS': '2'}) for n in range(1, 41, 2)] if long in names and not quick else []
+    parts += [([long], {'ANY_FROM': str(n), 'ANY_RUNS': '2'}) for n in range(1, 41, 2)] if long in names else []
     env = {'ANY_CUT': '0', **os.environ, 'FLOOR_FAST': str(sock)}; limit = float(os.environ.get('LIMIT') or 30); go, red, took, all_, cut, did, most = [], [], [], [], [], {}, int(os.environ.get('JOBS') or os.cpu_count())
     def end(p):
         p[3].seek(0); out = p[3].read().decode(errors='replace'); p[3].close(); code = p[1].returncode or int('1 passed' not in out); took.append((time.time() - p[2], p[0][0][0].split('::')[-1], p[0][1].get('ANY_FROM') or p[0][1].get('PART', ''))); all_.append([*took[-1][1:], round(p[2] - built, 2), round(time.time() - built, 2), code, p[4], 'the second time it is another text' in out, round(p[5], 3), p[1].pid])
