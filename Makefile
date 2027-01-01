@@ -9,7 +9,7 @@ EDITOR_FROM ?= https://github.com/axsaucedo/md-editor.git
 EDITOR_AT := 8a5af521725ecef77b16d8c9a4e31c6805d889de
 export CARGO_NET_OFFLINE ?= true
 
-.PHONY: help setup build run try quick test lint speed film plugin clean
+.PHONY: help setup build run try quick test lint slower speed film plugin clean
 help: ## what there is
 	@grep -hE '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed 's/:.*## /	/' | expand -t 10
 setup: ## once: fetch our reader, its engines and the crates
@@ -48,7 +48,7 @@ suite-%:
 .PHONY: test-all
 # So many side by side: the suites wait for the screen most of the time and take little of the processor.
 BESIDE ?= 8
-NO_SUITES := hand house demo day through measure shader reader
+NO_SUITES := hand house demo day through measure shader reader slower
 test-all: ## test and the shader of ph: all that can be red, the fast checks first, and how many passed
 	@cd "$$HERE" && mkdir -p tmp/checks && { for w in ph git; do command -v $$w > /dev/null || echo "!! $$w is not on this Mac"; done; python3 -c 'import PIL' || echo "!! python3 has no Pillow"; \
 	if ! $(MAKE) --no-print-directory test JOBS=1 ONLY=fast; then echo "!! fast is red, so the long ones did not begin"; else \
@@ -64,6 +64,10 @@ lint: ## clippy, ruff for the Python and shellcheck for bin, no warning allowed
 	@cd "$$HERE" && ruff check --quiet --isolated --no-cache --select F,E9 *.py checks docs
 	@cd "$$HERE" && shellcheck bin/*
 	@cargo clippy --release --quiet --manifest-path $(HERE)/Cargo.toml -- -D warnings
+# For GitHub's Macs: whether keys got slower, by both commits in turns on one machine, in about half an hour. at_once and each_key are those of this folder for both of them.
+# GONE="a step;another" names what was taken away on purpose.
+slower: ## whether a commit answers keys slower than another: make slower OLD=origin/main NEW=HEAD
+	@cd "$$HERE" && SLOWER_GONE="$(GONE)" python3 checks/slower.py $(or $(OLD),origin/main) $(or $(NEW),HEAD) '[ -e deps ] || cp -R "$(HERE)/deps" . && $(MAKE) --no-print-directory setup build >&2 && export FLOOR_OF="$$PWD" FLOOR_TIMES=1 && { python3 "$(HERE)/checks/at_once.py"; python3 "$(HERE)/checks/each_key.py"; }'
 speed: build ## from a key to the finished picture, on a calm Mac
 	@python3 $(HERE)/checks/measure.py --brief
 film: build ## draw the film of the README anew, without a window. It needs Pillow

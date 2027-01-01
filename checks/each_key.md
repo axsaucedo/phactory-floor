@@ -1,6 +1,6 @@
 # Each key and button of the Floor, and what times it
 
-Each has to change the screen within 100 ms. `at_once.py` starts the program anew for each of its cases. `each_key.py` presses many in one program and so lasts seconds. In both the quickest of 3 counts.
+Each has to change the screen within 100 ms. `at_once.py` starts the program anew for each of its cases. `each_key.py` presses many in one program and so lasts seconds. Both are red only if a key does nothing. `make slower` plays them with 2 commits in turns on one Mac and is red if a key got slower, or if a new one takes more than 100 ms.
 
 ## In the list
 

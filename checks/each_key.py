@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Each key, click and paste that at_once.py does not press changes the screen within 100 ms. One program takes many of them, one after the other, so this lasts
-seconds. The time ends when both are there: the first thing that comes back, and what that key is for. The quickest of three counts, as in at_once.py. The list of all keys is in each_key.md."""
+"""Each key, click and paste that at_once.py does not press changes the screen. One program takes many of them, one after the other, so this lasts
+seconds. The time ends when both are there: the first thing that comes back, and what that key is for. As in at_once.py it is red only if nothing comes, and make slower judges the time. The list of all keys is in each_key.md."""
 import json, os, pathlib, shutil, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
 import hand
-LIMIT = 100
+LIMIT = 2000   # then nothing has come, as in slower.py
 # Escape as a terminal sends it once the Floor has asked for keys that cannot be taken for the begin of another. A bare one waits 100 ms for what may follow.
 DOWN, RIGHT, ESC = '\x1b[B', '\x1b[C', '\x1b[27u'
 def click(x, y): return f'\x1b[<0;{x};{y}M\x1b[<0;{x};{y}m'
@@ -74,7 +74,7 @@ def beside():
 def play(group):
     """All of a group, up to three times, until the quickest of each is quick enough."""
     best, last = {}, ''
-    for _ in range(3):
+    for _ in range(1 if hand.TIMES else 3):
         h, all = group()
         try:
             for before, name, key, so, *draws in all:
@@ -93,6 +93,7 @@ if __name__ == '__main__':
     if len(sys.argv) > 1: print(json.dumps(play(groups[sys.argv[1]]))); sys.exit()
     def one(n): r = subprocess.run([sys.executable, __file__, n], capture_output=True, text=True); return json.loads(r.stdout.strip().split('\n')[-1]) if r.returncode == 0 else {f'{n} broke off: {r.stderr[-600:]}': 5000}
     with ThreadPoolExecutor(4) as pool: took = {n: t for best in pool.map(one, groups) for n, t in best.items()}
+    if hand.TIMES: [print(f'ok   {n}: {t} ms') for n, t in took.items()]; sys.exit()
     bad = [n for n, t in took.items() if t > LIMIT]
     for n, t in took.items(): print('FAIL' if n in bad else 'ok  ', n, f'{t} ms')
     print('failed:', ', '.join(bad) or 'none'); sys.exit(bool(bad))
