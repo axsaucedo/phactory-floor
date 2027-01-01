@@ -18,4 +18,7 @@ for m in "$(command -v phactory-metrics)" "$HOME/.local/bin/phactory-metrics" "$
 done
 BIN=${BOARD_BIN:-$HERE/target/release/board}
 if [ ! -x "$BIN" ]; then echo "Phactory Floor is not built: make -C $HERE build" >&2; exit 1; fi
+# The commit that it was built from, unless somebody has built it since without saying.
+FLOOR_AT=$([ "$BIN" -nt "$BIN.at" ] || cat "$BIN.at" 2>/dev/null)
+export FLOOR_AT
 exec "$BIN"

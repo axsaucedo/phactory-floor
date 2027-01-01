@@ -20,6 +20,7 @@ for n, i in enumerate(ids): (W / 'shop' / f'{i}.md').write_text(f"id: {i}\ntitle
 (W / 'priority.md').write_text(''.join(f'{n}. {i} Lamp {n - 1} #shop\n' for n, i in enumerate(ids, 1)))
 (P / 'log.jsonl').write_text(''.join(json.dumps({'pane': f's{n % 20}', 'state': 'done' if n % 2 else 'working', 't': int((now - 7200 - (100000 - n) / 10) * 1000), 'kind': 'a made-up line of the length that a line has'}) + '\n' for n in range(100000)))
 ls = D / 'ls.json'; ls.write_text(json.dumps([{'pane': f's{n}', 'state': 'done', 'about': ''} for n in range(20)])); ph = script('ph-stand-in', f'[ "$1" = ls ] && cat {ls}')
+(P / 'phantom/board/.shown.txt').write_text(f"program 7 at {subprocess.run([real, '-C', str(repos[0]), 'rev-parse', 'main~1'], capture_output=True, text=True).stdout.strip()} of 0.1.0\n")   # what runs here is a commit behind
 counted = D / 'git-began'; script('bin/git', f'echo x >> {counted}\nexec {real} "$@"'); waited = D / 'waited'; script('shims/python3', f'echo x >> {waited}\nsleep 1\nexec {sys.executable} "$@"')
 e = {**{k: v for k, v in os.environ.items() if not k.startswith(('PH_', 'WORK_', 'BOARD_'))}, 'PH_DIR': str(P), 'PH_BIN': str(ph), 'WORK_BOARD': str(P / 'phantom/board'), 'PH_PANE': 'phantom'}
 def run(*first):
@@ -27,7 +28,7 @@ def run(*first):
 _, r = run(D / 'bin'); lines = r.stdout.splitlines(); began = len(counted.read_text().split()) if counted.exists() else 0
 ok('it prints the first 30, and how many there are', len(lines) == 31 and '30 of 200' in lines[-1], r.stdout[-300:] + r.stderr[-300:])
 ok('each has what git says: not merged, merged, and a branch without work of its own', ' aa2 ' in lines[0] and all(any(x in l for l in lines) for x in ('Waits for a merge, ahead of repo0', 'Running s1, its proof is still to come', 'Stopped, s2 rests for 2 h')), lines[:3])
-ok('git begins 3 times for each repository, and twice to ask which pages it keeps', began == 26, began)
+ok('git begins 4 times for each repository, once more where something of it runs here, and twice to ask which pages it keeps', began == 35, began)
 if any(os.access(p, os.X_OK) for p in ('/opt/homebrew/bin/python3', '/usr/local/bin/python3', '/usr/bin/python3')): _, r = run(D / 'shims'); ok('a script in front of python3 is not waited for', r.returncode == 0 and not waited.exists(), r.stderr[-300:])
 took = sorted(run()[0] for _ in range(7)); print('      ' + ' '.join(f'{t * 1000:.0f}' for t in took) + ' ms'); ok('and it does not hang', took[0] < 2, took[0])
 if hand.TIMES: print(f'ok   ph work prints the list: {took[0] * 1000:.0f} ms')
