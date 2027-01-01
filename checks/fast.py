@@ -135,7 +135,7 @@ def ended(p):
 
 
 # What one check does is shared by so many programs, so that none of them takes long. The list of the click repeats each 4 rows, so it is not 4 there.
-SHARED = ('board::played::', 7), ('board::screens::', 6), ('board::decides::a_click_answers', 6)
+SHARED = ('board::played::', 7), ('board::screens::', 7), ('board::decides::a_click_answers', 6)
 
 # Of 41 faults that were hidden in the board the fast checks found 20, and quick finds the same 20. The click check found 3, each of them also found by another. Of the played keys 1 part found 1 that nothing else did.
 LEFT = 'board::decides::a_click_answers', 'board::played::'

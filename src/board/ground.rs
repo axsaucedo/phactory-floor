@@ -264,6 +264,25 @@ pub fn fix(id: &str, short: &str, min: f64) {
     let text = std::fs::read_to_string(&f).unwrap().lines().map(row).collect::<Vec<_>>().join("\n");
     std::fs::write(&f, text).unwrap();
 }
+/// The accepted work, as ph work says it: for each piece its ID, its title and what else is known of it, as `"key": "value"`. Each has a page with 2 checks.
+pub fn work(all: &[(&str, &str, &str)]) {
+    let p = place_of_ours().at.join("p");
+    std::fs::create_dir_all(p.join("work")).unwrap();
+    let day = clock_day();
+    let rows = all.iter().map(|(id, title, more)| {
+        let page = format!("id: {id}\ntitle: {title}\n\n## Pieces, each with its check\n\n- [x] The hooks: they carry 5 kg. Proof: by hand\n- [ ] The sign: seen from the road\n");
+        std::fs::write(p.join("work").join(format!("{id}.md")), page).unwrap();
+        let known = ["is", "by", "says", "step", "checked", "after", "card", "cards", "session", "last", "tag", "branch", "page", "proof", "seen by", "found in", "why", "ends", "imported", "started", "yes", "yes at", "source"];
+        let none: String = known.iter().filter(|k| !more.contains(&format!("\"{k}\":"))).map(|k| format!(", \"{k}\": \"\"")).collect();
+        let took = if more.contains("\"took\":") { "" } else { ", \"took\": 0" };
+        format!("{{\"id\": \"{id}\", \"title\": \"{title}\", \"project\": \"shop\", \"steps\": \"R A V\", \"rest\": 0, \"ended\": \"{day}\", {more}{none}{took}}}")
+    });
+    std::fs::write(p.join("board/.work"), format!("[{}]", rows.collect::<Vec<_>>().join(",\n"))).unwrap();
+}
+/// Today as store.py has it, for what is done today.
+fn clock_day() -> String {
+    String::from_utf8(std::process::Command::new("date").args(["-u", "+%Y-%m-%d"]).output().unwrap().stdout).unwrap().trim().into()
+}
 /// Any other command of store.py.
 pub fn store(args: &[&str], page: &str) -> String {
     store_run(&store_py(), &place_of_ours().at.join("p/board"), args, page).unwrap_or_else(|e| panic!("{}", hide(&e)))
