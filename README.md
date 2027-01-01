@@ -29,26 +29,24 @@ You need [Rust](https://rustup.rs), `git`, Python 3 and a Mac with [Ghostty](htt
 | `C-a` and then `y` or `n` | send yes or no, with all comments. On one of several questions they mark it |
 | Enter on a line, `C` | a comment on that line, or on the whole card |
 | `C-a` and then Enter | send the comments and what is marked, without a yes or no |
-| `f` `w` `m` `s` | the row at the foot, on every screen but an open card, where the letters are the reader's and Backspace leads back: the Floor, the accepted work, a map of the sessions, if ph has a command for one (`ph set map='COMMAND'`), and how fast they are now, if [phactory-metrics](https://github.com/axsaucedo/phactory-metrics) is there: after its `make install`, or in a folder beside this one. The floor works without both |
+| `f` `w` `m` `s` | the row at the foot, on every screen but an open card, where the letters are the reader's and Backspace leads back: the Floor, the accepted work, a map of the sessions, if a plugin of ph brings one, and how fast they are now, if [phactory-metrics](https://github.com/axsaucedo/phactory-metrics) is there: after its `make install`, or in a folder beside this one. The floor works without both |
 | `?` | all keys of the screen that is open |
 | `v` | lines in place of cards |
 | `q` | close the floor. In ph it goes back to the phantom |
 
 ## With ph
 
-ph brings a floor along. `ph set panel=floor`, in a pane of ph, puts it beside the phantom, and you need no clone for that. To have the one of this folder there, which may be newer, type this in this folder, in a pane of ph:
+ph brings a floor along, and it stands beside the phantom from the start. You need no clone for that. To have the one of this folder there, which may be newer, commit what you changed here and type this in the folder of ph's repository:
 
 ```sh
-make build
-ph set panel=$PWD/bin/board    # this floor stands beside the phantom
-make plugin                    # the command ph work, for the accepted work
-ph close phantom               # it starts anew, in the same talk, and is told of the floor
-ph phantom                     # go there
+F=/path/to/phactory-floor
+make upgrade FLOOR_FROM=$F FLOOR_AT=$(git -C $F rev-parse HEAD)    # ph with this floor, and ph starts anew
+make -C $F plugin    # the command ph work, for the accepted work: a copy, so again after each change
 ```
 
 `C-l` or a click goes over to the floor, and `q` goes back to the phantom. For a first card, tell the phantom: "Put up a card when something needs me." It does so with `bin/board add`, as [docs/cards.md](docs/cards.md) says. The cards are files in `~/.ph/phantom/floor`, and the accepted work is a page for each piece in `~/.ph/phantom/work`, with the order of all in its `priority.md`, if there is one.
 
-`ph set panel=on` puts the page of the phantom's tasks back in place of the floor, and `rm -r ~/.ph/plugins/work` takes the command `ph work` away. The cards stay.
+The settings of ph, `C-a S`, put the page of the phantom's tasks back in place of the floor (`panel`), and `rm -r ~/.ph/plugins/work` takes the command `ph work` away. The cards stay.
 
 ## What is missing
 

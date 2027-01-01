@@ -63,7 +63,7 @@ speed: build ## from a key to the finished picture, on a calm Mac
 	@python3 $(HERE)/checks/measure.py --brief
 film: build ## draw the film of the README anew, without a window. It needs Pillow
 	@python3 $(HERE)/docs/film.py
-plugin: ## put the command ph work into ~/.ph/plugins/work
-	@mkdir -p $(HOME)/.ph/plugins/work && sed 's|FLOOR|$(HERE)|' $(HERE)/plugin/work/plugin.conf > $(HOME)/.ph/plugins/work/plugin.conf && echo "ph work is there: ph work help"
+plugin: ## put the command ph work into ~/.ph/plugins/work, a copy of its files as they are here now
+	@to="$${PH_DIR:-$$HOME/.ph}/plugins/work" && mkdir -p "$$to/bin" && cd "$$HERE" && install -m 755 bin/work "$$to/bin/" && install -m 644 work.py pieces.py store.py plugin/work/plugin.conf "$$to/" && echo "ph work is there: ph work help"
 clean: ## what was built and tried
 	@cd "$$HERE" && rm -rf target tmp/checks tmp/try tmp/film
