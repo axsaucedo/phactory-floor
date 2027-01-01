@@ -228,11 +228,16 @@ def running():
 def runs_of(repo):
     """Those of them that are commits of this repository. None: nothing of it runs here."""
     return ['git', '-C', repo, 'rev-list', '--no-walk', '--ignore-missing', *running(), '--']
+NOT_RUN = [f':(top,exclude){x}' for x in ('checks', 'tests', 'tools', 'docs', 'adrs', 'kb', '.github')] + [':(top,exclude,glob)*.md']
+@functools.cache
+def to_run(repo, sha, here):
+    """Whether a commit has something for the program in it that is not in HERE, what runs. Tests and texts beside the program have nothing to arrive."""
+    r = subprocess.run(['git', '-C', repo, 'rev-list', '-1', sha, '--not', *here, '--', *NOT_RUN], capture_output=True, text=True); return bool(r.returncode or r.stdout.strip())
 def not_in_use(what):
     """Why the commit of a proof has not arrived on this Mac, or nothing. What is no commit, or of a repository of which nothing runs here, has nothing to arrive."""
     if not (m := re.fullmatch(r'commit (.+) ([0-9a-f]{7,40})', what)) or not running(): return None
     repo = os.path.expanduser(m[1]); here = subprocess.run(runs_of(repo), capture_output=True, text=True).stdout.split()
-    if not here or any(subprocess.run(['git', '-C', repo, 'merge-base', '--is-ancestor', m[2], h], capture_output=True).returncode == 0 for h in here): return None
+    if not here or not to_run(repo, m[2], tuple(here)): return None
     return f'it is finished and not in use: {pathlib.Path(repo).name} here is still at {here[0][:10]}, without {m[2]}'
 @functools.cache
 def branches(repo):
@@ -245,7 +250,7 @@ def branches(repo):
     here = running() and subprocess.Popen(runs_of(repo), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True); there, own = git('for-each-ref', *(f'--merged={m}' for m in mains), '--format=%(refname)', 'refs/heads'), git('rev-list', '--first-parent', *mains); there, own = (set(p.communicate()[0].split()) for p in (there, own)); here = here.communicate()[0].split() if here else []
     used = set(git('for-each-ref', *(f'--merged={h}' for h in here), '--format=%(refname)', 'refs/heads').communicate()[0].split()) if here else at
     # A branch that stands on a commit of main itself has none of its own, or was only moved forward: that says nothing.
-    return {n.removeprefix('refs/heads/'): (sha[:10], 'ahead' if n not in there else 'nothing' if sha in own else 'merged', '' if n in used else here[0][:10]) for n, sha in at.items() if n.startswith('refs/heads/')}
+    return {n.removeprefix('refs/heads/'): (sha[:10], 'ahead' if n not in there else 'nothing' if sha in own else 'merged', () if n in used else tuple(here)) for n, sha in at.items() if n.startswith('refs/heads/')}
 def built(w):
     """What git says of its branches: a word, and what it goes by."""
     said = []
@@ -262,7 +267,8 @@ def built(w):
 def waits_for_use(w):
     """What runs here in place of its branches, all of which are in main. Nothing if they are in use, or nothing of them runs here."""
     for repo, _, name in (b.rpartition(' ') for b in w['branch'].split(' | ') if b):
-        if old := (branches(repo) or {}).get(name, ('', '', ''))[2]: return f'{pathlib.Path(repo).name} here is still at {old}'
+        sha, _, old = (branches(repo) or {}).get(name, ('', '', ''))
+        if old and to_run(repo, sha, old): return f'{pathlib.Path(repo).name} here is still at {old[0][:10]}'
 
 # ---- what ph knows by itself
 @functools.cache

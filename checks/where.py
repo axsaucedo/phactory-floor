@@ -26,7 +26,7 @@ row = lambda id: next(w for w in json.loads(work('ls', '--json').stdout) if w['i
 def at(what, id, place, by=''): r = row(id); ok(what, r['is'] == place and by in r['by'], (r['is'], r['by']))
 # ---- a repository with a branch of each kind
 G = D / 'repo'; G.mkdir(); git = lambda *a: subprocess.run(['git', '-C', str(G), '-c', 'user.name=a', '-c', 'user.email=a@b.c', *a], capture_output=True, text=True, check=True).stdout.strip(); more = lambda m: git('commit', '-q', '--allow-empty', '-m', m)
-git('init', '-q', '-b', 'main'); more('one'); git('checkout', '-q', '-b', 'in'); more('two'); IN = git('rev-parse', '--short=10', 'HEAD'); git('checkout', '-q', 'main'); git('merge', '-q', '--no-ff', '-m', 'in', 'in'); git('checkout', '-q', '-b', 'out'); more('three'); git('checkout', '-q', 'main'); git('branch', 'fresh'); git('worktree', 'add', '-q', str(D / 'tree'), 'out')
+git('init', '-q', '-b', 'main'); more('one'); git('checkout', '-q', '-b', 'in'); (G / 'lamp.rs').write_text('on'); git('add', 'lamp.rs'); more('two'); IN = git('rev-parse', '--short=10', 'HEAD'); git('checkout', '-q', 'main'); git('merge', '-q', '--no-ff', '-m', 'in', 'in'); git('checkout', '-q', '-b', 'out'); more('three'); git('checkout', '-q', 'main'); git('branch', 'fresh'); git('worktree', 'add', '-q', str(D / 'tree'), 'out')
 on = lambda *names: ' | '.join(f'{G} {n}' for n in names)
 # ---- each source alone
 empty(); piece('aa2'); at('nobody has it: next', 'aa2', 'next')
@@ -79,6 +79,12 @@ empty(); session('idle', rests=30); BEFORE, NOW_IN = git('rev-parse', 'main~1'),
 piece('aa2', 'shop', branch=on('in'))
 for what, where in (('ph', {'ph': BEFORE + ' ' + 'a' * 40}), ('the Floor', {'floor': BEFORE})): runs(**where); at(f'on main, and {what} that runs here was built before it', 'aa2', 'not in use', f'repo here is still at {BEFORE[:10]}'); ok('it says so', says('aa2') == f'Finished, not in use: repo here is still at {BEFORE[:10]}' and row('aa2')['end'] == '', row('aa2')); r = work('end', 'aa2', f'commit {G} {IN}', 'cart'); ok('and it does not end by that commit', r.returncode == 1 and 'not in use' in r.stderr and row('aa2')['is'] == 'not in use', (r.stdout, r.stderr))
 piece('bb2', 'shop', 'done: it is open', branch=on('forward')); at('so too one whose branch main was moved forward to, once its session said done', 'bb2', 'not in use'); piece('bb2', 'shop', 'done: it is open'); at('one without a commit has nothing to run', 'bb2', 'to be ended'); piece('bb2', 'shop', branch=on('out')); at('one that is not merged waits for its merge', 'bb2', 'waits for a merge')
+def adds(name, *files):
+    git('checkout', '-q', '-b', name, 'main')
+    for f in files: (G / f).parent.mkdir(parents=True, exist_ok=True); (G / f).write_text(name); git('add', f)
+    more(name); sha = git('rev-parse', '--short=10', 'HEAD'); git('checkout', '-q', 'main'); git('merge', '-q', '--no-ff', '-m', name, name); return sha
+runs(NOW_IN); T = adds('texts', 'tests/a.wf', 'docs/a.md', 'README.md', 'adrs/a.md'); piece('dd2', 'shop', branch=on('texts')); at('only tests and texts have nothing to run: its end', 'dd2', 'to be ended'); r = work('end', 'dd2', f'commit {G} {T}', 'cart'); ok('and it ends', r.returncode == 0, r.stderr)
+T = adds('words', 'docs/b.md', 'src/texts/a.md'); piece('dd2', 'shop', branch=on('words')); at('but a text that is built into the program has', 'dd2', 'not in use'); r = work('end', 'dd2', f'commit {G} {T}', 'cart'); ok('and it does not end', r.returncode == 1, r.stdout)
 runs('b' * 40); at('a repository of which nothing runs here ends as ever', 'aa2', 'to be ended'); runs(BEFORE, NOW_IN); at('what runs here has it: its end', 'aa2', 'to be ended'); r = work('end', 'aa2', f'commit {G} {IN}', 'cart'); ok('and it ends', r.returncode == 0 and row('aa2')['is'] == 'done', r.stderr); runs()
 # ---- two that say different things
 empty(); piece('aa2', 'shop', 'done: it is open', branch=on('in')); card('c2c', work='aa2'); session('working'); at('an open card counts before the session, git and done', 'aa2', 'waits for the host user', 'card c2c')
