@@ -13,7 +13,7 @@ def script(name, text): f = D / name; f.parent.mkdir(parents=True, exist_ok=True
 real = shutil.which('git'); git = lambda r, *a: subprocess.run([real, '-C', str(r), '-c', 'user.name=a', '-c', 'user.email=a@b.c', *a], check=True, capture_output=True)
 repos = [D / f'repo{n}' for n in range(8)]
 for r in repos:
-    r.mkdir(); git(r, 'init', '-q', '-b', 'main'); git(r, 'commit', '-q', '--allow-empty', '-m', 'one'); git(r, 'checkout', '-q', '-b', 'merged'); git(r, 'commit', '-q', '--allow-empty', '-m', 'two'); git(r, 'checkout', '-q', 'main')
+    r.mkdir(); git(r, 'init', '-q', '-b', 'main'); git(r, 'commit', '-q', '--allow-empty', '-m', f'one of {r.name}'); git(r, 'checkout', '-q', '-b', 'merged'); git(r, 'commit', '-q', '--allow-empty', '-m', 'two'); git(r, 'checkout', '-q', 'main')
     git(r, 'merge', '-q', '--no-ff', '-m', 'three', 'merged'); git(r, 'branch', 'nothing'); git(r, 'checkout', '-q', '-b', 'ahead'); git(r, 'commit', '-q', '--allow-empty', '-m', 'four'); git(r, 'checkout', '-q', 'main')
 signs = 'abcdefghjkmnpqrstuvwxyz'; ids = [f'{signs[n // 23]}{signs[n % 23]}{n % 8 + 2}' for n in range(200)]; names = ('ahead', 'merged', 'nothing')
 for n, i in enumerate(ids): (W / 'shop' / f'{i}.md').write_text(f"id: {i}\ntitle: Lamp {n}\nsession: s{n % 20}\nbranch: {repos[n % 8]} {names[n % 3]}\nsteps: V\nends: it hangs\nyes: yes\nyes at: 2026-12-28 09:00\nsource: card a2b\nstarted: 2026-12-28 09:00\n\n## Pieces, each with its check\n\n## Reports\n\n- 2026-12-28 09:00 given: to s{n % 20}\n")
