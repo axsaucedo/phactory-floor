@@ -65,6 +65,9 @@ pub struct Sheet {
     /// The same in words, for screens.rs: from the top, how high, from the left, and what.
     #[cfg(test)]
     pub said: Vec<(f64, f64, f64, String)>,
+    /// Where each text and each box stands, and whether it is a text, for the check that nothing leaves its card.
+    #[cfg(test)]
+    pub spans: Vec<(Rect, bool, String)>,
 }
 
 #[cfg(test)]
@@ -74,12 +77,13 @@ pub fn colour(c: Rgb) -> String {
 
 impl Sheet {
     pub fn new(u: f64, theme: Theme) -> Sheet {
-        Sheet { draws: Vec::new(), u, theme, fonts: Vec::new(), space: CGColorSpace::new_device_rgb().expect("colours"), #[cfg(test)] said: Vec::new() }
+        Sheet { draws: Vec::new(), u, theme, fonts: Vec::new(), space: CGColorSpace::new_device_rgb().expect("colours"), #[cfg(test)] said: Vec::new(), #[cfg(test)] spans: Vec::new() }
     }
 
     #[cfg(test)]
     fn say(&mut self, r: Rect, what: String) {
         self.said.push((r.y, r.h, r.x, format!("{what} {:.0}x{:.0}", r.w, r.h)));
+        self.spans.push((r, false, what));
     }
 
     fn font(&mut self, size: f64, bold: bool) -> CFRetained<CTFont> {
@@ -128,6 +132,8 @@ impl Sheet {
     fn set(&mut self, l: Line, x: f64, y: f64, height: f64, rainbow: bool) {
         #[cfg(test)]
         self.said.push((y, height, x, format!("{}{}", l.what, if rainbow { " in 3 colours" } else { "" })));
+        #[cfg(test)]
+        self.spans.push((Rect { x, y, w: l.wide, h: height }, true, l.what.clone()));
         self.draws.push((y - height, y + height * 2.0, Draw::Text(l.ct, x, y + (height + l.up - l.down) / 2.0, l.wide, rainbow)));
     }
 
