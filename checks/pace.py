@@ -54,7 +54,10 @@ def flies(h, ok, high, what):
         for f in all: left = [i for i in ids(f, top) if i in strip]; out.append(high - len(left) if left == strip[high - len(left):] and ids(f, top)[:len(left)] == left else -1)
         return out
     up = frames(h, '\r'); gone = way(up); end = up[-1]; ok(f'{what}: the strip leaves to the top with the list, in one piece', len(up) > 3 and -1 not in gone and gone == sorted(gone) and gone[-1] == high and (high < 3 or any(0 < g < high for g in gone)), gone)
-    page = {y: ids(end, [y]) for y in range(5, h.size[1] - 1)}; ok(f'{what}: and the page stands still from the first picture on', all(ids(f, [y]) == page[y] or ids(f, [y])[0] in strip or ids(f, [y]) in list_.values() for f in up[-3:] for y in page), len(up)); ok(f'{what}: over a card it has no row', h.state().get('pace') == '0', h.state())
+    page = {y: ids(end, [y]) for y in range(5, h.size[1] - 1)}
+    def torn(f):   # the rows that are not the page's, the strip's or the list's. The head of the card goes up over the page, so its 4 rows are neither, where the first of them stands in this picture
+        of_list = lambda y: ids(f, [y])[0] in strip or ids(f, [y]) in list_.values(); head = next(y for y in range(1, h.size[1]) if not of_list(y)); return [y for y in page if ids(f, [y]) != page[y] and not of_list(y) and not head <= y < head + 4]
+    rows = [torn(f) for f in up]; ok(f'{what}: and the page stands still from the first picture on', not any(rows), rows); ok(f'{what}: over a card it has no row', h.state().get('pace') == '0', h.state())
     back = frames(h, '\x7f'); left = way(back); ok(f'{what}: it comes back the same way', len(back) > 3 and -1 not in left and left == sorted(left, reverse=True) and left[-1] == 0 and (high < 3 or any(0 < g < high for g in left)), left); ok(f'{what}: and all stands where it stood', ids(h.rows, top) == strip and {y: ids(h.rows, [y]) for y in list_} == list_ and h.state().get('pace') == str(high), h.state())
     a = h.state().get('id'); frames(h, '\r\x7fj'); h.settle(); ok(f'{what}: keys that come meanwhile count at once', h.state().get('screen') == 'overview' and h.state().get('id') != a and ids(h.rows, top) == strip and h.state().get('pace') == str(high), h.state()); h.does('g')
 def ways(name):
