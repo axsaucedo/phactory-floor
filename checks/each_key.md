@@ -45,4 +45,3 @@ Each has to change the screen within 100 ms. `at_once.py` starts the program ane
 ## When ph is broken
 
 - Slow, refusing or gone, for the question of an agent, a card and a comment: at_once.py, with a stand-in for ph.
-- A real ph that restarts while the Floor is open: restarts.py. The Floor ends and starts with it. Its row says "2 not sent" for a comment that was ended and one that was still typed, and "it may have gone out already" for a yes that ph had. The next key brings each to the phantom once.
