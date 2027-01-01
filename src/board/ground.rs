@@ -305,10 +305,12 @@ fn pieces(text: &str, sep: &str, wanted: &dyn Fn(usize) -> bool) -> String {
 }
 /// How a page is drawn, without its number.
 fn no_sums(text: &str) -> String {
-    text.lines().map(|l| if l.starts_with(SUM) { format!("{SUM}left out\n") } else { format!("{l}\n") }).collect()
+    text.lines().map(|l| [SUM, OWN].iter().find(|s| l.starts_with(**s)).map_or_else(|| format!("{l}\n"), |s| format!("{s}left out\n"))).collect()
 }
 /// What stands before the number for the picture of a page. checks/fast.py counts these lines.
 pub const SUM: &str = "the page as the reader draws it: ";
+/// The same for the rows that the board draws itself.
+pub const OWN: &str = "the rows as the board draws them: ";
 
 /// A text of what the board did, against checks/NAME.txt. If it is another one it is made a second time: what changes by itself is no measure.
 ///
@@ -487,6 +489,12 @@ impl Ground {
     }
     pub fn resize(&mut self, cols: usize, rows: usize) {
         (self.a.tty.size.cols, self.a.tty.size.rows) = (cols, rows);
+        RESIZED.store(true, Relaxed);
+        self.rest(PAUSE);
+    }
+    /// The window comes to a screen with other points, as from that of the Mac to one beside it.
+    pub fn cell(&mut self, wide: usize, high: usize) {
+        self.a.tty.size.cell = (wide, high);
         RESIZED.store(true, Relaxed);
         self.rest(PAUSE);
     }
