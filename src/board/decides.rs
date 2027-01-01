@@ -336,7 +336,9 @@ fn a_click_answers_only_a_card_that_is_whole() {
         g.rest(1500);
         assert!(g.sent().contains(&format!("Is it {}?", &id[1..])), "{down} rows down, Yes of {id}, which is whole: {}", g.sent());
     }
-    assert!(above * n as i32 > 3 && below * n as i32 > 3, "the check itself: {above} cut at the top, {below} at the bottom");
+    // A part has only a few places of the list, so checks/fast.py adds up what all of them saw.
+    println!("cut in view: {above} {below}");
+    assert!(n > 1 || above > 3 && below > 3, "the check itself: {above} cut at the top, {below} at the bottom");
 }
 
 /// What a session asks: the title, what one can do, and which answer ph gets for a yes and a no.
