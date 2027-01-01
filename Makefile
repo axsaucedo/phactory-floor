@@ -35,7 +35,7 @@ test: build ## all checks, side by side, in terminals and a ph of their own. ph 
 	[ $$bad = 0 ] || { bad=0; for r in $$(cd $(HERE)/tmp/checks && ls | sed -n 's/\.red$$//p'); do echo "-- $$r once more, alone"; $(MAKE) --no-print-directory suite-$$r || bad=1; done; }; echo "$$(( $$(date +%s) - s )) seconds"; exit $$bad
 # One that hangs is ended and red. The longest takes 6 minutes on a loaded Mac.
 suite-%:
-	@s=$$(date +%s); FLOOR_PIECE=$(or $(word 2,$(subst -, ,$*)),0) perl -e 'alarm 900; exec @ARGV' python3 $(HERE)/checks/$(firstword $(subst -, ,$*)).py > $(HERE)/tmp/checks/$*.log 2>&1; bad=$$?; [ $$bad != 142 ] || echo 'FAIL it was ended, after 15 minutes' >> $(HERE)/tmp/checks/$*.log; echo "== $* $$(( $$(date +%s) - s )) s$$([ $$bad = 0 ] || { touch $(HERE)/tmp/checks/$*.red; echo ', RED'; })"; [ $$bad = 0 ] || grep -v '^ok' $(HERE)/tmp/checks/$*.log; exit $$bad
+	@s=$$(date +%s); FLOOR_PIECE=$(or $(word 2,$(subst -, ,$*)),0) perl -e 'alarm 900; exec @ARGV' python3 $(HERE)/checks/$(firstword $(subst -, ,$*)).py > $(HERE)/tmp/checks/$*.log 2>&1; bad=$$?; [ $$bad != 142 ] || echo 'FAIL it was ended, after 15 minutes' >> $(HERE)/tmp/checks/$*.log; echo "== $* $$(( $$(date +%s) - s )) s$$([ $$bad = 0 ] || { touch $(HERE)/tmp/checks/$*.red; echo ', RED'; })"; if [ $$bad = 0 ]; then grep '^left out' $(HERE)/tmp/checks/$*.log; else grep -v '^ok' $(HERE)/tmp/checks/$*.log; fi; exit $$bad
 # test-all is test and the rest: the selection through ph's real shader, which needs a checkout of ph with its tmp/venv. The fast checks go first, and where they are red the others do not begin. PH_SOURCE names that checkout. Without it the first one that fits is taken from the folders beside the main folder of this project. An older ph, whose own check could start a real phantom, is refused. What measures time comes last and alone.
 # Not in it: through.py and docs/film.py draw pictures for a person and cannot be red. hand, house, demo and day are what the checks use. reader.py plays one case that a person names, to look for a fault in the sending at the key, and at_key is the suite for that. A file in checks that is in no list counts as not run.
 # Nor is speed: its numbers are for a person, and at_once is the suite that is red when a key does not change the screen. What is not run is as bad as what is red.
@@ -65,7 +65,7 @@ speed: build ## from a key to the finished picture, on a calm Mac
 	@python3 $(HERE)/checks/measure.py --brief
 film: build ## draw the film of the README anew, without a window. It needs Pillow
 	@python3 $(HERE)/docs/film.py
-plugin: ## put the command ph work into ~/.ph/plugins/work
-	@mkdir -p $(HOME)/.ph/plugins/work && sed 's|FLOOR|$(HERE)|' $(HERE)/plugin/work/plugin.conf > $(HOME)/.ph/plugins/work/plugin.conf && echo "ph work is there: ph work help"
+plugin: ## put the command ph work into ~/.ph/plugins/work, a copy of its files as they are here now
+	@to="$${PH_DIR:-$$HOME/.ph}/plugins/work" && mkdir -p "$$to/bin" && cd "$$HERE" && install -m 755 bin/work "$$to/bin/" && install -m 644 work.py pieces.py store.py plugin/work/plugin.conf "$$to/" && echo "ph work is there: ph work help"
 clean: ## what was built and tried
 	@cd "$$HERE" && rm -rf target tmp/checks tmp/try tmp/film

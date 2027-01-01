@@ -138,6 +138,8 @@ def main():
     # Each part: its name, which part, begin, end, exit code, over the limit, a text that changes by itself, its own work and that of store.py for it.
     for a in all_: a[8] = round(work.get(str(a[8]), 0), 3)
     said.unlink(missing_ok=True); sock.unlink(missing_ok=True); print(*red, sep='\n'); (ROOT / 'tmp/fast.json').write_text(json.dumps({'build': built - began, 'checks': time.time() - built, 'parts': all_}))
+    if os.environ.get('FLOOR_OTHER_MAC') and any('board::screens::' in n for n in names):
+        print('left out, as FLOOR_OTHER_MAC says that this is not the Mac of checks/screens.txt: how the letters of a page are drawn, on', (ROOT / 'checks/screens.txt').read_text().count('the page as the reader draws it: '), 'screens')
     print('the longest:', ', '.join(f'{n}{f} {s:.2f} s' for s, n, f in sorted(took, reverse=True)[:6]))
     each = [sum(x) for x in zip(*((a[3] - a[2], a[7], a[8]) for a in all_))] or [0, 0, 0]
     print(f'all parts together: {each[0]:.1f} s, of these {each[1]:.1f} s work of the checks and {each[2]:.1f} s of store.py')
