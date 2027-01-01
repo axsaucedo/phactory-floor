@@ -1,5 +1,5 @@
 """Every entry has three signs, also the question of a session, and one at a menu says who asks and which key to press there. With a stand-in for ph, whose
-tabs are files: it sends nothing anywhere. entries.py [PIECE] [START]: a word behind it is the start of the names of pictures to make."""
+tabs are files: it sends nothing anywhere. FLOOR_PIECE=1 plays a piece. entries.py [START]: a word behind it is the start of the names of pictures to make."""
 import json, os, pathlib, re, shutil, subprocess, sys, time
 import hand
 bad = []; FLOORS = []; T0 = int(time.time()); SIGNS = 'abcdefghjkmnpqrstuvwxyz23456789'; ID = re.compile(rf'(?=.*\d)[{SIGNS}]{{3}}')

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""One order over all that waits. Its first five are the Top 5, under them stands what holds up work, then what is open: five of each, and all of them
-with Tab. Each stands in one place only, and when one is answered the next one is up in the same drawing. top.py [PIECE]."""
+"""One order over all that waits. Its first five are the Top 5, under them stands what holds up work, then what is open, and all of it is always shown. What is in progress shows five, and all
+with Tab. Each stands in one place only, and when one is answered the next one is up in the same drawing. FLOOR_PIECE=1 plays a piece."""
 import json, os, re, shutil, sys, time
 import hand
 d = hand.TMP / 'top' / 'board'; shutil.rmtree(d.parent, ignore_errors=True); d.mkdir(parents=True); bad = []

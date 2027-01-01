@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""What the host user wrote and did not send is never lost: with a second floor, when its card is settled, after a new start, and while nothing can be written. words.py [PIECE]."""
+"""What the host user wrote and did not send is never lost: with a second floor, when its card is settled, after a new start, and while nothing can be written. FLOOR_PIECE=1 plays a piece."""
 import json, os, pathlib, shutil, sys, time
 import hand
 bad = []; S = 'The shop has room for one more lamp. A yes costs an hour, a no costs nothing.'

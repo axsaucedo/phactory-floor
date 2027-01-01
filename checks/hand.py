@@ -5,8 +5,10 @@ import base64, fcntl, json, os, pathlib, pty, re, select, signal, socket, struct
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent
-# A suite that is long is played in pieces, as words.py 1. The number is taken off here, and what the piece starts itself gets it too.
-if sys.argv[1:] and sys.argv[1].isdigit(): os.environ['FLOOR_PIECE'] = sys.argv.pop(1)
+# A suite starts itself once for each of its cases. Deeper than that is a mistake that would fill the Mac with programs, so it ends here.
+os.environ['FLOOR_DEEP'] = str(int(os.environ.get('FLOOR_DEEP', 0)) + 1)
+if int(os.environ['FLOOR_DEEP']) > 3: sys.exit(f'FAIL {sys.argv[0]} starts itself again and again')
+# A suite that is long is played in pieces, as FLOOR_PIECE=1 words.py. It is never an argument, since a case of pace is a number too.
 PIECE = int(os.environ.get('FLOOR_PIECE', 0))   # 0 is the whole suite
 TMP = ROOT / 'tmp' / 'checks' / (pathlib.Path(sys.argv[0]).stem + (f'-{PIECE}' if PIECE else ''))   # one for each suite and piece, since they run side by side
 BOARD = ROOT / 'bin' / 'board'

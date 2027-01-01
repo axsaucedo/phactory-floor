@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """A key or a click counts for the card that is shown: an answer counts once that card has stood on the screen for a moment, and else the words and marks stay and the Floor asks
-for the key again. A right answer always goes, and a new list always comes. seen.py [PIECE | CASE...]."""
+for the key again. A right answer always goes, and a new list always comes. seen.py [CASE...], and FLOOR_PIECE=1 plays a piece."""
 import base64, json, os, pathlib, shutil, signal, subprocess, sys, threading, time
 from concurrent.futures import ThreadPoolExecutor
 import hand, mark
