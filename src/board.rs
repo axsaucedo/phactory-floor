@@ -4293,7 +4293,8 @@ impl App {
             // A look for keys right when the last of it has stood long enough.
             let last = self.on.cards.iter().map(|d| d.since).fold(self.on.since, Instant::max) + STOOD;
             let wait = if self.on.quiet >= last { wait } else { wait.min(last.saturating_duration_since(Instant::now()).as_millis() as i32 + 1) };
-            let wait = if FRESH.load(Relaxed) { 0 } else { wait };
+            // What a key has set going shows right behind it: a page that is made anew, or the whole screen as for p and ?.
+            let wait = if FRESH.load(Relaxed) || RESIZED.load(Relaxed) { 0 } else { wait };
             if !self.tty.wait(wait) {
                 break;
             }
