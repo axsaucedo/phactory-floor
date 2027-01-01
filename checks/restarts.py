@@ -14,7 +14,7 @@ class Ours(house.House):
     def before(self):
         self.env.update(PH_TERMINAL=house.me(), BOARD_PYTHON='python3')   # ph hands our letters over only after a key of a person
         (P / 'settings.json').write_text(json.dumps({'phantom': 'claude', 'panel': str(hand.BOARD)})); subprocess.run([sys.executable, str(hand.HERE / 'demo.py'), str(d)], check=True)
-        r = hand.store(d, 'add', 'bell', '--project', 'shop', '--title', BELL, '--kind', 'permission', '--summary', 'The shop has a new bell. A yes costs an hour, a no costs nothing.', '--yes', 'It rings at eight.', '--no', 'It stays silent.', inp='It hangs already.'); assert not r.returncode, r.stderr
+        r = hand.store(d, 'add', 'bell', '--project', 'shop', '--title', BELL, '--kind', 'permission', '--summary', 'The shop has a new bell. A yes costs an hour, a no costs nothing.', '--yes', 'It rings at eight.', '--no', 'It stays silent.', inp='It hangs over the door already.'); assert not r.returncode, r.stderr
         f = P / 'bin/python3'; f.write_text(f'#!/bin/sh\ncase "$2" in save|send) if [ -e "{hangs}" ]; then while [ -e "{hangs}" ]; do sleep 0.1; done; exit 1; fi;; esac\nexec "{sys.executable}" "$@"\n'); f.chmod(0o755)
 H = Ours(169, 51)
 text = lambda f: f.read_text() if f.exists() else ''
