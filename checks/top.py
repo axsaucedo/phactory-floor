@@ -124,5 +124,5 @@ hand.pieces(len(PIECES))
 for above, part in [PIECES[hand.PIECE - 1]] if hand.PIECE else PIECES:
     if above and hand.PIECE: above()
     part()
-if hand.PIECE == 2: h.kill()   # the next part goes on with this floor, where all of them play
+if hand.PIECE in (1, 2): h.kill()   # the next part goes on with this floor, where all of them play
 print('failed:', ', '.join(bad) or 'none'); sys.exit(bool(bad))

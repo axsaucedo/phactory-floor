@@ -127,6 +127,7 @@ def letters():
 
 # The pieces, each about 2 minutes. Without a number all of them play.
 PIECES = [(two, settled, full, letters), (unread, again), (row_open, row_one), (row_ahead, row_types), (row_sent,)]
+ALL = (two, settled, full, unread, again, row_open, row_ahead, row_sent, row_one, row_types, letters); assert {*ALL} == {c for p in PIECES for c in p}, 'a part is in no piece, or only in a piece'
 hand.pieces(len(PIECES))
-for part in PIECES[hand.PIECE - 1] if hand.PIECE else (two, settled, full, unread, again, row_open, row_ahead, row_sent, row_one, row_types, letters): part()
+for part in PIECES[hand.PIECE - 1] if hand.PIECE else ALL: part()
 print('failed:', ', '.join(bad) or 'none'); sys.exit(bool(bad))
