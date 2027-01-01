@@ -8,7 +8,7 @@
 //! The same number is there for all that the board draws itself: a shadow, a clip or a height that is wrong is in no word.
 //! If only the number of the page is another one, the reader draws the page in another way, as after an update of md-editor. The widths of words are those of this
 //! Mac's font, so another version of macOS can move them. On such a Mac FLOOR_OTHER_MAC=1 leaves these numbers out, and nothing else (ground.rs).
-use super::ground::{Ground, OWN, SUM, as_it_was, card, fix, fix_ask, hide};
+use super::ground::{Ground, OWN, SUM, as_it_was, card, fix, fix_ask, hide, work};
 use super::*;
 use std::collections::BTreeSet;
 
@@ -143,6 +143,43 @@ fn all_kinds() {
     }
 }
 
+/// The pieces of the work of each kind in their groups, and then in the one order of all work.
+fn the_work(s: &mut Screens) {
+    let mut g = Ground::new(100, 55, || {
+        work(&[
+            ("w1a", "The sign over the door, the one that is seen from the road and from the yard", r#""is": "waits for the host user", "by": "card a2b", "says": "You, card a2b", "step": "ADRs", "card": "a2b", "session": "smith", "took": 59"#),
+            ("w2b", "The gate", r#""is": "to be ended", "by": "smith", "says": "Ready", "step": "Verification", "checked": "2 of 2", "session": "smith", "took": 60"#),
+            ("w3c", "The lamp", r#""is": "waits for a merge", "by": "branch lamp", "says": "Ready, branch lamp", "step": "Verification", "checked": "1 of 2", "session": "the one with a long name for a session", "took": 61, "ready": true"#),
+            ("w4d", "The bell", r#""is": "stands still", "by": "cook", "says": "Stopped, cook is closed", "step": "Research", "session": "cook", "took": 125"#),
+            ("w5e", "The rope", r#""is": "at work", "by": "baker", "says": "Running baker", "step": "Verification", "checked": "1 of 2", "session": "baker", "at": true, "last": "two hooks are in", "took": 7"#),
+            ("w6f", "The oil", r#""is": "next", "says": "Waits for w5e", "step": "Research", "after": "w5e""#),
+            ("w7g", "The nail", r#""is": "needs a card", "says": "Waits for a card", "step": "ADRs""#),
+            ("w8h", "The key", r#""is": "done", "says": "Done", "step": "Verification", "session": "smith", "took": 180, "proof": "file key", "seen by": "phantom""#),
+        ]);
+        card("lamp", &["--title", "May the lamps in the shop be changed?"], "");
+        fix("lamp", "a0b", 90.0);
+    });
+    s.keys("the work", &mut g, &[("in groups", "w"), ("2 down", "j j"), ("a piece", "\r"), ("back", "\x1b")]);
+    g.resize(60, 30);
+    g.rest(700);
+    s.put("the work in a narrow window", &g);
+    drop(g); // 1 board at a time
+    let mut g = Ground::new(100, 55, || {
+        work(&[
+            ("o1a", "The sign over the door, the one that is seen from the road and from the yard", r#""is": "at work", "says": "Running baker", "step": "Research", "session": "baker", "place": 1, "tag": "shop""#),
+            ("o2b", "The gate", r#""is": "waits for the host user", "says": "You, card a2b", "step": "ADRs", "place": 30, "tag": "yard""#),
+            ("o3c", "The lamp", r#""is": "waits for a merge", "says": "Ready, branch lamp", "step": "Verification", "place": 31, "tag": "shop""#),
+            ("o4d", "The bell", r#""is": "next", "says": "Waits for o3c", "step": "Research", "place": 61, "tag": "" "#),
+        ]);
+        card("lamp", &["--title", "May the lamps in the shop be changed?"], "");
+        fix("lamp", "a0b", 90.0);
+    });
+    s.keys("the order", &mut g, &[("of all", "w"), ("1 workstream", "\t"), ("the next", "\t"), ("the last one there", "G")]);
+    g.resize(60, 30);
+    g.rest(700);
+    s.put("the order in a narrow window", &g);
+}
+
 /// To a card of the list and into it, by the keys that a person has for it.
 fn into(g: &mut Ground, id: &str) {
     g.key("g");
@@ -163,7 +200,7 @@ fn every_screen_is_as_it_was() {
 
 /// In pieces that need nothing of each other, so that several programs can share them.
 fn all_screens(wanted: &dyn Fn(usize) -> bool) -> String {
-    let all: [(&str, &dyn Fn(&mut Screens)); 6] = [("the list", &the_list), ("a card", &a_card), ("other cards", &other_cards), ("asks 1", &|s| a_question(s, 0)), ("asks 2", &|s| a_question(s, 1)), ("asks 3", &|s| a_question(s, 2))];
+    let all: [(&str, &dyn Fn(&mut Screens)); 7] = [("the list", &the_list), ("a card", &a_card), ("other cards", &other_cards), ("asks 1", &|s| a_question(s, 0)), ("asks 2", &|s| a_question(s, 1)), ("asks 3", &|s| a_question(s, 2)), ("the work", &the_work)];
     let mut s = Screens(String::new());
     for (_, (name, make)) in all.iter().enumerate().filter(|(i, _)| wanted(*i)) {
         s.0 += &format!("######## {name}\n\n");

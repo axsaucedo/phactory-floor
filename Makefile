@@ -9,7 +9,7 @@ EDITOR_FROM ?= https://github.com/axsaucedo/md-editor.git
 EDITOR_AT := 8a5af521725ecef77b16d8c9a4e31c6805d889de
 export CARGO_NET_OFFLINE ?= true
 
-.PHONY: help setup build run try quick test lint speed film plugin clean
+.PHONY: help setup build run try quick test lint slower speed film plugin clean
 help: ## what there is
 	@grep -hE '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed 's/:.*## /	/' | expand -t 10
 setup: ## once: fetch our reader, its engines and the crates
@@ -25,13 +25,13 @@ try: build ## the floor with made-up cards, in this terminal. Nothing is sent an
 	@cd "$$HERE" && rm -rf tmp/try/board && python3 checks/demo.py tmp/try/board && env -u PH_NOTES PH_BIN=/usr/bin/false BOARD_DIR="$$HERE/tmp/try/board" bin/board
 # The longest first. Each suite has a folder, sockets and programs of its own in tmp/checks/NAME, so they run side by side: most of their time is waiting.
 # A long suite is in pieces: words-1 is checks/words.py with FLOOR_PIECE=1, and ONLY=words still plays all of it. PIECED is what is listed only by its pieces.
-SUITES := questions play answers keys asks typed store states row answered entries-1 order whose links top-2 top-3 kept words-4 at_key-1 top-1 seen-1 words-1 at_key-2 entries-2 words-2 fast work words-3 seen-3 screen away seen-2 at_key-4 at_key-3 guard at_once pace soon words-5 unread scores entries-3 panel again starts mark where pieces ways gives which_card project beside top-4 options moved key_time deletes days
+SUITES := questions play answers keys asks typed store states row answered entries-1 order whose links top-2 top-3 kept words-4 at_key-1 top-1 seen-1 words-1 at_key-2 entries-2 words-2 fast work words-3 seen-3 screen away seen-2 at_key-4 at_key-3 guard at_once each_key pace soon words-5 unread scores entries-3 panel again starts mark where pieces ways gives which_card project beside top-4 options moved key_time deletes days
 PIECED = $(sort $(foreach s,$(SUITES),$(if $(findstring -,$s),$(firstword $(subst -, ,$s)))))
 JOBS ?= 11
 quick: ## after each change: the board without a terminal, the checks that find the most for their time, in seconds
 	@python3 $(HERE)/checks/fast.py quick
 # What judges time plays only on GitHub's Macs: no test gets this one for itself, and beside others its seconds say nothing. GitHub sets GITHUB_ACTIONS in each run.
-TIMED := at_once key_time pace soon
+TIMED := at_once each_key key_time pace soon
 LEFT_OUT := $(if $(GITHUB_ACTIONS),,$(TIMED))
 PLAYED = $(filter-out $(LEFT_OUT),$(or $(ONLY),$(SUITES)))
 test: build ## all checks, side by side, in terminals and a ph of their own. ph has to be installed. What is red beside the others plays once more alone, and red there is red. ONLY="top keys" plays those
@@ -48,7 +48,7 @@ suite-%:
 .PHONY: test-all
 # So many side by side: the suites wait for the screen most of the time and take little of the processor.
 BESIDE ?= 8
-NO_SUITES := hand house demo day through measure shader reader
+NO_SUITES := hand house demo day through measure shader reader slower
 test-all: ## test and the shader of ph: all that can be red, the fast checks first, and how many passed
 	@cd "$$HERE" && mkdir -p tmp/checks && { for w in ph git; do command -v $$w > /dev/null || echo "!! $$w is not on this Mac"; done; python3 -c 'import PIL' || echo "!! python3 has no Pillow"; \
 	if ! $(MAKE) --no-print-directory test JOBS=1 ONLY=fast; then echo "!! fast is red, so the long ones did not begin"; else \
@@ -64,6 +64,10 @@ lint: ## clippy, ruff for the Python and shellcheck for bin, no warning allowed
 	@cd "$$HERE" && ruff check --quiet --isolated --no-cache --select F,E9 *.py checks docs
 	@cd "$$HERE" && shellcheck bin/*
 	@cargo clippy --release --quiet --manifest-path $(HERE)/Cargo.toml -- -D warnings
+# For GitHub's Macs: whether keys got slower, by both commits in turns on one machine, in about half an hour. at_once, each_key and soon are those of this folder for both of them.
+# GONE="a step;another" names what was taken away on purpose.
+slower: ## whether a commit answers keys slower than another: make slower OLD=origin/main NEW=HEAD
+	@cd "$$HERE" && SLOWER_GONE="$(GONE)" python3 checks/slower.py $(or $(OLD),origin/main) $(or $(NEW),HEAD) '[ -e deps ] || cp -R "$(HERE)/deps" . && $(MAKE) --no-print-directory setup build >&2 && export FLOOR_OF="$$PWD" FLOOR_TIMES=1 && { python3 "$(HERE)/checks/at_once.py"; python3 "$(HERE)/checks/each_key.py"; python3 "$(HERE)/checks/soon.py"; }'
 speed: build ## from a key to the finished picture, on a calm Mac
 	@python3 $(HERE)/checks/measure.py --brief
 film: build ## draw the film of the README anew, without a window. It needs Pillow

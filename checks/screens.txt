@@ -4095,3 +4095,542 @@ the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;
   > part 2: On the screen
   > on the whole: 0 comments
 
+######## the work
+
+==== the work: in groups
+   18    60  46.0 bold #ffffff "φactory Work" in 3 colours
+   25  1163  24.0 #8f8aa3 "7 open, 1 for you, 1 to be ended, 1 still"
+   96    60  21.0 bold #ff9e42 "WAITS FOR YOU"
+   96   237  21.0 #ff9e42 "1"
+  112   270  box #2a2340 round 0 1270x2
+  132    72  25.0 bold #00b0ff "w1a"
+  132   148  27.0 bold #ffffff "shop: The sign over the door…"
+  132   534  24.0 #a08ed6 "smith"
+  132   696  18.0 #68de96 "■"
+  132   720  23.0 #ece9f6 "R"
+  132   752  18.0 #ff9e42 "●"
+  132   777  23.0 bold #ff9e42 "ADRs"
+  132   854  18.0 #8f8aa3 "□"
+  132   878  23.0 #ece9f6 "V"
+  132  1007  24.0 #ece9f6 "card a2b on the floor"
+  132  1303  24.0 #8f8aa3 "59 min"
+  135    28  mark 6x27 #b070ff
+  195    60  21.0 bold #ff5e87 "TO BE ENDED"
+  195   209  21.0 #ff5e87 "1"
+  211   243  box #2a2340 round 0 1297x2
+  231    72  25.0 bold #00b0ff "w2b"
+  231   148  27.0 bold #ffffff "shop: The gate"
+  231   534  24.0 #a08ed6 "smith"
+  231   696  18.0 #68de96 "■"
+  231   720  23.0 #ece9f6 "R"
+  231   752  18.0 #68de96 "■"
+  231   776  23.0 #ece9f6 "A"
+  231   809  18.0 #00b0ff "▶"
+  231   831  23.0 bold #00b0ff "V, 2 of…"
+  231  1007  24.0 #ece9f6 "smith"
+  231  1303  24.0 #8f8aa3 "1 h"
+  294    60  21.0 bold #ff5e87 "WAITS FOR A MERGE"
+  294   284  21.0 #ff5e87 "1"
+  310   317  box #2a2340 round 0 1223x2
+  330    72  25.0 bold #00b0ff "w3c"
+  330   148  27.0 bold #ffffff "shop: The lamp"
+  330   534  24.0 #a08ed6 "the one wit…"
+  330   696  18.0 #68de96 "■"
+  330   720  23.0 #ece9f6 "R"
+  330   752  18.0 #68de96 "■"
+  330   776  23.0 #ece9f6 "A"
+  330   809  18.0 #00b0ff "▶"
+  330   831  23.0 bold #00b0ff "V, 1 of…"
+  330  1007  24.0 #ece9f6 "branch lamp"
+  330  1303  24.0 #8f8aa3 "1 h 01"
+  393    60  21.0 bold #ff5e87 "STANDS STILL"
+  393   219  21.0 #ff5e87 "1"
+  409   253  box #2a2340 round 0 1287x2
+  429    72  25.0 bold #00b0ff "w4d"
+  429   148  27.0 bold #ffffff "shop: The bell"
+  429   534  24.0 #a08ed6 "cook"
+  429   696  18.0 #00b0ff "▶"
+  429   718  23.0 bold #00b0ff "Research"
+  429   837  18.0 #8f8aa3 "□"
+  429   861  23.0 #ece9f6 "A"
+  429   894  18.0 #8f8aa3 "□"
+  429   918  23.0 #ece9f6 "V"
+  429  1007  24.0 #ece9f6 "cook"
+  429  1303  24.0 #8f8aa3 "2 h 05"
+  492    60  21.0 bold #00b0ff "AT WORK"
+  492   170  21.0 #00b0ff "1"
+  508   204  box #2a2340 round 0 1336x2
+  528    72  25.0 bold #00b0ff "w5e"
+  528   148  27.0 bold #ffffff "shop: The rope"
+  528   534  24.0 #a08ed6 "baker"
+  528   696  18.0 #68de96 "■"
+  528   720  23.0 #ece9f6 "R"
+  528   752  18.0 #68de96 "■"
+  528   776  23.0 #ece9f6 "A"
+  528   809  18.0 #00b0ff "▶"
+  528   831  23.0 bold #00b0ff "V, 1 of…"
+  528  1007  24.0 #ece9f6 "two hooks are in"
+  528  1303  24.0 #8f8aa3 "7 min"
+  591    60  21.0 bold #b070ff "NEXT"
+  591   131  21.0 #b070ff "1"
+  607   165  box #2a2340 round 0 1375x2
+  627    72  25.0 bold #00b0ff "w6f"
+  627   148  27.0 bold #ffffff "shop: The oil"
+  627   696  18.0 #8f8aa3 "□"
+  627   720  23.0 #ece9f6 "R"
+  627   752  18.0 #8f8aa3 "□"
+  627   776  23.0 #ece9f6 "A"
+  627   809  18.0 #8f8aa3 "□"
+  627   833  23.0 #ece9f6 "V"
+  627  1007  24.0 #ece9f6 "after w5e"
+  690    60  21.0 bold #8f8aa3 "NEEDS A CARD"
+  690   226  21.0 #8f8aa3 "1"
+  706   259  box #2a2340 round 0 1281x2
+  726    72  25.0 bold #00b0ff "w7g"
+  726   148  27.0 bold #ffffff "shop: The nail"
+  726   696  18.0 #68de96 "■"
+  726   720  23.0 #ece9f6 "R"
+  726   752  18.0 #8f8aa3 "□"
+  726   776  23.0 #ece9f6 "A"
+  726   809  18.0 #8f8aa3 "□"
+  726   833  23.0 #ece9f6 "V"
+  789    60  21.0 bold #8f8aa3 "DONE TODAY"
+  789   209  21.0 #8f8aa3 "1"
+  805   242  box #2a2340 round 0 1298x2
+  825    72  25.0 bold #00b0ff "w8h"
+  825   148  27.0 #ece9f6 "shop: The key"
+  825   534  24.0 #a08ed6 "smith"
+  825   696  18.0 #68de96 "■"
+  825   720  23.0 #ece9f6 "R"
+  825   752  18.0 #68de96 "■"
+  825   776  23.0 #ece9f6 "A"
+  825   809  18.0 #68de96 "■"
+  825   833  23.0 #ece9f6 "V"
+  825  1303  24.0 #8f8aa3 "3 h"
+ 1749     0  box #2a2340 round 0 1600x2
+ 1749    60  23.0 bold #00b0ff "enter"
+ 1749   129  23.0 #8f8aa3 "open"
+the rows as the board draws them: b23b84b83803834d
+the row of keys: ^[0m  ^[38;2;0;176;255mf^[38;2;236;233;246m Floor ^[0m  ^[48;2;176;112;255m^[38;2;20;14;36m w Work ^[0m   ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
+  > the work
+  > 7 open, 1 for you, 1 to be ended, 1 still
+  > waits for you
+  > > w1a shop: The sign over the door, the one that is seen from the road and from the yard (smith): R done, ADRs waits for you, V to come; card a2b on the floor; 59 min
+  > to be ended
+  >   w2b shop: The gate (smith): R done, A done, V, 2 of 2 checked; smith; 60 min
+  > waits for a merge
+  >   w3c shop: The lamp (the one with a long name for a session): R done, A done, V, 1 of 2 checked; branch lamp; 61 min
+  > stands still
+  >   w4d shop: The bell (cook): Research, A to come, V to come; cook; 125 min
+  > at work
+  >   w5e shop: The rope (baker): R done, A done, V, 1 of 2 checked; two hooks are in; 7 min
+  > next
+  >   w6f shop: The oil (): R to come, A to come, V to come; after w5e; 0 min
+  > needs a card
+  >   w7g shop: The nail (): R done, A to come, V to come; ; 0 min
+  > done today
+  >   w8h shop: The key (smith): R done, A done, V done; ; 180 min
+
+==== the work: 2 down
+   18    60  46.0 bold #ffffff "φactory Work" in 3 colours
+   25  1163  24.0 #8f8aa3 "7 open, 1 for you, 1 to be ended, 1 still"
+   96    60  21.0 bold #ff9e42 "WAITS FOR YOU"
+   96   237  21.0 #ff9e42 "1"
+  112   270  box #2a2340 round 0 1270x2
+  132    72  25.0 bold #00b0ff "w1a"
+  132   148  27.0 bold #ffffff "shop: The sign over the door…"
+  132   534  24.0 #a08ed6 "smith"
+  132   696  18.0 #68de96 "■"
+  132   720  23.0 #ece9f6 "R"
+  132   752  18.0 #ff9e42 "●"
+  132   777  23.0 bold #ff9e42 "ADRs"
+  132   854  18.0 #8f8aa3 "□"
+  132   878  23.0 #ece9f6 "V"
+  132  1007  24.0 #ece9f6 "card a2b on the floor"
+  132  1303  24.0 #8f8aa3 "59 min"
+  195    60  21.0 bold #ff5e87 "TO BE ENDED"
+  195   209  21.0 #ff5e87 "1"
+  211   243  box #2a2340 round 0 1297x2
+  231    72  25.0 bold #00b0ff "w2b"
+  231   148  27.0 bold #ffffff "shop: The gate"
+  231   534  24.0 #a08ed6 "smith"
+  231   696  18.0 #68de96 "■"
+  231   720  23.0 #ece9f6 "R"
+  231   752  18.0 #68de96 "■"
+  231   776  23.0 #ece9f6 "A"
+  231   809  18.0 #00b0ff "▶"
+  231   831  23.0 bold #00b0ff "V, 2 of…"
+  231  1007  24.0 #ece9f6 "smith"
+  231  1303  24.0 #8f8aa3 "1 h"
+  294    60  21.0 bold #ff5e87 "WAITS FOR A MERGE"
+  294   284  21.0 #ff5e87 "1"
+  310   317  box #2a2340 round 0 1223x2
+  330    72  25.0 bold #00b0ff "w3c"
+  330   148  27.0 bold #ffffff "shop: The lamp"
+  330   534  24.0 #a08ed6 "the one wit…"
+  330   696  18.0 #68de96 "■"
+  330   720  23.0 #ece9f6 "R"
+  330   752  18.0 #68de96 "■"
+  330   776  23.0 #ece9f6 "A"
+  330   809  18.0 #00b0ff "▶"
+  330   831  23.0 bold #00b0ff "V, 1 of…"
+  330  1007  24.0 #ece9f6 "branch lamp"
+  330  1303  24.0 #8f8aa3 "1 h 01"
+  333    28  mark 6x27 #b070ff
+  393    60  21.0 bold #ff5e87 "STANDS STILL"
+  393   219  21.0 #ff5e87 "1"
+  409   253  box #2a2340 round 0 1287x2
+  429    72  25.0 bold #00b0ff "w4d"
+  429   148  27.0 bold #ffffff "shop: The bell"
+  429   534  24.0 #a08ed6 "cook"
+  429   696  18.0 #00b0ff "▶"
+  429   718  23.0 bold #00b0ff "Research"
+  429   837  18.0 #8f8aa3 "□"
+  429   861  23.0 #ece9f6 "A"
+  429   894  18.0 #8f8aa3 "□"
+  429   918  23.0 #ece9f6 "V"
+  429  1007  24.0 #ece9f6 "cook"
+  429  1303  24.0 #8f8aa3 "2 h 05"
+  492    60  21.0 bold #00b0ff "AT WORK"
+  492   170  21.0 #00b0ff "1"
+  508   204  box #2a2340 round 0 1336x2
+  528    72  25.0 bold #00b0ff "w5e"
+  528   148  27.0 bold #ffffff "shop: The rope"
+  528   534  24.0 #a08ed6 "baker"
+  528   696  18.0 #68de96 "■"
+  528   720  23.0 #ece9f6 "R"
+  528   752  18.0 #68de96 "■"
+  528   776  23.0 #ece9f6 "A"
+  528   809  18.0 #00b0ff "▶"
+  528   831  23.0 bold #00b0ff "V, 1 of…"
+  528  1007  24.0 #ece9f6 "two hooks are in"
+  528  1303  24.0 #8f8aa3 "7 min"
+  591    60  21.0 bold #b070ff "NEXT"
+  591   131  21.0 #b070ff "1"
+  607   165  box #2a2340 round 0 1375x2
+  627    72  25.0 bold #00b0ff "w6f"
+  627   148  27.0 bold #ffffff "shop: The oil"
+  627   696  18.0 #8f8aa3 "□"
+  627   720  23.0 #ece9f6 "R"
+  627   752  18.0 #8f8aa3 "□"
+  627   776  23.0 #ece9f6 "A"
+  627   809  18.0 #8f8aa3 "□"
+  627   833  23.0 #ece9f6 "V"
+  627  1007  24.0 #ece9f6 "after w5e"
+  690    60  21.0 bold #8f8aa3 "NEEDS A CARD"
+  690   226  21.0 #8f8aa3 "1"
+  706   259  box #2a2340 round 0 1281x2
+  726    72  25.0 bold #00b0ff "w7g"
+  726   148  27.0 bold #ffffff "shop: The nail"
+  726   696  18.0 #68de96 "■"
+  726   720  23.0 #ece9f6 "R"
+  726   752  18.0 #8f8aa3 "□"
+  726   776  23.0 #ece9f6 "A"
+  726   809  18.0 #8f8aa3 "□"
+  726   833  23.0 #ece9f6 "V"
+  789    60  21.0 bold #8f8aa3 "DONE TODAY"
+  789   209  21.0 #8f8aa3 "1"
+  805   242  box #2a2340 round 0 1298x2
+  825    72  25.0 bold #00b0ff "w8h"
+  825   148  27.0 #ece9f6 "shop: The key"
+  825   534  24.0 #a08ed6 "smith"
+  825   696  18.0 #68de96 "■"
+  825   720  23.0 #ece9f6 "R"
+  825   752  18.0 #68de96 "■"
+  825   776  23.0 #ece9f6 "A"
+  825   809  18.0 #68de96 "■"
+  825   833  23.0 #ece9f6 "V"
+  825  1303  24.0 #8f8aa3 "3 h"
+ 1749     0  box #2a2340 round 0 1600x2
+ 1749    60  23.0 bold #00b0ff "enter"
+ 1749   129  23.0 #8f8aa3 "open"
+the rows as the board draws them: 690353d0fdfac61c
+the row of keys: ^[0m  ^[38;2;0;176;255mf^[38;2;236;233;246m Floor ^[0m  ^[48;2;176;112;255m^[38;2;20;14;36m w Work ^[0m   ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
+  > the work
+  > 7 open, 1 for you, 1 to be ended, 1 still
+  > waits for you
+  >   w1a shop: The sign over the door, the one that is seen from the road and from the yard (smith): R done, ADRs waits for you, V to come; card a2b on the floor; 59 min
+  > to be ended
+  >   w2b shop: The gate (smith): R done, A done, V, 2 of 2 checked; smith; 60 min
+  > waits for a merge
+  > > w3c shop: The lamp (the one with a long name for a session): R done, A done, V, 1 of 2 checked; branch lamp; 61 min
+  > stands still
+  >   w4d shop: The bell (cook): Research, A to come, V to come; cook; 125 min
+  > at work
+  >   w5e shop: The rope (baker): R done, A done, V, 1 of 2 checked; two hooks are in; 7 min
+  > next
+  >   w6f shop: The oil (): R to come, A to come, V to come; after w5e; 0 min
+  > needs a card
+  >   w7g shop: The nail (): R done, A to come, V to come; ; 0 min
+  > done today
+  >   w8h shop: The key (smith): R done, A done, V done; ; 180 min
+
+==== the work: a piece
+    4    28  48.0 #8f8aa3 "‹"
+    6    68  38.0 bold #ffffff "shop: The lamp"
+   14  1468  27.0 bold #00b0ff "#w3c"
+   16  1157  24.0 #8f8aa3 "shop   ·   asked 20819 d ago"
+   58  1462  24.0 bold #8f8aa3 "to read"
+   97     0  box #2a2340 round 0 1600x2
+ 1749     0  box #2a2340 round 0 1600x2
+ 1749    60  23.0 bold #00b0ff "enter"
+ 1749   129  23.0 #8f8aa3 "comment"
+ 1749   259  23.0 bold #00b0ff "C"
+ 1749   287  23.0 #8f8aa3 "on all of it"
+ 1749   418  23.0 bold #00b0ff "tab"
+ 1749   465  23.0 #8f8aa3 "parts"
+the rows as the board draws them: cdf7bbc53907484d
+the page in rows 3 to 52, 50 of them
+at line 1 of the page
+its foot:  READING  work-w3c.md       Enter comments   o send   O and next   Tab next   Backspace back   1/16
+  | # The lamp
+  | 
+  | `w3c` · shop
+  | 
+  | - **Now:** Ready, branch lamp
+  | - **Step:** Verification, 1 of 2 checked
+  | - **With:** the one with a long name for a session
+  | 
+  | ## Pieces, each with its check
+  | 
+  | - [x] The hooks: they carry 5 kg. Proof: by hand
+  | - [ ] The sign: seen from the road
+  | 
+  | ---
+  | 
+  | On the whole entry: a comment here is about all of it.
+the page as the reader draws it: 2f2610f0eb0c8ca2
+the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
+  > entry w3c work-w3c, : shop: The lamp
+  > at part 1 of 1, line 1
+  > part 1: The piece
+  > on the whole: 0 comments
+
+==== the work: back
+    4    28  48.0 #8f8aa3 "‹"
+    6    68  38.0 bold #ffffff "shop: The lamp"
+   14  1468  27.0 bold #00b0ff "#w3c"
+   16  1157  24.0 #8f8aa3 "shop   ·   asked 20819 d ago"
+   58  1462  24.0 bold #8f8aa3 "to read"
+   97     0  box #2a2340 round 0 1600x2
+ 1749     0  box #2a2340 round 0 1600x2
+ 1749    60  23.0 bold #00b0ff "enter"
+ 1749   129  23.0 #8f8aa3 "comment"
+ 1749   259  23.0 bold #00b0ff "C"
+ 1749   287  23.0 #8f8aa3 "on all of it"
+ 1749   418  23.0 bold #00b0ff "tab"
+ 1749   465  23.0 #8f8aa3 "parts"
+the rows as the board draws them: cdf7bbc53907484d
+the page in rows 3 to 52, 50 of them
+at line 1 of the page
+its foot:  READING  work-w3c.md       Enter comments   o send   O and next   Tab next   Backspace back   1/16
+  | # The lamp
+  | 
+  | `w3c` · shop
+  | 
+  | - **Now:** Ready, branch lamp
+  | - **Step:** Verification, 1 of 2 checked
+  | - **With:** the one with a long name for a session
+  | 
+  | ## Pieces, each with its check
+  | 
+  | - [x] The hooks: they carry 5 kg. Proof: by hand
+  | - [ ] The sign: seen from the road
+  | 
+  | ---
+  | 
+  | On the whole entry: a comment here is about all of it.
+the page as the reader draws it: 2f2610f0eb0c8ca2
+the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
+  > entry w3c work-w3c, : shop: The lamp
+  > at part 1 of 1, line 1
+  > part 1: The piece
+  > on the whole: 0 comments
+
+==== the work in a narrow window
+    4    28  48.0 #8f8aa3 "‹"
+    6    68  32.0 bold #ffffff "shop: The lamp"
+   14   828  27.0 bold #00b0ff "#w3c"
+   58   822  24.0 bold #8f8aa3 "to read"
+   97     0  box #2a2340 round 0 960x2
+  924     0  box #2a2340 round 0 960x2
+  924    60  23.0 bold #00b0ff "enter"
+  924   129  23.0 #8f8aa3 "comment"
+  924   259  23.0 bold #00b0ff "C"
+  924   287  23.0 #8f8aa3 "on all of it"
+  924   418  23.0 bold #00b0ff "tab"
+  924   465  23.0 #8f8aa3 "parts"
+the rows as the board draws them: 36640eac211f116f
+the page in rows 3 to 27, 25 of them
+at line 1 of the page
+its foot:  READING  work-w3c.md      Tab next   Backspace back   1/16
+  | # The lamp
+  | 
+  | `w3c` · shop
+  | 
+  | - **Now:** Ready, branch lamp
+  | - **Step:** Verification, 1 of 2 checked
+  | - **With:** the one with a long name for a session
+  | 
+  | ## Pieces, each with its check
+  | 
+  | - [x] The hooks: they carry 5 kg. Proof: by hand
+  | - [ ] The sign: seen from the road
+  | 
+  | ---
+  | 
+  | On the whole entry: a comment here is about all of it.
+the page as the reader draws it: 8dc00c0c89f76fe5
+the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
+  > entry w3c work-w3c, : shop: The lamp
+  > at part 1 of 1, line 1
+  > part 1: The piece
+  > on the whole: 0 comments
+
+==== the order: of all
+   18    60  46.0 bold #ffffff "φactory Work" in 3 colours
+   25  1267  24.0 #8f8aa3 "4 open, 1 running, 1 for you"
+   96    60  21.0 bold #ff5e87 "CURATED"
+  112   181  box #2a2340 round 0 1359x2
+  132    89  25.0 #8f8aa3 "1"
+  132   118  25.0 bold #00b0ff "o1a"
+  132   192  27.0 bold #ffffff "The sign over the door, the one that is seen from the road and from the yard"
+  135    28  mark 6x60 #b070ff
+  165   192  23.0 #ff5e87 "#shop"
+  165   273  23.0 #68de96 "Running baker"
+  198    70  25.0 #8f8aa3 "30"
+  198   118  25.0 bold #00b0ff "o2b"
+  198   192  27.0 bold #ffffff "The gate"
+  231   192  23.0 #ff5e87 "#yard"
+  231   267  23.0 #ff9e42 "You, card a2b"
+  294    60  21.0 bold #ff5e87 "ROUGH"
+  310   160  box #2a2340 round 0 1380x2
+  330    74  25.0 #8f8aa3 "31"
+  330   118  25.0 bold #00b0ff "o3c"
+  330   192  27.0 bold #ffffff "The lamp"
+  363   192  23.0 #ff5e87 "#shop"
+  363   273  23.0 #00b0ff "Ready, branch lamp"
+  426    60  21.0 bold #ff5e87 "PILED"
+  442   142  box #2a2340 round 0 1398x2
+  462    73  25.0 #8f8aa3 "61"
+  462   118  25.0 bold #00b0ff "o4d"
+  462   192  27.0 bold #ffffff "The bell"
+  495   192  23.0 #8f8aa3 "Waits for o3c"
+ 1749     0  box #2a2340 round 0 1600x2
+ 1749    60  23.0 bold #00b0ff "enter"
+ 1749   129  23.0 #8f8aa3 "open"
+ 1749   215  23.0 bold #00b0ff "tab"
+ 1749   262  23.0 #8f8aa3 "1 workstream"
+the rows as the board draws them: 2bc942a6feb94596
+the row of keys: ^[0m  ^[38;2;0;176;255mf^[38;2;236;233;246m Floor ^[0m  ^[48;2;176;112;255m^[38;2;20;14;36m w Work ^[0m   ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
+  > the work
+  > 4 open, 1 running, 1 for you
+  > Curated
+  > > 1 o1a The sign over the door, the one that is seen from the road and from the yard #shop: Running baker
+  >   30 o2b The gate #yard: You, card a2b
+  > Rough
+  >   31 o3c The lamp #shop: Ready, branch lamp
+  > Piled
+  >   61 o4d The bell #: Waits for o3c
+
+==== the order: 1 workstream
+   18    60  46.0 bold #ffffff "φactory Work" in 3 colours
+   25  1267  24.0 #8f8aa3 "4 open, 1 running, 1 for you"
+   96    60  21.0 bold #ff5e87 "CURATED #shop"
+  112   248  box #2a2340 round 0 1292x2
+  132    89  25.0 #8f8aa3 "1"
+  132   118  25.0 bold #00b0ff "o1a"
+  132   192  27.0 bold #ffffff "The sign over the door, the one that is seen from the road and from the yard"
+  135    28  mark 6x60 #b070ff
+  165   192  23.0 #ff5e87 "#shop"
+  165   273  23.0 #68de96 "Running baker"
+  228    60  21.0 bold #ff5e87 "ROUGH #shop"
+  244   227  box #2a2340 round 0 1313x2
+  264    74  25.0 #8f8aa3 "31"
+  264   118  25.0 bold #00b0ff "o3c"
+  264   192  27.0 bold #ffffff "The lamp"
+  297   192  23.0 #ff5e87 "#shop"
+  297   273  23.0 #00b0ff "Ready, branch lamp"
+ 1749     0  box #2a2340 round 0 1600x2
+ 1749    60  23.0 bold #00b0ff "enter"
+ 1749   129  23.0 #8f8aa3 "open"
+ 1749   215  23.0 bold #00b0ff "tab"
+ 1749   262  23.0 #8f8aa3 "the next workstream"
+the rows as the board draws them: 414c61c159314637
+the row of keys: ^[0m  ^[38;2;0;176;255mf^[38;2;236;233;246m Floor ^[0m  ^[48;2;176;112;255m^[38;2;20;14;36m w Work ^[0m   ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
+  > the work
+  > 4 open, 1 running, 1 for you
+  > Curated
+  > > 1 o1a The sign over the door, the one that is seen from the road and from the yard #shop: Running baker
+  > Rough
+  >   31 o3c The lamp #shop: Ready, branch lamp
+
+==== the order: the next
+   18    60  46.0 bold #ffffff "φactory Work" in 3 colours
+   25  1267  24.0 #8f8aa3 "4 open, 1 running, 1 for you"
+   96    60  21.0 bold #ff5e87 "CURATED #yard"
+  112   243  box #2a2340 round 0 1297x2
+  132    70  25.0 #8f8aa3 "30"
+  132   118  25.0 bold #00b0ff "o2b"
+  132   192  27.0 bold #ffffff "The gate"
+  135    28  mark 6x60 #b070ff
+  165   192  23.0 #ff5e87 "#yard"
+  165   267  23.0 #ff9e42 "You, card a2b"
+ 1749     0  box #2a2340 round 0 1600x2
+ 1749    60  23.0 bold #00b0ff "enter"
+ 1749   129  23.0 #8f8aa3 "open"
+ 1749   215  23.0 bold #00b0ff "tab"
+ 1749   262  23.0 #8f8aa3 "the next workstream"
+the rows as the board draws them: 1b23543fd0d3e5f0
+the row of keys: ^[0m  ^[38;2;0;176;255mf^[38;2;236;233;246m Floor ^[0m  ^[48;2;176;112;255m^[38;2;20;14;36m w Work ^[0m   ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
+  > the work
+  > 4 open, 1 running, 1 for you
+  > Curated
+  > > 30 o2b The gate #yard: You, card a2b
+
+==== the order: the last one there
+   18    60  46.0 bold #ffffff "φactory Work" in 3 colours
+   25  1267  24.0 #8f8aa3 "4 open, 1 running, 1 for you"
+   96    60  21.0 bold #ff5e87 "CURATED #yard"
+  112   243  box #2a2340 round 0 1297x2
+  132    70  25.0 #8f8aa3 "30"
+  132   118  25.0 bold #00b0ff "o2b"
+  132   192  27.0 bold #ffffff "The gate"
+  135    28  mark 6x60 #b070ff
+  165   192  23.0 #ff5e87 "#yard"
+  165   267  23.0 #ff9e42 "You, card a2b"
+ 1749     0  box #2a2340 round 0 1600x2
+ 1749    60  23.0 bold #00b0ff "enter"
+ 1749   129  23.0 #8f8aa3 "open"
+ 1749   215  23.0 bold #00b0ff "tab"
+ 1749   262  23.0 #8f8aa3 "the next workstream"
+the rows as the board draws them: 1b23543fd0d3e5f0
+the row of keys: ^[0m  ^[38;2;0;176;255mf^[38;2;236;233;246m Floor ^[0m  ^[48;2;176;112;255m^[38;2;20;14;36m w Work ^[0m   ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
+  > the work
+  > 4 open, 1 running, 1 for you
+  > Curated
+  > > 30 o2b The gate #yard: You, card a2b
+
+==== the order in a narrow window
+   18    60  46.0 bold #ffffff "φactory Work" in 3 colours
+   25   627  24.0 #8f8aa3 "4 open, 1 running, 1 for you"
+   96    60  21.0 bold #ff5e87 "CURATED #yard"
+  112   243  box #2a2340 round 0 657x2
+  132    70  25.0 #8f8aa3 "30"
+  132   118  25.0 bold #00b0ff "o2b"
+  132   192  27.0 bold #ffffff "The gate"
+  135    28  mark 6x60 #b070ff
+  165   192  23.0 #ff5e87 "#yard"
+  165   267  23.0 #ff9e42 "You, card a2b"
+  924     0  box #2a2340 round 0 960x2
+  924    60  23.0 bold #00b0ff "enter"
+  924   129  23.0 #8f8aa3 "open"
+  924   215  23.0 bold #00b0ff "tab"
+  924   262  23.0 #8f8aa3 "the next workstream"
+the rows as the board draws them: 3eb272c37134bf02
+the row of keys: ^[0m  ^[38;2;0;176;255mf^[38;2;236;233;246m Floor ^[0m  ^[48;2;176;112;255m^[38;2;20;14;36m w Work ^[0m   ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
+  > the work
+  > 4 open, 1 running, 1 for you
+  > Curated
+  > > 30 o2b The gate #yard: You, card a2b
+

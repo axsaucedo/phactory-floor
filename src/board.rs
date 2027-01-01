@@ -173,6 +173,8 @@ pub struct Entry {
     doubt: bool,
     /// What the card asks, as a number from store.py, and all of it as it was read (asked_of there).
     asked_as: String,
+    /// That their answer was to another text than the card has now, in the words of store.py.
+    older: String,
     asked_of: J,
     /// The page of one that is in no file: what Claude Code asks, or what a session waits for.
     pub text: String,
@@ -234,6 +236,7 @@ impl Entry {
             instead: None,
             doubt: false,
             asked_as: s("asked_as"),
+            older: s("older"),
             asked_of: j.get("asked_of").clone(),
             text: String::new(),
             of: Vec::new(),
@@ -451,6 +454,9 @@ impl Entry {
     /// What is picked, in words, and whether it still has to be sent.
     fn answered(&self) -> Option<(String, bool)> {
         let word = |yes| if yes { "Yes" } else { "No" };
+        if !self.older.is_empty() && self.picks() == 0 {
+            return Some((self.older.clone(), false));
+        }
         if let Some((yes, sent)) = self.all_said() {
             return Some((sent.map_or(format!("{} is picked, not sent", word(yes)), |t| format!("{}, sent {}", word(yes), clock(t))), sent.is_none()));
         }
@@ -527,6 +533,10 @@ impl Entry {
     /// All that is new on it as the message for the phantom, to the letter of store.py send. The first line is not set in and the others are: so ph
     /// tells one from the next.
     fn message(&self) -> String {
+        self.message_with(true)
+    }
+    /// VERSION: with the line that names the text of the card. The messages of the Floor before that had none.
+    fn message_with(&self, version: bool) -> String {
         let of = |i: usize| self.asked_of.arr().get(i).map_or("", J::str);
         let or = |a: &str, b: &str| if a.is_empty() { b.to_string() } else { a.to_string() };
         let (yes, no, new) = (of(1), of(2), |n: &&Note| n.sent.is_none() && !n.text.trim().is_empty());
@@ -546,8 +556,11 @@ impl Entry {
         // Only their own words have lines of their own.
         let one = |s: &str| s.replace(ENDS, " ");
         out.iter_mut().for_each(|o| *o = one(o));
+        // Which text of the card the answer is to, as store.py writes it down with it. The question of a session is its whole text and has none.
+        let version = (version && !out.is_empty() && !self.ask && self.asked_as.len() == 16).then(|| format!("To version {} of the card, asked {} UTC", &self.asked_as[..4], utc(self.asked)[..16].replace('T', " ")));
         out.extend(self.notes.iter().filter(new).map(|n| format!("{}, line {}, on \"{}\": {}", one(self.parts.iter().rfind(|p| p.1 == n.part).map_or(&n.part, |p| &p.0)), n.line, one(&n.quote), n.text)));
         out.extend(self.whole.iter().filter(new).map(|n| format!("On the whole: {}", n.text)));
+        out.extend(version);
         let short = if self.short.is_empty() { String::new() } else { format!("{} ", one(&self.short)) };
         let mut text = format!("On the Phactory Floor, {short}\"{}\" ({}, entry {}), the owner says:", one(&self.title), one(&self.project), self.id);
         for o in out {
@@ -569,7 +582,7 @@ impl Entry {
     /// by and TELL the phantom, and OLD is the record before it. If that one CAME, TEXT leaves out its words, and else it names it.
     #[allow(clippy::too_many_arguments)]
     fn record(&self, id: &str, tell: &str, mark: &str, text: &str, at: f64, old: &str, came: bool) -> String {
-        format!("{{{},\"id\":{},\"tell\":{},\"mark\":{},\"text\":{},\"old\":{},\"came\":{came},\"sent\":{at},{}", self.new_words(None), json::quote(id), json::quote(tell), json::quote(mark), json::quote(text), json::quote(old), &self.keys()[1..])
+        format!("{{{},\"id\":{},\"tell\":{},\"mark\":{},\"text\":{},\"old\":{},\"came\":{came},\"asked\":{},\"sent\":{at},{}", self.new_words(None), json::quote(id), json::quote(tell), json::quote(mark), json::quote(text), json::quote(old), self.asked, &self.keys()[1..])
     }
     /// What is in this record too counts as sent, at T. Of the answers only where the card asks the same and was not asked again since, and another one
     /// than there takes it back.
@@ -627,6 +640,7 @@ impl Entry {
         let notes = |k: &str| j.get(k).arr().iter().map(Note::read).collect();
         let mut e = self.clone();
         e.asked_as = j.get("asked_as").str().into();
+        e.asked = j.get("asked").num().unwrap_or(self.asked);
         (e.notes, e.whole) = (notes("comments"), notes("whole"));
         e.said = picked(j.get("yes")).map(|yes| (yes, None));
         for (i, q) in e.each.iter_mut().enumerate() {
@@ -641,7 +655,7 @@ impl Entry {
             ([_, card, _, signs], [_, of, asked, said]) => (card, signs) == (of, said) && asked.parse::<i64>().is_ok(),
             (_, name) => all.is_empty() && name.len() == 1,
         };
-        ends && e.message() == j.get("text").str()
+        ends && e.message_with(j.get("asked").num().is_some()) == j.get("text").str()
     }
     /// What goes out behind a message in doubt, by its name (KEY) in what ph has.
     fn behind(&self, record: &str, key: &str, all: &asks::Answers) -> Behind {
@@ -2580,7 +2594,10 @@ impl App {
             "\t" | "\x1b[Z" => self.tab(at, k == "\t"),
             // Enter does what Tab has chosen, and one stays there. On the last line it is the reader's.
             "t" => match self.stands(&self.entries[e].id.clone(), false) {
-                true => self.focus(&self.entries[e].go),
+                true => {
+                    self.focus(&self.entries[e].go);
+                    self.says = "to its tab".into();
+                }
                 false => self.says = LOOK.into(),
             },
             "a" => self.ask_whole(e),
@@ -4294,6 +4311,8 @@ impl App {
             // A look for keys right when the last of it has stood long enough.
             let last = self.on.cards.iter().map(|d| d.since).fold(self.on.since, Instant::max) + STOOD;
             let wait = if self.on.quiet >= last { wait } else { wait.min(last.saturating_duration_since(Instant::now()).as_millis() as i32 + 1) };
+            // What a key has set going shows right behind it: a page that is made anew, or the whole screen as for p and ?.
+            let wait = if FRESH.load(Relaxed) || RESIZED.load(Relaxed) { 0 } else { wait };
             if !self.tty.wait(wait) {
                 break;
             }

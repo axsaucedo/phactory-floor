@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""ph work prints the first 30 in under 0.3 s, with 200 pieces, 8 repositories and a long log. Its best of 7 counts, since a full Mac slows some of them, and what makes it slow
-is counted too: how often git begins, and whether a python3 that is only a script of a manager of versions is waited for."""
+"""ph work prints the first 30, with 200 pieces, 8 repositories and a long log, and nothing that makes it slow is there: how often git begins is counted, and whether a python3 that
+is only a script of a manager of versions is waited for. Whether it got slower is judged by make slower, which plays this with two commits on the same Mac. Here it is red only
+if its best of 7 takes longer than 2 s."""
 import json, os, shutil, subprocess, sys, time
 import hand
+OF = os.environ.get('FLOOR_OF') or hand.ROOT   # slower.py plays this with the program of another commit
 D = hand.TMP / 'soon'; shutil.rmtree(D, ignore_errors=True); P = D / 'ph'; W = P / 'phantom/work'; (W / 'shop').mkdir(parents=True); (P / 'phantom/board').mkdir(); bad = []; now = time.time()
 def ok(what, good, more=''):
     print('ok  ' if good else 'FAIL', what, '' if good else more, flush=True)
@@ -21,11 +23,12 @@ ls = D / 'ls.json'; ls.write_text(json.dumps([{'pane': f's{n}', 'state': 'done',
 counted = D / 'git-began'; script('bin/git', f'echo x >> {counted}\nexec {real} "$@"'); waited = D / 'waited'; script('shims/python3', f'echo x >> {waited}\nsleep 1\nexec {sys.executable} "$@"')
 e = {**{k: v for k, v in os.environ.items() if not k.startswith(('PH_', 'WORK_', 'BOARD_'))}, 'PH_DIR': str(P), 'PH_BIN': str(ph), 'WORK_BOARD': str(P / 'phantom/board'), 'PH_PANE': 'phantom'}
 def run(*first):
-    s = time.time(); r = subprocess.run([str(hand.ROOT / 'bin/work')], capture_output=True, text=True, env={**e, 'PATH': ':'.join([*map(str, first), e['PATH']])}); return time.time() - s, r
+    s = time.time(); r = subprocess.run([f'{OF}/bin/work'], capture_output=True, text=True, env={**e, 'PATH': ':'.join([*map(str, first), e['PATH']])}); return time.time() - s, r
 _, r = run(D / 'bin'); lines = r.stdout.splitlines(); began = len(counted.read_text().split()) if counted.exists() else 0
 ok('it prints the first 30, and how many there are', len(lines) == 31 and '30 of 200' in lines[-1], r.stdout[-300:] + r.stderr[-300:])
 ok('each has what git says: not merged, merged, and a branch without work of its own', ' aa2 ' in lines[0] and all(any(x in l for l in lines) for x in ('Waits for a merge, ahead of repo0', 'Running s1, its proof is still to come', 'Stopped, s2 rests for 2 h')), lines[:3])
 ok('git begins 3 times for each repository, and twice to ask which pages it keeps', began == 26, began)
 if any(os.access(p, os.X_OK) for p in ('/opt/homebrew/bin/python3', '/usr/local/bin/python3', '/usr/bin/python3')): _, r = run(D / 'shims'); ok('a script in front of python3 is not waited for', r.returncode == 0 and not waited.exists(), r.stderr[-300:])
-took = sorted(run()[0] for _ in range(7)); print('      ' + ' '.join(f'{t * 1000:.0f}' for t in took) + ' ms'); ok('and all of it takes less than 0.3 s', took[0] < 0.3, took[0])
+took = sorted(run()[0] for _ in range(7)); print('      ' + ' '.join(f'{t * 1000:.0f}' for t in took) + ' ms'); ok('and it does not hang', took[0] < 2, took[0])
+if hand.TIMES: print(f'ok   ph work prints the list: {took[0] * 1000:.0f} ms')
 print('failed:', ', '.join(bad) if bad else 'none'); sys.exit(bool(bad))

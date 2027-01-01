@@ -7,9 +7,9 @@ of src/board/ground.rs, which knows ls and tell.
 
 A program that takes longer than LIMIT seconds (30), and 10 for each further check in it, is ended and red. A red chance sequence is not cut down here, since that takes up to half a minute: ANY_CUT=30 does it.
 It says how much of the time was work, of the checks and of store.py. The rest was waiting: for an event, a file, or a core of a busy Mac.
-quick leaves out the chance sequences and what cost half of the work and found next to nothing that the others don't (LEFT). NAME... plays only checks with that in their name. serve SOCKET is for a test program that nobody gave a server (cargo test)."""
+quick leaves out the chance sequences and what cost half of the work and found next to nothing that the others don't (LEFT). It plays the suite work too, unless that was green on the same files (ALSO). NAME... plays only checks with that in their name. serve SOCKET is for a test program that nobody gave a server (cargo test)."""
 import io, json, os, pathlib, random, socket, subprocess, sys, tempfile, time, traceback
-import argparse, datetime, fcntl, functools, gzip, hashlib, re, shlex, signal, struct, zlib  # noqa: F401  store.py and work.py use these: a fork that has to load them needs 9 ms more
+import argparse, datetime, fcntl, functools, gzip, hashlib, re, runpy, shlex, signal, struct, warnings, zlib  # noqa: F401  store.py and work.py use these: a fork that has to load them needs 9 ms more
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CODE = {}
 real_run, real_popen = subprocess.run, subprocess.Popen
@@ -78,6 +78,34 @@ def popen(a, **k):
         finally: mark.unlink(missing_ok=True); os._exit(0)
 
 
+def suite(name):
+    """A suite that plays only commands, as it is, in this process: each store.py, work.py and pieces.py that it starts is a fork of it."""
+    os.environ['FLOOR_SHORT'] = '1'; sys.argv = [f'quick-{name}.py']; sys.path[0] = str(ROOT / 'checks'); import hand
+    [code(str(ROOT / f'{n}.py')) for n in COMMANDS]; warnings.filterwarnings('ignore', 'This process', DeprecationWarning)
+    def start(a, **k):
+        a = [str(x) for x in a]; env = dict(k.get('env') or os.environ)
+        if a[0] == str(hand.BOARD): a[:1] = [sys.executable, str(ROOT / 'store.py')]; env['BOARD_STORE'] = a[1]; env.pop('BOARD_KEY', None)   # as bin/board does
+        if a[0] == env.get('PH_BIN') and (f := pathlib.Path(a[0] + '.json')).exists():   # the stand-in of the suite, without a shell for each time
+            j = json.loads(f.read_text()); there = a[1:2] == ['ls']
+            if not there:
+                with open(j['told'], 'a') as t: t.write(''.join(f'{x}|' for x in (env.get('PH_PANE', ''), *a[1:])) + '\n')
+            return subprocess.CompletedProcess(a, 0, pathlib.Path(j['ls']).read_text() if there else '', '')
+        if k.get('timeout') or not ours(a) or pathlib.Path(a[1]).stem not in COMMANDS: return real_run(a, **k)
+        said = tempfile.TemporaryFile(); pid = os.fork()
+        if not pid:
+            try:
+                global run, popen; run, popen = start, real_popen; [sys.modules.pop(n, None) for n in COMMANDS]; sys.path[:] = [str(ROOT), *[p for p in sys.path if not p.startswith(str(ROOT))]]; os.chdir(k.get('cwd') or '.')
+                said.write(json.dumps(play(a[1], a[2:], env, k.get('input') or '')).encode()); said.flush()
+            finally: os._exit(0)
+        os.waitpid(pid, 0); said.seek(0); return subprocess.CompletedProcess(a, *json.loads(said.read() or '[1, "", "it ended without a word"]'))
+    subprocess.run = start; runpy.run_path(str(ROOT / f'checks/{name}.py'), run_name='__main__')
+
+
+def same(name):
+    """All that such a suite depends on, as one number."""
+    return hashlib.sha256(b''.join(p.read_bytes() for p in (*(ROOT / f'{n}.py' for n in COMMANDS), *sorted((ROOT / 'bin').iterdir()), *(ROOT / f'checks/{n}.py' for n in (name, 'hand', 'fast'))))).hexdigest()
+
+
 def serve(path, parent):
     """Ends with the process that wanted it."""
     signal.signal(signal.SIGCHLD, signal.SIG_IGN)
@@ -107,11 +135,14 @@ def ended(p):
 
 
 # What one check does is shared by so many programs, so that none of them takes long. The list of the click repeats each 4 rows, so it is not 4 there.
-SHARED = ('board::played::', 7), ('board::screens::', 6), ('board::decides::a_click_answers', 6)
+SHARED = ('board::played::', 7), ('board::screens::', 7), ('board::decides::a_click_answers', 6)
 
 # Of 41 faults that were hidden in the board the fast checks found 20, and quick finds the same 20. The click check found 3, each of them also found by another. Of the played keys 1 part found 1 that nothing else did.
 LEFT = 'board::decides::a_click_answers', 'board::played::'
 STAYS = '4/7'
+# This suite of the whole run is in quick too. Of 12 faults in work.py and store.py that the checks here missed it found the 3 that did harm, among them a done that does nothing. The suites store and
+# pieces found none of them. If it was green on the very same files it isn't played again.
+COMMANDS, ALSO = ('store', 'work', 'pieces'), ('work',)
 
 # The other checks are so short that these few programs play them, one after the other in each: 10 programs that start at once take 0.7 s only for that.
 TOGETHER = int(os.environ.get('TOGETHER', 6))
@@ -133,10 +164,11 @@ def main():
     parts = [([n], {}) for n in names if n.startswith(('board::played::', 'board::screens::'))] if whole else [([n], {'PART': f'{k}/{of}'}) for n in names for w, of in SHARED if n.startswith(w) for k in range(of)]
     short = [n for n in names if n != long and not n.startswith(tuple(w for w, _ in SHARED[:2 if whole else None]))]; parts += [(short[k::TOGETHER], {}) for k in range(min(TOGETHER, len(short)))]
     if quick and not wanted: parts = [p for p in parts if not p[0][0].startswith(LEFT) or p[1].get('PART') == STAYS and p[0][0].startswith(LEFT[1])]
+    if quick and not wanted: parts[:0] = [([f'suite {n}'], {}) for n in ALSO if not (f := ROOT / f'tmp/green-{n}').exists() or f.read_text() != same(n)]
     parts += [([long], {'ANY_FROM': str(n), 'ANY_RUNS': '2'}) for n in range(1, 41, 2)] if long in names else []
     env = {'ANY_CUT': '0', **os.environ, 'FLOOR_FAST': str(sock)}; limit = float(os.environ.get('LIMIT') or 30); go, red, took, all_, cut, did, most = [], [], [], [], [], {}, int(os.environ.get('JOBS') or os.cpu_count())
     def end(p):
-        p[3].seek(0); out = p[3].read().decode(errors='replace'); p[3].close(); bad = [b for b in re.findall(r'^    (\S+)$', out, re.M) if b in p[0][0]]; code = p[1].returncode or int(f'{len(p[0][0])} passed' not in out); took.append((time.time() - p[2], (bad or p[0][0])[0].split('::')[-1] + (f' and {len(p[0][0]) - 1} more' if len(p[0][0]) > 1 and not bad else ''), p[0][1].get('ANY_FROM') or p[0][1].get('PART', ''))); all_.append([*took[-1][1:], round(p[2] - built, 2), round(time.time() - built, 2), code, p[4], 'the second time it is another text' in out and p[0][0][0].startswith(('board::screens::', 'board::played::')), round(p[5], 3), p[1].pid])
+        p[3].seek(0); out = p[3].read().decode(errors='replace'); p[3].close(); bad = [b for b in re.findall(r'^    (\S+)$', out, re.M) if b in p[0][0]]; its = p[0][0][0].startswith('suite ') and p[0][0][0][6:]; code = p[1].returncode or int(not its and f'{len(p[0][0])} passed' not in out); its and not code and (ROOT / f'tmp/green-{its}').write_text(p[6]); out = '\n'.join(l for l in out.splitlines() if not its or not l.startswith('ok  ')); took.append((time.time() - p[2], (bad or p[0][0])[0].split('::')[-1] + (f' and {len(p[0][0]) - 1} more' if len(p[0][0]) > 1 and not bad else ''), p[0][1].get('ANY_FROM') or p[0][1].get('PART', ''))); all_.append([*took[-1][1:], round(p[2] - built, 2), round(time.time() - built, 2), code, p[4], 'the second time it is another text' in out and p[0][0][0].startswith(('board::screens::', 'board::played::')), round(p[5], 3), p[1].pid])
         for l in out.splitlines():
             if 'cut in view: ' in l: cut.append([int(x) for x in l.split('cut in view: ')[1].split()])
             if ' sequences from seed ' in l and l.endswith('}'):
@@ -145,7 +177,7 @@ def main():
     while parts or go:
         while parts and len(go) < most:
             # Into a file: a pipe is full after 64 KB, and a red check of the screens says more than that.
-            part = parts.pop(0); said = tempfile.TemporaryFile(); go.append([part, real_popen([program, *part[0], '--exact', '--test-threads=1', '--nocapture'], cwd=ROOT, env={**env, **part[1]}, stdout=said, stderr=subprocess.STDOUT), time.time(), said, False, 0.0])
+            part = parts.pop(0); said = tempfile.TemporaryFile(); go.append([part, real_popen([sys.executable, '-B', __file__, *part[0][0].split()] if part[0][0].startswith('suite ') else [program, *part[0], '--exact', '--test-threads=1', '--nocapture'], cwd=ROOT, env={**env, **part[1]}, stdout=said, stderr=subprocess.STDOUT), time.time(), said, False, 0.0, part[0][0].startswith('suite ') and same(part[0][0][6:])])
         for p in go:
             if time.time() - p[2] > limit + 10 * (len(p[0][0]) - 1) and not ended(p): p[4] = True; p[1].kill()
         for p in [p for p in go if ended(p)]: go.remove(p); end(p)
@@ -162,7 +194,7 @@ def main():
     for a in all_: a[8] = round(work.get(str(a[8]), 0), 3)
     said.unlink(missing_ok=True); sock.unlink(missing_ok=True); print(*red, sep='\n'); (ROOT / 'tmp/fast.json').write_text(json.dumps({'build': built - began, 'checks': time.time() - built, 'parts': all_}))
     if os.environ.get('FLOOR_OTHER_MAC') and any('board::screens::' in n for n in names):
-        print('left out, as FLOOR_OTHER_MAC says that this is not the Mac of checks/screens.txt: how the letters of a page are drawn, on', (ROOT / 'checks/screens.txt').read_text().count('the page as the reader draws it: '), 'screens')
+        was = (ROOT / 'checks/screens.txt').read_text(); print('left out, as FLOOR_OTHER_MAC says that this is not the Mac of checks/screens.txt: how the letters of a page are drawn, on', was.count('the page as the reader draws it: '), 'screens, and the number for all that the board draws itself, on', was.count('the rows as the board draws them: '))
     print('the longest:', ', '.join(f'{n}{f} {s:.2f} s' for s, n, f in sorted(took, reverse=True)[:6]))
     each = [sum(x) for x in zip(*((a[3] - a[2], a[7], a[8]) for a in all_))] or [0, 0, 0]
     print(f'all parts together: {each[0]:.1f} s, of these {each[1]:.1f} s work of the checks and {each[2]:.1f} s of store.py')
@@ -171,4 +203,5 @@ def main():
 
 if __name__ == '__main__':
     if sys.argv[1:2] == ['serve']: serve(sys.argv[2], os.getppid())
+    if sys.argv[1:2] == ['suite']: sys.exit(suite(sys.argv[2]))
     main()
