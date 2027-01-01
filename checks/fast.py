@@ -20,6 +20,20 @@ def code(script):
     return CODE[script]
 
 
+KEPT, real_read = {}, pathlib.Path.read_bytes
+
+
+def read_bytes(p):
+    """A file is opened anew only if it is another one by now. On a full Mac each opening waits, and a list opens about 30, nearly all as they were. What is asked before it
+    is read can only be too old, and then the next one reads it again."""
+    s = os.stat(p); now = s.st_ino, s.st_mtime_ns, s.st_ctime_ns, s.st_size
+    if KEPT.get(str(p), ('',))[0] != now: KEPT[str(p)] = now, real_read(p)
+    return KEPT[str(p)][1]
+
+
+def read_text(p, encoding=None, errors=None, newline=None): return io.TextIOWrapper(io.BytesIO(read_bytes(p)), encoding or 'utf-8', errors, newline).read()
+
+
 def play(script, args, env, text):
     """The script as a program of its own, in this process, which is a fork: its exit code, and what it said on both ways."""
     os.environ.clear(); os.environ.update(env); random.seed(); sys.argv = [script, *args]; sys.path[0] = str(ROOT)
@@ -67,7 +81,7 @@ def popen(a, **k):
 def serve(path, parent):
     """Ends with the process that wanted it."""
     signal.signal(signal.SIGCHLD, signal.SIG_IGN)
-    s = socket.socket(socket.AF_UNIX); s.bind(path); s.listen(128); s.settimeout(.5); [code(str(ROOT / n)) for n in ('store.py', 'work.py')]
+    s = socket.socket(socket.AF_UNIX); s.bind(path); s.listen(128); s.settimeout(.5); [code(str(ROOT / n)) for n in ('store.py', 'work.py')]; pathlib.Path.read_bytes, pathlib.Path.read_text = read_bytes, read_text
     while os.getppid() == parent:
         try: c, _ = s.accept()
         except TimeoutError: continue
