@@ -145,6 +145,7 @@ def asked():
 
 # The pieces, each about 2 minutes or less. Without a number all of them play.
 PIECES = [(looks,), (menus, asked), (ids, pool, again)]
+hand.pieces(len(PIECES))
 for case in PIECES[hand.PIECE - 1] if hand.PIECE else (ids, pool, again, menus, looks, asked):
     try: case()
     except Exception as e: ok(f'{case.__name__} plays to its end', False, repr(e))

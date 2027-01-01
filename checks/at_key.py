@@ -243,6 +243,7 @@ CASES = {'equal': equal, 'slow': slow, 'stood': stood, 'typed here': typed_here,
 if __name__ == '__main__':
     if len(sys.argv) > 1: sys.exit(bool(CASES[sys.argv[1]]()))
     names = [c for c in CASES if c != 'slow']   # key_time.py plays 'slow'
+    hand.pieces(4)
     if hand.PIECE: names = [names[i::4] for i in range(4)][hand.PIECE - 1]   # every fourth, so that the 4 pieces take about as long
     def one(n): r = subprocess.run([sys.executable, __file__, n], capture_output=True, text=True); print(f'-- {n}\n{(r.stdout + r.stderr[-900:]).strip()}', flush=True); return n if r.returncode else None
     with ThreadPoolExecutor(8) as pool: bad = [b for b in pool.map(one, names) if b]   # nearly all of their time is waiting

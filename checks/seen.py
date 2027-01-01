@@ -124,6 +124,7 @@ if __name__ == '__main__':
     if case := os.environ.get('CASE'): CASES[case](); sys.exit(bool(bad))
     def one(c): r = subprocess.run([sys.executable, __file__], env={**os.environ, 'CASE': c}, capture_output=True, text=True); print((r.stdout + r.stderr[-900:]).strip(), flush=True); return c if r.returncode else None
     names = sys.argv[1:] or list(CASES)
+    hand.pieces(3)
     if hand.PIECE: names = [names[i::3] for i in range(3)][hand.PIECE - 1]   # every third, so that the 3 pieces take about as long
     with ThreadPoolExecutor(4) as ex: bad = [c for c in ex.map(one, names) if c]
     print('failed:', ', '.join(bad) if bad else 'none'); sys.exit(bool(bad))
