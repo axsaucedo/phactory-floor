@@ -417,16 +417,19 @@ def hand_over(text):
         except (OSError, subprocess.TimeoutExpired): r = None
         if r and r.returncode == 0 and r.stdout.strip() in ('typed', 'not typed'): return
     with open(notes or DIR / 'sent-to-the-phantom.txt', 'a') as f: f.write(text)
-def whose(id, text, tries=2):
-    """Whether the host user typed this answer, by ph's memory and by no file: typed, not typed or not known. Nothing if ph does not answer that."""
-    ask = json.dumps({'op': 'whose', 'v': 5, 'id': id, 'text': text}).encode()
+def ask_ph(tries=2, **ask):
+    """The text that ph answers over its socket, which starts no program. Nothing if it does not answer."""
+    all = json.dumps({'v': 5, **ask}).encode()
     try:
         with socket.socket(socket.AF_UNIX) as s:
-            s.settimeout(5); s.connect(os.environ.get('PH_SOCK') or str(pathlib.Path(os.environ.get('PH_DIR') or pathlib.Path.home() / '.ph') / 'ph.sock')); s.sendall(b'J' + struct.pack('>I', len(ask)) + ask)
+            s.settimeout(5); s.connect(os.environ.get('PH_SOCK') or str(pathlib.Path(os.environ.get('PH_DIR') or pathlib.Path.home() / '.ph') / 'ph.sock')); s.sendall(b'J' + struct.pack('>I', len(all)) + all)
             with s.makefile('rb') as f: r = json.loads(f.read(struct.unpack('>I', f.read(5)[1:])[0]))
-    except socket.timeout: return whose(id, text, tries - 1) if tries else ''   # ph is slow for a moment
+    except socket.timeout: return ask_ph(tries - 1, **ask) if tries else ''   # ph is slow for a moment
     except (OSError, ValueError, struct.error): return ''
-    return r['text'] if isinstance(r, dict) and r.get('ok') is True and r.get('text') in ('typed', 'not typed', 'not known') else ''
+    return str(r.get('text') or '') if isinstance(r, dict) and r.get('ok') is True else ''
+def whose(id, text):
+    """Whether the host user typed this answer, by ph's memory and by no file: typed, not typed or not known. Nothing if ph does not answer that."""
+    said = ask_ph(op='whose', id=id, text=text); return said if said in ('typed', 'not typed', 'not known') else ''
 def answer_of(id): f = file(id, '.answer'); return {'comments': [], 'whole': [], 'yes': None, **(json.loads(f.read_text()) if f.exists() else {})}
 def is_booked(a, keys): return any(c and c.get('sent') == keys['sent'] for c in [a['yes'], *(a.get('each') or []), *a['comments'], *a['whole'], *a.get('past', [])])
 def book(id, keys):

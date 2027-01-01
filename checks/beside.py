@@ -24,6 +24,7 @@ try:
         def then(keys, there):   # the next key only once the board says that this one is done
             H.types(keys, .4); end = time.time() + 20
             while not there() and time.time() < end: H.window(.1)
+        at = hand.ROOT / 'target/release/board.at'; at = at.read_text().strip() if at.exists() else 'nothing'; ok('its first line names the commit that it was built from', not at or f' at {at} of ' in shown().split('\n')[0], (at, shown()[:120]))
         then('j\r', lambda: '\nentry ' in shown()); H.window(1); was = line(); then('j', lambda: line() != was); then('\r', lambda: 'a comment is open' in shown()); H.types('from the board', 1); then('\r', lambda: ', not sent' in shown() and 'a comment is open' not in shown()); f = P / 'phantom/page-comments.txt'; H.window(1); then('\x01\r', lambda: f.exists() and 'from the board' in f.read_text())
         t = f.read_text() if f.exists() else ''; ok('a comment typed there is in the file for the phantom', 'from the board' in t and 'The three spikes are finished' in t, t)
         H.types('\x1b[27u', 1); H.types('q', 1.5); front = [p['pane'] for p in panes() if p.get('focused')]; ok('q goes over to the phantom, and the board stays', front == ['phantom'] and any(p.get('program') == 'board' for p in panes()), front)
