@@ -2580,10 +2580,7 @@ impl App {
             "\t" | "\x1b[Z" => self.tab(at, k == "\t"),
             // Enter does what Tab has chosen, and one stays there. On the last line it is the reader's.
             "t" => match self.stands(&self.entries[e].id.clone(), false) {
-                true => {
-                    self.focus(&self.entries[e].go);
-                    self.says = "to its tab".into();
-                }
+                true => self.focus(&self.entries[e].go),
                 false => self.says = LOOK.into(),
             },
             "a" => self.ask_whole(e),
@@ -4297,8 +4294,6 @@ impl App {
             // A look for keys right when the last of it has stood long enough.
             let last = self.on.cards.iter().map(|d| d.since).fold(self.on.since, Instant::max) + STOOD;
             let wait = if self.on.quiet >= last { wait } else { wait.min(last.saturating_duration_since(Instant::now()).as_millis() as i32 + 1) };
-            // What a key has set going shows right behind it: a page that is made anew, or the whole screen as for p and ?.
-            let wait = if FRESH.load(Relaxed) || RESIZED.load(Relaxed) { 0 } else { wait };
             if !self.tty.wait(wait) {
                 break;
             }
