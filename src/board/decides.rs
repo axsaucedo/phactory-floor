@@ -391,7 +391,7 @@ fn a_card_stays_in_its_frame_at_each_width() {
     let note = || Note { text: "only the red one".into(), ..Note::read(&J::Null) };
     let form = |kind: &str, more: &str| {
         let mut e = entry(&format!(r#"{{"id":"lamp","state":"open","asked":100,"kind":"{kind}","project":"the phantom","title":"May the lamps in the shop be changed, and the sign over the door with them?","yes":"They are.","no":"They stay."{more}}}"#));
-        (e.short, e.score) = ("3ty".into(), Some((180.0, 3300.0)));
+        (e.short, e.score, e.asked) = ("3ty".into(), Some((18.0, 55.0)), now() - 2.0 * 86400.0);
         e
     };
     let settled = |mut e: Entry, was: Option<bool>| {

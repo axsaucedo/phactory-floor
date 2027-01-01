@@ -1753,7 +1753,9 @@ impl App {
         let (x, right) = (x0 + 12.0 * u, x1 - 12.0 * u);
         let (blue, pink, one) = (self.theme.lead[1], self.theme.lead[2], 16.0 * u);
         let line = y + 6.0 * u;
-        let taken = self.aged(m, e, 11.5, if e.holds { ORANGE } else { DIM }, (right, line), one);
+        let ink = if e.holds { ORANGE } else { DIM };
+        // In a narrow pane the score makes room for an answer that did not get in.
+        let taken = if e.failed_as.is_empty() || self.size.cols >= 60 { self.aged(m, e, 11.5, ink, (right, line), one) } else { m.one(&age(e.asked), 11.5, ink, false, (right, line), 80.0 * u, one, true) };
         // The score and the age keep their place, and all that stands at the left of them ends before it.
         let room = right - taken - 12.0 * u;
         let mut at = x;
