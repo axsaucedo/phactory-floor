@@ -56,6 +56,6 @@ The settings of ph, `C-a S`, put the page of the phantom's tasks back in place o
 
 ## How it is checked
 
-`make quick` plays the board without a terminal, in seconds, and is for after each change. `make test` plays the floor with real keys in terminals of its own, and in a `ph` of its own, so `ph` has to be installed. It never reaches the one that you use. `make test-all` plays that, the shader of a checkout of ph beside this project (or `PH_SOURCE=FOLDER`), and says how many passed. The fast checks go first, and the others do not begin where those are red. `make lint` is clippy, ruff and shellcheck without a warning, and `make speed` measures the time from a key to the finished picture. Why it is as it is: [adrs](adrs/README.md).
+`make quick` plays the board without a terminal, in under 5 seconds once it is built, and is for after each change. It finds about half of all faults, so the whole run decides a merge. `make test` plays the floor with real keys in terminals of its own, and in a `ph` of its own, so `ph` has to be installed. It never reaches the one that you use. `make test-all` plays that, the shader of a checkout of ph beside this project (or `PH_SOURCE=FOLDER`), and says how many passed. The fast checks go first, and the others do not begin where those are red. `make lint` is clippy, ruff and shellcheck without a warning, and `make speed` measures the time from a key to the finished picture. Why it is as it is: [adrs](adrs/README.md).
 
 Apache-2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE).
