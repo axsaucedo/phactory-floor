@@ -27,6 +27,11 @@ class Window(house.House):
                 kind, f, self.raw = self.raw[:1], self.raw[5:5 + n], self.raw[5 + n:]
                 if kind == b'O': self.feed(f)
         return 0, 0
+    def until(self, f, seconds=40):
+        """Until the floor says so itself: on a full Mac it starts and answers late, and a key that comes before that is lost."""
+        end = time.time() + seconds
+        while not (there := f()) and time.time() < end: self.window(.1)
+        self.window(.5); return there
     def feed(self, b):
         for m in re.finditer(rb'\x1b\]4((?:;\d+;#[0-9a-f]{6})+)\x1b\\', b):
             for i, c in re.findall(rb';(\d+);#([0-9a-f]{6})', m[1]): self.pal[int(i)] = int(c, 16)
@@ -48,10 +53,10 @@ class Window(house.House):
                 if p: im.alpha_composite(p.crop((col * CW, 0, col * CW + CW, CH)), (x * CW, y * CH))
         return im.convert('RGB'), bold
 def main():
-    d = answers.floor('shader'); (d / 'lamp.md').write_text('It is made up.\n'); hand.store(d, 'end', 'three', 'gone'); w = Window(); out = []
+    d = answers.floor('shader'); shown = lambda: (d / '.shown.txt').read_text() if (d / '.shown.txt').exists() else ''; late = os.environ.get('SHADER_LATE', '0'); (d / 'lamp.md').write_text('It is made up.\n'); hand.store(d, 'end', 'three', 'gone'); w = Window(); out = []
     try:
-        w.ph('new', '-n', 'board', 'env', f'PATH={hand.env(d)["PATH"]}', f'BOARD_DIR={d}', str(hand.BOARD)); w.window(3); w.types('\r', 1.5); w.types('gg', .5); plain, was = w.picture()
-        w.types('J', .6); w.types('j', 1); im, bold = w.picture(); a = np.asarray(im).astype(int); ground = (a == (50, 34, 77)).all(axis=2); rows = {y for y in range(ROWS) if ground[y * CH:(y + 1) * CH].sum() > 200}
+        w.ph('new', '-n', 'board', 'env', f'PATH={hand.env(d)["PATH"]}', f'BOARD_DIR={d}', 'sh', '-c', f'sleep {late}; exec "$0"', str(hand.BOARD)); w.until(shown); w.types('\r', .1); w.until(lambda: '\nentry ' in '\n' + shown()); w.types('gg', .5); plain, was = w.picture()
+        w.types('J', .1); w.until(lambda: w.picture()[1]); w.types('j', .1); w.until(lambda: len(w.picture()[1]) > 1); im, bold = w.picture(); a = np.asarray(im).astype(int); ground = (a == (50, 34, 77)).all(axis=2); rows = {y for y in range(ROWS) if ground[y * CH:(y + 1) * CH].sum() > 200}
         looks = np.asarray(S.Shader().run(im, w.pal)).astype(int); left = int(((np.abs(looks - (50, 34, 77)).max(axis=2) < 3) & ground).sum())
         out = [('nothing is selected: no row is bold', not was, was), ('something is selected', len(rows) > 1, rows), ('each row with something selected is bold, and no other', rows == bold, (rows, bold)), (f'the shader draws its look on all of it ({left} of {ground.sum()} pixels are not)', ground.sum() > 5000 and left < ground.sum() / 200, left)]
         if len(sys.argv) > 1:

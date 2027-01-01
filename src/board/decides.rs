@@ -391,3 +391,70 @@ fn ages_and_scores_in_words() {
         assert_eq!(e.score_says().unwrap(), want);
     }
 }
+
+/// In a narrow pane too no 2 texts of a card stand on each other, nothing of it leaves its frame, and what they still have to do isn't cut for
+/// the name of a project.
+#[test]
+fn a_card_stays_in_its_frame_at_each_width() {
+    let note = || Note { text: "only the red one".into(), ..Note::read(&J::Null) };
+    let form = |kind: &str, more: &str| {
+        let mut e = entry(&format!(r#"{{"id":"lamp","state":"open","asked":100,"kind":"{kind}","project":"the phantom","title":"May the lamps in the shop be changed, and the sign over the door with them?","yes":"They are.","no":"They stay."{more}}}"#));
+        (e.short, e.score, e.asked) = ("3ty".into(), Some((18.0, 55.0)), now() - 2.0 * 86400.0);
+        e
+    };
+    let settled = |mut e: Entry, was: Option<bool>| {
+        (e.over, e.was) = (true, was);
+        e.notes = vec![note()];
+        e
+    };
+    let asks = |mut e: Entry| {
+        (e.ask, e.holds, e.go, e.step) = (true, true, "shop".into(), "Claude Code".into());
+        e
+    };
+    let study = r#","step":"Verification","checked":"2 of 4","work":"j5t""#;
+    let forms = [
+        ("a proposal", form("proposal", "")),
+        ("one that is settled, with words on it", settled(form("decision", ""), Some(false))),
+        ("a research", form("proposal", study)),
+        ("a research that is settled", settled(form("proposal", study), Some(true))),
+        ("a review", form("review", study)),
+        ("what holds up work", Entry { holds: true, ..form("permission", "") }),
+        ("the question of a session", asks(form("asks", ""))),
+        ("one whose answer did not get in", Entry { failed_as: "the question has changed".into(), ..asks(form("asks", "")) }),
+        ("one with things to answer", form("decision", r#","asks":["The red one","The blue one"]"#)),
+        ("one with a pick and a comment", Entry { said: Some((true, None)), notes: vec![note()], ..form("decision", "") }),
+    ];
+    for cols in [34, 45, 55, 75, 110] {
+        let g = Ground::new(cols, 40, || ());
+        let (u, w, _) = g.a.dims();
+        for (name, e) in &forms {
+            let mut m = g.a.blank();
+            let high = g.a.card(&mut m, e, ORANGE, 0.0, &mut |_, _| ());
+            let at = format!("{name}, {cols} columns");
+            for (r, _, what) in &m.spans {
+                assert!(r.x >= 30.0 * u - 0.5 && r.x + r.w <= w - 30.0 * u + 0.5 && r.y >= 0.0 && r.y + r.h <= high + 0.5, "{at}: {what} leaves the frame, {r:?}");
+            }
+            let texts: Vec<_> = m.spans.iter().filter(|s| s.1).collect();
+            for (i, (a, _, one)) in texts.iter().enumerate() {
+                for (b, _, other) in &texts[i + 1..] {
+                    let over = (a.x + a.w).min(b.x + b.w) - a.x.max(b.x);
+                    assert!(over < 0.5 || (a.y + a.h).min(b.y + b.h) - a.y.max(b.y) < 0.5, "{at}: {one} and {other} stand on each other by {over:.1}");
+                }
+            }
+            let all = texts.iter().map(|t| t.2.as_str()).collect::<String>();
+            if cols >= 55 && name.contains("settled") {
+                assert!(all.contains("1 comment to send") && all.contains("from before: answer it again"), "{at}: what they have to do is cut: {all}");
+            }
+            // At the narrowest both are cut, and neither is gone without a sign.
+            if name.contains("settled") {
+                assert!(all.contains("\"1 co") && all.contains(" from"), "{at}: what they have to do is gone: {all}");
+            }
+            if name.contains("did not get in") {
+                assert!(all.contains("\"your"), "{at}: nothing says that the answer did not get in: {all}");
+            }
+            if name.contains("question of a session") {
+                assert!(all.contains("\"Yes\"") && all.contains("\"No\""), "{at}: no Yes and No: {all}");
+            }
+        }
+    }
+}
