@@ -4,7 +4,7 @@
 //!
 //! `cargo test decides -- --test-threads=1`, since ground.rs sets the environment.
 use super::acts::{acts, commands, short, steps};
-use super::ground::{Ground, card};
+use super::ground::{Ground, card, keep, part};
 use super::*;
 
 fn dir(name: &str) -> PathBuf {
@@ -287,14 +287,20 @@ fn a_click_answers_only_a_card_that_is_whole() {
     };
     let (mut above, mut below) = (0, 0);
     // At the end of the list G moves nothing any more, so the last place is one before it.
-    let mut g = Ground::new(60, 30, cards);
+    let made = Cell::new(None);
+    let mut g = Ground::new(60, 30, || {
+        cards();
+        made.set(Some(keep()));
+    });
+    let made = made.take().unwrap();
     g.key("G");
     g.rest(1500);
     let end = g.a.otop_to.min(13);
     assert!(end > 9, "the check itself: the list has only {end} places");
     drop(g);
-    for down in 0..end {
-        let mut g = Ground::new(60, 30, cards);
+    let (k, n) = part().unwrap_or((0, 1));
+    for down in (0..end).skip(k).step_by(n) {
+        let mut g = Ground::new(60, 30, || made.back());
         let there = |g: &mut Ground| {
             g.key("g");
             // g shows the first card, and what stands above it can still be out of view.
@@ -330,7 +336,9 @@ fn a_click_answers_only_a_card_that_is_whole() {
         g.rest(1500);
         assert!(g.sent().contains(&format!("Is it {}?", &id[1..])), "{down} rows down, Yes of {id}, which is whole: {}", g.sent());
     }
-    assert!(above > 3 && below > 3, "the check itself: {above} cut at the top, {below} at the bottom");
+    // A part has only a few places of the list, so checks/fast.py adds up what all of them saw.
+    println!("cut in view: {above} {below}");
+    assert!(n > 1 || above > 3 && below > 3, "the check itself: {above} cut at the top, {below} at the bottom");
 }
 
 /// What a session asks: the title, what one can do, and which answer ph gets for a yes and a no.

@@ -33,6 +33,7 @@ impl Rect {
 }
 
 /// A line that has been broken and measured: how many letters, how wide, and its height above and below the base line.
+#[cfg_attr(test, derive(Clone))]
 struct Line {
     ct: CFRetained<CTLine>,
     letters: usize,
@@ -71,6 +72,11 @@ pub struct Sheet {
 }
 
 #[cfg(test)]
+type Words = (String, u64, Rgb, bool, u64);
+#[cfg(test)]
+thread_local!(static SET: std::cell::RefCell<std::collections::HashMap<Words, Vec<Line>>> = Default::default());
+
+#[cfg(test)]
 pub fn colour(c: Rgb) -> String {
     format!("#{:02x}{:02x}{:02x}", c.0, c.1, c.2)
 }
@@ -103,6 +109,13 @@ impl Sheet {
 
     /// Break a text into lines of a width.
     fn lines(&mut self, text: &str, size: f64, ink: Rgb, bold: bool, width: f64) -> Vec<Line> {
+        // The same words come out the same each time, and setting them was a third of the work of the checks.
+        #[cfg(test)]
+        let key = (text.to_string(), size.to_bits(), ink, bold, width.to_bits());
+        #[cfg(test)]
+        if let Some(l) = SET.with_borrow(|s| s.get(&key).cloned()) {
+            return l;
+        }
         let Some(s) = CFMutableAttributedString::new(None, 0).filter(|_| !text.is_empty()) else { return Vec::new() };
         let n = text.encode_utf16().count() as isize;
         let (font, mut out) = (self.font(size, bold), Vec::new());
@@ -126,6 +139,8 @@ impl Sheet {
                 at += len;
             }
         }
+        #[cfg(test)]
+        SET.with_borrow_mut(|s| s.insert(key, out.clone()));
         out
     }
 
