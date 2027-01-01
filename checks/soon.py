@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """ph work prints the first 30 in under 0.3 s, with 200 pieces, 8 repositories and a long log. Its best of 7 counts, since a full Mac slows some of them, and what makes it slow
-is counted too, also on a full Mac, where nobody can judge the time: how often git begins, and whether a python3 that is only a script of a manager of versions is waited for."""
+is counted too: how often git begins, and whether a python3 that is only a script of a manager of versions is waited for."""
 import json, os, shutil, subprocess, sys, time
 import hand
 D = hand.TMP / 'soon'; shutil.rmtree(D, ignore_errors=True); P = D / 'ph'; W = P / 'phantom/work'; (W / 'shop').mkdir(parents=True); (P / 'phantom/board').mkdir(); bad = []; now = time.time()
@@ -27,8 +27,5 @@ ok('it prints the first 30, and how many there are', len(lines) == 31 and '30 of
 ok('each has what git says: not merged, merged, and a branch without work of its own', ' aa2 ' in lines[0] and all(any(x in l for l in lines) for x in ('Waits for a merge, ahead of repo0', 'Running s1, its proof is still to come', 'Stopped, s2 rests for 2 h')), lines[:3])
 ok('git begins 3 times for each repository, and twice to ask which pages it keeps', began == 26, began)
 if any(os.access(p, os.X_OK) for p in ('/opt/homebrew/bin/python3', '/usr/local/bin/python3', '/usr/bin/python3')): _, r = run(D / 'shims'); ok('a script in front of python3 is not waited for', r.returncode == 0 and not waited.exists(), r.stderr[-300:])
-took = sorted(run()[0] for _ in range(7)); print('      ' + ' '.join(f'{t * 1000:.0f}' for t in took) + ' ms')
-load, cores = os.getloadavg()[0], os.cpu_count()
-if took[0] >= 0.3 and load > cores: print(f'left out, as the load of this Mac is {load:.0f} on {cores} cores: whether all of it takes less than 0.3 s. The best was {took[0]:.2f} s')
-else: ok('and all of it takes less than 0.3 s', took[0] < 0.3, took[0])
+took = sorted(run()[0] for _ in range(7)); print('      ' + ' '.join(f'{t * 1000:.0f}' for t in took) + ' ms'); ok('and all of it takes less than 0.3 s', took[0] < 0.3, took[0])
 print('failed:', ', '.join(bad) if bad else 'none'); sys.exit(bool(bad))
