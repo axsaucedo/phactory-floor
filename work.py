@@ -44,7 +44,7 @@ Of the phantom alone:
                                 or in the chat, what is over and waits for its end, what stands still, what cannot be looked up, and what is
                                 under next though a session says it is at it. Sentences that are only perhaps a yes are counted; check --all lists them
   ph work skip SOURCE "WHY"     that yes needs no piece, or it was none"""
-import argparse, fcntl, functools, gzip, json, os, pathlib, random, re, shlex, subprocess, sys, time, zlib
+import argparse, fcntl, functools, gzip, json, os, pathlib, random, re, shlex, subprocess, sys, threading, time, zlib
 import store
 from store import ever, kept_here, pages
 
@@ -222,13 +222,14 @@ def proof(s):
 @functools.cache
 def branches(repo):
     """Each branch of a repository: what git says of it, once for all pieces. Nothing if there is no such repository."""
-    git = lambda *a: subprocess.run(['git', '-C', repo, *a], capture_output=True, text=True)
-    mains = [b for b in ('main', 'master', 'origin/main', 'origin/master') if git('rev-parse', '-q', '--verify', b).returncode == 0]; r = git('for-each-ref', '--format=%(refname:short) %(objectname:short=10)', 'refs/heads')
+    git = lambda *a: subprocess.Popen(['git', '-C', repo, *a], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    mains = ['refs/heads/main', 'refs/heads/master', 'refs/remotes/origin/main', 'refs/remotes/origin/master']; r = git('for-each-ref', '--format=%(refname) %(objectname)', 'refs/heads', *mains[2:]); at = dict(l.split() for l in r.communicate()[0].splitlines())
+    mains = [m for m in mains if m in at]
     if r.returncode or not mains: return None
-    own = {l[:40] for b in mains for l in git('rev-list', '--first-parent', b).stdout.split('\n')}; whole = dict(l.split() for l in git('for-each-ref', '--format=%(refname:short) %(objectname)', 'refs/heads').stdout.splitlines())
-    there = {n for b in mains for n in git('for-each-ref', f'--merged={b}', '--format=%(refname:short)', 'refs/heads').stdout.split()}
+    # Every start of git takes its time, so it is asked 3 times for all branches, and the last 2 at once.
+    there, own = git('for-each-ref', *(f'--merged={m}' for m in mains), '--format=%(refname)', 'refs/heads'), git('rev-list', '--first-parent', *mains); there, own = (set(p.communicate()[0].split()) for p in (there, own))
     # A branch that stands on a commit of main itself has none of its own, or was only moved forward: that says nothing.
-    return {n: (sha, 'ahead' if n not in there else 'nothing' if whole[n] in own else 'merged') for n, sha in (l.split() for l in r.stdout.splitlines())}
+    return {n.removeprefix('refs/heads/'): (sha[:10], 'ahead' if n not in there else 'nothing' if sha in own else 'merged') for n, sha in at.items() if n.startswith('refs/heads/')}
 def built(w):
     """What git says of its branches: a word, and what it goes by."""
     said = []
@@ -273,6 +274,28 @@ def log_of(pane):
             if e.get('state'): STATES.setdefault(e.get('pane'), []).append((e['t'] / 1000, e['state']))
         for s in STATES.values(): s.sort(key=lambda x: x[0])
     return STATES.get(pane, [])
+def rests_since(pane):
+    """When its state changed last. The log is read from its end, day by day, up to the first line that says it."""
+    end, sign = NOW * 1000, f'"{pane}"'.encode()
+    def days():
+        try: today = open(PH / 'log.jsonl', 'rb')
+        except OSError: today = None
+        if today:
+            with today: yield today.read()
+        first = time.strftime('%Y-%m-%d', time.gmtime(NOW - 14 * 86400)); there = {}
+        for f in sorted(PH.glob('log-*.jsonl.gz')) + sorted(PH.glob('log-*.jsonl')): there[f.name[4:14]] = f   # one that is not packed yet is whole, as above
+        for day in sorted((d for d in there if d >= first), reverse=True):
+            try:
+                with (gzip.open if there[day].suffix == '.gz' else open)(there[day], 'rb') as f: yield f.read()
+            except (OSError, EOFError, zlib.error): pass
+    for text in days():
+        at = len(text)
+        while (at := text.rfind(sign, 0, at)) >= 0:
+            a = text.rfind(b'\n', 0, at) + 1; z = text.find(b'\n', at); l = text[a:z if z >= 0 else None]; at = a
+            if b'"state"' not in l or b'"op"' in l: continue
+            try: e = json.loads(l)
+            except ValueError: continue
+            if e.get('state') and e.get('pane') == pane and e['t'] <= end: return e['t'] / 1000
 def took(w):
     """How long its session was in a turn since it has the piece, and how long not, in minutes."""
     a = when(w['started']); work, at, busy = 0, a, False
@@ -321,7 +344,7 @@ def standing(w, panes, floor, all):
     if after: return after
     if fresh: return 'at work', who
     if at is False: return 'stands still', f'{who} is at another piece'
-    log = [t for t, _ in log_of(who) if t <= NOW]; m = round((NOW - max(log)) / 60) if log else None
+    t = rests_since(who); m = round((NOW - t) / 60) if t else None
     if m is None: return 'unknown', f'ph has no word on when {who} went to rest'
     if at and m <= 20: return 'at work', who   # it has just ended a turn, and says that it is at this one
     return 'stands still', f'{who} rests for ' + (f'{m} min' if m < 60 else f'{m // 60} h')
@@ -527,14 +550,18 @@ def on_branch(w, a):
         if name in ('main', 'master'): refuse(f'{name} is what it is merged into, and no branch of its own')
         out.append(f'{repo} {name}')
     w['branch'] = ' | '.join(out); report(w, 'branch', w['branch']); save(w); print(f"{w['id']} is on {w['branch']}")
-def looked_up(all, floor):
-    """Each piece with all that is looked up for it."""
-    panes = sessions()
-    for w in all:
-        where, by = standing(w, panes, floor, all); t = took(w) if w['state'] == 'going' and w['started'] else (w['took'] or 0, w['rest'] or 0); n = sum(p[0] for p in w['pieces']); step = step_of(w, floor)
+def looked_up(all, floor, only=None):
+    """Each piece with all that is looked up for it, or ONLY these, and then without the times, which take the whole log."""
+    panes = sessions(); those = [w for w in all if only is None or w['id'] in only]
+    # The repositories are asked side by side, and branches keeps what each of them says.
+    asks = [threading.Thread(target=branches, args=(r,)) for r in {b.rpartition(' ')[0] for w in those if w['state'] in OPEN for b in w['branch'].split(' | ')} - {''}]
+    for t in asks: t.start()
+    for t in asks: t.join()
+    for w in those:
+        where, by = standing(w, panes, floor, all); t = took(w) if only is None and w['state'] == 'going' and w['started'] else (w['took'] or 0, w['rest'] or 0); n = sum(p[0] for p in w['pieces']); step = step_of(w, floor)
         yield {**{k: w[k] for k in HEAD}, 'project': w['project'] or w.get('folder', ''), 'state': w['state'], 'step': step, 'checked': f"{n} of {len(w['pieces'])}" if w['pieces'] and step == STEPS['V'] else '', 'is': where, 'by': by, 'at': bool(w['state'] in OPEN and (p := (panes or {}).get(w['session'])) and is_at(w, p, all)), 'card': by[5:] if by.startswith('card ') else '', 'end': ending(w) if where == 'to be ended' else '', 'took': t[0], 'rest': t[1], 'last': one_line((w['reports'] or [''])[-1])[17:]}
-def rows():
-    out = list(looked_up(all_work(), cards())); ended = {r['id'] for r in out if r['state'] not in OPEN}
+def rows(only=None):
+    all = all_work(); out = list(looked_up(all, cards(), only)); ended = {w['id'] for w in all if w['state'] not in OPEN}
     for r in out: r['ready'] = r['is'] == 'next' and (not r['after'] or r['after'] in ended); r['says'] = in_words(r)
     f = WORK / 'priority.md'; at = {i: n for n, i in enumerate(re.findall(r'^\d+\. (\w{3}) ', f.read_text(errors='replace'), re.M))} if f.exists() else {}
     return sorted(out, key=lambda r: (PLACES.index(r['is']), at.get(r['id'], len(at)) if at else int(r['order'] or 0)))
@@ -561,7 +588,7 @@ def show(as_json=False):
         if r['end']: print(f"       {r['end']}")
 def page(id):
     """The file as it is, and then what is looked up: where it stands, and its cards with all that was answered on them."""
-    w = load(id); print(path(id).read_text().rstrip()); floor = cards(); r = next(r for r in rows() if r['id'] == id)
+    w = load(id); print(path(id).read_text().rstrip()); floor = cards(); r = rows([id])[0]
     print(f"\n## Looked up now\n\n- {r['says']}\n- step: {r['step']}"); r['end'] and print(f"- to end it: {r['end']}")
     for l in broken(): print(f'- {l}')
     mine = cards_of(w, floor); print('\n## Its cards\n' if mine else '\nIt has no cards.')

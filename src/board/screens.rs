@@ -5,11 +5,19 @@
 //! `cp tmp/screens.txt checks/screens.txt`, and git shows what became different.
 //!
 //! The page of the reader is md-editor's: here it is said which rows it has, what its text and its comments are, and a number for how it is drawn.
-//! If only that number is another one, the reader draws the page in another way, as after an update of md-editor. The widths of words are those of this
-//! Mac's font, so another version of macOS can move them. On such a Mac FLOOR_OTHER_MAC=1 leaves that number out, and nothing else (ground.rs).
-use super::ground::{Ground, SUM, as_it_was, card, fix, fix_ask, hide};
+//! The same number is there for all that the board draws itself: a shadow, a clip or a height that is wrong is in no word.
+//! If only the number of the page is another one, the reader draws the page in another way, as after an update of md-editor. The widths of words are those of this
+//! Mac's font, so another version of macOS can move them. On such a Mac FLOOR_OTHER_MAC=1 leaves these numbers out, and nothing else (ground.rs).
+use super::ground::{Ground, OWN, SUM, as_it_was, card, fix, fix_ask, hide};
 use super::*;
 use std::collections::BTreeSet;
+
+/// Whether the rows are painted too. Only this check wants their number, and for the others it would be work for nothing.
+pub static PAINTS: AtomicBool = AtomicBool::new(false);
+/// FNV-1a over a picture, by 2 points at once.
+pub fn sum(px: &[u8]) -> u64 {
+    px.chunks_exact(8).fold(0xcbf2_9ce4_8422_2325_u64, |h, p| (h ^ u64::from_le_bytes(p.try_into().unwrap())).wrapping_mul(0x100_0000_01b3))
+}
 
 /// What the row of a picture shows: from the top of the row, from the left, and in words.
 pub type Shown = Vec<(f64, f64, String)>;
@@ -48,7 +56,7 @@ impl App {
     fn screen(&self) -> String {
         let high = self.size.cell.1 as f64;
         // What reaches over several rows is in each of them, and stands here once.
-        let (mut all, mut pages) = (BTreeSet::new(), Vec::new());
+        let (mut all, mut pages, mut own) = (BTreeSet::new(), Vec::new(), 0_u64);
         for (y, (id, next, from)) in self.last.iter().enumerate() {
             // In the move from one card to the next each row has a piece of both.
             let moves = *from > 0;
@@ -57,16 +65,23 @@ impl App {
             }
             for id in std::iter::once(id).chain(moves.then_some(next)) {
                 match self.seen.get(id) {
-                    Some(s) => all.extend(s.iter().map(|(top, x, what)| {
-                        let (what, time) = no_times(what);
-                        ((y as f64 * high + top).round() as i64, if time { -1 } else { x.round() as i64 }, what)
-                    })),
+                    Some((s, drawn)) => {
+                        // A row with a time of day looks different each time.
+                        if !s.iter().any(|s| no_times(&s.2).1) {
+                            own = own.rotate_left(1) ^ drawn;
+                        }
+                        all.extend(s.iter().map(|(top, x, what)| {
+                            let (what, time) = no_times(what);
+                            ((y as f64 * high + top).round() as i64, if time { -1 } else { x.round() as i64 }, what)
+                        }));
+                    }
                     None if *id > 0 => pages.push(y),
                     None => {}
                 }
             }
         }
         let mut out: String = all.iter().map(|(y, x, what)| format!("{y:5} {x:5}  {what}\n")).collect();
+        out += &format!("{OWN}{own:016x}\n");
         if let (Some(a), Some(b)) = (pages.first(), pages.last()) {
             out += &format!("the page in rows {a} to {b}, {} of them\n", pages.len());
         }
@@ -142,6 +157,7 @@ fn into(g: &mut Ground, id: &str) {
 
 #[test]
 fn every_screen_is_as_it_was() {
+    PAINTS.store(true, Relaxed);
     as_it_was("screens", "######## ", all_screens);
 }
 
@@ -198,6 +214,19 @@ fn other_cards(s: &mut Screens) {
         s.put(&format!("the card {id}"), &g);
         if id == "two" {
             s.keys("the card two", &mut g, &[("1 of 2 marked", "\t \t \t \r")]);
+            // At 75 columns its head says more than below, and on another screen each size is another one.
+            g.resize(75, 40);
+            g.rest(700);
+            s.put("the card two on 75 x 40", &g);
+            g.cell(8, 17);
+            g.rest(700);
+            s.put("the card two where a cell has 8 x 17 points", &g);
+            g.key("\x7f");
+            g.rest(700);
+            s.put("the list where a cell has 8 x 17 points", &g);
+            g.cell(16, 33);
+            g.resize(100, 55);
+            into(&mut g, id);
         }
         g.key("\x7f");
         g.rest(700);

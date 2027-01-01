@@ -1398,7 +1398,7 @@ struct App {
     pressed: Option<mpsc::Sender<String>>,
     /// What each picture shows, in words (screens.rs).
     #[cfg(test)]
-    seen: HashMap<u32, screens::Shown>,
+    seen: HashMap<u32, (screens::Shown, u64)>,
 }
 
 /// What was drawn last: how the screen is laid out, and each card of the list, or the open one.
@@ -1582,23 +1582,27 @@ impl App {
             p.1 = self.stamp;
             return p.0;
         }
-        let (wide, high) = (self.size.cols * self.size.cell.0, self.size.cell.1);
-        let refs: Vec<(&Sheet, f64, f64, f64)> = parts.iter().map(|p| (&p.0.md, p.1, p.2, p.3)).collect();
-        // A check reads what a picture shows in words (screens.rs), so none is painted there.
-        let mut px = if cfg!(test) { Vec::new() } else { compose(wide, high, &refs) };
-        if !cfg!(test) {
-            for t in tints {
-                tint(&mut px, wide, &t.0, t.1);
-            }
-            if let (Some(t), Some(b)) = (title, &self.bare) {
-                b.2.over(&mut px, wide, (t.0, t.1), t.2);
-            }
-            straight(&mut px);
-        }
-        let id = self.store(key, px);
+        // A check reads what a picture shows in words (screens.rs), and it is painted only where the check wants its number.
+        #[cfg(not(test))]
+        let px = self.painted(parts, tints, title);
         #[cfg(test)]
-        self.seen.insert(id, screens::shown(parts, tints, title, high as f64));
-        id
+        let px = if screens::PAINTS.load(Relaxed) { self.painted(parts, tints, title) } else { Vec::new() };
+        #[cfg(test)]
+        self.seen.insert(self.next, (screens::shown(parts, tints, title, self.size.cell.1 as f64), screens::sum(&px)));
+        self.store(key, px)
+    }
+    fn painted(&self, parts: &[(Rc<Canvas>, f64, f64, f64)], tints: &[(Rect, Rgb)], title: Option<(f64, f64, f64)>) -> Vec<u8> {
+        let wide = self.size.cols * self.size.cell.0;
+        let refs: Vec<(&Sheet, f64, f64, f64)> = parts.iter().map(|p| (&p.0.md, p.1, p.2, p.3)).collect();
+        let mut px = compose(wide, self.size.cell.1, &refs);
+        for t in tints {
+            tint(&mut px, wide, &t.0, t.1);
+        }
+        if let (Some(t), Some(b)) = (title, &self.bare) {
+            b.2.over(&mut px, wide, (t.0, t.1), t.2);
+        }
+        straight(&mut px);
+        px
     }
 
     fn store(&mut self, key: u64, px: Vec<u8>) -> u32 {

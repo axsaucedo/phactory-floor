@@ -25,13 +25,13 @@ try: build ## the floor with made-up cards, in this terminal. Nothing is sent an
 	@cd "$$HERE" && rm -rf tmp/try/board && python3 checks/demo.py tmp/try/board && env -u PH_NOTES PH_BIN=/usr/bin/false BOARD_DIR="$$HERE/tmp/try/board" bin/board
 # The longest first. Each suite has a folder, sockets and programs of its own in tmp/checks/NAME, so they run side by side: most of their time is waiting.
 # A long suite is in pieces: words-1 is checks/words.py with FLOOR_PIECE=1, and ONLY=words still plays all of it. PIECED is what is listed only by its pieces.
-SUITES := questions play answers keys asks typed store states row answered entries-1 order whose links top-2 top-3 kept words-4 at_key-1 top-1 seen-1 words-1 at_key-2 entries-2 words-2 fast work words-3 seen-3 screen away seen-2 at_key-4 at_key-3 guard at_once pace words-5 unread scores entries-3 panel again starts mark where pieces ways gives which_card project beside top-4 options moved key_time deletes days
+SUITES := questions play answers keys asks typed store states row answered entries-1 order whose links top-2 top-3 kept words-4 at_key-1 top-1 seen-1 words-1 at_key-2 entries-2 words-2 fast work words-3 seen-3 screen away seen-2 at_key-4 at_key-3 guard at_once pace soon words-5 unread scores entries-3 panel again starts mark where pieces ways gives which_card project beside top-4 options moved key_time deletes days
 PIECED = $(sort $(foreach s,$(SUITES),$(if $(findstring -,$s),$(firstword $(subst -, ,$s)))))
 JOBS ?= 11
 quick: ## after each change: the board without a terminal, the checks that find the most for their time, in seconds
 	@python3 $(HERE)/checks/fast.py quick
 # What judges time plays only on GitHub's Macs: no test gets this one for itself, and beside others its seconds say nothing. GitHub sets GITHUB_ACTIONS in each run.
-TIMED := at_once key_time pace
+TIMED := at_once key_time pace soon
 LEFT_OUT := $(if $(GITHUB_ACTIONS),,$(TIMED))
 PLAYED = $(filter-out $(LEFT_OUT),$(or $(ONLY),$(SUITES)))
 test: build ## all checks, side by side, in terminals and a ph of their own. ph has to be installed. What is red beside the others plays once more alone, and red there is red. ONLY="top keys" plays those
