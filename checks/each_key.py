@@ -18,7 +18,9 @@ def press(h, key, so, draws=True):
     while hand.select.select([h.fd], [], [], .3)[0]: os.read(h.fd, 1 << 16)
     was = h.state(); t = time.time(); h.send(key); drew = not draws
     while time.time() < t + 5:
-        if hand.select.select([h.fd], [], [], .001)[0]: os.read(h.fd, 1 << 16); drew = True
+        if hand.select.select([h.fd], [], [], .001)[0]:
+            drew = True
+            if b'\x1b[c' in os.read(h.fd, 1 << 16): os.write(h.fd, hand.ANSWERS)   # before the whole screen is drawn anew it asks the terminal, which answers at once
         if drew and so(was, h.state()): return round((time.time() - t) * 1000)
     return 5000
 
