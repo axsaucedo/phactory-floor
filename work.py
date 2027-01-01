@@ -425,6 +425,8 @@ def from_card(short):
     if len(its) > 1 and len(its) == len(each): alone = {i: [(n, x.get('is')) for n, x, p in zip(c['asks'], each, its) if p == i] for i in its}
     elif its and not yes and sent(a.get('yes') or (each or [None])[0]): alone = {its[0]: [(c.get('no') or c['title'], 'no')]}
     if not yes and not (its and (each if c.get('asks') else sent(a.get('yes')))): return   # no answer is no no
+    store.DIR = BOARD
+    if store.older(a, store.asked_as(c['id'])): print(f'nothing began by the answer on card {short}: it was to an older text of it. board back {short} puts it up again, and they press once more'); return
     keyed = typed(c, a)
     if not all(allowed(c, x, n, keyed) for n, x in enumerate(each if c.get('asks') else [a['yes']])): print(f'nothing began by the answer on card {short}: ph does not confirm that the host user gave it to the card as it is now. board back {short} puts it up again, and they press once more'); return
     beside = [x for k in ('comments', 'whole') for x in a.get(k) or [] if sent(x) and x['sent'] >= c.get('asked', 0)]; sure = all(' '.join(x['text'].split()) in ' '.join((keyed.get(x['sent']) or {'text': ''})['text'].split()) for x in beside)
