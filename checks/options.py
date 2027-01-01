@@ -53,7 +53,7 @@ def others():
     h.does(A + 'n', 900); ok('no goes back to the list, and ph gets no answer', until(h, lambda: f.st().get('screen') == 'overview') and not f.got() and went_to() == ['garden'], (f.st(), f.got(), went_to())); kept = lambda: (f.d / '.low').read_text() if (f.d / '.low').exists() else ''
     ids = lambda: [h.does('g', 200)] and [f.st().get('id', '')] + [(h.does('j', 200), f.st().get('id', ''))[1] for _ in range(2)]; ok('it stands last now, and is remembered', 'e5' in ids()[-1] and 'e5' in kept(), (ids(), kept())); f.look('down')
     top = lambda: (f.d / '.order').read_text().split()[:5]
-    f.put([*FOUR[:2], {**new, 'code': 'g7', 'since': 5000}, {**new, 'code': 'f6', 'pane': 'till', 'name': 'till'}]); ok('its next question is not moved down', until(h, lambda: any('g7' in i for i in ids())) and 'g7' not in kept() and any('g7' in i for i in top()), (ids(), kept(), top())); h.kill()
+    f.put([*FOUR[:2], {**new, 'code': 'g7', 'since': 5000}, {**new, 'code': 'f6', 'pane': 'till', 'name': 'till'}]); ok('its next question is not moved down', until(h, lambda: any('g7' in i for i in ids()) and any('g7' in i for i in top())) and 'g7' not in kept(), (ids(), kept(), top())); h.kill()
 def pairs():
     """The very lines that ph names. The screen of the first shows no names, so ph names no yes."""
     line = lambda n, w, lasting=False, **more: {'n': n, 'words': w, 'marked': n == 1, 'recommended': False, 'lasting': lasting, **more}
