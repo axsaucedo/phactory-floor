@@ -38,7 +38,7 @@ suite-%:
 # Not in it: through.py and docs/film.py draw pictures for a person and cannot be red. hand, house, demo and day are what the checks use. reader.py plays one case that a person names, to look for a fault in the sending at the key, and at_key is the suite for that. A file in checks that is in no list counts as not run.
 # Nor is speed: its numbers are for a person, and at_once is the suite that is red when a key does not change the screen. What is not run is as bad as what is red.
 .PHONY: test-all
-TIMED := at_once key_time pace
+TIMED := at_once key_time pace soon
 # So many side by side: the suites wait for the screen most of the time and take little of the processor.
 BESIDE ?= 8
 NO_SUITES := hand house demo day through measure shader reader
