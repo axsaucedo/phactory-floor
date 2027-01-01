@@ -42,6 +42,8 @@ TIMED := at_once key_time pace
 # So many side by side: the suites wait for the screen most of the time and take little of the processor.
 BESIDE ?= 16
 NO_SUITES := hand house demo day through measure shader reader
+# Inside a run of ph heavy, what judges time waits until nothing else runs on this Mac. Anywhere else it just runs.
+BY_ITSELF := $(if $(HEAVY_HELD),env HEAVY_SUITE=1 ph heavy)
 test-all: ## test and the shader of ph: all that can be red, the fast checks first, and how many passed
 	@cd "$$HERE" && mkdir -p tmp/checks && { for w in ph git; do command -v $$w > /dev/null || echo "!! $$w is not on this Mac"; done; python3 -c 'import PIL' || echo "!! python3 has no Pillow"; \
 	if ! $(MAKE) --no-print-directory test JOBS=1 ONLY=fast; then echo "!! fast is red, so the long ones did not begin"; else \
@@ -49,7 +51,7 @@ test-all: ## test and the shader of ph: all that can be red, the fast checks fir
 	p="$$PH_SOURCE"; [ -n "$$p" ] || for f in "$$(dirname "$$(git rev-parse --path-format=absolute --git-common-dir)")"/../*/tools/shadercheck.py; do d="$${f%/tools/*}"; if grep -qs PH_NO_PHANTOM "$$f" && [ -x "$$d/tmp/venv/bin/python" ]; then p="$$d"; break; fi; done; s=$$(date +%s); \
 	if grep -qs PH_NO_PHANTOM "$$p/tools/shadercheck.py" && [ -x "$$p/tmp/venv/bin/python" ]; then echo "the shader is that of $$p"; PH_SOURCE="$$p" "$$p/tmp/venv/bin/python" checks/shader.py > tmp/checks/shader.log 2>&1 && r= || r=', RED'; echo "== shader $$(( $$(date +%s) - s )) s$$r"; [ -z "$$r" ] || grep -v '^ok' tmp/checks/shader.log; \
 	else echo "!! the shader did not run, since it needs a checkout of ph with tmp/venv and a tools/shadercheck.py that starts no real phantom, beside this project or named by PH_SOURCE=FOLDER"; fi; \
-	$(MAKE) --no-print-directory test JOBS=1 ONLY="$(TIMED)" || echo "!! what measures time is red"; fi; } 2>&1 | tee tmp/checks/all.txt; \
+	$(BY_ITSELF) $(MAKE) --no-print-directory test JOBS=1 ONLY="$(TIMED)" || echo "!! what measures time is red"; fi; } 2>&1 | tee tmp/checks/all.txt; \
 	awk -v all="$(sort $(SUITES) $(filter-out $(NO_SUITES) $(PIECED),$(notdir $(basename $(wildcard $(HERE)/checks/*.py))))) shader" '/^== /{is[$$2] = /, RED$$/ ? 1 : 2} /^!! /{bad = 1} END{n = split(all, a, " "); for (i = 1; i <= n; i++) {k = is[a[i]] + 0; c[k]++; if (k < 2) w[k] = w[k] " " a[i]}; \
 	printf "test-all: %d passed, %d failed%s, %d did not run%s\n", c[2], c[1], w[1], c[0], w[0]; exit bad || c[2] < n}' tmp/checks/all.txt
 lint: ## clippy, ruff for the Python and shellcheck for bin, no warning allowed
