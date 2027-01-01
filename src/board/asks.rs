@@ -39,6 +39,8 @@ pub(super) struct Ask {
     ends: bool,
     /// claude, codex or copilot, or nothing from a ph that does not say it.
     agent: String,
+    /// A fact about the question that ph itself adds. It is no part of what is answered.
+    note: String,
     /// A yes is remembered, and there is no other.
     lasting: bool,
     /// The answers that its screen offers by number, where they are no yes and no. What is the same question in several sessions has a word in common.
@@ -57,6 +59,8 @@ pub struct Opt {
     pub words: String,
     pub recommended: bool,
     pub lasting: bool,
+    /// ph says that it is the yes, or the no.
+    pub is: Option<bool>,
 }
 
 /// The name of the repository that a folder is in, also when it is a worktree of it.
@@ -68,9 +72,9 @@ fn of_folder(folder: &str) -> String {
 impl Ask {
     fn read(j: &J) -> Ask {
         let s = |k: &str| j.get(k).str().to_string();
-        Ask { agent: s("agent"), failed: s("failed"), ends: j.get("ends").yes(), code: s("code"), pane: s("pane"), session: s("session"), name: s("name"), project: of_folder(j.get("folder").str()), about: s("about"), folder: s("folder"), asks: s("asks"), text: s("text"), since: j.get("since").num().unwrap_or(0.0), keys: if s("kind") == "dialog" { (s("yes"), s("no")) } else { Default::default() }, cut: j.get("cut").yes(), says: s("says"), command: None, why: String::new(), gone: j.get("gone").yes(), lasting: j.get("lasting").yes(),
+        Ask { note: s("note"), agent: s("agent"), failed: s("failed"), ends: j.get("ends").yes(), code: s("code"), pane: s("pane"), session: s("session"), name: s("name"), project: of_folder(j.get("folder").str()), about: s("about"), folder: s("folder"), asks: s("asks"), text: s("text"), since: j.get("since").num().unwrap_or(0.0), keys: if s("kind") == "dialog" { (s("yes"), s("no")) } else { Default::default() }, cut: j.get("cut").yes(), says: s("says"), command: None, why: String::new(), gone: j.get("gone").yes(), lasting: j.get("lasting").yes(),
             dialog: s("kind") == "dialog",
-            options: j.get("options").arr().iter().map(|o| Opt { n: o.get("n").num().unwrap_or(0.0) as usize, words: flat(o.get("words").str()), recommended: o.get("recommended").yes(), lasting: o.get("lasting").yes() }).filter(|o| (1..=9).contains(&o.n)).collect(),
+            options: j.get("options").arr().iter().map(|o| Opt { n: o.get("n").num().unwrap_or(0.0) as usize, words: flat(o.get("words").str()), recommended: o.get("recommended").yes(), lasting: o.get("lasting").yes(), is: match o.get("is").str() { "yes" => Some(true), "no" => Some(false), _ => None } }).filter(|o| (1..=9).contains(&o.n)).collect(),
             alike: s("same"), size: [("age", " old"), ("size", "")].iter().filter(|x| !s(x.0).is_empty()).map(|x| s(x.0) + x.1).collect::<Vec<_>>().join(", ") }.with_command(s("kind") == "dialog")
     }
     /// ph uses its codes again.
@@ -129,7 +133,7 @@ impl Ask {
     /// Whose it is and what it does, in one line. What matters most in the command goes before the words of the session: those
     /// could leave it out.
     /// The numbers of its answers for a yes and a no, where it has some that are a yes and a no: what it recommends itself, and the one other that does
-    /// not last. What changes a setting for good is none, so there it is answered in its tab.
+    /// not last. What changes a setting for good is none: there ph says which is which (line), or it is answered in its tab.
     fn picks(&self) -> Option<(usize, usize)> {
         let once: Vec<&Opt> = self.options.iter().filter(|o| !o.lasting).collect();
         match once[..] {
@@ -137,9 +141,29 @@ impl Ask {
             _ => None,
         }
     }
+    /// The line of its screen that is this answer, where ph names 1 as the no and at most 1 as the yes.
+    fn line(&self, yes: bool) -> Option<&Opt> {
+        // Nobody says yes here to what does not stand here whole.
+        if yes && self.cut {
+            return None;
+        }
+        let of = |yes: bool| self.options.iter().filter(move |o| o.is == Some(yes));
+        (of(false).count() == 1 && of(true).count() < 2).then(|| of(yes).next())?
+    }
+    /// The words of this answer as they stand on the screen, of a question whose yes is remembered and that ph answers with keys: of its rows only 1 may begin as a yes, or as a no.
+    fn row(&self, yes: bool) -> Option<&str> {
+        let bare = |l: &str| l.len() - l.trim_start_matches(|c: char| " \u{276f}\u{203a}.".contains(c) || c.is_ascii_digit()).len();
+        let mut all = self.text.lines().map(|l| l[bare(l)..].trim_end()).filter(|l| l.split([' ', ',']).next() == Some(if yes { "Yes" } else { "No" }));
+        all.next().filter(|_| self.lasting && self.can(yes) && all.next().is_none())
+    }
+    /// Whether ph can give this answer. Else it can only be given in the tab.
+    fn can(&self, yes: bool) -> bool {
+        !self.dialog || self.gone || self.picks().is_some() || self.line(yes).is_some() || !if yes { &self.keys.0 } else { &self.keys.1 }.is_empty()
+    }
     /// What ph gets as the answer.
     fn answer(&self, yes: bool) -> String {
-        self.picks().map_or(if yes { "yes" } else { "no" }.into(), |p| if yes { p.0 } else { p.1 }.to_string())
+        let n = self.picks().map(|p| if yes { p.0 } else { p.1 }).or(self.line(yes).map(|o| o.n));
+        n.map_or(if yes { "yes" } else { "no" }.into(), |n| n.to_string())
     }
     fn first(&self) -> &str {
         if self.project.is_empty() { &self.name } else { &self.project }
@@ -149,8 +173,9 @@ impl Ask {
     }
     /// What it asks for, in one line.
     fn what(&self) -> String {
-        if !self.options.is_empty() {
-            return flat(self.text.lines().find(|l| !l.trim().is_empty()).unwrap_or(&self.asks));
+        let first = self.text.lines().find(|l| !l.trim().is_empty()).unwrap_or(&self.asks);
+        if !self.options.is_empty() || self.lasting && first.trim_end().ends_with('?') {
+            return flat(first);
         }
         let all = self.command.as_deref().map_or(Vec::new(), commands);
         let what = match (acts(&all).first(), self.said()) {
@@ -177,7 +202,7 @@ impl Ask {
     }
     /// All that has to stay the same for an answer to count.
     fn same(&self) -> String {
-        format!("{}|{}|{}|{}", self.id(), self.keys.0, self.gone, self.text)
+        format!("{}|{}|{}|{}|{}", self.id(), self.keys.0, self.gone, self.note, self.text)
     }
     /// What Claude Code gives, to the letter, as rows of code. Only what cannot be seen has its number.
     fn letters(&self) -> String {
@@ -226,6 +251,16 @@ fn held(command: &str) -> bool {
     push || ["gh repo edit", "gh repo create", "gh repo delete", "gh release create"].iter().any(|a| command.contains(a))
 }
 
+/// What Yes and No say where only the tab of the session can answer.
+fn in_its_tab(e: &mut Entry) {
+    if e.in_tab {
+        e.yes = "Opens its tab, where you choose. Nothing is answered from here.".into();
+    }
+    if e.tab_only {
+        e.no = "Nothing is pressed. The card moves down to Open, and the session goes on waiting.".into();
+    }
+}
+
 /// A card for one question, or for several that the phantom has put together. It is a page as every card has one.
 /// BESIDE is what the phantom or the session has asked in words meanwhile.
 fn card(asks: &[&Ask], words: Option<&Words>, beside: &[(String, String, String)], whole: bool) -> Entry {
@@ -252,13 +287,25 @@ fn card(asks: &[&Ask], words: Option<&Words>, beside: &[(String, String, String)
             let of = if asks.iter().all(|a| a.first() == first.first()) { format!("{}, ", first.first()) } else { String::new() };
             format!("{of}{} sessions: go on from a summary?", asks.len())
         });
-    } else if first.dialog && first.picks().is_none() && first.keys == Default::default() && !first.gone {
-        (e.yes, e.no, e.tab_only) = (String::new(), String::new(), true);
     }
+    // The very line of the screen that is pressed, also where the phantom has words of its own.
+    let said = |a: &Ask, yes: bool| a.line(yes).map(|o| (o.words.clone(), o.lasting)).or_else(|| a.row(yes).map(|w| (w.to_string(), yes)));
+    let answers = |(words, lasting): (String, bool)| format!("Answers: {}{}", plain(&words).trim_end_matches('.'), if lasting { ". It won't ask again." } else { "" });
+    if let Some(a) = said(first, true) {
+        e.yes = answers(a);
+    }
+    if let Some(a) = said(first, false) {
+        e.no = answers(a);
+    }
+    // Where 1 card is for several sessions, their lines have to be the same ones, since each gets its own pressed.
+    let lines = |a: &Ask| [true, false].map(|yes| said(a, yes));
+    let differ = asks.iter().any(|a| lines(a) != lines(first));
+    e.in_tab = differ || asks.iter().any(|a| !a.can(true));
+    e.tab_only = differ || asks.iter().any(|a| !a.can(true) && !a.can(false));
+    in_its_tab(&mut e);
     if asks.iter().any(|a| a.ends) {
         e.no = format!("{} It ends the whole turn of that session.", e.no.trim_end());
     }
-    e.in_tab = asks.iter().any(|a| a.cut && a.on_screen() && a.keys.0.is_empty());
     // The session went on without it: nothing stands still for this, so it does not stand with what does.
     (e.past, e.failed_as) = (first.gone, asks.iter().map(|a| plain(&a.failed)).find(|f| !f.is_empty()).unwrap_or_default());
     let names = asks.iter().map(|a| plain(&a.name)).collect::<Vec<_>>().join(", ");
@@ -288,7 +335,7 @@ fn card(asks: &[&Ask], words: Option<&Words>, beside: &[(String, String, String)
             page += "\n";
         }
         if first.options.is_empty() {
-            page += &format!("**Question: {}**\n\n- **Yes:** {}\n- **No:** {}\n\n", if first.command.is_some() { "may it run?" } else { "shall it go on?" }, if e.in_tab { "only in its own tab, where all of the command stands." } else { &e.yes }, e.no);
+            page += &format!("**Question: {}**\n\n- **Yes:** {}\n- **No:** {}\n\n", if first.command.is_some() { "may it run?" } else { "shall it go on?" }, &e.yes, e.no);
         }
         let steps = steps(&all);
         if !steps.is_empty() {
@@ -309,6 +356,9 @@ fn card(asks: &[&Ask], words: Option<&Words>, beside: &[(String, String, String)
             page += &format!("**Why it asks:** {why}\n\n");
         }
     }
+    let mut notes: Vec<String> = asks.iter().map(|a| plain(&flat(&a.note))).filter(|n| !n.is_empty()).collect();
+    notes.dedup();
+    notes.iter().for_each(|n| page += &format!("**ph adds:** {n}\n\n"));
     if asks.iter().any(|a| a.gone) {
         page += "**The question has left its screen:** Claude Code's own check refused this, and the session went on without it. It is not needed any more, unless you want it tried again.\n\n";
     }
@@ -317,10 +367,10 @@ fn card(asks: &[&Ask], words: Option<&Words>, beside: &[(String, String, String)
         page += &format!("**Your answer {how}:** {why}. {}\n\n", if how == "did not get in" { "Nothing was run." } else { "Nothing is pressed again without your key." });
     }
     if asks.iter().any(|a| a.lasting) {
-        page += "**A yes is remembered** for this folder, and it does not ask again. There is no yes for just this once.\n\n";
+        page += "**A yes is remembered,** and it does not ask again. There is no yes for just this once.\n\n";
     }
     if asks.iter().any(|a| a.cut) {
-        page += &format!("**{} itself has cut this,** so not all of it stands here. {}\n\n", first.who(), if e.in_tab { "Here you can only say no. The yes is in its own tab, where you can read it whole: `t` goes there." } else { "`t` goes to its tab." });
+        page += &format!("**{} itself has cut this,** so not all of it stands here. {}\n\n", first.who(), if e.in_tab { "Yes opens its tab, where you can read it whole." } else { "`t` goes to its tab." });
     }
     for a in asks {
         for (_, by, text) in beside.iter().filter(|b| b.0 == a.pane) {
@@ -391,7 +441,7 @@ fn whose(asks: &[&Ask], tab_only: bool, in_tab: bool) -> String {
     let there = if tab_only {
         format!("{} t goes to it.", super::menus::lines(first.options.iter().map(|o| (o.n, o.words.as_str())), true))
     } else if in_tab {
-        "No here presses the key there. For Yes, t goes to it.".into()
+        "No here presses the key there, and Yes opens its tab.".into()
     } else if first.on_screen() {
         "Yes and No here press the key there.".into()
     } else {
@@ -629,6 +679,8 @@ pub(super) fn wait_card(e: &mut Entry, menu: Option<&super::menus::Menu>) {
     let about = if e.about.is_empty() { String::new() } else { format!("The session works on: {}\n\n", plain(&e.about)) };
     let mut page = format!("# {}\n\n`Waits for you` \u{b7} {}\n\n", plain(&e.headline()).trim(), plain(&e.project));
     if e.menu_since > 0.0 {
+        (e.in_tab, e.tab_only) = (true, true);
+        in_its_tab(e);
         let words = if e.by.is_empty() { String::new() } else { says(&e.by, &e.message, "") };
         page += &format!("{}\n\n{words}{}{about}A comment here goes to the phantom.\n", super::menus::first(&e.go, menu), if words.is_empty() { "" } else { "\n" });
     } else {
@@ -708,6 +760,13 @@ pub(super) enum Reply {
 /// What they wrote to the phantom on a row that is in no file: which question it was, and when.
 pub(super) const WROTE: &str = ".wrote";
 
+/// By this a question is known that they moved down.
+pub(super) fn low_mark(e: &Entry) -> String {
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    // ph can name 2 menus of a session by the same words and the same time, so what was read of one counts too.
+    std::hash::Hash::hash(if e.of.is_empty() { e.text.as_str() } else { "" }, &mut h);
+    format!("{} {:016x}", mark(e), std::hash::Hasher::finish(&h))
+}
 /// The question on such a row as it is now, in a line of its own. Another one, or new words of the phantom, make it another.
 pub(super) fn mark(e: &Entry) -> String {
     let mut h = std::collections::hash_map::DefaultHasher::new();
@@ -995,6 +1054,10 @@ impl App {
         // While a comment was typed the card stayed as it was, and ph can have taken its question away meanwhile.
         if its.len() < self.entries[was].of.len() {
             return refuse(self, "not sent: the question is over. Your words are kept".into());
+        }
+        // No key comes here with such an answer. It is the last look before something is pressed.
+        if self.entries[was].tab_only || its.iter().any(|a| !a.can(yes)) {
+            return refuse(self, "not sent: only its tab can answer this. Your words are kept".into());
         }
         let to = self.replies.0.clone();
         // The same card comes again with other sessions, and their answer is another one.

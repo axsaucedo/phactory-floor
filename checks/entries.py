@@ -1,6 +1,6 @@
 """Every entry has three signs, also the question of a session, and one at a menu says who asks and which key to press there. With a stand-in for ph, whose
 tabs are files: it sends nothing anywhere. A word behind it is the start of the names of pictures to make."""
-import json, os, pathlib, re, shutil, subprocess, sys, time
+import base64, json, os, pathlib, re, shutil, subprocess, sys, time
 import hand
 bad = []; FLOORS = []; T0 = int(time.time()); SIGNS = 'abcdefghjkmnpqrstuvwxyz23456789'; ID = re.compile(rf'(?=.*\d)[{SIGNS}]{{3}}')
 def ok(what, good, more=''): bad.append(what) if not good else None; print('ok  ' if good else 'BAD ', what, '' if good else more, flush=True)
@@ -132,6 +132,14 @@ def looks():
     f.list(); n = len(f.reads()); f.says(words('docs', 'Which one?\n❯ 1. Yes\n  2. No\nEsc to cancel', 'needs'), docs=MENU); f.until(lambda: f.rows('the session docs')); f.open('wait-docs'); f.h.settle(5000)
     ok('words that only look like a menu are words, and nobody looks into that tab', 'docs' not in f.reads()[n:] and 'Choose it there' not in f.page('wait-docs') and '**Yes:** enters "yes"' in f.page('wait-docs'), (f.reads()[n:], f.page('wait-docs'))); f.end()
 
+def trust():
+    """A repository that Claude Code asks about, while the phantom has an entry of its own for the same session: 1 card, its Yes and No are the lines of the screen, and the key there goes to ph."""
+    f = Floor('trust'); text = ' Trust this repository?\n\n /work/shop\n\n Files here can run code without asking. Learn more\n\n \u276f No, exit\n   Yes, I trust this repository\n\n enter to confirm \u00b7 esc to cancel'
+    one = ask('shop', text, asks='trust this folder', yes='Down Enter', no='Enter', lasting=True); rows = (words('shop', 'The shop asks for its folder. Open its tab and choose yes.', since=40, n=4), {**menu('shop'), 'message': 'trust this folder'})
+    f.says(*rows, asks=[one], shop=text); f.start(); f.until(lambda: f.sign('Trust this repository?')); ok('it is 1 card, also with an entry of the phantom', len([l for l in f.shown().split('\n') if re.match(r'[> ] .{3} (Top 5|blocking|open)', l)]) == 1, f.shown()); f.shot('trust-list')
+    id = f'ask-ps-{T0 - 50}'; f.open(id); page = f.shown(); f.shot('trust'); ok('Yes and No have the very lines of the screen', "Answers: Yes, I trust this repository. It won't ask again." in page and 'Answers: No, exit' in page, page); ok('the words of the phantom stand below', 'The phantom says' in f.page(id) and 'Open its tab and choose yes.' in f.page(id), f.page(id))
+    f.h.does('\x01y', 900); g = f.until(lambda: f.went('answer')) or []; ok('the key answers the question itself', len(g) == 1 and g[0]['name'] == 'ps' and g[0]['text'] == 'yes' and base64.b64decode(g[0]['data']).decode() == text, g); f.end()
+
 def asked():
     f = Floor('asked'); text = ' Bash command\n\n   touch lamps\n   Lights them\n\n Do you want to proceed?\n ❯ 1. Yes\n   2. No'; one = ask('attic', text, yes='1', no='2'); id = f'ask-pa-{T0 - 50}'
     f.says(menu('attic'), asks=[one], attic=MENU); f.start(); a = f.signed('attic: '); f.says(menu('attic'), words('attic', 'May the lamps go on?', 'needs', n=3), asks=[one]); f.open(id)
@@ -143,7 +151,7 @@ def asked():
     f.says(menu('shop'), asks=[{**wall, 'yes': '1', 'no': '2'}]); f.until(lambda: 'enter_open' in f.h.state().get('keys', '')); f.h.settle(2500); f.open(wid); had = f.page(wid); f.says(menu('shop'), asks=[wall]); line = 'Claude Code asks in the tab shop: "Is this the right wall?" 1 is Yes, 2 is No. Choose it there with the arrows and Enter. t goes to it.'
     ok('and one that loses its keys while it is open says what its lines are', 'Yes and No here press the key there.' in had and f.until(lambda: line in f.page(wid)), (had, f.page(wid))); f.h.does('\x01y', 500); ok('and takes no yes here', len(f.went('answer')) == 1 and not f.went('enter'), f.srv.got); f.end()
 
-for case in (ids, pool, again, menus, looks, asked):
+for case in (ids, pool, again, menus, looks, trust, asked):
     try: case()
     except Exception as e: ok(f'{case.__name__} plays to its end', False, repr(e))
     for f in FLOORS: f.end()
