@@ -7,7 +7,7 @@ of src/board/ground.rs, which knows ls and tell.
 
 A program that takes longer than LIMIT seconds (30), and 10 for each further check in it, is ended and red. A red chance sequence is not cut down here, since that takes up to half a minute: ANY_CUT=30 does it.
 It says how much of the time was work, of the checks and of store.py. The rest was waiting: for an event, a file, or a core of a busy Mac.
-quick leaves out the chance sequences and what cost half of the work and found next to nothing that the others don't (LEFT). NAME... plays only checks with that in their name. serve SOCKET is for a test program that nobody gave a server (cargo test)."""
+quick leaves out the chance sequences and what cost half of the work and found next to nothing that the others don't (LEFT). It plays the suite work too, unless that was green on the same files (ALSO). NAME... plays only checks with that in their name. serve SOCKET is for a test program that nobody gave a server (cargo test)."""
 import io, json, os, pathlib, random, socket, subprocess, sys, tempfile, time, traceback
 import argparse, datetime, fcntl, functools, gzip, hashlib, re, runpy, shlex, signal, struct, warnings, zlib  # noqa: F401  store.py and work.py use these: a fork that has to load them needs 9 ms more
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -194,7 +194,7 @@ def main():
     for a in all_: a[8] = round(work.get(str(a[8]), 0), 3)
     said.unlink(missing_ok=True); sock.unlink(missing_ok=True); print(*red, sep='\n'); (ROOT / 'tmp/fast.json').write_text(json.dumps({'build': built - began, 'checks': time.time() - built, 'parts': all_}))
     if os.environ.get('FLOOR_OTHER_MAC') and any('board::screens::' in n for n in names):
-        print('left out, as FLOOR_OTHER_MAC says that this is not the Mac of checks/screens.txt: how the letters of a page are drawn, on', (ROOT / 'checks/screens.txt').read_text().count('the page as the reader draws it: '), 'screens')
+        was = (ROOT / 'checks/screens.txt').read_text(); print('left out, as FLOOR_OTHER_MAC says that this is not the Mac of checks/screens.txt: how the letters of a page are drawn, on', was.count('the page as the reader draws it: '), 'screens, and the number for all that the board draws itself, on', was.count('the rows as the board draws them: '))
     print('the longest:', ', '.join(f'{n}{f} {s:.2f} s' for s, n, f in sorted(took, reverse=True)[:6]))
     each = [sum(x) for x in zip(*((a[3] - a[2], a[7], a[8]) for a in all_))] or [0, 0, 0]
     print(f'all parts together: {each[0]:.1f} s, of these {each[1]:.1f} s work of the checks and {each[2]:.1f} s of store.py')
