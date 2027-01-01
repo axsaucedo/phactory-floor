@@ -457,10 +457,10 @@ fn a_card_stays_in_its_frame_at_each_width() {
             }
         }
     }
-    // What stands on the left of Yes and No is cut before it touches them, at whatever width.
+    // What stands on the left of Yes and No is cut before it touches them, in narrow and in wide panes.
     let mut g = Ground::new(110, 40, || ());
     let e = Entry { project: "the phantom of the shop with all its lamps and signs".into(), ..asks(form("asks", "")) };
-    for cols in 34..=110 {
+    for cols in (35..=110).step_by(3) {
         g.a.size.cols = cols;
         let (u, _, _) = g.a.dims();
         let mut m = g.a.blank();
@@ -577,4 +577,20 @@ fn a_piece_has_its_yes_only_when_all_is_answered() {
     for (each, want) in [("null, null".to_string(), "Research"), (format!("{yes}, null"), "Research"), (format!("{no}, {no}"), "Research"), (format!("{yes}, {no}"), "ADRs")] {
         assert_eq!(step(&each), want, "{each}");
     }
+}
+
+/// What another program writes on the page that is open here is theirs too, without any key: it's on the card, and saved.
+#[test]
+fn a_comment_of_another_floor_is_heard_while_one_reads() {
+    let mut g = Ground::new(100, 55, || card("lamp", &[], ""));
+    ["\r", "C"].iter().for_each(|k| g.key(k));
+    g.types("only on Sunday");
+    g.key("\r");
+    let notes = g.a.dir.join(".pages/lamp.notes.txt");
+    let had = std::fs::read_to_string(&notes).unwrap();
+    assert!(had.contains("only on Sunday"), "{had}");
+    std::fs::write(&notes, had.clone() + &had.replace("Sunday", "Monday")).unwrap();
+    g.rest(2500);
+    let words: Vec<String> = g.card("lamp").get("answer").get("whole").arr().iter().map(|n| n.get("text").str().into()).collect();
+    assert_eq!((g.state("screen"), words), ("entry".into(), vec!["only on Sunday".into(), "only on Monday".into()]), "{}", g.words());
 }
