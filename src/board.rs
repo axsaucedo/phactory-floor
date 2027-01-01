@@ -1183,6 +1183,8 @@ const STOOD: Duration = Duration::from_millis(300);
 const RESTED: Duration = Duration::from_secs(1);
 /// The ends of a line as Python has them.
 const ENDS: [char; 10] = ['\n', '\r', '\u{b}', '\u{c}', '\u{1c}', '\u{1d}', '\u{1e}', '\u{85}', '\u{2028}', '\u{2029}'];
+/// Words on a card that have less room than this are left out: of them only 3 dots would stand there.
+const LEAST: f64 = 32.0;
 /// The questions that they moved down to Open, one a line.
 const LOW: &str = ".low";
 const LOOK: &str = "look again, then press once more";
@@ -1752,11 +1754,14 @@ impl App {
         let (blue, pink, one) = (self.theme.lead[1], self.theme.lead[2], 16.0 * u);
         let line = y + 6.0 * u;
         let taken = self.aged(m, e, 11.5, if e.holds { ORANGE } else { DIM }, (right, line), one);
+        // The score and the age keep their place, and all that stands at the left of them ends before it.
+        let room = right - taken - 12.0 * u;
         let mut at = x;
         if !e.short.is_empty() {
-            at += m.one(&format!("#{}", e.short), 11.5, blue, true, (at, line), right - at, one, false) + 9.0 * u;
+            at += m.one(&format!("#{}", e.short), 11.5, blue, true, (at, line), room - at, one, false) + 9.0 * u;
         }
-        if e.holds {
+        // Without room for it the colour of the frame says so.
+        if e.holds && at + 72.0 * u < room {
             let long = m.one("Blocking", 10.5, DARK, true, (at + 7.0 * u, line), 80.0 * u, one, false) + 14.0 * u;
             m.ground(Rect { x: at, y: line + 0.5 * u, w: long, h: 15.0 * u }, (ORANGE, 1.0), ORANGE, 7.5 * u);
             at += long + 9.0 * u;
@@ -1764,18 +1769,22 @@ impl App {
         // For a research the three letters of RAV with the present one lit, and its word.
         let (label, steps) = (e.label(), e.steps());
         let word = if steps.is_empty() { label.as_str() } else { label.split(':').next().unwrap_or_default() };
-        at += m.one(word, 11.5, self.kind_colour(e), true, (at, line), right - at, one, false) + 10.0 * u;
-        for (step, now) in &steps {
-            let side = 15.0 * u;
-            if *now {
-                m.fill(Rect { x: at, y: line + 0.5 * u, w: side, h: side }, blue, 4.0 * u);
-            }
-            m.one(&step[..1], 11.5, if *now { (0, 0, 0) } else { DIM }, *now, (at + side / 2.0 - 4.0 * u, line), side, one, false);
-            at += side + 1.0 * u;
+        if room - at > LEAST * u {
+            at += m.one(word, 11.5, self.kind_colour(e), true, (at, line), room - at, one, false) + 10.0 * u;
         }
-        if !steps.is_empty() {
+        let side = 15.0 * u;
+        if !steps.is_empty() && at + steps.len() as f64 * (side + u) < room {
+            for (step, now) in &steps {
+                if *now {
+                    m.fill(Rect { x: at, y: line + 0.5 * u, w: side, h: side }, blue, 4.0 * u);
+                }
+                m.one(&step[..1], 11.5, if *now { (0, 0, 0) } else { DIM }, *now, (at + side / 2.0 - 4.0 * u, line), side, one, false);
+                at += side + 1.0 * u;
+            }
             let word = if e.checked.is_empty() { e.step.clone() } else { format!("{}, {} checked", e.step, e.checked) };
-            m.one(&word, 11.5, blue, true, (at + 6.0 * u, line), right - taken - at - 18.0 * u, one, false);
+            if room - at - 6.0 * u > LEAST * u {
+                m.one(&word, 11.5, blue, true, (at + 6.0 * u, line), room - at - 6.0 * u, one, false);
+            }
         }
         let title = m.words(&e.headline(), 15.5, WHITE, true, (x, line + 17.0 * u), right - x, 18.5 * u, false);
         // The last line ends with the two answers, or with the one that was given.
@@ -1797,11 +1806,18 @@ impl App {
             end -= 9.0 * u;
         }
         let whose = if e.work_id.is_empty() { e.project.clone() } else { format!("{}, work #{}", e.project, e.work_id) };
-        let mut at = x + m.one(&whose, 11.5, (160, 142, 214), false, (x, title), end - x, one, false) + 12.0 * u;
         let (n, own) = (e.notes.len() + e.whole.len(), e.drafts() - e.picks());
         let picked = e.picks() > 0;
-        for (says, ink) in [(if own > 0 && !e.doubt && e.no_proof().is_none() { format!("{} {}", many(own), e.to_send()) } else if let Some(mine) = e.mine() { self.brief(mine) } else if n > 0 { many(n) } else { String::new() }, if own > 0 || e.no_proof().is_some() { pink } else { DIM }), (if picked { "C-a C-a Enter sends it".into() } else if e.each.is_empty() { String::new() } else { format!("{} things", e.each.len()) }, if picked { pink } else { DIM })] {
-            if !says.is_empty() && at < end {
+        let says: Vec<(String, Rgb)> = [(if own > 0 && !e.doubt && e.no_proof().is_none() { format!("{} {}", many(own), e.to_send()) } else if let Some(mine) = e.mine() { self.brief(mine) } else if n > 0 { many(n) } else { String::new() }, if own > 0 || e.no_proof().is_some() { pink } else { DIM }), (if picked { "C-a C-a Enter sends it".into() } else if e.each.is_empty() { String::new() } else { format!("{} things", e.each.len()) }, if picked { pink } else { DIM })].into_iter().filter(|s| !s.0.is_empty()).collect();
+        // What they still have to do keeps its room, and whose it is has what is left.
+        let mut blank = self.blank();
+        let need: f64 = says.iter().filter(|s| s.1 == pink).map(|s| blank.one(&s.0, 11.5, pink, true, (0.0, 0.0), 1e6, one, false) + 12.0 * u).sum();
+        let mut at = x;
+        if end - need - at > LEAST * u {
+            at += m.one(&whose, 11.5, (160, 142, 214), false, (at, title), end - need - at, one, false) + 12.0 * u;
+        }
+        for (says, ink) in says {
+            if end - at > LEAST * u {
                 at += m.one(&says, 11.5, ink, ink == pink, (at, title), end - at, one, false) + 12.0 * u;
             }
         }
