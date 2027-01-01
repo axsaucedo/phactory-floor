@@ -138,7 +138,20 @@ class Hand:
     def send(self, s):
         s = s if isinstance(s, bytes) else s.encode()
         if not MOVES.fullmatch(s): self.before = self.drawn()   # a pointer that only moves is often nothing to draw
-        os.write(self.fd, s)
+        end = time.time() + 20; os.set_blocking(self.fd, False)
+        try:
+            while s:
+                try: s = s[os.write(self.fd, s):]
+                except BlockingIOError:
+                    assert time.time() < end, f'the program took no key for 20 s, {self.unread()} bytes wait for it'
+                    time.sleep(.01)
+        finally: os.set_blocking(self.fd, True)
+
+    def unread(self):
+        """How many bytes of what was sent the program has not read yet. The terminal holds 1024, and a send waits then. The number is TIOCPTYGNAME of macOS, the name of the program's side, which Python gives only from 3.13 on."""
+        name = fcntl.ioctl(self.fd, 0x40807453, bytes(128)).split(b'\0')[0]; side = os.open(name, os.O_RDWR | os.O_NOCTTY)
+        try: return struct.unpack('i', fcntl.ioctl(side, termios.FIONREAD, bytes(4)))[0]
+        finally: os.close(side)
 
     def take(self, ms, until=None, quiet=None):
         """Read until these bytes came, or nothing has come for so long, or the time is over. True if they came."""

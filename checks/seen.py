@@ -17,7 +17,9 @@ def held(name, ids, on, change, key, page=False):
     long = d.parent / 'long.md'; long.write_text('# Lamps\n' + '\nOne more of them.\n' * 90); page and f.add(on, '--file', f'Lamps={long}')
     h = f.h = hand.Hand(d, 65, 47, PATH=f'{b}:{hand.env(d)["PATH"]}'); f.st = h.state; f.to(on); page and h.does('\r', 700); h.settle(1500); key = key(f) if callable(key) else key
     slow.touch(); change(f, long); h.take(1500, until=b'never')
-    for i in range(80): h.send('Gg'[i % 2] if page else '\x1b[<65;300;700M\x1b[<64;300;700M'); time.sleep(.01)
+    for i in range(80):
+        if h.unread() > 900: break   # the Floor stands still at its full screen, and KEY still has room behind these: nobody may read before it is sent
+        h.send('Gg'[i % 2] if page else '\x1b[<65;300;700M\x1b[<64;300;700M'); time.sleep(.01)
     end = time.time() + 20
     while not came.exists() and time.time() < end: time.sleep(.05)
     time.sleep(.5); slow.unlink(); h.send(key); time.sleep(.2); h.settle(2500); time.sleep(1); return f
