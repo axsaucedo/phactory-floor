@@ -10,6 +10,7 @@ os.environ['FLOOR_DEEP'] = str(int(os.environ.get('FLOOR_DEEP', 0)) + 1)
 if int(os.environ['FLOOR_DEEP']) > 2: sys.exit(f'FAIL {sys.argv[0]} starts itself again and again')
 # A suite that is long is played in pieces, as FLOOR_PIECE=1 words.py. It is never an argument, since a case of pace is a number too.
 PIECE = int(os.environ.get('FLOOR_PIECE', 0))   # 0 is the whole suite
+SHORT = bool(os.environ.get('FLOOR_SHORT'))   # played by make quick (fast.py): what waits on purpose, or needs a real ph, is left to the whole run
 TMP = ROOT / 'tmp' / 'checks' / (pathlib.Path(sys.argv[0]).stem + (f'-{PIECE}' if PIECE else ''))   # one for each suite and piece, since they run side by side
 BOARD = ROOT / 'bin' / 'board'
 def pieces(n):
