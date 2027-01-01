@@ -286,7 +286,17 @@ fn pieces(text: &str, sep: &str, wanted: &dyn Fn(usize) -> bool) -> String {
     };
     text.split_inclusive('\n').filter(|l| keep(l)).collect()
 }
+/// How a page is drawn, without its number.
+fn no_sums(text: &str) -> String {
+    text.lines().map(|l| if l.starts_with(SUM) { format!("{SUM}left out\n") } else { format!("{l}\n") }).collect()
+}
+/// What stands before the number for the picture of a page. checks/fast.py counts these lines.
+pub const SUM: &str = "the page as the reader draws it: ";
+
 /// A text of what the board did, against checks/NAME.txt. If it is another one it is made a second time: what changes by itself is no measure.
+///
+/// On another Mac than the one that made the texts, as GitHub's with an older macOS, the letters have other pixels. FLOOR_OTHER_MAC=1 says so, and then
+/// the number for the picture of a page is no difference. All else is, also a page that has no such number any more.
 ///
 /// PART=1/4 makes and compares only each 4th piece, from the 2nd on, so that several programs share the work. `make` is asked for those that are wanted.
 pub fn as_it_was(name: &str, sep: &str, make: impl Fn(&dyn Fn(usize) -> bool) -> String) {
@@ -301,6 +311,17 @@ pub fn as_it_was(name: &str, sep: &str, make: impl Fn(&dyn Fn(usize) -> bool) ->
         std::fs::write(root.join(&was), its).unwrap();
     }
     let files = [format!("tmp/{name}{end}.txt"), format!("tmp/{name}{end}-again.txt")];
+    let as_was = |f: &str| {
+        if std::env::var_os("FLOOR_OTHER_MAC").is_none() {
+            return differ(&was, f);
+        }
+        let both = [(was.as_str(), "was"), (f, "is")].map(|(of, what)| {
+            let to = format!("tmp/{name}{end}-other-mac-{what}.txt");
+            std::fs::write(root.join(&to), no_sums(&std::fs::read_to_string(root.join(of)).unwrap_or_default())).unwrap();
+            to
+        });
+        differ(&both[0], &both[1])
+    };
     for f in &files {
         let text = make(&wanted);
         let text = if part.is_some() { pieces(&text, sep, &|_| true) } else { text };
@@ -308,14 +329,14 @@ pub fn as_it_was(name: &str, sep: &str, make: impl Fn(&dyn Fn(usize) -> bool) ->
         std::fs::write(Path::new(env!("CARGO_MANIFEST_DIR")).join(f), text).unwrap();
         // One that is as it was at the first time needs no second. One that is so only at the second changes by itself.
         // With TWICE=1, as for the night, each has its second time, which also sees what is wrong only later.
-        if *f == files[0] && std::env::var_os("TWICE").is_none() && differ(&was, f).is_none() {
+        if *f == files[0] && std::env::var_os("TWICE").is_none() && as_was(f).is_none() {
             return;
         }
     }
     if let Some(d) = differ(&files[0], &files[1]) {
         panic!("the second time it is another text, so this check is no measure yet:\n{d}");
     }
-    if let Some(d) = differ(&was, &files[0]) {
+    if let Some(d) = as_was(&files[0]) {
         panic!("{d}");
     }
 }

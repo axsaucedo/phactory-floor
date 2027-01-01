@@ -6,8 +6,8 @@
 //!
 //! The page of the reader is md-editor's: here it is said which rows it has, what its text and its comments are, and a number for how it is drawn.
 //! If only that number is another one, the reader draws the page in another way, as after an update of md-editor. The widths of words are those of this
-//! Mac's font, so another version of macOS can move them.
-use super::ground::{Ground, as_it_was, card, fix, fix_ask, hide};
+//! Mac's font, so another version of macOS can move them. On such a Mac FLOOR_OTHER_MAC=1 leaves that number out, and nothing else (ground.rs).
+use super::ground::{Ground, SUM, as_it_was, card, fix, fix_ask, hide};
 use super::*;
 use std::collections::BTreeSet;
 
@@ -83,7 +83,7 @@ impl App {
             // they come from a part of Rust that may count in another way in another version. This one is FNV-1a, by the point.
             let px = o.r.picture(0, o.r.rows());
             let sum = px.chunks_exact(4).fold(0xcbf2_9ce4_8422_2325_u64, |h, p| (h ^ u64::from(u32::from_le_bytes([p[0], p[1], p[2], p[3]]))).wrapping_mul(0x100_0000_01b3));
-            out += &format!("the page as the reader draws it: {sum:016x}\n");
+            out += &format!("{SUM}{sum:016x}\n");
         }
         if self.helping {
             out += &self.help_page();
