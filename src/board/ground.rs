@@ -124,8 +124,9 @@ fn place_of_ours() -> &'static Place {
         let fast = std::env::var_os("FLOOR_FAST").map_or_else(
             || {
                 let s = at.join("py");
-                std::process::Command::new("python3").args(["checks/fast.py", "serve"]).arg(&s).current_dir(env!("CARGO_MANIFEST_DIR")).spawn().unwrap();
+                let mut p = std::process::Command::new("python3").args(["checks/fast.py", "serve"]).arg(&s).current_dir(env!("CARGO_MANIFEST_DIR")).spawn().unwrap();
                 while !s.exists() {
+                    assert!(p.try_wait().unwrap().is_none(), "checks/fast.py has ended, its words stand above");
                     std::thread::sleep(Duration::from_millis(2));
                 }
                 s
@@ -240,6 +241,18 @@ pub fn card(id: &str, more: &[&str], page: &str) {
     store_run(&store_py(), &dir, &args, page).unwrap_or_else(|e| panic!("{}", hide(&e)));
 }
 
+/// The cards as they are now, for a check that begins anew with the same ones: store.py makes them once, and then they are only copied.
+pub struct Kept(Vec<(PathBuf, Vec<u8>)>);
+pub fn keep() -> Kept {
+    let all = std::fs::read_dir(place_of_ours().at.join("p/board")).unwrap().flatten().filter(|f| f.path().is_file());
+    Kept(all.map(|f| (f.path(), std::fs::read(f.path()).unwrap())).collect())
+}
+impl Kept {
+    pub fn back(&self) {
+        self.0.iter().for_each(|(f, b)| std::fs::write(f, b).unwrap());
+    }
+}
+
 /// The three signs of a card and its age in minutes, which store.py makes up new for each.
 pub fn fix(id: &str, short: &str, min: f64) {
     let f = place_of_ours().at.join("p/board").join(format!("{id}.json"));
@@ -275,6 +288,10 @@ fn differ(one: &str, two: &str) -> Option<String> {
     let d = std::process::Command::new("diff").current_dir(env!("CARGO_MANIFEST_DIR")).args(["-u", "-F", "^==", one, two]).output().unwrap();
     (!d.status.success()).then(|| format!("{}{}", String::from_utf8_lossy(&d.stdout), String::from_utf8_lossy(&d.stderr)))
 }
+/// PART=1/4 is the 2nd of 4 programs that share the work of one check.
+pub fn part() -> Option<(usize, usize)> {
+    std::env::var("PART").ok().and_then(|p| p.split_once('/').map(|(k, n)| (k.parse().unwrap(), n.parse().unwrap())))
+}
 /// The pieces of a text, each from a line that begins with `sep` on. What stands before the first one belongs to all of it.
 fn pieces(text: &str, sep: &str, wanted: &dyn Fn(usize) -> bool) -> String {
     let mut at = None;
@@ -300,7 +317,7 @@ pub const SUM: &str = "the page as the reader draws it: ";
 ///
 /// PART=1/4 makes and compares only each 4th piece, from the 2nd on, so that several programs share the work. `make` is asked for those that are wanted.
 pub fn as_it_was(name: &str, sep: &str, make: impl Fn(&dyn Fn(usize) -> bool) -> String) {
-    let part = std::env::var("PART").ok().and_then(|p| p.split_once('/').map(|(k, n)| (k.parse::<usize>().unwrap(), n.parse::<usize>().unwrap())));
+    let part = part();
     let wanted = |i: usize| part.is_none_or(|(k, n)| i % n == k);
     let end = part.map_or(String::new(), |(k, n)| format!("-{k}-{n}"));
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
@@ -485,7 +502,7 @@ impl Ground {
     }
     /// One value of what the board says of itself, as `screen` or `id`.
     pub fn state(&self, k: &str) -> String {
-        let all = std::fs::read_to_string(place_of_ours().at.join("state")).unwrap_or_default();
+        let all = said_there(&place_of_ours().at.join("state"));
         all.split([' ', '\n']).find_map(|w| w.strip_prefix(k)?.strip_prefix('=')).unwrap_or("").into()
     }
     /// A card as store.py has it.

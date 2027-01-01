@@ -9,7 +9,7 @@ EDITOR_FROM ?= https://github.com/axsaucedo/md-editor.git
 EDITOR_AT := 8a5af521725ecef77b16d8c9a4e31c6805d889de
 export CARGO_NET_OFFLINE ?= true
 
-.PHONY: help setup build run try test lint speed film plugin clean
+.PHONY: help setup build run try quick test lint speed film plugin clean
 help: ## what there is
 	@grep -hE '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed 's/:.*## /	/' | expand -t 10
 setup: ## once: fetch our reader, its engines and the crates
@@ -28,22 +28,27 @@ try: build ## the floor with made-up cards, in this terminal. Nothing is sent an
 SUITES := questions play answers keys asks typed store states row answered entries-1 order whose links top-2 top-3 kept words-4 at_key-1 top-1 seen-1 words-1 at_key-2 entries-2 words-2 fast work words-3 seen-3 screen away seen-2 at_key-4 at_key-3 guard at_once pace words-5 unread scores entries-3 panel again starts mark where pieces ways gives which_card project beside top-4 options moved key_time deletes days
 PIECED = $(sort $(foreach s,$(SUITES),$(if $(findstring -,$s),$(firstword $(subst -, ,$s)))))
 JOBS ?= 11
+quick: ## after each change: the board without a terminal, all its checks but the chance sequences, in seconds
+	@python3 $(HERE)/checks/fast.py quick
+# What judges time plays only on GitHub's Macs: no test gets this one for itself, and beside others its seconds say nothing. GitHub sets GITHUB_ACTIONS in each run.
+TIMED := at_once key_time pace
+LEFT_OUT := $(if $(GITHUB_ACTIONS),,$(TIMED))
+PLAYED = $(filter-out $(LEFT_OUT),$(or $(ONLY),$(SUITES)))
 test: build ## all checks, side by side, in terminals and a ph of their own. ph has to be installed. What is red beside the others plays once more alone, and red there is red. ONLY="top keys" plays those
-	@mkdir -p $(HERE)/tmp/checks; s=$$(date +%s); (cd "$$HERE" && rm -f tmp/checks/*.red); $(MAKE) --no-print-directory -k -j$(JOBS) $(addprefix suite-,$(or $(ONLY),$(SUITES))); bad=$$?; \
+	@mkdir -p $(HERE)/tmp/checks; s=$$(date +%s); (cd "$$HERE" && rm -f tmp/checks/*.red); bad=0; \
+	$(if $(filter $(LEFT_OUT),$(or $(ONLY),$(SUITES))),echo "left out: $(filter $(LEFT_OUT),$(or $(ONLY),$(SUITES))). What judges time plays only on GitHub's Macs";) \
+	$(if $(PLAYED),$(MAKE) --no-print-directory -k -j$(JOBS) $(addprefix suite-,$(PLAYED)) || bad=1;) \
 	[ $$bad = 0 ] || { bad=0; for r in $$(cd $(HERE)/tmp/checks && ls | sed -n 's/\.red$$//p'); do echo "-- $$r once more, alone"; $(MAKE) --no-print-directory suite-$$r || bad=1; done; }; echo "$$(( $$(date +%s) - s )) seconds"; exit $$bad
 # One that hangs is ended and red. The longest takes 6 minutes on a loaded Mac.
 suite-%:
 	@s=$$(date +%s); FLOOR_PIECE=$(or $(word 2,$(subst -, ,$*)),0) perl -e 'alarm 900; exec @ARGV' python3 $(HERE)/checks/$(firstword $(subst -, ,$*)).py > $(HERE)/tmp/checks/$*.log 2>&1; bad=$$?; [ $$bad != 142 ] || echo 'FAIL it was ended, after 15 minutes' >> $(HERE)/tmp/checks/$*.log; echo "== $* $$(( $$(date +%s) - s )) s$$([ $$bad = 0 ] || { touch $(HERE)/tmp/checks/$*.red; echo ', RED'; })"; if [ $$bad = 0 ]; then grep '^left out' $(HERE)/tmp/checks/$*.log; else grep -v '^ok' $(HERE)/tmp/checks/$*.log; fi; exit $$bad
-# test-all is test and the rest: the selection through ph's real shader, which needs a checkout of ph with its tmp/venv. The fast checks go first, and where they are red the others do not begin. PH_SOURCE names that checkout. Without it the first one that fits is taken from the folders beside the main folder of this project. An older ph, whose own check could start a real phantom, is refused. What measures time comes last and alone.
+# test-all is test and the rest: the selection through ph's real shader, which needs a checkout of ph with its tmp/venv. The fast checks go first, and where they are red the others do not begin. PH_SOURCE names that checkout. Without it the first one that fits is taken from the folders beside the main folder of this project. An older ph, whose own check could start a real phantom, is refused. What judges time comes last, 1 after the other.
 # Not in it: through.py and docs/film.py draw pictures for a person and cannot be red. hand, house, demo and day are what the checks use. reader.py plays one case that a person names, to look for a fault in the sending at the key, and at_key is the suite for that. A file in checks that is in no list counts as not run.
 # Nor is speed: its numbers are for a person, and at_once is the suite that is red when a key does not change the screen. What is not run is as bad as what is red.
 .PHONY: test-all
-TIMED := at_once key_time pace
 # So many side by side: the suites wait for the screen most of the time and take little of the processor.
 BESIDE ?= 8
 NO_SUITES := hand house demo day through measure shader reader
-# Inside a run of ph heavy, what judges time waits until nothing else runs on this Mac. Anywhere else it just runs.
-BY_ITSELF := $(if $(HEAVY_HELD),env HEAVY_SUITE=1 ph heavy)
 test-all: ## test and the shader of ph: all that can be red, the fast checks first, and how many passed
 	@cd "$$HERE" && mkdir -p tmp/checks && { for w in ph git; do command -v $$w > /dev/null || echo "!! $$w is not on this Mac"; done; python3 -c 'import PIL' || echo "!! python3 has no Pillow"; \
 	if ! $(MAKE) --no-print-directory test JOBS=1 ONLY=fast; then echo "!! fast is red, so the long ones did not begin"; else \
@@ -51,9 +56,9 @@ test-all: ## test and the shader of ph: all that can be red, the fast checks fir
 	p="$$PH_SOURCE"; [ -n "$$p" ] || for f in "$$(dirname "$$(git rev-parse --path-format=absolute --git-common-dir)")"/../*/tools/shadercheck.py; do d="$${f%/tools/*}"; if grep -qs PH_NO_PHANTOM "$$f" && [ -x "$$d/tmp/venv/bin/python" ]; then p="$$d"; break; fi; done; s=$$(date +%s); \
 	if grep -qs PH_NO_PHANTOM "$$p/tools/shadercheck.py" && [ -x "$$p/tmp/venv/bin/python" ]; then echo "the shader is that of $$p"; PH_SOURCE="$$p" "$$p/tmp/venv/bin/python" checks/shader.py > tmp/checks/shader.log 2>&1 && r= || r=', RED'; echo "== shader $$(( $$(date +%s) - s )) s$$r"; [ -z "$$r" ] || grep -v '^ok' tmp/checks/shader.log; \
 	else echo "!! the shader did not run, since it needs a checkout of ph with tmp/venv and a tools/shadercheck.py that starts no real phantom, beside this project or named by PH_SOURCE=FOLDER"; fi; \
-	$(BY_ITSELF) $(MAKE) --no-print-directory test JOBS=1 ONLY="$(TIMED)" || echo "!! what measures time is red"; fi; } 2>&1 | tee tmp/checks/all.txt; \
-	awk -v all="$(sort $(SUITES) $(filter-out $(NO_SUITES) $(PIECED),$(notdir $(basename $(wildcard $(HERE)/checks/*.py))))) shader" '/^== /{is[$$2] = /, RED$$/ ? 1 : 2} /^!! /{bad = 1} END{n = split(all, a, " "); for (i = 1; i <= n; i++) {k = is[a[i]] + 0; c[k]++; if (k < 2) w[k] = w[k] " " a[i]}; \
-	printf "test-all: %d passed, %d failed%s, %d did not run%s\n", c[2], c[1], w[1], c[0], w[0]; exit bad || c[2] < n}' tmp/checks/all.txt
+	$(MAKE) --no-print-directory test JOBS=1 ONLY="$(TIMED)" || echo "!! what judges time is red"; fi; } 2>&1 | tee tmp/checks/all.txt; \
+	awk -v left="$(words $(LEFT_OUT))" -v all="$(filter-out $(LEFT_OUT),$(sort $(SUITES) $(filter-out $(NO_SUITES) $(PIECED),$(notdir $(basename $(wildcard $(HERE)/checks/*.py)))))) shader" '/^== /{is[$$2] = /, RED$$/ ? 1 : 2} /^!! /{bad = 1} END{n = split(all, a, " "); for (i = 1; i <= n; i++) {k = is[a[i]] + 0; c[k]++; if (k < 2) w[k] = w[k] " " a[i]}; \
+	printf "test-all: %d passed, %d failed%s, %d did not run%s%s\n", c[2], c[1], w[1], c[0], w[0], left ? ", " left " left out, since they judge time" : ""; exit bad || c[2] < n}' tmp/checks/all.txt
 lint: ## clippy, ruff for the Python and shellcheck for bin, no warning allowed
 	@for w in ruff shellcheck; do command -v $$w > /dev/null || { echo "make lint needs $$w, which is not on this Mac"; exit 1; }; done
 	@cd "$$HERE" && ruff check --quiet --isolated --no-cache --select F,E9 *.py checks docs
