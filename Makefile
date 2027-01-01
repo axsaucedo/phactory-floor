@@ -40,7 +40,7 @@ suite-%:
 .PHONY: test-all
 TIMED := at_once key_time pace
 # So many side by side: the suites wait for the screen most of the time and take little of the processor.
-BESIDE ?= 16
+BESIDE ?= 8
 NO_SUITES := hand house demo day through measure shader reader
 # Inside a run of ph heavy, what judges time waits until nothing else runs on this Mac. Anywhere else it just runs.
 BY_ITSELF := $(if $(HEAVY_HELD),env HEAVY_SUITE=1 ph heavy)
