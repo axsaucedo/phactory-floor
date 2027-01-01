@@ -12,6 +12,7 @@ import io, json, os, pathlib, random, socket, subprocess, sys, tempfile, time, t
 import argparse, datetime, fcntl, functools, gzip, hashlib, re, runpy, shlex, signal, struct, warnings, zlib  # noqa: F401  store.py and work.py use these: a fork that has to load them needs 9 ms more
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CODE = {}
+time.strptime('2026', '%Y')   # it loads its own module at its first use, 10 ms in each fork
 real_run, real_popen = subprocess.run, subprocess.Popen
 
 
