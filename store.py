@@ -42,7 +42,13 @@ KINDS = ('review', 'decision', 'permission'); STEPS = ('Research', 'ADRs', 'Veri
 SIGNS = 'abcdefghjkmnpqrstuvwxyz23456789'   # without those that look alike: 0 and o, 1 and l and i
 
 def refuse(why): sys.exit(f'floor: refused, {why}')
+SEEN = None   # while a list is made, what each file held when it was first read. Whoever makes it has the lock
+def text_of(p, errors='strict'):
+    b = p.read_bytes() if SEEN is None or p not in SEEN else SEEN[p]
+    if SEEN is not None: SEEN[p] = b
+    return b.decode('utf-8', errors).replace('\r\n', '\n').replace('\r', '\n')
 def put(p, text):
+    if SEEN is not None: SEEN.pop(p, None)
     if p.exists() and p.read_bytes() == text.encode(): return
     p.parent.mkdir(parents=True, exist_ok=True); t = p.with_name(p.name + '.tmp'); t.write_text(text); t.replace(p)
 def dump(p, d): put(p, json.dumps(d, ensure_ascii=False, indent=1))
@@ -52,7 +58,7 @@ def file(id, kind=''):
 BAD = {}
 def read(p, *needs):
     """A card or an answer, or nothing where the file cannot be read: BAD says why. Such a file is never written, and never taken for one that is not there."""
-    try: d = json.loads(p.read_text())
+    try: d = json.loads(text_of(p))
     except OSError as e: BAD[p.name] = e.strerror
     except UnicodeDecodeError as e: BAD[p.name] = f'byte {e.start + 1} is no letter'
     except json.JSONDecodeError as e: BAD[p.name] = f'it breaks off or is wrong in line {e.lineno}'
@@ -189,7 +195,7 @@ def works():
 PICTURES = ('.png', '.jpg', '.jpeg', '.gif', '.webp', '.heic')   # as in src/entry.rs, beside()
 def words_of(p):
     """A page as it is. One that nobody can read is empty, and holds up no other card."""
-    try: return p.read_text('utf-8', 'backslashreplace')
+    try: return text_of(p, 'backslashreplace')
     except OSError: return ''
 def asked_of(id, e=None):
     """What a yes to this card is a yes to, with all that it sets in motion. If it is another one when the yes is sent, the yes does not count: the floor looks at
@@ -197,7 +203,8 @@ def asked_of(id, e=None):
     if not file(id).exists(): return None   # the Phactory Work asks nothing
     e = e or json.loads(file(id).read_text()); words = [words_of(DIR / x) for x in (f'{id}.md', f'{id}.summary.md', *[p['file'] for p in e.get('parts', [])[:1]])]   # the first page is what is new, on a card that comes back
     return [e['title'], e.get('yes'), e.get('no'), e.get('asks'), *[e.get(k) for k in ('go', 'enter', 'enter_no', 'ways', 'gives', 'ends', 'guess', 'work', 'step', 'project', 'parts', 'kind')], *words]
-def asked_as(id, e=None): of = asked_of(id, e); return hashlib.sha256(json.dumps(of).encode()).hexdigest()[:16] if of else ''
+def sign_of(of): return hashlib.sha256(json.dumps(of).encode()).hexdigest()[:16] if of else ''
+def asked_as(id, e=None): return sign_of(asked_of(id, e))
 def waits(es):
     """The sessions that stand still until the host user comes, from what ph says (the floor writes it down). None of one that goes on or is closed, no page that is open for reading, and none twice:
     what a session needs stands on its card if it has one. A menu in its tab is another thing, unless the card is about just that, and is one entry with what is asked beside it."""
@@ -259,7 +266,7 @@ def listed(rows=None):
     asks = [json.loads(r) for r in rows or [] if r[:1] == '[']; sure = rows is not None; rows = [r if r[:1] != '[' else json.loads(r)[0] for r in rows] if sure else None
     here = order(rows); es = sorted((settled(e) for e in go_on(all_of_them()) if e['state'] != 'done' or wrote(e['id'])), key=lambda e: (e['state'] != 'open', here.index(e['id']) if e['id'] in here else 0, e.get('asked', 0)))
     # Made of the very card that is shown, and not of its file once more.
-    return [{'asked_as': asked_as(e['id'], e), 'asked_of': asked_of(e['id'], e), **shown(e)} for e in es] + signed(waits([e for e in es if not e.get('over')]), asks, sure) + [shown(f) for f in works()]
+    return [{'asked_as': sign_of(of), 'asked_of': of, **shown(e)} for e in es for of in [asked_of(e['id'], e)]] + signed(waits([e for e in es if not e.get('over')]), asks, sure) + [shown(f) for f in works()]
 
 def stands_still(pane):
     """Whether a session waits, by what ph says and not by what anybody thinks."""
@@ -540,6 +547,7 @@ def moved():
         return
 
 def main():
+    global SEEN
     cmd, *a = sys.argv[1:] or ['help']
     if cmd == 'moved': return moved()
     # Between the two steps of moved() the old name is not there: a new folder of that name would stand in the way of the link.
@@ -548,6 +556,7 @@ def main():
     text = given() if cmd in ('save', 'tell', 'send', 'unsent', 'add') else ''
     with open(DIR / '.lock', 'w') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
+        if cmd == 'cards': SEEN = {}
         shorts()
         if a and cmd in ('save', 'send', 'unsent', 'add', 'end', 'top'): a[0] = whole(a[0])
         if a and cmd in ('save', 'send', 'unsent', 'again', 'add', 'end', 'top', 'back', 'score'): sound(whole(a[0]))
