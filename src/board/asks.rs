@@ -160,8 +160,8 @@ impl Ask {
     }
     /// Whether ph can give this answer. Else it can only be given in the tab.
     fn can(&self, yes: bool) -> bool {
-        // ph presses no yes for what it could not read whole.
-        if yes && self.cut && self.dialog {
+        // ph names no key for the yes to what it could not read whole, also once that has left the screen.
+        if yes && self.cut && self.dialog && self.keys.0.is_empty() {
             return false;
         }
         !self.dialog || self.gone || self.picks().is_some() || self.line(yes).is_some() || !if yes { &self.keys.0 } else { &self.keys.1 }.is_empty()
