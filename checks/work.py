@@ -100,7 +100,7 @@ E1 = page(ID); (W / f'{ID}.md').write_text(E1.replace(f'proof: file {ph}', 'proo
 import house
 class H(house.House):
     def before(self):
-        f = house.P / 'plugins/work'; f.mkdir(parents=True); (f / 'plugin.conf').write_text((hand.ROOT / 'plugin/work/plugin.conf').read_text().replace('FLOOR', str(hand.ROOT))); w = house.P / 'phantom/work'; w.mkdir(parents=True); (w / 'k3k.md').write_text(E1.replace(f'id: {ID}', 'id: k3k').replace('session: shop', 'session: p1').replace('\nended: ', '\nwhy: '))
+        subprocess.run(['make', '-s', '-C', str(hand.ROOT), 'plugin'], env={**os.environ, 'PH_DIR': str(house.P)}, check=True, stdout=subprocess.DEVNULL); f = house.P / 'plugins/work'; here = [p for p in f.rglob('*') if p.is_file() and str(hand.ROOT) in p.read_text()]; ok('make plugin puts a whole copy there, which names no folder of this Mac', not here and (f / 'bin/work').is_file(), here); w = house.P / 'phantom/work'; w.mkdir(parents=True); (w / 'k3k.md').write_text(E1.replace(f'id: {ID}', 'id: k3k').replace('session: shop', 'session: p1').replace('\nended: ', '\nwhy: '))
 h = H()
 try:
     pane = json.loads(h.ph('ls', '--json').stdout)[0]['pane']; f = house.P / 'phantom/work/k3k.md'; f.write_text(f.read_text().replace('session: p1', f'session: {pane}')); h.ph('send', pane, 'ph work k3k question "may the bell ring?"'); h.ph('send', pane, '--key', 'Enter')

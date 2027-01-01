@@ -41,7 +41,7 @@ ph brings a floor along, and it stands beside the phantom from the start. You ne
 ```sh
 F=/path/to/phactory-floor
 make upgrade FLOOR_FROM=$F FLOOR_AT=$(git -C $F rev-parse HEAD)    # ph with this floor, and ph starts anew
-make -C $F plugin                                                 # the command ph work, for the accepted work
+make -C $F plugin    # the command ph work, for the accepted work: a copy, so again after each change
 ```
 
 `C-l` or a click goes over to the floor, and `q` goes back to the phantom. For a first card, tell the phantom: "Put up a card when something needs me." It does so with `bin/board add`, as [docs/cards.md](docs/cards.md) says. The cards are files in `~/.ph/phantom/floor`, and the accepted work is a page for each piece in `~/.ph/phantom/work`, with the order of all in its `priority.md`, if there is one.
