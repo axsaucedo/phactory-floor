@@ -163,6 +163,7 @@ fn the_work(s: &mut Screens) {
     g.resize(60, 30);
     g.rest(700);
     s.put("the work in a narrow window", &g);
+    drop(g); // 1 board at a time
     let mut g = Ground::new(100, 55, || {
         work(&[
             ("o1a", "The sign over the door, the one that is seen from the road and from the yard", r#""is": "at work", "says": "Running baker", "step": "Research", "session": "baker", "place": 1, "tag": "shop""#),
