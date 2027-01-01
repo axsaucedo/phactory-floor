@@ -101,12 +101,13 @@ def runs(ids, all, its, parent):
 def standing(all, only):
     """Where each one stands, as work.py looks it up for the Floor too, so that the list and the Floor never say two things."""
     os.environ['WORK_BOARD'] = str(store.DIR); import work
-    out = {r['id']: r['says'] for r in work.rows(only) + work.unread()}
-    return {i: out.get(i, 'Stopped, its page cannot be read') for i in only}
+    every = work.all_work(); out = {r['id']: r['says'] for r in work.rows(only, every) + work.unread()}
+    floor = work.cards(); return {i: out.get(i, 'Stopped, its page cannot be read') for i in only}, sum(work.lost(w, floor) for w in every)
 def show(ids, all, only=None):
     if not ids: return print('No work yet. Tell the phantom what you want, and it gets a place here.')
-    rows = [(n, i) for n, i in enumerate(ids, 1) if (n <= 30 if only in (None, 'cards') else only == 'all' or all[i].parent.name == only)]; is_, here = standing(all, [i for _, i in rows]), private(all.values())
+    rows = [(n, i) for n, i in enumerate(ids, 1) if (n <= 30 if only in (None, 'cards') else only == 'all' or all[i].parent.name == only)]; (is_, lost), here = standing(all, [i for _, i in rows]), private(all.values())
     cards = store.all_of_them() if only == 'cards' else []
+    if lost: print(f'Nobody has {lost} of the pieces that have begun. ph work all says which')
     for n, i in rows:
         print(f'{n:3} {words(i, all[i], here)} · {is_[i]}')
         for c, title, says in store.its_cards({**head(all[i]), 'id': i}, cards): print(f'      card {c}' + (f', {says}' if all[i] in here else f' {one_line(title)}, {says}'))
@@ -125,6 +126,7 @@ def end(ids, all, id, what, who):
     if not who or who == head(p).get('session'): refuse('WHO has looked at it, and is not the session that did it')
     if not what.startswith('no: ') and (left := re.findall(r'^- \[ \] (.*)', p.read_text(), re.M)): refuse(f'{len(left)} of its checks are open, first: {left[0][:70]}')
     os.environ['WORK_BOARD'] = str(store.DIR); import work; work.load(id)   # it refuses a page that cannot be read, so that nobody writes over it
+    if why := work.not_in_use(what): refuse(why)
     top, gap, rest = p.read_text().partition('\n\n'); day = DONE / time.strftime('%Y-%m-%d', time.gmtime()); day.mkdir(parents=True, exist_ok=True)
     store.put(p, f'{top}\nworkstream: {p.parent.name}\nended: {time.strftime("%Y-%m-%d %H:%M", time.gmtime())}\nproof: {what}\nseen by: {who}{gap}{rest}'); p.rename(day / p.name)
     ids.remove(id); all.pop(id); write(ids, all); print(f'{id} has ended, and its file is {day / p.name}')

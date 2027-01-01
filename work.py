@@ -54,7 +54,7 @@ ME = os.environ.get('PH_PANE', ''); NOW = float(os.environ.get('WORK_NOW') or ti
 STEPS = {'R': 'Research', 'A': 'ADRs', 'V': 'Verification'}; SIGNS = 'abcdefghjkmnpqrstuvwxyz23456789'   # as on the cards
 HEAD = ('id', 'title', 'project', 'session', 'branch', 'steps', 'page', 'ends', 'yes', 'yes at', 'source', 'cards', 'thought', 'guess', 'after', 'found in', 'order', 'started', 'ended', 'took', 'rest', 'imported', 'why', 'proof', 'seen by', 'replaced by', 'workstream')
 OPEN = ('next', 'going'); LOCK = []
-PLACES = ('waits for the host user', 'to be ended', 'waits for a merge', 'waits for a test run', 'waits for another piece', 'waits', 'stands still', 'unknown', 'at work', 'next', 'needs a card', 'done', 'dropped')
+PLACES = ('waits for the host user', 'to be ended', 'not in use', 'waits for a merge', 'waits for a test run', 'waits for another piece', 'waits', 'stands still', 'unknown', 'at work', 'next', 'needs a card', 'done', 'dropped')
 
 def refuse(why): sys.exit(f'work: refused, {why}')
 def stamp(t=None): return time.strftime('%Y-%m-%d %H:%M', time.gmtime(NOW if t is None else t))
@@ -220,16 +220,32 @@ def proof(s):
     return 'a proof is as: commit REPO SHA, file /WHOLE/PATH, or page ADDRESS'
 
 @functools.cache
+def running():
+    """The commits of what runs on this Mac: ph and its parts as ph says them, and the Floor by the first line of what it shows. Older ones say none."""
+    try: floor = (BOARD / '.shown.txt').read_text(errors='replace').split('\n')[0]
+    except OSError: floor = ''
+    return tuple(re.findall(r'\b[0-9a-f]{40}\b', f"{store.ask_ph(op='version')} {floor}"))
+def runs_of(repo):
+    """Those of them that are commits of this repository. None: nothing of it runs here."""
+    return ['git', '-C', repo, 'rev-list', '--no-walk', '--ignore-missing', *running(), '--']
+def not_in_use(what):
+    """Why the commit of a proof has not arrived on this Mac, or nothing. What is no commit, or of a repository of which nothing runs here, has nothing to arrive."""
+    if not (m := re.fullmatch(r'commit (.+) ([0-9a-f]{7,40})', what)) or not running(): return None
+    repo = os.path.expanduser(m[1]); here = subprocess.run(runs_of(repo), capture_output=True, text=True).stdout.split()
+    if not here or any(subprocess.run(['git', '-C', repo, 'merge-base', '--is-ancestor', m[2], h], capture_output=True).returncode == 0 for h in here): return None
+    return f'it is finished and not in use: {pathlib.Path(repo).name} here is still at {here[0][:10]}, without {m[2]}'
+@functools.cache
 def branches(repo):
-    """Each branch of a repository: what git says of it, once for all pieces. Nothing if there is no such repository."""
+    """Each branch of a repository: what git says of it, once for all pieces, and the commit that runs here where that does not have it yet. Nothing if there is no such repository."""
     git = lambda *a: subprocess.Popen(['git', '-C', repo, *a], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
     mains = ['refs/heads/main', 'refs/heads/master', 'refs/remotes/origin/main', 'refs/remotes/origin/master']; r = git('for-each-ref', '--format=%(refname) %(objectname)', 'refs/heads', *mains[2:]); at = dict(l.split() for l in r.communicate()[0].splitlines())
     mains = [m for m in mains if m in at]
     if r.returncode or not mains: return None
-    # Every start of git takes its time, so it is asked 3 times for all branches, and the last 2 at once.
-    there, own = git('for-each-ref', *(f'--merged={m}' for m in mains), '--format=%(refname)', 'refs/heads'), git('rev-list', '--first-parent', *mains); there, own = (set(p.communicate()[0].split()) for p in (there, own))
+    # Every start of git takes its time, so it is asked 3 times for all branches, and the last 2 at once. Of what runs here it is asked twice more.
+    here = running() and subprocess.Popen(runs_of(repo), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True); there, own = git('for-each-ref', *(f'--merged={m}' for m in mains), '--format=%(refname)', 'refs/heads'), git('rev-list', '--first-parent', *mains); there, own = (set(p.communicate()[0].split()) for p in (there, own)); here = here.communicate()[0].split() if here else []
+    used = set(git('for-each-ref', *(f'--merged={h}' for h in here), '--format=%(refname)', 'refs/heads').communicate()[0].split()) if here else at
     # A branch that stands on a commit of main itself has none of its own, or was only moved forward: that says nothing.
-    return {n.removeprefix('refs/heads/'): (sha[:10], 'ahead' if n not in there else 'nothing' if sha in own else 'merged') for n, sha in at.items() if n.startswith('refs/heads/')}
+    return {n.removeprefix('refs/heads/'): (sha[:10], 'ahead' if n not in there else 'nothing' if sha in own else 'merged', '' if n in used else here[0][:10]) for n, sha in at.items() if n.startswith('refs/heads/')}
 def built(w):
     """What git says of its branches: a word, and what it goes by."""
     said = []
@@ -242,6 +258,11 @@ def built(w):
         said.append((there[name][1], repo, name, there[name][0]))
     if ahead := [f'{n} of {pathlib.Path(r).name}' for s, r, n, _ in said if s == 'ahead']: return 'ahead', ', '.join(ahead)
     return ('merged', f'commit {said[-1][1]} {said[-1][3]}') if said and all(s[0] == 'merged' for s in said) else ('', '')
+
+def waits_for_use(w):
+    """What runs here in place of its branches, all of which are in main. Nothing if they are in use, or nothing of them runs here."""
+    for repo, _, name in (b.rpartition(' ') for b in w['branch'].split(' | ') if b):
+        if old := (branches(repo) or {}).get(name, ('', '', ''))[2]: return f'{pathlib.Path(repo).name} here is still at {old}'
 
 # ---- what ph knows by itself
 @functools.cache
@@ -333,12 +354,12 @@ def standing(w, panes, floor, all):
         if p.get('state') == 'working' and at is None and word != 'done' and not held and not fresh: return 'unknown', f'{who} works, has several pieces and names none of them in ph about'
     git, by = built(w)   # what is true now counts before what was said once
     if git == 'unknown': return git, by
-    if git == 'merged': return 'to be ended', 'its branch is in main'
+    if git == 'merged': return ('not in use', old) if (old := waits_for_use(w)) else ('to be ended', 'its branch is in main')
     if asks and at is None and word != 'done': return 'waits for the host user', f'{who} asks, and does not say about which piece'
     if who and not p and git != 'ahead' and word != 'done' and w['yes']: return 'stands still', f'{who} was closed'
     if held and (p or not who): return held
     if git == 'ahead': return after or ('waits for a merge', by)
-    if word == 'done': return 'to be ended', f'{who} said done'
+    if word == 'done': return ('not in use', old) if (old := waits_for_use(w)) else ('to be ended', f'{who} said done')
     if not w['yes']: return 'needs a card', ''
     if not who: return 'next', ''
     if after: return after
@@ -348,11 +369,17 @@ def standing(w, panes, floor, all):
     if m is None: return 'unknown', f'ph has no word on when {who} went to rest'
     if at and m <= 20: return 'at work', who   # it has just ended a turn, and says that it is at this one
     return 'stands still', f'{who} rests for ' + (f'{m} min' if m < 60 else f'{m // 60} h')
+def lost(w, floor):
+    """It has begun, and no open session has it. With an open card the host user has it, and if ph does not answer nobody knows."""
+    return w['state'] in OPEN and bool(w['session'] or w['branch'] or last_word(w)[0] == 'done') and (not w['session'] or sessions() is not None and w['session'] not in sessions()) and not any(c.get('state') == 'open' and names(c, w) for c in floor)
 def in_words(r):
-    """The 6 states that everybody reads: Running, Waits for, You, Ready, Stopped and Done. What has no yes yet is a You without a card, what still needs its end is
-    Running, and what nobody can tell is Stopped with the reason: nobody is known to be on it."""
+    """The states that everybody reads: Running, Waits for, You, Ready, Stopped, Nobody has it, Finished but not in use, and Done. What has no yes yet is a You without a card, what
+    still needs its end is Running, and what nobody can tell is Stopped with the reason: nobody is known to be on it."""
     is_, by = r['is'], r['by']
-    return {'at work': f'Running {by}', 'to be ended': ' '.join(['Running', r['session']]).strip() + ', its proof is still to come', 'waits for the host user': f'You, {by}', 'needs a card': 'You', 'waits for a test run': f'Waits for a test run, {by}',
+    if r['lost']:
+        who = f"{r['session']} was closed" if r['session'] else ''; more = {'to be ended': 'its proof is still to come', 'not in use': f'finished, not in use: {by}', 'waits for a merge': f'waits for a merge, {by}', 'waits for another piece': f'waits for {by}', 'needs a card': 'it has no yes', 'next': ''}.get(is_, by if by != who else '')
+        return 'Nobody has it' + (f', {who}' if who else '') + (f': {more}' if more else '')
+    return {'not in use': f'Finished, not in use: {by}', 'at work': f'Running {by}', 'to be ended': ' '.join(['Running', r['session']]).strip() + ', its proof is still to come', 'waits for the host user': f'You, {by}', 'needs a card': 'You', 'waits for a test run': f'Waits for a test run, {by}',
         'waits for a merge': f'Waits for a merge, {by}', 'waits for another piece': f'Waits for {by}', 'waits': f'Waits for {by}', 'next': 'Ready' if r['ready'] else f"Waits for {r['after']}", 'done': 'Done', 'dropped': 'Dropped'}.get(is_, f'Stopped, {by}')
 def ending(w):
     """The command that ends it, with what can be looked up filled in."""
@@ -499,7 +526,7 @@ def end(id, what='', who=''):
     parts = w['pieces'] and n == len(w['pieces'])   # its parts were with several sessions, and all passed
     if w['state'] not in OPEN or w['state'] == 'next' and not parts and built(w)[0] != 'merged': refuse(f"{id} is {w['state']}" + (f", and {n} of {len(w['pieces'])} pieces have passed their check" if w['pieces'] else ''))
     if not what or not who: refuse('an end needs its PROOF, and WHO has looked at it')
-    if bad := proof(what): refuse(bad)
+    if bad := proof(what) or not_in_use(what): refuse(bad)
     if who == w['session']: refuse(f'{who} did it, so somebody else has to look at the proof')
     if n < len(w['pieces']): refuse(f"{n} of {len(w['pieces'])} pieces have passed their check")
     untimed = w['imported'] or not w['started']; work, rest = ('', '') if untimed else took(w)
@@ -550,23 +577,23 @@ def on_branch(w, a):
     w['branch'] = ' | '.join(out); report(w, 'branch', w['branch']); save(w); print(f"{w['id']} is on {w['branch']}")
 def looked_up(all, floor, only=None):
     """Each piece with all that is looked up for it, or ONLY these, and then without the times, which take the whole log."""
-    panes = sessions(); those = [w for w in all if only is None or w['id'] in only]
+    panes = sessions(); running(); those = [w for w in all if only is None or w['id'] in only]
     # The repositories are asked side by side, and branches keeps what each of them says.
     asks = [threading.Thread(target=branches, args=(r,)) for r in {b.rpartition(' ')[0] for w in those if w['state'] in OPEN for b in w['branch'].split(' | ')} - {''}]
     for t in asks: t.start()
     for t in asks: t.join()
     for w in those:
         where, by = standing(w, panes, floor, all); t = took(w) if only is None and w['state'] == 'going' and w['started'] else (w['took'] or 0, w['rest'] or 0); n = sum(p[0] for p in w['pieces']); step = step_of(w, floor)
-        yield {**{k: w[k] for k in HEAD}, 'project': w['project'] or w.get('folder', ''), 'state': w['state'], 'step': step, 'checked': f"{n} of {len(w['pieces'])}" if w['pieces'] and step == STEPS['V'] else '', 'is': where, 'by': by, 'at': bool(w['state'] in OPEN and (p := (panes or {}).get(w['session'])) and is_at(w, p, all)), 'card': by[5:] if by.startswith('card ') else '', 'end': ending(w) if where == 'to be ended' else '', 'took': t[0], 'rest': t[1], 'last': one_line((w['reports'] or [''])[-1])[17:]}
-def rows(only=None):
-    all = all_work(); out = list(looked_up(all, cards(), only)); ended = {w['id'] for w in all if w['state'] not in OPEN}
+        yield {**{k: w[k] for k in HEAD}, 'project': w['project'] or w.get('folder', ''), 'state': w['state'], 'step': step, 'checked': f"{n} of {len(w['pieces'])}" if w['pieces'] and step == STEPS['V'] else '', 'is': where, 'by': by, 'lost': lost(w, floor), 'at': bool(w['state'] in OPEN and (p := (panes or {}).get(w['session'])) and is_at(w, p, all)), 'card': by[5:] if by.startswith('card ') else '', 'end': ending(w) if where == 'to be ended' else '', 'took': t[0], 'rest': t[1], 'last': one_line((w['reports'] or [''])[-1])[17:]}
+def rows(only=None, all=None):
+    all = all or all_work(); out = list(looked_up(all, cards(), only)); ended = {w['id'] for w in all if w['state'] not in OPEN}
     for r in out: r['ready'] = r['is'] == 'next' and (not r['after'] or r['after'] in ended); r['says'] = in_words(r)
     f = WORK / 'priority.md'; at = {i: n for n, i in enumerate(re.findall(r'^\d+\. (\w{3}) ', f.read_text(errors='replace'), re.M))} if f.exists() else {}
     return sorted(out, key=lambda r: (PLACES.index(r['is']), at.get(r['id'], len(at)) if at else int(r['order'] or 0)))
 def broken(): return [f'card {n} cannot be read, so ' + ('what was answered there' if n.endswith('.answer.json') else 'whether a piece waits on it') + ' is unknown' for n in sorted(BROKEN)]
 def unread():
     """A line for each page that cannot be read, as the floor takes them: it shows them under unknown."""
-    return [{**dict.fromkeys(HEAD, ''), 'id': id, 'title': 'Its page cannot be read', 'state': '', 'step': '', 'checked': '', 'is': 'unknown', 'by': why, 'says': f'Stopped, {why}', 'at': False, 'card': '', 'end': '', 'took': 0, 'rest': 0, 'last': '', 'ready': False} for id, why in sorted(UNREAD.items()) if re.fullmatch(f'[{SIGNS}]{{3}}', id)]
+    return [{**dict.fromkeys(HEAD, ''), 'id': id, 'title': 'Its page cannot be read', 'state': '', 'step': '', 'checked': '', 'is': 'unknown', 'by': why, 'says': f'Stopped, {why}', 'lost': False, 'at': False, 'card': '', 'end': '', 'took': 0, 'rest': 0, 'last': '', 'ready': False} for id, why in sorted(UNREAD.items()) if re.fullmatch(f'[{SIGNS}]{{3}}', id)]
 def show(as_json=False):
     rs = rows()
     if as_json:
@@ -578,7 +605,7 @@ def show(as_json=False):
         return print(json.dumps(rs, ensure_ascii=False, indent=1))
     if UNREAD: print(f"missing here, since {'its page' if len(UNREAD) == 1 else 'their pages'} cannot be read: {', '.join(sorted(UNREAD))}. ph work check says why")
     for l in broken(): print(l)
-    n = lambda p: sum(r['is'] == p for r in rs); print(', '.join(f'{n(p)} {p}' for p in PLACES[:-2] if n(p)) or 'no work is open'); was = ''
+    n = lambda p: sum(r['is'] == p for r in rs); none = sum(r['lost'] for r in rs); print(', '.join([f'{n(p)} {p}' for p in PLACES[:-2] if n(p)] + [f'{none} that nobody has'] * bool(none)) or 'no work is open'); was = ''
     for r in rs:
         if r['is'] == 'dropped' or r['is'] == 'done' and not r['ended'].startswith(stamp()[:10]): continue
         if r['is'] != was: was = r['is']; print(f'\n{was}')
@@ -617,7 +644,7 @@ def check(whole=False):
     for c in cards():
         a = answer(c) or {}; hit = next((x['text'] for k in ('comments', 'whole', 'before') for x in a.get(k) or [] if x.get('sent') and stamp(x['sent'])[:10] >= first_day and re.search(OK, x['text'], re.I)), None)
         if hit and c.get('short'): mark(f"card {c['short']}", hit)
-    bad += [f"{r['id']}: {r['says']}, {r['title']}" + (f". {r['end']}" if r['end'] else '') for r in rows() if r['is'] in ('to be ended', 'stands still', 'unknown')] + broken()
+    bad += [f"{r['id']}: {r['says']}, {r['title']}" + (f". {r['end']}" if r['end'] else '') for r in rows() if r['is'] in ('to be ended', 'not in use', 'stands still', 'unknown') or r['lost']] + broken()
     to = {r['id']: r['by'] for r in rows() if r['is'] == 'waits for another piece'}   # each piece waits for 1 other, so a ring is found by walking on
     for i in to:
         ring = [i]
