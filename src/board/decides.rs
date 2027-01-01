@@ -76,6 +76,20 @@ fn what_goes_out_of_a_card() {
         let nulls = vec!["null"; each.len()].join(",");
         assert_eq!(e.keys(), format!("{{\"asked_as\":\"n\",\"yes\":null,\"each\":[{nulls}]}}"), "{why}");
     }
+    // A yes to another text than the card has now says so, and one that is pressed names the text.
+    let mut e = entry(r#"{"id":"a","asked_as":"0123456789abcdef","asked":86400,"asked_of":["T","Go."],"yes":"Go.","older":"Your yes of 1 Jan 09:36 was to an older text of this card","answer":{"yes":{"is":"yes","sent":200}}}"#);
+    assert_eq!(e.answered(), Some(("Your yes of 1 Jan 09:36 was to an older text of this card".into(), false)));
+    assert!(!e.message().contains("To version"));
+    e.said = Some((true, None));
+    assert!(e.message().ends_with("Yes: Go.\n    To version 0123 of the card, asked 1970-01-02 00:00 UTC"), "{}", e.message());
+    let tell = format!("r1{}", e.allows());
+    let record = json::parse(&e.record("i", &tell, "m", &e.message(), 300.0, "", false)).unwrap();
+    let mut later = e.clone();
+    (later.asked, later.asked_as) = (99999.0, "f".repeat(16));
+    assert!(e.made(&record) && later.made(&record), "its own message is known again, also after the card has changed");
+    // One in doubt from the program before, whose record has no such time and its text no such line. Else its yes would go out twice.
+    let before = json::parse(&e.record("i", &tell, "m", &e.message_with(false), 300.0, "", false).replace("\"asked\":86400,", "")).unwrap();
+    assert!(before.get("asked").num().is_none() && !before.get("text").str().contains("To version") && e.made(&before) && later.made(&before), "a message from before is known");
     let mut e = entry(r#"{"id":"a","asked_as":"n","yes":"Go.","asks":["x","y"],"answer":{"comments":[
         {"part":"p","line":3,"quote":"q","text":"old","at":1,"sent":2},{"part":"p","line":7,"quote":"say \"q\"","text":"two\nrows","at":5}]}}"#);
     assert_eq!((e.unsent(), e.going().as_str()), (1, "1 comment"));
