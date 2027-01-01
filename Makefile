@@ -64,10 +64,10 @@ lint: ## clippy, ruff for the Python and shellcheck for bin, no warning allowed
 	@cd "$$HERE" && ruff check --quiet --isolated --no-cache --select F,E9 *.py checks docs
 	@cd "$$HERE" && shellcheck bin/*
 	@cargo clippy --release --quiet --manifest-path $(HERE)/Cargo.toml -- -D warnings
-# For GitHub's Macs: whether keys got slower, by both commits in turns on one machine, in about half an hour. at_once and each_key are those of this folder for both of them.
+# For GitHub's Macs: whether keys got slower, by both commits in turns on one machine, in about half an hour. at_once, each_key and soon are those of this folder for both of them.
 # GONE="a step;another" names what was taken away on purpose.
 slower: ## whether a commit answers keys slower than another: make slower OLD=origin/main NEW=HEAD
-	@cd "$$HERE" && SLOWER_GONE="$(GONE)" python3 checks/slower.py $(or $(OLD),origin/main) $(or $(NEW),HEAD) '[ -e deps ] || cp -R "$(HERE)/deps" . && $(MAKE) --no-print-directory setup build >&2 && export FLOOR_OF="$$PWD" FLOOR_TIMES=1 && { python3 "$(HERE)/checks/at_once.py"; python3 "$(HERE)/checks/each_key.py"; }'
+	@cd "$$HERE" && SLOWER_GONE="$(GONE)" python3 checks/slower.py $(or $(OLD),origin/main) $(or $(NEW),HEAD) '[ -e deps ] || cp -R "$(HERE)/deps" . && $(MAKE) --no-print-directory setup build >&2 && export FLOOR_OF="$$PWD" FLOOR_TIMES=1 && { python3 "$(HERE)/checks/at_once.py"; python3 "$(HERE)/checks/each_key.py"; python3 "$(HERE)/checks/soon.py"; }'
 speed: build ## from a key to the finished picture, on a calm Mac
 	@python3 $(HERE)/checks/measure.py --brief
 film: build ## draw the film of the README anew, without a window. It needs Pillow
