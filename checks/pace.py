@@ -53,12 +53,18 @@ def flies(h, ok, high, what):
         out = []
         for f in all: left = [i for i in ids(f, top) if i in strip]; out.append(high - len(left) if left == strip[high - len(left):] and ids(f, top)[:len(left)] == left else -1)
         return out
-    up = frames(h, '\r'); gone = way(up); end = up[-1]; ok(f'{what}: the strip leaves to the top with the list, in one piece', len(up) > 3 and -1 not in gone and gone == sorted(gone) and gone[-1] == high and (high < 3 or any(0 < g < high for g in gone)), gone)
-    page = {y: ids(end, [y]) for y in range(5, h.size[1] - 1)}
-    def torn(f):   # the rows that are not the page's, the strip's or the list's. The head of the card goes up over the page, so its 4 rows are neither, where the first of them stands in this picture
-        of_list = lambda y: ids(f, [y])[0] in strip or ids(f, [y]) in list_.values(); head = next(y for y in range(1, h.size[1]) if not of_list(y)); return [y for y in page if ids(f, [y]) != page[y] and not of_list(y) and not head <= y < head + 4]
-    rows = [torn(f) for f in up]; ok(f'{what}: and the page stands still from the first picture on', not any(rows), rows); ok(f'{what}: over a card it has no row', h.state().get('pace') == '0', h.state())
-    back = frames(h, '\x7f'); left = way(back); ok(f'{what}: it comes back the same way', len(back) > 3 and -1 not in left and left == sorted(left, reverse=True) and left[-1] == 0 and (high < 3 or any(0 < g < high for g in left)), left); ok(f'{what}: and all stands where it stood', ids(h.rows, top) == strip and {y: ids(h.rows, [y]) for y in list_} == list_ and h.state().get('pace') == str(high), h.state())
+    seen = lambda n: len(n) > 3 and (high < 3 or any(0 < g < high for g in n)); turns = []
+    # A movement takes 190 ms of real time, so a full Mac paints few pictures of it. Each one is judged, and up to 3 are played until enough of one is seen, there and back.
+    for _ in range(3):
+        up = frames(h, '\r'); page = {y: ids(up[-1], [y]) for y in range(5, h.size[1] - 1)}; over = h.state().get('pace')
+        def torn(f):   # the rows that are not the page's, the strip's or the list's. The head of the card goes up over the page, so its 4 rows are neither, where the first of them stands in this picture
+            of_list = lambda y: ids(f, [y])[0] in strip or ids(f, [y]) in list_.values(); head = next(y for y in range(1, h.size[1]) if not of_list(y)); return [y for y in page if ids(f, [y]) != page[y] and not of_list(y) and not head <= y < head + 4]
+        rows = [torn(f) for f in up]; left = way(frames(h, '\x7f')); stands = ids(h.rows, top) == strip and {y: ids(h.rows, [y]) for y in list_} == list_ and h.state().get('pace') == str(high)
+        turns.append((way(up), rows, over, left, stands))
+        if seen(turns[-1][0]) and seen(left): break
+    gone, rows, over, left, stands = zip(*turns)
+    ok(f'{what}: the strip leaves to the top with the list, in one piece', seen(gone[-1]) and all(-1 not in g and g == sorted(g) and g[-1] == high for g in gone), gone); ok(f'{what}: and the page stands still from the first picture on', not any(any(r) for r in rows), rows); ok(f'{what}: over a card it has no row', {*over} == {'0'}, over)
+    ok(f'{what}: it comes back the same way', seen(left[-1]) and all(-1 not in l and l == sorted(l, reverse=True) and l[-1] == 0 for l in left), left); ok(f'{what}: and all stands where it stood', all(stands), h.state())
     a = h.state().get('id'); frames(h, '\r\x7fj'); h.settle(); ok(f'{what}: keys that come meanwhile count at once', h.state().get('screen') == 'overview' and h.state().get('id') != a and ids(h.rows, top) == strip and h.state().get('pace') == str(high), h.state()); h.does('g')
 def ways(name):
     bad = []
