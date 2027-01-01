@@ -9,6 +9,7 @@
  1749    84  23.0 #8f8aa3 "lines"
  1749   166  23.0 bold #00b0ff "q"
  1749   192  23.0 #8f8aa3 "to the phantom"
+the rows as the board draws them: 07d17f0089a6b923
 the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;0;176;255mw^[38;2;236;233;246m Work ^[0m   ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
   > the list
 
@@ -226,6 +227,7 @@ the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;
  1749   239  23.0 #8f8aa3 "lines"
  1749   321  23.0 bold #00b0ff "q"
  1749   347  23.0 #8f8aa3 "to the phantom"
+the rows as the board draws them: 9c08595eed7003f1
 the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;0;176;255mw^[38;2;236;233;246m Work ^[0m   ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
   > the list
   > > a0b Top 5 open, Permission: May the lamps in the shop be changed? (0 comments, 0 not sent, score 3, later 12)
@@ -456,6 +458,7 @@ the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;
  1749   239  23.0 #8f8aa3 "lines"
  1749   321  23.0 bold #00b0ff "q"
  1749   347  23.0 #8f8aa3 "to the phantom"
+the rows as the board draws them: 9fd3b0a3ab3d0536
 the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;0;176;255mw^[38;2;236;233;246m Work ^[0m   ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
   > the list
   >   a0b Top 5 open, Permission: May the lamps in the shop be changed? (0 comments, 0 not sent, score 3, later 12)
@@ -687,6 +690,7 @@ the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;
  1749   239  23.0 #8f8aa3 "lines"
  1749   321  23.0 bold #00b0ff "q"
  1749   347  23.0 #8f8aa3 "to the phantom"
+the rows as the board draws them: f9787e904ef74394
 the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;0;176;255mw^[38;2;236;233;246m Work ^[0m   ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
   > the list
   >   a0b Top 5 open, Permission: May the lamps in the shop be changed? (0 comments, 0 not sent, score 3, later 12)
@@ -918,6 +922,7 @@ the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;
  1749   239  23.0 #8f8aa3 "lines"
  1749   321  23.0 bold #00b0ff "q"
  1749   347  23.0 #8f8aa3 "to the phantom"
+the rows as the board draws them: f9787e904ef74394
 the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;0;176;255mw^[38;2;236;233;246m Work ^[0m   ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
   > the list
   >   a0b Top 5 open, Permission: May the lamps in the shop be changed? (0 comments, 0 not sent, score 3, later 12)
@@ -1162,6 +1167,7 @@ the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;
  1749   239  23.0 #8f8aa3 "cards"
  1749   330  23.0 bold #00b0ff "q"
  1749   356  23.0 #8f8aa3 "to the phantom"
+the rows as the board draws them: 995f501d5f6eaf35
 the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;0;176;255mw^[38;2;236;233;246m Work ^[0m   ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
   > the list
   > > a0b Top 5 open, Permission: May the lamps in the shop be changed? (0 comments, 0 not sent, score 3, later 12)
@@ -1392,6 +1398,7 @@ the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;
  1749   239  23.0 #8f8aa3 "lines"
  1749   321  23.0 bold #00b0ff "q"
  1749   347  23.0 #8f8aa3 "to the phantom"
+the rows as the board draws them: 9c08595eed7003f1
 the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;0;176;255mw^[38;2;236;233;246m Work ^[0m   ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
   > the list
   > > a0b Top 5 open, Permission: May the lamps in the shop be changed? (0 comments, 0 not sent, score 3, later 12)
@@ -1409,6 +1416,7 @@ the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;
   >   abb open, Permission: Is the shop open on day 7? (0 comments, 0 not sent, score 0.2)
 
 ==== the list: help
+the rows as the board draws them: 0000000000000000
 ^[2;4H^[38;2;255;255;255mOn the Floor^[0m^[4;4H^[38;2;0;176;255mj  k       ^[38;2;236;233;246mdown, up^[0m^[5;4H^[38;2;0;176;255menter      ^[38;2;236;233;246mopen, and there answer it^[0m^[6;4H^[38;2;0;176;255mtab        ^[38;2;236;233;246mall that is in progress, or five^[0m^[7;4H^[38;2;0;176;255mv          ^[38;2;236;233;246mcards or lines^[0m^[8;4H^[38;2;0;176;255mp          ^[38;2;236;233;246mthe pace at the top, or not^[0m^[9;4H^[38;2;0;176;255mt          ^[38;2;236;233;246mto the tab of its session^[0m^[10;4H^[38;2;0;176;255mq          ^[38;2;236;233;246mto the phantom^[0m^[54;4H^[38;2;0;176;255many key    ^[38;2;236;233;246mleads back^[0mthe row of keys: ^[0m  ^[38;2;0;176;255mf^[38;2;236;233;246m Floor ^[0m   ^[38;2;0;176;255mw^[38;2;236;233;246m Work ^[0m  ^[48;2;176;112;255m^[38;2;20;14;36m ? Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
   > the keys are shown, in place of the screen, and any key leads back
 
@@ -1418,6 +1426,7 @@ the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;
    25  1468  24.0 #8f8aa3 "0 open"
    99    60  27.0 #8f8aa3 "No work is accepted yet. A yes on a card that names a session for its work puts it here."
  1749     0  box #2a2340 round 0 1600x2
+the rows as the board draws them: 1fbc9628f88f3668
 the row of keys: ^[0m  ^[38;2;0;176;255mf^[38;2;236;233;246m Floor ^[0m  ^[48;2;176;112;255m^[38;2;20;14;36m w Work ^[0m   ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
   > the work
   > 0 open
@@ -1429,6 +1438,7 @@ the row of keys: ^[0m  ^[38;2;0;176;255mf^[38;2;236;233;246m Floor ^[0m  ^[48;2;
    25  1468  24.0 #8f8aa3 "0 open"
    99    60  27.0 #8f8aa3 "No work is accepted yet. A yes on a card that names a session for its work puts it here."
  1749     0  box #2a2340 round 0 1600x2
+the rows as the board draws them: 1fbc9628f88f3668
 the row of keys: ^[0m  ^[38;2;0;176;255mf^[38;2;236;233;246m Floor ^[0m  ^[48;2;176;112;255m^[38;2;20;14;36m w Work ^[0m   ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
   > the work
   > 0 open
@@ -1550,6 +1560,7 @@ the row of keys: ^[0m  ^[38;2;0;176;255mf^[38;2;236;233;246m Floor ^[0m  ^[48;2;
   924   239  23.0 #8f8aa3 "lines"
   924   321  23.0 bold #00b0ff "q"
   924   347  23.0 #8f8aa3 "to the phantom"
+the rows as the board draws them: bda3d22b355d9356
 the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;0;176;255mw^[38;2;236;233;246m Work ^[0m   ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
   > the list
   > > a0b Top 5 open, Permission: May the lamps in the shop be changed? (0 comments, 0 not sent, score 3, later 12)
@@ -1802,6 +1813,7 @@ the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;
  2244   239  23.0 #8f8aa3 "lines"
  2244   321  23.0 bold #00b0ff "q"
  2244   347  23.0 #8f8aa3 "to the phantom"
+the rows as the board draws them: a937fc5c2bdab15e
 the row of keys: ^[0m                         ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;0;176;255mw^[38;2;236;233;246m Work ^[0m   ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
   > the list
   > > a0b Top 5 open, Permission: May the lamps in the shop be changed? (0 comments, 0 not sent, score 3, later 12)
@@ -2032,6 +2044,7 @@ the row of keys: ^[0m                         ^[48;2;176;112;255m^[38;2;20;14;36
  1749   239  23.0 #8f8aa3 "lines"
  1749   321  23.0 bold #00b0ff "q"
  1749   347  23.0 #8f8aa3 "to the phantom"
+the rows as the board draws them: 9c08595eed7003f1
 the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;0;176;255mw^[38;2;236;233;246m Work ^[0m   ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
   > the list
   > > a0b Top 5 open, Permission: May the lamps in the shop be changed? (0 comments, 0 not sent, score 3, later 12)
@@ -2102,6 +2115,7 @@ the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;
  1736  1434  box #00b0ff round 6 22x18
  1742  1439  hole round 2 4x5
  1742  1447  hole round 2 4x5
+the rows as the board draws them: 9bc9886652de7019
 the page in rows 7 to 47, 41 of them
 at line 1 of the page
 its foot:  READING  lamp.md        Enter comments   o send   O and next   Tab yes, no   Backspace back   1/16
@@ -2167,6 +2181,7 @@ the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;
  1749   446  23.0 #8f8aa3 "on all of it"
  1749   577  23.0 bold #00b0ff "tab"
  1749   624  23.0 #8f8aa3 "parts"
+the rows as the board draws them: 592f6e535438011d
 the page in rows 7 to 52, 46 of them
 at line 1 of the page
 its foot:  READING  lamp.md        Enter comments   o send   O and next   Tab yes, no   Backspace back   1/16
@@ -2234,6 +2249,7 @@ the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;
  1749   440  23.0 #8f8aa3 "on all of it"
  1749   571  23.0 bold #00b0ff "tab"
  1749   618  23.0 #8f8aa3 "parts"
+the rows as the board draws them: 5671a1d43ce23f43
 the page in rows 7 to 51, 45 of them
 at line 1 of the page
 its foot:  READING  lamp.md        Enter comments   o send   O and next   Tab yes, no   Backspace back   1/16
@@ -2301,6 +2317,7 @@ the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;
  1749   431  23.0 #8f8aa3 "on all of it"
  1749   561  23.0 bold #00b0ff "tab"
  1749   609  23.0 #8f8aa3 "parts"
+the rows as the board draws them: 331cecb64f72040d
 the page in rows 7 to 51, 45 of them
 at line 1 of the page
 its foot:  READING  lamp.md        Enter comments   o send   O and next   Tab yes, no   Backspace back   1/16
@@ -2363,6 +2380,7 @@ the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;
  1749   446  23.0 #8f8aa3 "on all of it"
  1749   577  23.0 bold #00b0ff "tab"
  1749   624  23.0 #8f8aa3 "parts"
+the rows as the board draws them: c87783893d034def
 the page in rows 3 to 51, 49 of them
 at line 16 of the page
 its foot:  READING  lamp.md       Enter comments   o send   O and next   Tab yes, no   Backspace back   16/16
@@ -2416,6 +2434,7 @@ the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;
    97     0  box #2a2340 round 0 1600x2
  1716     0  card #b070ff at 0.08, line #2a2340, round 0 1600x33
  1716    68  24.0 #8f8aa3 "Enter ends the comment, then C-a answers"
+the rows as the board draws them: 800d0b0c28ffbdd8
 the page in rows 3 to 51, 49 of them
 at line 16 of the page
 its foot:  COMMENT  lamp.md                        Enter finishes it   alt+Enter new line   Escape deletes it
@@ -2481,6 +2500,7 @@ the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;
  1749   446  23.0 #8f8aa3 "on all of it"
  1749   577  23.0 bold #00b0ff "tab"
  1749   624  23.0 #8f8aa3 "parts"
+the rows as the board draws them: 09808a322a213f7c
 the page in rows 3 to 51, 49 of them
 at line 16 of the page
 its foot:  READING  lamp.md                                                            kept in lamp.notes.txt
@@ -2545,6 +2565,7 @@ the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;
  1749   446  23.0 #8f8aa3 "on all of it"
  1749   577  23.0 bold #00b0ff "tab"
  1749   624  23.0 #8f8aa3 "parts"
+the rows as the board draws them: 09808a322a213f7c
 the page in rows 3 to 51, 49 of them
 at line 16 of the page
 its foot:  READING  lamp.md        dd deletes it   o send   O and next   Tab yes, no   Backspace back   16/16
@@ -2610,6 +2631,7 @@ the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;
  1749   234  23.0 #8f8aa3 "send no"
  1749   349  23.0 bold #00b0ff "enter"
  1749   418  23.0 #8f8aa3 "send only the comment"
+the rows as the board draws them: 9dda165e83868332
 the page in rows 3 to 51, 49 of them
 at line 16 of the page
 its foot:  READING  lamp.md        dd deletes it   o send   O and next   Tab yes, no   Backspace back   16/16
@@ -2674,6 +2696,7 @@ the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;
   924   234  23.0 #8f8aa3 "send no"
   924   349  23.0 bold #00b0ff "enter"
   924   418  23.0 #8f8aa3 "send only the comment"
+the rows as the board draws them: 68567a9838dd69de
 the page in rows 3 to 26, 24 of them
 at line 16 of the page
 its foot:  READING  lamp.md      Tab yes, no   Backspace back   16/16
@@ -2919,6 +2942,7 @@ the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;
  1749   321  23.0 bold #00b0ff "q"
  1749   347  23.0 #8f8aa3 "to the phantom"
  1749  1286  23.0 #68de96 "sent: yes, with 1 comment"
+the rows as the board draws them: 3c883d5e81756bb9
 the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;0;176;255mw^[38;2;236;233;246m Work ^[0m   ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
   > the list
   > > a1b Top 5 open, Permission: Which door gets the new sign, the one at the front or the one that leads to the yard? (0 comments, 0 not sent, score 1)
@@ -2969,6 +2993,7 @@ the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;
  1749   446  23.0 #8f8aa3 "on all of it"
  1749   577  23.0 bold #00b0ff "tab"
  1749   624  23.0 #8f8aa3 "parts"
+the rows as the board draws them: 883281f6b76bd11e
 the page in rows 8 to 52, 45 of them
 at line 1 of the page
 its foot:  READING  door.md         Enter comments   o send   O and next   Tab yes, no   Backspace back   1/5
@@ -3038,6 +3063,7 @@ the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;
  1749   677  23.0 #8f8aa3 "on all of it"
  1749   807  23.0 bold #00b0ff "tab"
  1749   854  23.0 #8f8aa3 "parts"
+the rows as the board draws them: 4836a63fae787c65
 the page in rows 11 to 52, 42 of them
 at line 1 of the page
 its foot:  READING  two.md         Enter comments   o send   O and next   Tab yes, no   Backspace back   1/16
@@ -3123,6 +3149,7 @@ the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;
  1749   697  23.0 #8f8aa3 "on all of it"
  1749   827  23.0 bold #00b0ff "tab"
  1749   874  23.0 #8f8aa3 "parts"
+the rows as the board draws them: 6c334ed04d173d98
 the page in rows 11 to 51, 41 of them
 at line 1 of the page
 its foot:  READING  two.md         Enter comments   o send   O and next   Tab yes, no   Backspace back   1/16
@@ -3153,6 +3180,343 @@ the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;
   > part 2: Summary
   > part 3: The question
   > on the whole: 0 comments
+
+==== the card two on 75 x 40
+    4    28  48.0 #8f8aa3 "‹"
+    6    68  38.0 bold #ffffff "Which of the lamps go?"
+   14  1074  27.0 bold #00b0ff "#a2b"
+   16   745  24.0 #8f8aa3 "shop   ·   asked 3 h ago"
+   16  1003  24.0 bold #ffffff "1"
+   19  1034  box #00b0ff round 2 6x4
+   20  1035  box #00b0ff round 0 3x6
+   26  1025  box #00b0ff round 6 23x19
+   32  1030  hole round 2 4x5
+   32  1039  hole round 2 4x5
+   53   923  22.0 bold #ece9f6 "Send"
+   53  1020  22.0 bold #ece9f6 "Yes"
+   53  1096  22.0 bold #ece9f6 "No"
+   54   905  card #b070ff at 0.12, line #2a2340, round 18 90x36
+   54  1005  card #b070ff at 0.12, line #2a2340, round 18 67x36
+   54  1081  card #b070ff at 0.12, line #2a2340, round 18 59x36
+   56   833  23.0 #8f8aa3 "1 of 2"
+   58    68  25.0 bold #ffffff "1 Questions"
+   58   245  25.0 #8f8aa3 "2 Summary"
+   58   408  25.0 #8f8aa3 "3 The question"
+   93    68  box #00b0ff round 2 137x4
+   97     0  box #2a2340 round 0 1200x2
+  123    68  28.0 bold #68de96 "Yes"
+  123   138  28.0 #ece9f6 "It moves to the window."
+  165    68  28.0 bold #ff5e87 "No"
+  165   138  28.0 #ece9f6 "It stays."
+  221    68  box #2a2340 round 0 1072x2
+  242  1018  22.0 bold #0b0912 "yes"
+  242  1097  22.0 bold #ece9f6 "no"
+  243    68  28.0 bold #00b0ff "1"
+  243   108  28.0 bold #ffffff "The red one"
+  243  1002  card #68de96 at 1.00, line #ffffff, round 18 68x36
+  243  1080  card #b070ff at 0.12, line #2a2340, round 18 60x36
+  298  1018  22.0 bold #ece9f6 "yes"
+  298  1097  22.0 bold #ece9f6 "no"
+  299    68  28.0 bold #00b0ff "2"
+  299   108  28.0 bold #ffffff "The blue one"
+  299  1002  card #b070ff at 0.12, line #2a2340, round 18 68x36
+  299  1080  card #b070ff at 0.12, line #2a2340, round 18 60x36
+ 1221     0  card #b070ff at 0.08, line #2a2340, round 0 1200x33
+ 1221    68  24.0 #ece9f6 "1 of 2 answered"
+ 1221   916  24.0 #8f8aa3 "C-a Enter sends them"
+ 1254     0  box #2a2340 round 0 1200x2
+ 1254    60  23.0 bold #00b0ff "C-a"
+ 1254   111  23.0 #8f8aa3 "answer"
+ 1254   219  23.0 bold #00b0ff "enter"
+ 1254   288  23.0 #8f8aa3 "unmark yes"
+ 1254   438  23.0 bold #00b0ff "arrows"
+ 1254   523  23.0 #8f8aa3 "one by one"
+ 1254   668  23.0 bold #00b0ff "C"
+ 1254   697  23.0 #8f8aa3 "on all of it"
+ 1254   827  23.0 bold #00b0ff "tab"
+ 1254   874  23.0 #8f8aa3 "parts"
+the rows as the board draws them: 8f08058428f93cfb
+the page in rows 11 to 36, 26 of them
+at line 1 of the page
+its foot:  READING  two.md          O and next   Tab yes, no   Backspace back   1/16
+  | ###### Summary
+  | 
+  | The old lamp stands in the way of the shop's door.
+  | 
+  | ###### The question
+  | 
+  | The lamps in the shop are old, and 2 of them are out.
+  | 
+  | - The red one stands at the door
+  | - The blue one is in the window
+  | 
+  | We buy new ones on Friday, and the old ones go to the cellar.
+  | 
+  | ---
+  | 
+  | On the whole entry: a comment here is about all of it.
+the page as the reader draws it: f842113409342903
+the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
+  > entry a2b two, Permission: Which of the lamps go?
+  > at part 1 of 3
+  > yes: It moves to the window.
+  > no: It stays.
+  > score 1
+  > part 1: Questions
+  > part 2: Summary
+  > part 3: The question
+  > on the whole: 0 comments
+
+==== the card two where a cell has 8 x 17 points
+    2    14  24.7 #8f8aa3 "‹"
+    3    35  19.6 bold #ffffff "Which of the lamps go?"
+    7   534  13.9 bold #00b0ff "#a2b"
+    8   350  12.4 #8f8aa3 "shop   ·   asked 3 h ago"
+    8   497  12.4 bold #ffffff "1"
+   10   513  box #00b0ff round 1 3x2
+   11   514  box #00b0ff round 0 2x3
+   13   509  box #00b0ff round 3 12x10
+   16   512  hole round 1 2x3
+   16   516  hole round 1 2x3
+   27   453  11.3 bold #ece9f6 "Send"
+   27   505  11.3 bold #ece9f6 "Yes"
+   27   546  11.3 bold #ece9f6 "No"
+   28   443  card #b070ff at 0.12, line #2a2340, round 9 49x19
+   28   497  card #b070ff at 0.12, line #2a2340, round 9 36x19
+   28   538  card #b070ff at 0.12, line #2a2340, round 9 31x19
+   29   403  11.8 #8f8aa3 "1 of 2"
+   30    35  12.9 bold #ffffff "1 Questions"
+   30   130  12.9 #8f8aa3 "2 Summary"
+   30   219  12.9 #8f8aa3 "3 The question"
+   48    35  box #00b0ff round 1 75x2
+   50     0  box #2a2340 round 0 600x1
+   63    35  14.4 bold #68de96 "Yes"
+   63    71  14.4 #ece9f6 "It moves to the window."
+   85    35  14.4 bold #ff5e87 "No"
+   85    71  14.4 #ece9f6 "It stays."
+  114    35  box #2a2340 round 0 534x1
+  125    35  14.4 bold #00b0ff "1"
+  125    56  14.4 bold #ffffff "The red one"
+  125   498  card #68de96 at 1.00, line #ffffff, round 9 35x19
+  125   506  11.3 bold #0b0912 "yes"
+  125   538  card #b070ff at 0.12, line #2a2340, round 9 31x19
+  125   547  11.3 bold #ece9f6 "no"
+  154    35  14.4 bold #00b0ff "2"
+  154    56  14.4 bold #ffffff "The blue one"
+  154   498  card #b070ff at 0.12, line #2a2340, round 9 35x19
+  154   506  11.3 bold #ece9f6 "yes"
+  154   538  card #b070ff at 0.12, line #2a2340, round 9 31x19
+  154   547  11.3 bold #ece9f6 "no"
+  629     0  card #b070ff at 0.08, line #2a2340, round 0 600x17
+  629    35  12.4 #ece9f6 "1 of 2 answered"
+  629   442  12.4 #8f8aa3 "C-a Enter sends them"
+  646     0  box #2a2340 round 0 600x1
+  646    31  11.8 bold #00b0ff "C-a"
+  646    59  11.8 #8f8aa3 "answer"
+  646   117  11.8 bold #00b0ff "enter"
+  646   155  11.8 #8f8aa3 "unmark yes"
+  646   238  11.8 bold #00b0ff "arrows"
+  646   285  11.8 #8f8aa3 "one by one"
+  646   365  11.8 bold #00b0ff "C"
+  646   380  11.8 #8f8aa3 "on all of it"
+  646   453  11.8 bold #00b0ff "tab"
+  646   479  11.8 #8f8aa3 "parts"
+the rows as the board draws them: dd8cd4143d9c836c
+the page in rows 11 to 36, 26 of them
+at line 1 of the page
+its foot:  READING  two.md          O and next   Tab yes, no   Backspace back   1/16
+  | ###### Summary
+  | 
+  | The old lamp stands in the way of the shop's door.
+  | 
+  | ###### The question
+  | 
+  | The lamps in the shop are old, and 2 of them are out.
+  | 
+  | - The red one stands at the door
+  | - The blue one is in the window
+  | 
+  | We buy new ones on Friday, and the old ones go to the cellar.
+  | 
+  | ---
+  | 
+  | On the whole entry: a comment here is about all of it.
+the page as the reader draws it: 51672e8d132a7ad0
+the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
+  > entry a2b two, Permission: Which of the lamps go?
+  > at part 1 of 3
+  > yes: It moves to the window.
+  > no: It stays.
+  > score 1
+  > part 1: Questions
+  > part 2: Summary
+  > part 3: The question
+  > on the whole: 0 comments
+
+==== the list where a cell has 8 x 17 points
+    9    31  23.7 bold #ffffff "φactory Floor" in 3 colours
+   13   441  12.4 #8f8aa3 "1 blocking   ·   12 open"
+   49    31  10.8 bold #00b0ff "TOP 5"
+   58    76  box #2a2340 round 0 493x1
+   71    31  card #b070ff at 0.08, line #4f3272, round 9 538x62
+   74    43  11.8 bold #00b0ff "#a0b"
+   74    83  11.8 bold #ff5e87 "Permission"
+   74   485  11.8 bold #ffffff "3"
+   74   515  11.8 #8f8aa3 "12"
+   74   541  11.8 #8f8aa3 "1 h"
+   75   502  box #00b0ff round 1 3x2
+   76   503  box #00b0ff round 0 2x3
+   78   498  box #00b0ff round 3 11x9
+   81   501  hole round 1 2x3
+   81   505  hole round 1 2x3
+   92    43  16.0 bold #ffffff "May the lamps in the shop be changed?"
+  111    43  11.8 #a08ed6 "shop"
+  111   465  10.8 bold #8f8aa3 "○"
+  111   480  11.8 bold #68de96 "Yes"
+  111   518  10.8 bold #8f8aa3 "○"
+  111   533  11.8 bold #ff5e87 "No"
+  139    31  card #b070ff at 0.08, line #4f3272, round 9 538x79
+  142    43  11.8 bold #00b0ff "#a1b"
+  142    81  11.8 bold #ff5e87 "Permission"
+  142   502  11.8 bold #ffffff "1"
+  142   539  11.8 #8f8aa3 "2 h"
+  143   518  box #00b0ff round 1 3x2
+  144   518  box #00b0ff round 0 2x3
+  146   514  box #00b0ff round 3 11x9
+  149   516  hole round 1 2x3
+  149   520  hole round 1 2x3
+  160    43  16.0 bold #ffffff "Which door gets the new sign, the one at the front or the one that "
+  179    43  16.0 bold #ffffff "leads to the yard?"
+  198    43  11.8 #a08ed6 "shop"
+  198   465  10.8 bold #8f8aa3 "○"
+  198   480  11.8 bold #68de96 "Yes"
+  198   518  10.8 bold #8f8aa3 "○"
+  198   533  11.8 bold #ff5e87 "No"
+  224    14  mark 3x62 #b070ff
+  224    31  card #b070ff at 0.08, line #4f3272, round 9 538x62
+  227    43  11.8 bold #00b0ff "#a2b"
+  227    83  11.8 bold #ff5e87 "Permission"
+  227   502  11.8 bold #ffffff "1"
+  227   539  11.8 #8f8aa3 "3 h"
+  228   517  box #00b0ff round 1 3x2
+  229   518  box #00b0ff round 0 2x3
+  231   513  box #00b0ff round 3 11x9
+  234   516  hole round 1 2x3
+  234   520  hole round 1 2x3
+  245    43  16.0 bold #ffffff "Which of the lamps go?"
+  264    43  11.8 #a08ed6 "shop"
+  264    83  11.8 bold #ff5e87 "C-a C-a Enter sends it"
+  264   408  11.8 bold #ff5e87 "1 of 2 answered, not sent"
+  292    31  card #b070ff at 0.08, line #4f3272, round 9 538x62
+  295    43  11.8 bold #00b0ff "#a3b"
+  295    83  11.8 bold #00b0ff "Review"
+  295   139  11.8 #8f8aa3 "R"
+  295   156  11.8 #8f8aa3 "A"
+  295   172  11.8 bold #000000 "V"
+  295   191  11.8 bold #00b0ff "Verification, 2 of 4 checked"
+  295   502  11.8 bold #ffffff "1"
+  295   539  11.8 #8f8aa3 "4 h"
+  296   169  box #00b0ff round 4 15x15
+  296   517  box #00b0ff round 1 3x2
+  297   518  box #00b0ff round 0 2x3
+  299   513  box #00b0ff round 3 11x9
+  302   516  hole round 1 2x3
+  302   520  hole round 1 2x3
+  313    43  16.0 bold #ffffff "Is the window done?"
+  332    43  11.8 #a08ed6 "shop"
+  332   465  10.8 bold #8f8aa3 "○"
+  332   480  11.8 bold #68de96 "Yes"
+  332   518  10.8 bold #8f8aa3 "○"
+  332   533  11.8 bold #ff5e87 "No"
+  360    31  card #b070ff at 0.08, line #4f3272, round 9 538x62
+  363    43  11.8 bold #00b0ff "#a4b"
+  363    83  11.8 bold #ff5e87 "Permission"
+  363   489  11.8 bold #ffffff "0.2"
+  363   539  11.8 #8f8aa3 "5 h"
+  364   517  box #00b0ff round 1 3x2
+  365   518  box #00b0ff round 0 2x3
+  367   513  box #00b0ff round 3 11x9
+  370   516  hole round 1 2x3
+  370   520  hole round 1 2x3
+  381    43  16.0 bold #ffffff "Is the shop open on day 0?"
+  400    43  11.8 #a08ed6 "shop"
+  400   465  10.8 bold #8f8aa3 "○"
+  400   480  11.8 bold #68de96 "Yes"
+  400   518  10.8 bold #8f8aa3 "○"
+  400   533  11.8 bold #ff5e87 "No"
+  440    31  10.8 bold #ff9e42 "BLOCKING"
+  440    98  10.8 #ff9e42 "1"
+  449   115  box #2a2340 round 0 454x1
+  462    31  card #b070ff at 0.08, line #ff9e42, round 9 538x62
+  465    43  11.8 bold #00b0ff "#acb"
+  465    89  10.8 bold #0b0912 "Blocking"
+  465   154  11.8 bold #ff5e87 "Permission"
+  465   497  11.8 bold #ffffff "1"
+  465   533  11.8 #ff9e42 "13 h"
+  466    82  card #ff9e42 at 1.00, line #ff9e42, round 8 62x15
+  466   512  box #00b0ff round 1 3x2
+  467   513  box #00b0ff round 0 2x3
+  469   508  box #00b0ff round 3 11x9
+  472   510  hole round 1 2x3
+  472   514  hole round 1 2x3
+  483    43  16.0 bold #ffffff "May the key be copied?"
+  502    43  11.8 #a08ed6 "shop"
+  502   465  10.8 bold #8f8aa3 "○"
+  502   480  11.8 bold #68de96 "Yes"
+  502   518  10.8 bold #8f8aa3 "○"
+  502   533  11.8 bold #ff5e87 "No"
+  542    31  10.8 bold #b070ff "OPEN"
+  542    70  10.8 #b070ff "7"
+  551    89  box #2a2340 round 0 480x1
+  564    31  card #b070ff at 0.08, line #4f3272, round 9 538x62
+  567    43  11.8 bold #00b0ff "#a5b"
+  567    83  11.8 bold #ff5e87 "Permission"
+  567   489  11.8 bold #ffffff "0.2"
+  567   539  11.8 #8f8aa3 "6 h"
+  568   517  box #00b0ff round 1 3x2
+  569   518  box #00b0ff round 0 2x3
+  571   513  box #00b0ff round 3 11x9
+  574   516  hole round 1 2x3
+  574   520  hole round 1 2x3
+  585    43  16.0 bold #ffffff "Is the shop open on day 1?"
+  604    43  11.8 #a08ed6 "shop"
+  604   465  10.8 bold #8f8aa3 "○"
+  604   480  11.8 bold #68de96 "Yes"
+  604   518  10.8 bold #8f8aa3 "○"
+  604   533  11.8 bold #ff5e87 "No"
+  632    31  card #b070ff at 0.08, line #4f3272, round 9 538x62
+  635    43  11.8 bold #00b0ff "#a6b"
+  635    83  11.8 bold #ff5e87 "Permission"
+  635   490  11.8 bold #ffffff "0.2"
+  635   540  11.8 #8f8aa3 "7 h"
+  636   518  box #00b0ff round 1 3x2
+  637   519  box #00b0ff round 0 2x3
+  639   514  box #00b0ff round 3 11x9
+  642   516  hole round 1 2x3
+  642   521  hole round 1 2x3
+  646     0  box #2a2340 round 0 600x1
+  646    31  11.8 bold #00b0ff "enter"
+  646    69  11.8 #8f8aa3 "open"
+  646   115  11.8 bold #00b0ff "v"
+  646   128  11.8 #8f8aa3 "lines"
+  646   173  11.8 bold #00b0ff "q"
+  646   187  11.8 #8f8aa3 "to the phantom"
+the rows as the board draws them: cc2828894163251c
+the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;0;176;255mw^[38;2;236;233;246m Work ^[0m   ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
+  > the list
+  >   a0b Top 5 open, Permission: May the lamps in the shop be changed? (0 comments, 0 not sent, score 3, later 12)
+  >   a1b Top 5 open, Permission: Which door gets the new sign, the one at the front or the one that leads to the yard? (0 comments, 0 not sent, score 1)
+  > > a2b Top 5 open, Permission: Which of the lamps go? (0 comments, 1 not sent, score 1)
+  >   a3b Top 5 open, Review: Verification: Is the window done? (0 comments, 0 not sent, score 1)
+  >   a4b Top 5 open, Permission: Is the shop open on day 0? (0 comments, 0 not sent, score 0.2)
+  >   acb blocking, Permission: May the key be copied? (0 comments, 0 not sent, score 1)
+  >   a5b open, Permission: Is the shop open on day 1? (0 comments, 0 not sent, score 0.2)
+  >   a6b open, Permission: Is the shop open on day 2? (0 comments, 0 not sent, score 0.2)
+  >   a7b open, Permission: Is the shop open on day 3? (0 comments, 0 not sent, score 0.2)
+  >   a8b open, Permission: Is the shop open on day 4? (0 comments, 0 not sent, score 0.2)
+  >   a9b open, Permission: Is the shop open on day 5? (0 comments, 0 not sent, score 0.2)
+  >   aab open, Permission: Is the shop open on day 6? (0 comments, 0 not sent, score 0.2)
+  >   abb open, Permission: Is the shop open on day 7? (0 comments, 0 not sent, score 0.2)
 
 ==== the card review
     4    28  48.0 #8f8aa3 "‹"
@@ -3185,6 +3549,7 @@ the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;
  1749   446  23.0 #8f8aa3 "on all of it"
  1749   577  23.0 bold #00b0ff "tab"
  1749   624  23.0 #8f8aa3 "parts"
+the rows as the board draws them: 5400a8919e223697
 the page in rows 7 to 52, 46 of them
 at line 1 of the page
 its foot:  READING  review.md       Enter comments   o send   O and next   Tab yes, no   Backspace back   1/5
@@ -3234,6 +3599,7 @@ the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;
  1749   446  23.0 #8f8aa3 "on all of it"
  1749   577  23.0 bold #00b0ff "tab"
  1749   624  23.0 #8f8aa3 "parts"
+the rows as the board draws them: 84d4a3b893ca18be
 the page in rows 7 to 52, 46 of them
 at line 1 of the page
 its foot:  READING  stop.md         Enter comments   o send   O and next   Tab yes, no   Backspace back   1/5
@@ -3306,6 +3672,7 @@ the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;
  1749   677  23.0 #8f8aa3 "on all of it"
  1749   807  23.0 bold #00b0ff "tab"
  1749   854  23.0 #8f8aa3 "parts"
+the rows as the board draws them: f153f0b774e30c6c
 the page in rows 11 to 51, 41 of them
 at line 7 of the page
 its foot:  READING  two.md                                                              kept in two.notes.txt
@@ -3376,6 +3743,7 @@ the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;
  1749   677  23.0 #8f8aa3 "on all of it"
  1749   807  23.0 bold #00b0ff "tab"
  1749   854  23.0 #8f8aa3 "parts"
+the rows as the board draws them: 09aace15d823dc01
 the page in rows 3 to 51, 49 of them
 at line 7 of the page
 its foot:  READING  two.md         Enter comments   o send   O and next   Tab yes, no   Backspace back   7/16
@@ -3439,6 +3807,7 @@ the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;
  1749   438  23.0 bold #00b0ff "q"
  1749   464  23.0 #8f8aa3 "to the phantom"
  1749  1195  23.0 #ff5e87 "new: shop: make me/lamps public?"
+the rows as the board draws them: 00965ec7eb97fa99
 the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;0;176;255mw^[38;2;236;233;246m Work ^[0m   ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
   > the list
   > > b2b Top 5 blocking, Claude Code asks: shop: make me/lamps public? (0 comments, 0 not sent)
@@ -3473,6 +3842,7 @@ the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;
  1749   563  23.0 #8f8aa3 "on all of it"
  1749   694  23.0 bold #00b0ff "tab"
  1749   741  23.0 #8f8aa3 "parts"
+the rows as the board draws them: efb303e7b58a4767
 the page in rows 7 to 52, 46 of them
 at line 1 of the page
 its foot:  READING  ask-a1-SINCE.md            o send   O and next   Tab yes, no   Backspace back   1/28
@@ -3544,6 +3914,7 @@ the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;
  1749   438  23.0 bold #00b0ff "q"
  1749   464  23.0 #8f8aa3 "to the phantom"
  1749  1227  23.0 #ff5e87 "new: shop: force push to origin?"
+the rows as the board draws them: 8b3bbcfb13cfe4d9
 the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;0;176;255mw^[38;2;236;233;246m Work ^[0m   ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
   > the list
   > > b3b Top 5 blocking, Claude Code asks: shop: force push to origin? (0 comments, 0 not sent)
@@ -3578,6 +3949,7 @@ the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;
  1749   563  23.0 #8f8aa3 "on all of it"
  1749   694  23.0 bold #00b0ff "tab"
  1749   741  23.0 #8f8aa3 "parts"
+the rows as the board draws them: e4f3e4dfa0b7f683
 the page in rows 7 to 52, 46 of them
 at line 1 of the page
 its foot:  READING  ask-a1-SINCE.md            o send   O and next   Tab yes, no   Backspace back   1/37
@@ -3658,6 +4030,7 @@ the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;
  1749   438  23.0 bold #00b0ff "q"
  1749   464  23.0 #8f8aa3 "to the phantom"
  1749  1195  23.0 #ff5e87 "new: shop: go on from a summary?"
+the rows as the board draws them: 5b1feb2e65251ee8
 the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;0;176;255mw^[38;2;236;233;246m Work ^[0m   ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
   > the list
   > > b4b Top 5 blocking, Claude Code asks: shop: go on from a summary? (0 comments, 0 not sent)
@@ -3692,6 +4065,7 @@ the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;
  1749   563  23.0 #8f8aa3 "on all of it"
  1749   694  23.0 bold #00b0ff "tab"
  1749   741  23.0 #8f8aa3 "parts"
+the rows as the board draws them: 7ccbc4b4ec74d8c0
 the page in rows 7 to 52, 46 of them
 at line 1 of the page
 its foot:  READING  asks-resume-2.md                o send   O and next   Tab yes, no   Backspace back   1/16

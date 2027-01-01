@@ -98,14 +98,14 @@ def runs(ids, all, its, parent):
         return None, 'no piece'
     rows = sorted(((ids.index(i) + 1 if i else len(ids) + 1, n, i, who, what, note) for n, (who, what) in enumerate(its) for i, note in [of(who, what)]), key=lambda x: x[:2])
     for place, _, i, who, what, note in rows: print(f'{place if i else "-":>3} {i or "---"} {who}: {one_line(what)}' + (f' ({note})' if note else ''))
-def standing(all):
+def standing(all, only):
     """Where each one stands, as work.py looks it up for the Floor too, so that the list and the Floor never say two things."""
     os.environ['WORK_BOARD'] = str(store.DIR); import work
-    out = {r['id']: r['says'] for r in work.rows() + work.unread()}
-    return {i: out.get(i, 'Stopped, its page cannot be read') for i in all}
+    out = {r['id']: r['says'] for r in work.rows(only) + work.unread()}
+    return {i: out.get(i, 'Stopped, its page cannot be read') for i in only}
 def show(ids, all, only=None):
     if not ids: return print('No work yet. Tell the phantom what you want, and it gets a place here.')
-    rows = [(n, i) for n, i in enumerate(ids, 1) if (n <= 30 if only in (None, 'cards') else only == 'all' or all[i].parent.name == only)]; is_, here = standing(all), private(all.values())
+    rows = [(n, i) for n, i in enumerate(ids, 1) if (n <= 30 if only in (None, 'cards') else only == 'all' or all[i].parent.name == only)]; is_, here = standing(all, [i for _, i in rows]), private(all.values())
     cards = store.all_of_them() if only == 'cards' else []
     for n, i in rows:
         print(f'{n:3} {words(i, all[i], here)} · {is_[i]}')
