@@ -2120,7 +2120,7 @@ its foot:  READING  lamp.md        Enter comments   o send   O and next   Tab ye
   | 
   | ---
   | 
-  | On the whole entry: a comment here is about all of it.
+  | On the whole entry: a remark here is about all of it.
 the page as the reader draws it: 7722467cf092b9c3
 the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
   > entry a0b lamp, Permission: May the lamps in the shop be changed?
