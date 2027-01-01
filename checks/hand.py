@@ -5,8 +5,17 @@ import base64, fcntl, json, os, pathlib, pty, re, select, signal, socket, struct
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent
-TMP = ROOT / 'tmp' / 'checks' / pathlib.Path(sys.argv[0]).stem   # one for each suite, since they run side by side
+# A suite starts itself once for each of its cases, and a case starts no suite. Deeper than that is a mistake that would fill the Mac with programs, so it ends here.
+os.environ['FLOOR_DEEP'] = str(int(os.environ.get('FLOOR_DEEP', 0)) + 1)
+if int(os.environ['FLOOR_DEEP']) > 2: sys.exit(f'FAIL {sys.argv[0]} starts itself again and again')
+# A suite that is long is played in pieces, as FLOOR_PIECE=1 words.py. It is never an argument, since a case of pace is a number too.
+PIECE = int(os.environ.get('FLOOR_PIECE', 0))   # 0 is the whole suite
+TMP = ROOT / 'tmp' / 'checks' / (pathlib.Path(sys.argv[0]).stem + (f'-{PIECE}' if PIECE else ''))   # one for each suite and piece, since they run side by side
 BOARD = ROOT / 'bin' / 'board'
+def pieces(n):
+    """The Makefile lists each of the n pieces of this suite, or every piece is red: one that is not listed would be missed by nobody."""
+    name = pathlib.Path(sys.argv[0]).stem; listed = re.search(r'^SUITES := (.*)$', (ROOT / 'Makefile').read_text(), re.M)[1].split(); mine = sorted(s for s in listed if s.split('-')[0] == name)
+    if PIECE and mine != sorted(f'{name}-{i}' for i in range(1, n + 1)): sys.exit(f'FAIL {name} has {n} pieces, and the Makefile lists {mine}')
 # All that a check starts has this home, with one made-up session in it: a real ph reads the whole history of the agents that it finds there.
 HOME, SESSION = TMP / 'home', '00000000-0000-4000-8000-00000000000a'
 os.environ['HOME'] = str(HOME); [os.environ.pop(k, None) for k in ('CLAUDE_CONFIG_DIR', 'CODEX_HOME', 'COPILOT_HOME', 'ZDOTDIR')]
@@ -129,7 +138,20 @@ class Hand:
     def send(self, s):
         s = s if isinstance(s, bytes) else s.encode()
         if not MOVES.fullmatch(s): self.before = self.drawn()   # a pointer that only moves is often nothing to draw
-        os.write(self.fd, s)
+        end = time.time() + 20; os.set_blocking(self.fd, False)
+        try:
+            while s:
+                try: s = s[os.write(self.fd, s):]
+                except BlockingIOError:
+                    assert time.time() < end, f'the program took no key for 20 s, {self.unread()} bytes wait for it'
+                    time.sleep(.01)
+        finally: os.set_blocking(self.fd, True)
+
+    def unread(self):
+        """How many bytes of what was sent the program has not read yet. The terminal holds 1024, and a send waits then. The number is TIOCPTYGNAME of macOS, the name of the program's side, which Python gives only from 3.13 on."""
+        name = fcntl.ioctl(self.fd, 0x40807453, bytes(128)).split(b'\0')[0]; side = os.open(name, os.O_RDWR | os.O_NOCTTY)
+        try: return struct.unpack('i', fcntl.ioctl(side, termios.FIONREAD, bytes(4)))[0]
+        finally: os.close(side)
 
     def take(self, ms, until=None, quiet=None):
         """Read until these bytes came, or nothing has come for so long, or the time is over. True if they came."""

@@ -1,5 +1,5 @@
 """Every entry has three signs, also the question of a session, and one at a menu says who asks and which key to press there. With a stand-in for ph, whose
-tabs are files: it sends nothing anywhere. A word behind it is the start of the names of pictures to make."""
+tabs are files: it sends nothing anywhere. FLOOR_PIECE=1 plays a piece. entries.py [START]: a word behind it is the start of the names of pictures to make."""
 import json, os, pathlib, re, shutil, subprocess, sys, time
 import hand
 bad = []; FLOORS = []; T0 = int(time.time()); SIGNS = 'abcdefghjkmnpqrstuvwxyz23456789'; ID = re.compile(rf'(?=.*\d)[{SIGNS}]{{3}}')
@@ -143,7 +143,11 @@ def asked():
     f.says(menu('shop'), asks=[{**wall, 'yes': '1', 'no': '2'}]); f.until(lambda: 'enter_open' in f.h.state().get('keys', '')); f.h.settle(2500); f.open(wid); had = f.page(wid); f.says(menu('shop'), asks=[wall]); line = 'Claude Code asks in the tab shop: "Is this the right wall?" 1 is Yes, 2 is No. Choose it there with the arrows and Enter. t goes to it.'
     ok('and one that loses its keys while it is open says what its lines are', 'Yes and No here press the key there.' in had and f.until(lambda: line in f.page(wid)), (had, f.page(wid))); f.h.does('\x01y', 500); ok('and takes no yes here', len(f.went('answer')) == 1 and not f.went('enter'), f.srv.got); f.end()
 
-for case in (ids, pool, again, menus, looks, asked):
+# The pieces, each about 2 minutes or less. Without a number all of them play.
+PIECES = [(looks,), (menus, asked), (ids, pool, again)]
+ALL = (ids, pool, again, menus, looks, asked); assert {*ALL} == {c for p in PIECES for c in p}, 'a case is in no piece, or only in a piece'
+hand.pieces(len(PIECES))
+for case in PIECES[hand.PIECE - 1] if hand.PIECE else ALL:
     try: case()
     except Exception as e: ok(f'{case.__name__} plays to its end', False, repr(e))
     for f in FLOORS: f.end()
