@@ -121,11 +121,18 @@ def ways(name):
         said = lambda h, why: until(h, lambda: h.state().get('pace') == '1', 40) and until(h, lambda: why in b''.join(h.got))
         def heard(h): h.got = []; read = h.read; h.read = lambda: (h.got.append(h.buf), read()); return h
         h, d, log = start(name, BOARD_EVERY='2'); heard(h); ok('the chart is there', until(h, lambda: h.state().get('drawn') == '1') and pace(7), h.state()); m = d.parent.parent / 'metrics'; whole = m.with_name('other'); m.rename(whole)
-        if name != 'lost': m.write_text('#!/bin/sh\n' + {'breaks': 'exit 1', 'hangs': 'exec sleep 30'}[name] + '\n'); m.chmod(0o755)
+        if name != 'lost': m.write_text('#!/bin/sh\n' + {'breaks': 'exit 1', 'hangs': f'echo $$ >> {d.parent.parent}/pids; exec sleep 300'}[name] + '\n'); m.chmod(0o755)
+        if name == 'hangs': until(h, (d.parent.parent / 'pids').exists); size(h, 60, 47)   # a new size while it hangs
         ok('1 row stays and says why', said(h, {'lost': b'No charts: metrics does not start'}.get(name, b'No charts: metrics gives nothing new')), h.state())
         h.does('\r', 700); ok('and the Floor works', until(h, lambda: h.state().get('screen') == 'entry' and h.state().get('pace') == '0'), h.state()); h.does('\x7f', 700); ok('the row is there again over the list', until(h, lambda: h.state().get('pace') == '1'), h.state())
+        if name == 'lost': size(h, 60, 47); size(h, 65, 47); h.settle(3000); ok('and after a new size too, though an old picture of it is there', h.state().get('pace') == '1', h.state())
         if name == 'lost': h.kill(); h = heard(hand.Hand(d, 65, 47, BOARD_METRICS=str(m), BOARD_EVERY='2')); ok('a Floor that starts without it says so too', said(h, b'No charts: metrics does not start'), h.state())
         m.unlink(missing_ok=True); m.symlink_to('other'); ok('it comes back by itself once the command works', until(h, lambda: h.state().get('pace') == '7' and h.state().get('drawn') == '1', 40) and until(h, lambda: first(h) == 8), (h.state(), first(h)))
+        if name == 'hangs':
+            def runs(p):
+                try: os.kill(p, 0); return True
+                except ProcessLookupError: return False
+            pids = [int(p) for p in (d.parent.parent / 'pids').read_text().split()]; ok('and nothing that hung is left', pids and not any(map(runs, pids)), pids)
     if name == 'typed':
         h, d, log = start(name, second=4); pace(7); h.does('\r', 700); until(h, lambda: h.state().get('screen') == 'entry'); h.does('\r', 400); ok('a comment is open', until(h, lambda: h.state().get('editing') == '1'), h.state())
         h.does('the lamp ', 200); move(h, 300, 100); h.does('in the', 200); move(h, 300, 600); h.take(4500, quiet=4400); size(h, 65, 28); h.does(' p window', 300); size(h, 65, 47); h.does('\r', 700)

@@ -27,8 +27,11 @@ struct Shape {
     say: Option<J>,
     /// The file that was read last, by when it was written.
     read: Option<std::time::SystemTime>,
-    runs: Option<std::process::Child>,
+    /// The command, and since when it runs.
+    runs: Option<(std::process::Child, Instant)>,
     began: Option<Instant>,
+    /// The same by the clock of the files: what was written before is no answer.
+    asked: Option<std::time::SystemTime>,
     /// When the last one came, or when it was first asked for.
     since: Option<Instant>,
     /// Why there is none, or nothing.
@@ -40,19 +43,20 @@ impl Shape {
     fn due(&mut self, tmp: &Path) -> (bool, bool) {
         let out = tmp.join(format!("pace-{}x{}", self.size.0, self.size.1));
         let file = |end: &str| PathBuf::from(format!("{}.{end}", out.display()));
-        if let Some(done) = self.runs.as_mut().and_then(|c| c.try_wait().ok().flatten()) {
+        if let Some(done) = self.runs.as_mut().and_then(|c| c.0.try_wait().ok().flatten()) {
             self.runs = None;
             if !done.success() && self.read.is_none() && self.began.is_some() {
                 self.bad = "fails";
             }
         }
-        // One that fails, hangs or writes nothing leaves the old picture, which is right for a while and then no longer.
-        if self.since.is_some_and(|s| s.elapsed() >= 3 * every()) {
+        // One that fails, hangs or writes nothing leaves the old picture, which is right for a while and then no longer. Without one nobody waits that long.
+        let late = 3 * every();
+        if self.since.is_some_and(|s| s.elapsed() >= if self.read.is_none() { late.min(6 * AGAIN) } else { late }) {
             self.bad = "gives nothing new";
-            if self.began.is_some_and(|b| b.elapsed() >= 3 * every()) && let Some(mut c) = self.runs.take() {
-                let _ = c.kill();
-                let _ = c.wait();
-            }
+        }
+        if let Some((mut c, _)) = self.runs.take_if(|r| r.1.elapsed() >= late) {
+            let _ = c.kill();
+            let _ = c.wait();
         }
         let every = if self.read.is_none() || !self.bad.is_empty() { AGAIN.min(every()) } else { every() };
         if self.runs.is_none() && self.began.is_none_or(|b| b.elapsed() >= every) {
@@ -62,7 +66,8 @@ impl Shape {
             if run.is_err() {
                 self.bad = "does not start";
             }
-            (self.runs, self.began) = (run.ok(), Some(Instant::now()));
+            (self.asked, self.began) = (Some(std::time::SystemTime::now()), Some(Instant::now()));
+            self.runs = run.ok().zip(self.began);
             self.since = self.since.or(self.began);
         }
         // The words are written after the picture.
@@ -71,8 +76,10 @@ impl Shape {
             let (px, say) = (std::fs::read(file("rgba")).unwrap_or_default(), std::fs::read_to_string(file("json")).ok().and_then(|s| json::parse(&s)));
             if px.len() == self.size.0 * self.size.1 * 4 && say.is_some() {
                 (self.px, self.say, self.read) = (px, say, written);
-                (self.since, self.bad) = (Some(Instant::now()), "");
-                return (true, false);
+                if self.asked.is_some() && written >= self.asked {
+                    (self.since, self.bad) = (Some(Instant::now()), "");
+                }
+                return (true, !self.bad.is_empty());
             }
         }
         (false, !self.bad.is_empty())
@@ -128,7 +135,7 @@ impl App {
         self.size = Size { cols: size.cols.min(WIDEST), rows: size.rows.saturating_sub(1 + p.rows).max(2), ..size };
         let px = (self.size.cols * self.size.cell.0, p.tall() * self.size.cell.1);
         if p.now.size != px {
-            p.now = Shape { size: px, runs: p.now.runs.take(), ..Default::default() };
+            p.now = Shape { size: px, runs: p.now.runs.take(), since: p.now.since, bad: p.now.bad, ..Default::default() };
         }
         p.at = None;
         p.ids.clear();
