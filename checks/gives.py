@@ -89,10 +89,13 @@ def breaks(s):
     r = subprocess.Popen([str(own), 'send', 'door'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env={**hand.env(s.B), **s.more, 'BOARD_KEY': '1', 'WORK_BOARD': str(s.B)}); own.rename(s.D / 'moved'); err = r.communicate(keys, timeout=30)[1]
     s.ok('where it cannot begin the Floor says so, and the yes is written down', r.returncode == 1 and 'did not begin' in err and hand.entry(s.B, 'door')['answer']['yes']['sent'], (r.returncode, err))
 def half_way(s):
-    """Stopped between the answer and its card, as where the Floor is killed: the answer is there, and the same one handed in again ends it."""
-    import stat; s.add('Paint the lanterns blue?'); f = s.B / 'card.json'; keys = s.keys('yes'); os.chflags(f, stat.UF_IMMUTABLE); r = s.send(keys); os.chflags(f, 0); e = hand.entry(s.B, 'card')
-    s.ok('the answer is written before its card', r.returncode and e['state'] == 'open' and (e['answer']['yes'] or {}).get('sent') == keys['sent'], (r.returncode, r.stderr, e['state'], e['answer']))
-    r = s.send(keys); e = hand.entry(s.B, 'card'); s.ok('and the next time the card goes to in progress, with the one answer', not r.returncode and e['state'] == 'progress' and e['answer']['yes']['sent'] == keys['sent'] and len(e['answer'].get('told') or []) == 1, (r.stderr, e['state'], e['answer']))
+    """Stopped between the card and its answer, as where the Floor is killed or a disk is full. A file that may not change stops it at that very place."""
+    import stat; s.add('Paint the lanterns blue?', *GIVES); card, answer = s.B / 'card.json', s.B / 'card.answer.json'; keys = s.keys('yes'); now = lambda: hand.entry(s.B, 'card'); is_ = lambda e: (e['state'], (e['answer']['yes'] or {}).get('sent'))
+    def stopped(f): os.chflags(f, stat.UF_IMMUTABLE); r = s.send(keys); os.chflags(f, 0); return r.returncode
+    s.ok('where the card cannot be written nothing is', stopped(card) and is_(now()) == ('open', None), now())
+    s.run('store', 'save', 'card', inp='{"comments": [], "whole": [], "yes": null, "each": []}'); s.ok('where the answer cannot be written the card is in progress without it', stopped(answer) and is_(now()) == ('progress', None), now())
+    r = s.run('store', 'unsent', 'card', inp=json.dumps(keys)); s.ok('the next Floor makes it open again, with the yes as a draft', not r.returncode and is_(now()) == ('open', None) and now()['answer']['yes']['is'] == 'yes', (r.stderr, now())); time.sleep(1); s.ok('and no work has begun by any of it', not s.pieces(), s.pieces())
+    r = s.send(keys); [time.sleep(.2) for _ in range(75) if not s.heard('painter')]; s.ok('handed in again it is written down once, and its work begins', not r.returncode and is_(now()) == ('progress', keys['sent']) and len(now()['answer']['told']) == 1 and len(s.pieces()) == 1 and len(s.heard('painter')) == 1, (r.stderr, now(), s.told.read_text()))
 def the_next_step(s):
     s.add('The plan for the shop: shall it be built?', *GIVES, '--step', 'Research', kind='review'); s.ok('a yes to the Research begins with the ADRs', s.play(lambda: s.mine('is with painter'), 'y') and s.step() == ['ADRs'] and 'steps: R A V' in s.pieces()[0], s.pieces()); w = s.pieces()[0][4:7]
     hand.store(s.B, 'end', 'card', **s.more); s.told.write_text(''); s.add('The three decisions: like this?', '--work', w, '--step', 'ADRs', id='second', kind='review')

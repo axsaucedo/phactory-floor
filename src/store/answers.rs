@@ -133,14 +133,16 @@ impl Store {
             }
         }
         let is_open = !matches!(e.get("state").str(), "done" | "");
-        let goes = asked && is_open && (same || picks(keys).is_empty()) && !is_half(a.get("each").arr(), is_sent);
+        // Before the answer: where this fails the Floor hands the same one in again, and its work begins only if the answer is new then.
+        if asked && is_open && (same || picks(keys).is_empty()) && !is_half(a.get("each").arr(), is_sent) {
+            self.goes_to_progress(id, e)?;
+        }
         if !booked {
             // By what ph can be asked for it before any work begins. It proves nothing by itself.
             add_to(&mut a, "told", [object([("sent", sent.clone()), ("id", text(or_nothing(keys.get("tell")))), ("text", text(or_nothing(keys.get("text"))))])]);
             self.dump(&self.file(id, ".answer")?, &a)?;
         }
-        // Behind the answer: where the Floor is killed in between, the next one hands the same answer in again and comes here. A card in progress without its answer would stay so.
-        if goes { self.goes_to_progress(id, e) } else { Ok(()) }
+        Ok(())
     }
     fn goes_to_progress(&self, id: &str, e: J) -> Out<()> {
         self.dump(&self.file(id, "")?, &with(with(e, "state", text("progress")), "holds", J::Bool(false)))
@@ -166,6 +168,12 @@ impl Store {
             a.set(k, arr(sent.into_iter().chain(back).chain(drafts.iter().cloned())));
         }
         self.dump(&self.file(id, ".answer")?, &a)?;
+        // A Floor that was killed in book() left the card in progress without its answer. It waits for them again.
+        let e = self.card(id)?.unwrap_or(J::Null);
+        let words = ["comments", "whole"].iter().flat_map(|k| a.get(k).arr());
+        if e.get("state").str() == "progress" && !answers(&a).into_iter().chain(words).any(|c| is_sent(c) && number(c.get("sent")) >= number(e.get("asked"))) {
+            self.dump(&self.file(id, "")?, &with(e, "state", text("open")))?;
+        }
         Ok(String::new())
     }
 
