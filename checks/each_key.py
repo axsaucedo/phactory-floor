@@ -41,7 +41,7 @@ if [ "$1" = strip ]; then head -c $(($2 * $3 * 4)) /dev/zero > "$4.rgba"; echo '
     begun = lambda who: lambda a, b: f'/{who}\n' in text(log)
     return h, [('j', 'up in the list', 'k', other('id')), ('', 'the last card', 'G', other('id')), ('', 'the first card', 'g', other('id')), ('', 'half a page down in the list', '\x04', other('id')), ('', 'half a page up in the list', '\x15', other('id')),
         ('', 'the wheel down in the list', wheel(65), other('list')), ('', 'the wheel up in the list', wheel(64), other('list')),
-        ('g', 'the strip goes', 'p', is_('pace', '0')), ('', 'the strip comes', 'p', is_('pace', '7')), ('', 'all keys', '?', lambda a, b: 'the keys are shown' in shown()), ('', 'back from all keys', '?', lambda a, b: '\nthe list\n' in shown()),
+        ('g', 'the strip gets small', 'p', is_('pace', '2')), ('', 'the strip gets large', 'p', is_('pace', '7')), ('', 'all keys', '?', lambda a, b: 'the keys are shown' in shown()), ('', 'back from all keys', '?', lambda a, b: '\nthe list\n' in shown()),
         ('w', 'from the work to the Floor', 'f', is_('screen', 'overview')), ('w', 'back from the work', '\x7f', is_('screen', 'overview')), ('', 'a click on the row of keys', click(232, 1310), is_('screen', 'work')),
         # How soon another program draws is its own affair: here the time ends when the Floor has left the screen to it.
         ('f', 'the map', 'm', lambda a, b: True), (None, '', '', begun('map')), ('x', 'the metrics', 's', lambda a, b: True), (None, '', '', begun('metrics')), ('x', 'the end', 'q', lambda a, b: True)]
