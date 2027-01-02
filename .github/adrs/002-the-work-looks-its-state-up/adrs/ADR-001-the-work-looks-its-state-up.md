@@ -4,7 +4,7 @@ Accepted by the host user on 29 December 2026.
 
 ## What it is
 
-The Phactory Work is the memory of the sessions: one file for each piece of accepted work. The Floor asks the host user, and the Work says what a question belongs to. A piece has many cards, and a card names the pieces it is about.
+The Phantom Work is the memory of the sessions: one file for each piece of accepted work. The Floor asks the host user, and the Work says what a question belongs to. A piece has many cards, and a card names the pieces it is about.
 
 When states were typed, most of them were old within a day. So a file holds only what nobody can look up, and `ph work` looks up the rest each time somebody asks.
 

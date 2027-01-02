@@ -2,7 +2,7 @@
 """A selection in the floor as the host user sees it: the floor runs in a ph of our own, a window with the shader takes what ph sends, and ph's own shader
 runs over that picture. PH_SOURCE is a checkout of ph, and its shader check has the packages: PH_SOURCE=FOLDER FOLDER/tmp/venv/bin/python checks/shader.py [PICTURE.png]"""
 import base64, json, os, pathlib, re, select, sys, time
-PH_SOURCE = pathlib.Path(os.environ.get('PH_SOURCE') or sys.exit('PH_SOURCE=FOLDER names a checkout of https://github.com/axsaucedo/phactory')); sys.path[:0] = [str(PH_SOURCE / 'tools')]
+PH_SOURCE = pathlib.Path(os.environ.get('PH_SOURCE') or sys.exit('PH_SOURCE=FOLDER names a checkout of https://github.com/axsaucedo/phantom-factory')); sys.path[:0] = [str(PH_SOURCE / 'tools')]
 import numpy as np, pyte
 from PIL import Image
 import hand, house, shadercheck as S, answers

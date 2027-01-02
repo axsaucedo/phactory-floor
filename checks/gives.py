@@ -20,7 +20,7 @@ class Shop:
         self.list([*self.all, {'id': j['id'], 'pane': '', 'sum': 'x', 'state': 'arrived', 'why': '', 'arrived': int(time.time() * 1000), 'since': 0, 'before': 0}]); return {'ok': True, 'text': 'typed'}
     def keys(self, yes=None, each=(), typed=True, id='card'):
         """What the Floor hands to the store after a key, without a screen."""
-        e = hand.entry(self.B, id); signs = ''.join({'yes': 'y', 'no': 'n'}.get(k, '-') for k in each or [yes]); tell = f"r{time.time_ns()}.{e['asked_as']}.{int(e['asked'] * 1000)}.{signs}"; text = f'On the Phactory Floor, "{e["title"]}" (shop, entry {id}), the owner says:' + ''.join(f'\n    {"No" if k == "no" else "Yes"}{", " + n if n else ""}' for k, n in zip(each or [yes], e.get('asks') or ['']) if k)
+        e = hand.entry(self.B, id); signs = ''.join({'yes': 'y', 'no': 'n'}.get(k, '-') for k in each or [yes]); tell = f"r{time.time_ns()}.{e['asked_as']}.{int(e['asked'] * 1000)}.{signs}"; text = f'On the Phantom Floor, "{e["title"]}" (shop, entry {id}), the owner says:' + ''.join(f'\n    {"No" if k == "no" else "Yes"}{", " + n if n else ""}' for k, n in zip(each or [yes], e.get('asks') or ['']) if k)
         if typed: self.ph.typed[tell] = text
         with open(self.floor, 'a') as f: f.write(text + '\n')
         return {'comments': [], 'whole': [], 'id': tell, 'tell': tell, 'text': text, 'sent': time.time(), 'asked_as': e['asked_as'], 'yes': yes, 'each': list(each)}

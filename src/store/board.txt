@@ -1,4 +1,4 @@
-Phactory Floor, for the phantom:
+Phantom Floor, for the phantom:
 
   board add ID --title "QUESTION?" --project NAME --summary "OVERVIEW" --kind KIND [--step STEP] --yes "WHAT THEN HAPPENS" --no "WHAT THEN HAPPENS"
             --guess MINUTES [--later MINUTES] --place N | --before ID | --after ID [--ask "NAME. DETAILS"]... [--file "NAME=/WHOLE/PATH"]... [< TEXT.md]

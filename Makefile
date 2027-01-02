@@ -1,4 +1,4 @@
-# phactory-floor: make setup once, then make try. Only make setup downloads, and only make plugin writes outside of this folder.
+# phantom-floor: make setup once, then make try. Only make setup downloads, and only make plugin writes outside of this folder.
 # make takes a path with a blank in it for two, and rm would then get the folder above this one.
 $(if $(filter 1,$(words $(abspath $(MAKEFILE_LIST)))),,$(error This folder has a blank in its path, which make cannot handle. Please move it to a path without one))
 # Each rm below goes to this folder first and names one in it, so nothing that somebody hands in is ever deleted. The shell reads it as a variable, whatever signs it has.

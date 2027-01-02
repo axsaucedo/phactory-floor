@@ -242,7 +242,7 @@ impl Store {
         let probe = self.dir.join(".can-write");
         fs::write(&probe, "").and_then(|()| fs::remove_file(&probe)).map_err(disk(&probe))?;
         let short = if of("short").is_empty() { String::new() } else { format!("{} ", one(&of("short"))) };
-        let first = format!("On the Phactory Floor, {short}\"{}\" ({}, entry {id}), the owner says:", one(&of("title")), one(&of("project")));
+        let first = format!("On the Phantom Floor, {short}\"{}\" ({}, entry {id}), the owner says:", one(&of("title")), one(&of("project")));
         let all: Vec<&str> = std::iter::once(first.as_str()).chain(out.iter().flat_map(|o| lines(o))).collect();
         self.hand_over(&(all.join("\n    ") + "\n"))?;
         // What was not pressed stays as it was found: the Floor shows it, and wants the key.

@@ -238,7 +238,7 @@ impl Store {
             Some(n) => self.stand(id, n)?,
             None => self.order(None)?.iter().position(|i| i == id).map_or(0, |n| n + 1),
         };
-        Ok(format!("{} {id} is on the Phactory Floor, at place {n}{}\n", say(self.reread(&f)?.get("short")), if is_there { ", opened again" } else { "" }))
+        Ok(format!("{} {id} is on the Phantom Floor, at place {n}{}\n", say(self.reread(&f)?.get("short")), if is_there { ", opened again" } else { "" }))
     }
     /// A card that is asked anew wants its own yes. The comments that were sent stay, but not under a page that says only what is new.
     fn asked_anew(&self, id: &str, only_new: bool) -> Out<()> {

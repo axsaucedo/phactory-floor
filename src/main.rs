@@ -29,7 +29,7 @@ fn main() {
     let (size, pictures) = tty.ask();
     if !pictures {
         drop(tty);
-        fail("Phactory Floor needs a terminal that shows pictures, as Ghostty does", 3);
+        fail("Phantom Floor needs a terminal that shows pictures, as Ghostty does", 3);
     }
     if let Err(e) = board::run(tty, dir.into(), size) {
         fail(&e, 1);

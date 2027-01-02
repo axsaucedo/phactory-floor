@@ -89,7 +89,7 @@ impl Note {
 const LIST: usize = 4;
 /// The section of what has their answer, the last one of the list.
 const PROGRESS: usize = 3;
-/// A piece of the Phactory Work. It stands on the screen of its own.
+/// A piece of the Phantom Work. It stands on the screen of its own.
 const WORK: usize = LIST;
 /// So many rows a section shows while it is closed.
 const FEW: usize = 5;
@@ -560,7 +560,7 @@ impl Entry {
         out.extend(self.whole.iter().filter(new).map(|n| format!("On the whole: {}", n.text)));
         out.extend(version);
         let short = if self.short.is_empty() { String::new() } else { format!("{} ", one(&self.short)) };
-        let mut text = format!("On the Phactory Floor, {short}\"{}\" ({}, entry {}), the owner says:", one(&self.title), one(&self.project), self.id);
+        let mut text = format!("On the Phantom Floor, {short}\"{}\" ({}, entry {}), the owner says:", one(&self.title), one(&self.project), self.id);
         for o in out {
             let o = o.replace("\r\n", "\n");
             let mut lines: Vec<&str> = o.split(ENDS).collect();
@@ -1628,7 +1628,7 @@ impl App {
         let (u, w, ch) = self.dims();
         let mut m = self.blank();
         let (left, right) = (30.0 * u, w - 30.0 * u);
-        m.words("\u{3c6}actory Floor", 23.0, WHITE, true, (left, ch * 0.55), w, ch * 1.4, true);
+        m.words("\u{3c6}antom Floor", 23.0, WHITE, true, (left, ch * 0.55), w, ch * 1.4, true);
         let narrow = self.size.cols < 95;
         let names = [("Top 5", self.theme.lead[1]), ("blocking", ORANGE), ("open", self.theme.lead[0]), ("in progress", self.theme.lead[1])];
         let count = |g: usize| self.entries.iter().filter(|e| e.group() == g).count();
@@ -1638,7 +1638,7 @@ impl App {
             sum.push((count(3), "in progress"));
         }
         let sum: Vec<String> = sum.iter().filter(|s| s.0 > 0).map(|s| format!("{} {}", s.0, s.1)).collect();
-        m.one(&self.beside("\u{3c6}actory Floor", sum), 12.0, DIM, false, (right, ch * 0.75), w * 0.6, ch, true);
+        m.one(&self.beside("\u{3c6}antom Floor", sum), 12.0, DIM, false, (right, ch * 0.75), w * 0.6, ch, true);
         let (mut y, mut rows, mut hits) = (ch * 2.0, Vec::new(), Vec::new());
         if (0..LIST).all(|g| count(g) == 0) {
             m.one("Nothing waits for you.", 15.5, DIM, false, (left, y + ch), w, ch * 2.0, false);

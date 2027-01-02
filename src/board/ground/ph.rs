@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 
 /// What ph says of an answer to the phantom that is read, when it has not seen a key for it.
 pub const NO_PROOF: &str = "without proof that you typed it";
-const NO_KEY: &str = "ph has seen no key of the host user on the Phactory Floor just now";
+const NO_KEY: &str = "ph has seen no key of the host user on the Phantom Floor just now";
 
 /// What ph does with an answer.
 #[derive(Clone, Debug, PartialEq)]

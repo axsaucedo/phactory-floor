@@ -855,7 +855,8 @@ impl Work {
             if at[..10] < *first_day || !has_yes(words) {
                 continue;
             }
-            let (src, card) = (format!("ledger {at}"), signs_in(words, "Phactory Floor, ", |c| c == Some(' ')).first().map(|c| format!("card {c}")));
+            // The second name stands in all that was written down before 2 January 2027.
+            let (src, card) = (format!("ledger {at}"), ["Phantom", "Phactory"].iter().find_map(|n| signs_in(words, &format!("{n} Floor, "), |c| c == Some(' ')).first().cloned()).map(|c| format!("card {c}")));
             let names: Vec<&str> = std::iter::once(src.as_str()).chain(card.as_deref()).collect();
             if !names.iter().any(|n| known.contains(*n)) && !skipped.contains(&src) && !unread.keys().any(|i| self.says_unread(i, &names)) {
                 bad.push(format!("{src}: a yes{} without a piece of work, and no line why not", card.map_or(String::new(), |c| format!(" on {c}"))));
@@ -873,7 +874,7 @@ impl Work {
             let Some((at, rest)) = l.strip_prefix("- ").and_then(|l| l.split_at_checked(16)).filter(|p| shaped(p.0, "0000-00-00 00:00")) else { continue };
             let Some(words) = rest.strip_prefix(" UTC, ").and_then(|r| r.strip_prefix("the host user").or(r.strip_prefix("he"))).and_then(|r| r.strip_prefix(" said: ")) else { continue };
             // An answer on the Floor is looked at on its card.
-            let is_answer = ["On \"", "On the Phactory Floor", "On the Phactory floor", "On the Floor", "On the floor"].iter().any(|b| words.starts_with(b));
+            let is_answer = ["On \"", "On the Phantom Floor", "On the Phantom floor", "On the Phactory Floor", "On the Phactory floor", "On the Floor", "On the floor"].iter().any(|b| words.starts_with(b));
             if at[..10] >= *first_day && is_ok(words) && !is_answer && !skipped.contains(&format!("log {}:", &at[8..])) {
                 mark(format!("log {at}"), words);
             }

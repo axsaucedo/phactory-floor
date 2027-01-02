@@ -121,7 +121,7 @@ def typed(ph, b, id):
     """The answers in this file, which a check wrote there, count as typed: ph remembers them, and the file says what it is asked for."""
     b = pathlib.Path(b); f = b / f'{id}.answer.json'; asked = int(json.loads((b / f'{id}.json').read_text()).get('asked', 0) * 1000); a = json.loads(f.read_text()); all = a.get('each') or [a.get('yes')]; words = [c for k in ('comments', 'whole') for c in a.get(k) or []]; told = []
     for t in sorted({x['sent'] for x in [*all, *words] if x and x.get('sent')}):
-        signs = ''.join('-' if not x or x.get('sent') != t else 'n' if x.get('is') == 'no' else 'y' for x in all); told.append({'sent': t, 'id': f'r{len(ph.typed)}' + (f'.{asked_as(b, id)}.{asked}.{signs}' if signs.strip('-') else ''), 'text': f'On the Phactory Floor, "X" (shop, entry {id}), the owner says:\n' + '\n'.join('    ' + c['text'] for c in words if c.get('sent') == t)}); ph.typed[told[-1]['id']] = told[-1]['text'].rstrip()
+        signs = ''.join('-' if not x or x.get('sent') != t else 'n' if x.get('is') == 'no' else 'y' for x in all); told.append({'sent': t, 'id': f'r{len(ph.typed)}' + (f'.{asked_as(b, id)}.{asked}.{signs}' if signs.strip('-') else ''), 'text': f'On the Phantom Floor, "X" (shop, entry {id}), the owner says:\n' + '\n'.join('    ' + c['text'] for c in words if c.get('sent') == t)}); ph.typed[told[-1]['id']] = told[-1]['text'].rstrip()
     f.write_text(json.dumps({**a, 'told': told}))
 
 def floor(D):

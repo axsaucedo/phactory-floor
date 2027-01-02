@@ -54,7 +54,7 @@ ok('nothing is sent twice', 'nothing new' in hand.store(d, 'send', 'lantern', **
 add('lantern', '--title', 'Red, but how large?', '--yes', 'The large one.'); e = hand.entry(d, 'lantern')
 ok('asked anew it is open, wants its own yes, and still has what was sent', e['state'] == 'open' and e['answer']['yes'] is None and [(c['text'][:8], bool(c['sent'])) for c in e['answer']['comments'] + e['answer']['whole']] == [('how red?', True), ('soon ple', True)], e)
 short = hand.entry(d, 'lantern')['short']; ok('it has three signs, without those that look alike', len(short) == 3 and not set(short) & set('0o1li') and any(c.isdigit() for c in short), short)
-ok('which stand in the message and in ls', f'On the Phactory Floor, {short} "Which lantern' in got and hand.store(d, 'ls').stdout.count(short) == 1, got)
+ok('which stand in the message and in ls', f'On the Phantom Floor, {short} "Which lantern' in got and hand.store(d, 'ls').stdout.count(short) == 1, got)
 r = add(short, '--title', 'Red, but how very large?'); ok('they change the entry in place of its ID, and stay the same', r.returncode == 0 and hand.entry(d, 'lantern')['short'] == short and hand.entry(d, 'lantern')['title'].endswith('very large?'), r.stderr)
 a = json.loads((d / 'lantern.json').read_text()); del a['short']; (d / 'lantern.json').write_text(json.dumps(a)); hand.entries(d); short = hand.entry(d, 'lantern')['short']; ok('one from before gets its own, once', len(short) == 3 and hand.entry(d, 'lantern')['short'] == short)
 hand.store(d, 'end', short, 'bought'); add('lantern', '--title', 'And one for the garden?'); ok('it is ended by them, and has the same when it comes back', hand.entry(d, 'lantern')['short'] == short and hand.entry(d, 'lantern')['state'] == 'open')

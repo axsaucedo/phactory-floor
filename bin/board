@@ -5,7 +5,7 @@ HERE=$(cd "$(dirname "$0")/.." && pwd)
 OWN=$HERE/target/release/board
 # What is shown can be another program, for the checks.
 BIN=${BOARD_BIN:-$OWN}
-if [ ! -x "$OWN" ]; then echo "Phactory Floor is not built: make -C $HERE build" >&2; exit 1; fi
+if [ ! -x "$OWN" ]; then echo "Phantom Floor is not built: make -C $HERE build" >&2; exit 1; fi
 unset BOARD_KEY
 # The cards are in phantom/floor. A folder of the older name, board, becomes it when the Floor itself starts, and until then a command goes on in the older one.
 if [ -z "$BOARD_DIR" ]; then
@@ -16,7 +16,7 @@ fi
 if [ $# -gt 0 ]; then exec "$OWN" "$@"; fi
 # The metrics: the command that their make install puts there, or their folder beside this one. In a worktree that is beside the main folder.
 MAIN=$(dirname "$(git -C "$HERE" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || echo "$HERE/.git")")
-for m in "$(command -v phactory-metrics)" "$HOME/.local/bin/phactory-metrics" "$MAIN"/../phactory-metrics/now "$MAIN"/../factory-metrics/now; do
+for m in "$(command -v phantom-metrics)" "$HOME/.local/bin/phantom-metrics" "$MAIN"/../phantom-metrics/now "$MAIN"/../factory-metrics/now; do
   if [ -z "$BOARD_METRICS" ] && [ -x "$m" ]; then export BOARD_METRICS="$m"; fi
 done
 # The commit that it was built from, unless somebody has built it since without saying.

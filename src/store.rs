@@ -286,7 +286,7 @@ impl Store {
         let pages = [format!("{id}.md"), format!("{id}.summary.md")].into_iter().chain(first).map(|p| text(self.words(&self.dir.join(p))));
         fields.iter().map(|k| e.get(k).clone()).chain(pages).collect()
     }
-    /// What this card asks, as a number. The Phactory Work asks nothing.
+    /// What this card asks, as a number. The Phantom Work asks nothing.
     pub fn asked_as(&self, id: &str) -> Out<String> {
         let f = self.file(id, "")?;
         Ok(if f.exists() { sign_of(self.asked_of(id, &self.reread(&f)?)) } else { String::new() })
