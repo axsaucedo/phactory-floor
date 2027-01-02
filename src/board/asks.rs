@@ -73,8 +73,12 @@ fn of_folder(folder: &str) -> String {
 
 /// The command in the text of a question that ph holds, and what stands below it there. ph writes each field as `name: words` in 1 line, and one
 /// with several lines as `name:` with 4 spaces before each of them. So no line of a command passes for a field, and no field for a command.
+/// Only a shell runs its `command`. What another tool does can be in any of its fields, so None there, and the card shows the whole text.
 fn of_ph(text: &str) -> Option<(String, String)> {
     let rows: Vec<&str> = text.split('\n').collect();
+    if !rows[0].eq_ignore_ascii_case("tool: bash") {
+        return None;
+    }
     let at = rows.iter().position(|r| *r == "command:" || r.starts_with("command: "))?;
     let (command, end) = if let Some(one) = rows[at].strip_prefix("command: ") {
         (one.to_string(), at + 1)
@@ -82,7 +86,8 @@ fn of_ph(text: &str) -> Option<(String, String)> {
         let end = rows[at + 1..].iter().position(|r| !r.starts_with("    ")).map_or(rows.len(), |n| at + 1 + n);
         (rows[at + 1..end].iter().map(|r| &r[4..]).collect::<Vec<_>>().join("\n"), end)
     };
-    Some((command, rows[end..].iter().filter(|r| !r.trim().is_empty()).map(|r| format!("{r}\n")).collect()))
+    let others = rows[1..at].iter().filter(|r| !r.starts_with("folder: ")).chain(&rows[end..]);
+    Some((command, others.filter(|r| !r.trim().is_empty()).map(|r| format!("{r}\n")).collect()))
 }
 
 impl Ask {
@@ -1560,4 +1565,7 @@ fn only_the_command_is_read_as_one() {
     assert_eq!(of_ph(&card("command:\n    ls\n    \n    description: x")), Some(("ls\n\ndescription: x".into(), below.into())));
     assert_eq!(of_ph("tool: Bash\nfolder: /x\ncommand: ls"), Some(("ls".into(), String::new())));
     assert_eq!(of_ph("tool: Read\nfolder: /x\nfile_path: a"), None);
+    // What another tool does is not only in its command, and nothing above a command is lost.
+    assert_eq!(of_ph("tool: mcp__shop__run\nfolder: /x\naction: delete\ncommand:\n    ls\n    pwd"), None);
+    assert_eq!(of_ph("tool: Bash\nfolder: /x\nas: root\ncommand: ls\ndescription: d"), Some(("ls".into(), "as: root\ndescription: d\n".into())));
 }
