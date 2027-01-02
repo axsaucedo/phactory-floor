@@ -159,10 +159,6 @@ pub fn run(words: &[String]) -> i32 {
         if cmd == "moved" {
             return moved(&dir).map(|()| String::new());
         }
-        // Between the two steps of moved() the old name is not there: a new folder of that name would stand in the way of the link.
-        if !(dir.is_dir() || dir.ends_with("board") && dir.with_file_name("floor").is_dir()) {
-            fs::create_dir_all(&dir).map_err(disk(&dir))?;
-        }
         let input = if matches!(cmd, "save" | "tell" | "send" | "unsent" | "add") { given()? } else { String::new() };
         command(&dir, &words, &input, set("BOARD_KEY").is_some())
     };

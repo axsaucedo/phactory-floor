@@ -206,6 +206,10 @@ impl Store {
     }
     pub fn open(dir: &Path) -> Out<Store> {
         let dir = std::path::absolute(dir).map_err(disk(dir))?;
+        // Between the two steps of moved() the old name is not there: a new folder of that name would stand in the way of the link.
+        if !dir.is_dir() && dir.ends_with("board") && dir.with_file_name("floor").is_dir() {
+            return Err(format!("{} is being renamed, and nothing was done. Try it again", dir.display()));
+        }
         let lock = lock(&dir)?;
         Ok(Store { _lock: Some(lock), ..Store::at(&dir) })
     }

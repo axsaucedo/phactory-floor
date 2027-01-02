@@ -309,7 +309,7 @@ pub fn args(words: &[String], known: &[Known], named: &[&str]) -> Out<Args> {
             break;
         }
         if is_word(w) {
-            plain.push(w.clone());
+            if plain.len() < named.len() { &mut plain } else { &mut left }.push(w.clone());
             continue;
         }
         let (of, value) = options(w, known);
@@ -344,7 +344,7 @@ pub fn args(words: &[String], known: &[Known], named: &[&str]) -> Out<Args> {
     if plain.len() < named.len() {
         return Err(format!("the following arguments are required: {}", named[plain.len()..].join(", ")));
     }
-    let more = [plain.split_off(named.len()), left].concat();
+    let more = [left, plain.split_off(named.len())].concat();
     a.0.insert("", plain);
     if more.is_empty() { Ok(a) } else { Err(format!("unrecognized arguments: {}", more.join(" "))) }
 }
