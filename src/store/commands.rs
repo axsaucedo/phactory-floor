@@ -3,19 +3,21 @@ use super::*;
 
 /// What the Floor calls, and what it calls by itself after an answer.
 #[cfg(not(test))]
-fn start_goes_on(dir: &Path, id: &str, at: &str) {
+fn start_goes_on(dir: &Path, id: &str, at: &str) -> Out<()> {
     use std::os::unix::process::CommandExt;
     use std::process::{Command, Stdio};
     // By itself, and it goes on when the Floor ends: it writes to sessions, and that takes as long as they are busy. The next answer must not wait for it.
     let mut c = Command::new(env::current_exe().unwrap_or_default());
-    c.args(["goes-on", id, at]).env("BOARD_DIR", dir).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).process_group(0);
-    if let Ok(mut c) = c.spawn() {
-        std::thread::spawn(move || c.wait());
-    }
+    c.args(["goes-on", id, at]).env("BOARD_DIR", dir).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    // SAFETY: setsid only takes it out of the terminal, and touches nothing of ours.
+    unsafe { c.pre_exec(|| if libc::setsid() < 0 { Err(std::io::Error::last_os_error()) } else { Ok(()) }) };
+    let mut c = c.spawn().map_err(|e| format!("it is written down as sent, but the work by it did not begin: {e}. ph work card begins it"))?;
+    std::thread::spawn(move || c.wait());
+    Ok(())
 }
 /// Without a program of its own. Its mark is there until it is through: ended() in src/board/ground.rs looks for it.
 #[cfg(test)]
-fn start_goes_on(dir: &Path, id: &str, at: &str) {
+fn start_goes_on(dir: &Path, id: &str, at: &str) -> Out<()> {
     static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let mark = dir.join(format!("../../goes-on-{}", N.fetch_add(1, std::sync::atomic::Ordering::Relaxed)));
     fs::write(&mark, "").unwrap();
@@ -25,6 +27,23 @@ fn start_goes_on(dir: &Path, id: &str, at: &str) {
         let _ = fs::remove_file(&mark);
         done.unwrap();
     });
+    Ok(())
+}
+
+/// What a record of the Floor has of an answer that was sent.
+const PRESSED: [&str; 5] = ["sent", "yes", "each", "comments", "whole"];
+/// What came with a command. What lacks a field or is something else is refused whole: read as empty it would take the place of what they wrote.
+fn keys(input: &str, needs: &[&str]) -> Out<J> {
+    let j = json::whole(input).map_err(|n| format!("what came is no JSON, line {n}"))?;
+    if !matches!(j, J::Obj(_)) {
+        return Err("what came is no record".into());
+    }
+    let has_words = |k: &str| j.get(k).arr().iter().all(|c| matches!(c.field("text"), Some(J::Str(_))));
+    match needs.iter().find(|k| j.field(k).is_none()) {
+        Some(k) => Err(format!("what came has no {k}")),
+        None if !has_words("comments") || !has_words("whole") => Err("what came has a comment without words".into()),
+        None => Ok(j),
+    }
 }
 
 /// One command, and what it says. FLOOR is that the Floor itself gives it, at a key. Nothing else may write an answer down as sent, and ph is asked for that too.
@@ -43,24 +62,23 @@ pub fn command(dir: &Path, words: &[&str], input: &str, floor: bool) -> Out<Stri
     if !id.is_empty() {
         s.sound(&id)?;
     }
-    let keys = || json::whole(or(input.trim_matches(space), "{}")).map_err(|n| format!("what came is no JSON, line {n}"));
     let none = |()| String::new();
     match (cmd, a) {
         ("cards", _) => s.listed(a.strip_prefix(&["rows"])).map(|all| J::Arr(all).line() + "\n"),
-        ("save", [_]) => s.save(&id, &keys()?),
+        ("save", [_]) => s.save(&id, &keys(input, &[])?),
         ("tell", _) => s.hand_over(input).map(none),
         ("again", [_]) => s.again(&id).map(none),
         ("send", [_]) => {
-            let (was, keys) = (s.answer_of(&id)?, keys()?);
-            if floor && keys.get("id").full() { s.book(&id, &keys)? } else { s.send(&id, &keys)? }
+            let (was, pressed) = (s.answer_of(&id)?, if input.trim_matches(space).is_empty() { object([]) } else { keys(input, &[])? });
+            if floor && pressed.get("id").full() { s.book(&id, &keys(input, &PRESSED)?)? } else { s.send(&id, &pressed)? }
             let is = s.answer_of(&id)?;
             drop(s);
             if ["yes", "each"].iter().any(|k| was.get(k) != is.get(k)) {
-                start_goes_on(dir, &id, &or_nothing(keys.get("sent")));
+                start_goes_on(dir, &id, &or_nothing(pressed.get("sent")))?;
             }
             Ok(String::new())
         }
-        ("unsent", [_]) => s.unbook(&id, &keys()?),
+        ("unsent", [_]) => s.unbook(&id, &keys(input, &PRESSED)?),
         ("add", [_, more @ ..]) => s.add(&std::iter::once(id.as_str()).chain(more.iter().copied()).map(String::from).collect::<Vec<_>>(), input),
         ("end", [_, more @ ..]) => s.end(&id, more.first().unwrap_or(&"")).map(|()| format!("{id} is settled\n")),
         ("top", [_, n, ..]) => {
@@ -122,7 +140,11 @@ fn moved(dir: &Path) -> Out<()> {
     let old = dir.with_file_name("board");
     while old.is_dir() || dir.is_dir() {
         // It may be moved in this very moment.
-        let Ok(lock) = fs::File::create(if dir.is_dir() { dir } else { &old }.join(".lock")) else { continue };
+        let at = if dir.is_dir() { dir } else { &old }.join(".lock");
+        let lock = match fs::File::create(&at) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+            lock => lock.map_err(disk(&at))?,
+        };
         lock.lock().map_err(disk(dir))?;
         if old.is_dir() && !old.is_symlink() {
             if dir.symlink_metadata().is_ok() {

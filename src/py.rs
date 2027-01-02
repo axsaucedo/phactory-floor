@@ -266,9 +266,12 @@ pub fn ph(words: &[&str], seconds: u64) -> std::io::Result<Said> {
 }
 /// A command of git in this folder.
 pub fn git(repo: &Path, words: &[&str], input: &str) -> Out<Said> {
+    git_for(600, repo, words, input)
+}
+pub fn git_for(seconds: u64, repo: &Path, words: &[&str], input: &str) -> Out<Said> {
     let mut c = std::process::Command::new("git");
     c.arg("-C").arg(repo).args(words).env("LC_ALL", "C");
-    run(c, input, 600).map_err(disk(Path::new("git")))
+    run(c, input, seconds).map_err(disk(Path::new("git")))
 }
 
 // ---- the words of a command, as argparse takes them

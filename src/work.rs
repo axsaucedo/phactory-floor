@@ -64,6 +64,7 @@ pub fn run(words: &[String]) -> i32 {
     }
 }
 /// What was answered on this card, for the work beside this folder of cards. Gives what there is to say of it.
+#[cfg(test)]
 pub fn by_card(board: &Path, short: &str) -> Out<String> {
     let w = Work { tells: false, ..Work::at(board.into()) };
     let done = w.alone().and_then(|()| w.by_card(short));

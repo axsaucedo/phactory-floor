@@ -149,7 +149,7 @@ pub fn kept_here(cards: &[J], at: &Path, to: Option<&Path>) -> HashSet<String> {
     let (at, to, all) = (real(at), to.map(real), || cards.iter().map(|e| say(e.get("id"))).collect::<HashSet<_>>());
     let names = all().into_iter().flat_map(|i| [format!("{i}.json"), format!("{i}.md")]);
     let asked: Vec<String> = std::iter::once(at.clone()).chain(to.clone()).chain(names).collect();
-    let Ok(r) = git(Path::new(&at), &["check-ignore", "--no-index", "-z", "--stdin"], &asked.join("\0")) else { return all() };
+    let Ok(r) = git_for(20, Path::new(&at), &["check-ignore", "--no-index", "-z", "--stdin"], &asked.join("\0")) else { return all() };
     if !matches!(r.code, 0 | 1) {
         return if r.err.contains("not a git repository") { HashSet::new() } else { all() };
     }

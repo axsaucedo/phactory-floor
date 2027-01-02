@@ -5,6 +5,23 @@ use super::*;
 pub fn whose(id: &str, words: &str) -> String {
     Some(ask_ph(&[("op", "whose"), ("id", id), ("text", words)])).filter(|s| matches!(s.as_str(), "typed" | "not typed" | "not known")).unwrap_or_default()
 }
+/// What ph work says of the answer on this card. It is a program of its own, so that one that hangs or breaks is ended and heard of.
+#[cfg(not(test))]
+fn by_card(dir: &Path, short: &str) -> String {
+    let mut c = std::process::Command::new(env::current_exe().unwrap_or_default());
+    c.args(["work", "card", short]).env("WORK_BOARD", dir);
+    match crate::py::run(c, "", 60) {
+        Ok(r) if r.code == 0 => r.out,
+        Ok(r) if r.err.is_empty() => "it ended without a word".into(),
+        Ok(r) => r.err,
+        Err(e) if e.kind() == std::io::ErrorKind::TimedOut => "nothing came back for a minute".into(),
+        Err(e) => format!("it did not begin: {e}"),
+    }
+}
+#[cfg(test)]
+fn by_card(dir: &Path, short: &str) -> String {
+    crate::work::by_card(dir, short).unwrap_or_else(|e| format!("work: refused, {e}"))
+}
 /// A yes or a no as the Floor sends it along: its word, or nothing.
 fn picks(keys: &J) -> Vec<J> {
     std::iter::once(keys.get("yes")).chain(keys.get("each").arr()).filter(|k| k.full()).cloned().collect()
@@ -116,15 +133,14 @@ impl Store {
             }
         }
         let is_open = !matches!(e.get("state").str(), "done" | "");
-        if asked && is_open && (same || picks(keys).is_empty()) && !is_half(a.get("each").arr(), is_sent) {
-            self.goes_to_progress(id, e)?;
-        }
+        let goes = asked && is_open && (same || picks(keys).is_empty()) && !is_half(a.get("each").arr(), is_sent);
         if !booked {
             // By what ph can be asked for it before any work begins. It proves nothing by itself.
             add_to(&mut a, "told", [object([("sent", sent.clone()), ("id", text(or_nothing(keys.get("tell")))), ("text", text(or_nothing(keys.get("text"))))])]);
             self.dump(&self.file(id, ".answer")?, &a)?;
         }
-        Ok(())
+        // Behind the answer: where the Floor is killed in between, the next one hands the same answer in again and comes here. A card in progress without its answer would stay so.
+        if goes { self.goes_to_progress(id, e) } else { Ok(()) }
     }
     fn goes_to_progress(&self, id: &str, e: J) -> Out<()> {
         self.dump(&self.file(id, "")?, &with(with(e, "state", text("progress")), "holds", J::Bool(false)))
@@ -298,7 +314,7 @@ impl Store {
             }
             return Ok(());
         }
-        let said = crate::work::by_card(&self.dir, &short).unwrap_or_else(|e| format!("work: refused, {e}"));
+        let said = by_card(&self.dir, &short);
         let said = said.split('\n').collect::<Vec<_>>().join("; ");
         let said = said.trim_matches([';', ' ']);
         if !said.is_empty() {
