@@ -2112,8 +2112,7 @@ impl App {
     fn beside_title(&self, m: &mut Sheet, e: &Entry) -> f64 {
         let (u, w, _) = self.dims();
         let right = w - 30.0 * u;
-        // In half a window the title has all of it: how long it waits stands on its card.
-        // Of a piece of work that number is its place, and not a time.
+        // In half a window the title has all of it: how long it waits stands on its card. Of a piece of work asked is only its place in the order.
         let about = if self.size.cols < 75 { String::new() } else if e.asked == 0.0 || e.work.is_some() { e.project.clone() } else { format!("{}   \u{b7}   asked {} ago", e.project, age(e.asked)) };
         let short = if e.short.is_empty() { 0.0 } else { m.one(&format!("#{}", e.short), 13.5, self.theme.lead[1], true, (right, 7.0 * u), 60.0 * u, 18.0 * u, true) + 12.0 * u };
         let score = if e.score.is_none() { 0.0 } else { self.score(m, e, 12.0, (right - short, 8.0 * u), 18.0 * u) + 13.0 * u };

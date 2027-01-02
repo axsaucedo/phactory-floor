@@ -12,12 +12,12 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 def suite(name):
     """A suite of the whole run, in a folder of its own, since that may play beside this one."""
-    os.environ['FLOOR_SHORT'] = '1'; sys.argv = [f'quick-{name}.py']; sys.path[0] = str(ROOT / 'checks'); runpy.run_path(str(ROOT / f'checks/{name}.py'), run_name='__main__')
+    name, piece = name.split('-'); os.environ.update(FLOOR_SHORT='1', FLOOR_PIECE=piece); sys.argv = [f'quick-{name}.py']; sys.path[0] = str(ROOT / 'checks'); runpy.run_path(str(ROOT / f'checks/{name}.py'), run_name='__main__')
 
 
 def same(name):
     """All that such a suite depends on, as one number."""
-    return hashlib.sha256(b''.join(p.read_bytes() for p in (*sorted((ROOT / 'bin').iterdir()), ROOT / 'target/release/board', *(ROOT / f'checks/{n}.py' for n in (name, 'hand', 'fast'))))).hexdigest()
+    return hashlib.sha256(b''.join(p.read_bytes() for p in (*sorted((ROOT / 'bin').iterdir()), ROOT / 'target/release/board', *(ROOT / f'checks/{n}.py' for n in (name.split('-')[0], 'hand', 'fast'))))).hexdigest()
 
 
 def ended(p):
@@ -34,9 +34,9 @@ SHARED = ('board::played::', 7), ('board::screens::', 7), ('board::decides::a_cl
 # Of 41 faults that were hidden in the board the fast checks found 20, and quick finds the same 20. The click check found 3, each of them also found by another. Of the played keys 1 part found 1 that nothing else did.
 LEFT = 'board::decides::a_click_answers', 'board::played::'
 STAYS = '4/7'
-# This suite of the whole run is in quick too. Of 12 faults in ph work and the store that the checks here missed it found the 3 that did harm, among them a done that does nothing. The suites store and
+# This suite of the whole run is in quick too, its 2 pieces side by side. Of 12 faults in ph work and the store that the checks here missed it found the 3 that did harm, among them a done that does nothing. The suites store and
 # pieces found none of them. If it was green on the very same files it isn't played again.
-ALSO = ('work',)
+ALSO = ('work-1', 'work-2')
 
 # The other checks are so short that these few programs play them, one after the other in each: 10 programs that start at once take 0.7 s only for that.
 TOGETHER = int(os.environ.get('TOGETHER', 6))
