@@ -273,6 +273,8 @@ pub struct Work {
     running: OnceCell<Vec<String>>,
     log: OnceCell<HashMap<String, Vec<(f64, bool)>>>,
     branches: RefCell<HashMap<String, Branches>>,
+    /// For a repository and a commit: whether it brings something for the program that does not run here yet.
+    to_run: RefCell<HashMap<(String, String), bool>>,
 }
 
 /// The folder of the cards. It had another name before.
@@ -299,6 +301,7 @@ impl Work {
             running: OnceCell::new(),
             log: OnceCell::new(),
             branches: RefCell::default(),
+            to_run: RefCell::default(),
         }
     }
     fn stamp(&self) -> String {

@@ -99,11 +99,16 @@ pub fn proof(s: &str) -> Out<Option<String>> {
     Ok((!is_page(s)).then(|| "a proof is as: commit REPO SHA, file /WHOLE/PATH, or page ADDRESS".into()))
 }
 
-/// What git says of a branch: its commit, whether it is ahead of main, merged into it, or has nothing of its own, and the commit that runs here where that does not have it yet.
-pub struct Branch(pub String, pub &'static str, pub String);
-pub type Branches = Option<Rc<HashMap<String, Branch>>>;
+/// What git says of a branch: its commit, whether it is ahead of main, merged into it, or has nothing of its own, and the commits that run here where these do not have it yet.
+pub struct Branch(pub String, pub &'static str, Vec<String>);
+/// The branches of a repository, and the commits of main itself.
+pub struct Repo {
+    pub branches: HashMap<String, Branch>,
+    mains: HashSet<String>,
+}
+pub type Branches = Option<Rc<Repo>>;
 /// Each branch of a repository, or nothing if there is no such repository. RUNNING are the commits of what runs on this Mac.
-fn ask_branches(repo: &str, running: &[String]) -> Option<HashMap<String, Branch>> {
+fn ask_branches(repo: &str, running: &[String]) -> Option<Repo> {
     const MAINS: [&str; 4] = ["refs/heads/main", "refs/heads/master", "refs/remotes/origin/main", "refs/remotes/origin/master"];
     let p = Path::new(repo);
     let words = |words: &[&str]| -> Vec<String> { git(p, words, "").map_or(Vec::new(), |r| split(&r.out).map(String::from).collect()) };
@@ -129,9 +134,43 @@ fn ask_branches(repo: &str, running: &[String]) -> Option<HashMap<String, Branch
     let one = |(name, sha): (&str, &str)| {
         let short = name.strip_prefix("refs/heads/")?;
         let is = if !there.contains(name) { "ahead" } else if own.contains(sha) { "nothing" } else { "merged" };
-        Some((short.to_string(), Branch(cut(sha, 10), is, here.first().filter(|_| !used.contains(name)).map_or(String::new(), |h| cut(h, 10)))))
+        Some((short.to_string(), Branch(cut(sha, 10), is, if used.contains(name) { Vec::new() } else { here.clone() })))
     };
-    Some(at.into_iter().filter_map(one).collect())
+    let branches = at.into_iter().filter_map(one).collect();
+    Some(Repo { branches, mains: own })
+}
+/// Whether a change of this file is one of the program. Tests and texts beside it have nothing to arrive, but the guide for cards is read by sessions as it lies here.
+fn is_run(file: &str) -> bool {
+    match file.split_once('/') {
+        Some(("docs", "cards.md")) => true,
+        Some((dir, _)) => !["checks", "tests", "tools", "docs", "adrs", "kb", ".github"].contains(&dir),
+        None => !file.is_empty() && !file.ends_with(".md"),
+    }
+}
+/// Whether a commit brings something for the program that is not in HERE, what runs. Only what its branch brought counts, and not what main had from others: that is all
+/// below the newest commit of main itself (MAINS) that the branch stands on or took in.
+fn to_run(repo: &str, sha: &str, here: &[String], mains: &HashSet<String>) -> bool {
+    let here: Vec<&str> = here.iter().map(String::as_str).collect();
+    let words = [&["-c", "core.quotepath=off", "log", "--topo-order", "--format=%x00%H %P", "--name-only", sha, "--not"], &here[..]].concat();
+    let Some(r) = git(Path::new(repo), &words, "").ok().filter(|r| r.code == 0) else { return true };
+    // Each commit with its parents and its files.
+    let all: Vec<(&str, Vec<&str>, Vec<&str>)> = r.out.split('\0').skip(1).filter_map(|c| {
+        let (head, files) = c.split_once('\n').unwrap_or((c, ""));
+        let mut head = head.split(' ');
+        Some((head.next()?, head.collect(), files.split('\n').collect()))
+    }).collect();
+    let parents: HashMap<&str, &Vec<&str>> = all.iter().map(|c| (c.0, &c.1)).collect();
+    let mut others: Vec<&str> = match all.first() {
+        Some(tip) if mains.contains(tip.0) => tip.1.iter().take(1).copied().collect(),
+        _ => all.iter().map(|c| c.0).find(|c| mains.contains(*c)).into_iter().collect(),
+    };
+    let mut gone = HashSet::new();
+    while let Some(c) = others.pop() {
+        if let Some(more) = parents.get(c) && gone.insert(c) {
+            others.extend(more.iter());
+        }
+    }
+    all.iter().filter(|c| !gone.contains(c.0)).any(|c| c.2.iter().any(|f| is_run(f)))
 }
 /// Those commits of what runs here that are of this repository. None: nothing of it runs here.
 fn runs_of(repo: &str, running: &[String]) -> Out<Vec<String>> {
@@ -310,10 +349,8 @@ impl Work {
     pub fn not_in_use(&self, what: &str) -> Out<Option<String>> {
         let Some((repo, sha)) = commit(what).filter(|_| !self.running().is_empty()) else { return Ok(None) };
         let here = runs_of(&repo, self.running())?;
-        for h in &here {
-            if is_in(&repo, sha, h)? {
-                return Ok(None);
-            }
+        if here.is_empty() || !self.to_run(&repo, sha, &here) {
+            return Ok(None);
         }
         Ok(here.first().map(|h| format!("it is finished and not in use: {} here is still at {}, without {sha}", name_of(&repo), cut(h, 10))))
     }
@@ -325,6 +362,16 @@ impl Work {
         self.branches.borrow_mut().insert(repo.into(), b.clone());
         b
     }
+    fn to_run(&self, repo: &str, sha: &str, here: &[String]) -> bool {
+        let key = (repo.to_string(), sha.to_string());
+        if let Some(is) = self.to_run.borrow().get(&key) {
+            return *is;
+        }
+        let (there, none) = (self.branches(repo), HashSet::new());
+        let is = to_run(repo, sha, here, there.as_ref().map_or(&none, |r| &r.mains));
+        self.to_run.borrow_mut().insert(key, is);
+        is
+    }
     /// What git says of its branches: a word, and what it goes by.
     pub fn built(&self, w: &Piece) -> (&'static str, String) {
         let (its, mut ahead, mut merged, mut last) = (its_branches(w), Vec::new(), true, String::new());
@@ -333,7 +380,7 @@ impl Work {
                 return ("unknown", format!("its page names no repository for the branch {name}"));
             }
             let Some(there) = self.branches(repo) else { return ("unknown", format!("{repo} cannot be read, or has no main")) };
-            let Some(Branch(sha, is, _)) = there.get(*name) else { return ("unknown", format!("there is no branch {name} in {repo}")) };
+            let Some(Branch(sha, is, _)) = there.branches.get(*name) else { return ("unknown", format!("there is no branch {name} in {repo}")) };
             if *is == "ahead" {
                 ahead.push(format!("{name} of {}", name_of(repo)));
             }
@@ -345,8 +392,10 @@ impl Work {
     /// What runs here in place of its branches, all of which are in main. Nothing if they are in use, or nothing of them runs here.
     fn waits_for_use(&self, w: &Piece) -> Option<String> {
         its_branches(w).into_iter().find_map(|(repo, name)| {
-            let old = self.branches(repo)?.get(name).map(|b| b.2.clone()).filter(|o| !o.is_empty())?;
-            Some(format!("{} here is still at {old}", name_of(repo)))
+            let there = self.branches(repo)?;
+            let Branch(sha, is, old) = there.branches.get(name)?;
+            let at = old.first().filter(|_| *is != "ahead" && self.to_run(repo, sha, old))?;
+            Some(format!("{} here is still at {}", name_of(repo), cut(at, 10)))
         })
     }
 
@@ -549,6 +598,19 @@ impl Work {
             let asked: Vec<_> = repos.iter().map(|r| (*r, s.spawn(move || ask_branches(r, running)))).collect();
             self.branches.borrow_mut().extend(asked.into_iter().map(|(r, t)| (r.to_string(), t.join().ok().flatten().map(Rc::new))));
             sessions.map(|t| self.sessions.set(t.join().unwrap_or_default()))
+        });
+        // And so is each branch that is in main and not in what runs here, since there are many of these between 2 builds.
+        let kept = self.branches.borrow();
+        std::thread::scope(|s| {
+            let mut asked = BTreeMap::new();
+            for (repo, name) in those.iter().filter(|w| w.is_open()).flat_map(|w| its_branches(w)) {
+                let Some(there) = kept.get(repo).and_then(|r| r.as_deref()) else { continue };
+                let Some(Branch(sha, is, old)) = there.branches.get(name) else { continue };
+                if *is != "ahead" && !old.is_empty() {
+                    asked.entry((repo, sha)).or_insert_with(|| s.spawn(move || to_run(repo, sha, old, &there.mains)));
+                }
+            }
+            self.to_run.borrow_mut().extend(asked.into_iter().filter_map(|((r, sha), t)| Some(((r.to_string(), sha.clone()), t.join().ok()?))));
         });
         let list = if_there(&self.work.join("priority.md")).unwrap_or_default();
         let places: HashMap<&str, usize> = placed(&list).into_iter().map(|p| p.1).zip(0..).collect();

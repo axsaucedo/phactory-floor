@@ -708,7 +708,7 @@ impl Work {
             }
             let repo = top.strip_suffix("/.git").unwrap_or(&top);
             let there = self.branches(repo).ok_or_else(|| format!("{repo} has no main"))?;
-            if !there.contains_key(name) {
+            if !there.branches.contains_key(name) {
                 return Err(format!("there is no branch {name} in {repo}"));
             }
             if matches!(name, "main" | "master") {
