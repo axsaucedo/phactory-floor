@@ -354,6 +354,13 @@ impl Store {
             cards.contains_key(i) || self.bad.borrow().contains_key(&card) || rows.map_or_else(|| !self.dir.join(&card).exists(), |r| r.iter().any(|x| x == i))
         };
         let mut here: Vec<String> = split(&self.words(&f)).filter(|i| stays(i)).map(String::from).collect();
+        if !f.exists() {
+            // The first time, by the places that the cards had, in the order in which they stood on the screen.
+            let mut had: Vec<&J> = open.iter().filter(|e| e.get("top").full()).collect();
+            let part = |e: &J| if number(e.get("top")) <= TOP as f64 { 0 } else if e.get("holds").full() { 1 } else { 2 };
+            had.sort_by(|a, b| part(a).cmp(&part(b)).then(number(a.get("top")).total_cmp(&number(b.get("top")))));
+            here = had.iter().map(|e| or_nothing(e.get("id"))).collect();
+        }
         let new: Vec<String> = open.iter().map(|e| e.get("id").str()).chain(rows.unwrap_or(&[]).iter().map(String::as_str)).filter(|i| !here.iter().any(|h| h == i)).map(String::from).collect();
         let at = TOP.min(here.len());
         here.splice(at..at, new);
