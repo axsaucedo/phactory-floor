@@ -61,9 +61,9 @@ test-all: ## test and the shader of ph: all that can be red, the fast checks fir
 	$(MAKE) --no-print-directory test JOBS=1 ONLY="$(TIMED)" || echo "!! what judges time is red"; fi; } 2>&1 | tee tmp/checks/all.txt; \
 	awk -v left="$(words $(LEFT_OUT))" -v all="$(filter-out $(LEFT_OUT),$(sort $(SUITES) $(filter-out $(NO_SUITES) $(PIECED),$(notdir $(basename $(wildcard $(HERE)/checks/*.py)))))) shader" '/^== /{is[$$2] = /, RED$$/ ? 1 : 2} /^!! /{bad = 1} END{n = split(all, a, " "); for (i = 1; i <= n; i++) {k = is[a[i]] + 0; c[k]++; if (k < 2) w[k] = w[k] " " a[i]}; \
 	printf "test-all: %d passed, %d failed%s, %d did not run%s%s\n", c[2], c[1], w[1], c[0], w[0], left ? ", " left " left out, since they judge time" : ""; exit bad || c[2] < n}' tmp/checks/all.txt
-lint: ## clippy, ruff for the Python and shellcheck for bin, no warning allowed
+lint: ## clippy, ruff for the checks and shellcheck for bin, no warning allowed
 	@for w in ruff shellcheck; do command -v $$w > /dev/null || { echo "make lint needs $$w, which is not on this Mac"; exit 1; }; done
-	@cd "$$HERE" && ruff check --quiet --isolated --no-cache --select F,E9 *.py checks docs
+	@cd "$$HERE" && ruff check --quiet --isolated --no-cache --select F,E9 checks docs
 	@cd "$$HERE" && shellcheck bin/*
 	@cargo clippy --release --quiet --manifest-path $(HERE)/Cargo.toml -- -D warnings
 # For GitHub's Macs: whether keys got slower, by both commits in turns on one machine, in about half an hour. at_once, each_key and soon are those of this folder for both of them.

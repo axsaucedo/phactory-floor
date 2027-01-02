@@ -77,7 +77,7 @@ def pool():
 def link(d): p = d.parent / 'ph-dir' / 'phantom'; p.mkdir(parents=True); (p / 'board').symlink_to(d); (p / 'work').symlink_to(d.parent / 'work'); (p / 'log.md').write_text('- 2026-12-28 06:00 UTC, the host user said: hang it\n'); return True
 
 def again():
-    """What store.py does with the signs when the floor names what is in its list."""
+    """What the store does with the signs when the floor names what is in its list."""
     f = Floor('again'); d = f.d; one = f'ask-pa-{T0}'; two = f'ask-pb-{T0}'
     def wait(*rows): (d / '.waiting').write_text(json.dumps(rows))
     def cards(*rows): r = f.store('cards', 'rows', *rows); return {e['id']: e['short'] for e in json.loads(r.stdout or '[]')}.get('wait-docs') if not r.returncode else r.stderr[-300:]

@@ -761,7 +761,7 @@ pub(super) fn again(why: &str) -> &'static str {
 pub(super) enum Reply {
     /// The words for a session.
     Entered(String, String, Result<String, String>),
-    /// What store.py sends or writes down, and what ph has with the ID that it is given back.
+    /// What the store sends or writes down, and what ph has with the ID that it is given back.
     Job(String, Result<String, String>),
     /// The card has the words of an answer that came back: its line in .wrote and the ID there.
     Again(String, String),
@@ -987,7 +987,7 @@ impl App {
         e
     }
 
-    /// Its three signs are in .shorts, where store.py writes them once it has the list: the last line for a question in it counts.
+    /// Its three signs are in .shorts, where the store writes them once it has the list: the last line for a question in it counts.
     pub(super) fn sign(&self, cards: &mut [Entry]) {
         let all = std::fs::read(self.dir.join(".shorts")).map_or(String::new(), |b| String::from_utf8_lossy(&b).into_owned());
         for e in cards.iter_mut().filter(|e| !e.of.is_empty()) {
@@ -996,7 +996,7 @@ impl App {
         }
     }
 
-    /// How store.py hears of the question of a session. One from ph is in no file, so its panes and questions go along.
+    /// How the store hears of the question of a session. One from ph is in no file, so its panes and questions go along.
     pub(super) fn for_store(&self, e: &Entry) -> String {
         if e.of.is_empty() {
             return e.id.clone();
@@ -1144,7 +1144,7 @@ impl App {
                 let (at, what) = self.away.remove(&id).map_or_else(|| (now(), String::new()), |a| (a.at, a.what));
                 self.has(&id);
                 self.says = if what.is_empty() { format!("you answered {}, it has arrived", clock(at)) } else { format!("sent: {what}") };
-                // What it was sent as came back from store.py. One that went into a session has that already, and there it matters more.
+                // What it was sent as came back from the store. One that went into a session has that already, and there it matters more.
                 let had = wrote(&self.dir);
                 if let Some(e) = self.entries.iter().find(|e| e.id == id && !e.ask && had.get(&mark(e)).is_none_or(|w| w.0 < at)) {
                     let _ = write_down(&self.dir, &mark(e), at, name.trim());
@@ -1217,7 +1217,7 @@ impl App {
     /// Nothing of it is on its way any more: what is still not sent is what the disk keeps of it.
     fn has(&mut self, id: &str) {
         match self.entries.iter().position(|e| e.id == id) {
-            // What they took away meanwhile is only in this file, and store.py has it still.
+            // What they took away meanwhile is only in this file, and the store has it still.
             Some(e) if self.entries[e].ask || self.entries[e].drafts() > 0 || super::typed(&self.dir, id, "json").exists() => drop(self.save(e)),
             Some(_) => {
                 self.unsaved.remove(id);
@@ -1242,7 +1242,7 @@ impl App {
             a.filed = true;
             let (name, mark) = (a.name.clone(), a.mark.clone());
             let _ = strike(&self.dir, &mark);
-            // As after store.py back: with that time the next try has a new name, also after a new start.
+            // As after a card was put up again: with that time the next try has a new name, also after a new start.
             let _ = write_down(&self.dir, &format!("{id} back"), now(), "");
             self.not_sent(&id, NO_PROOF.into());
             // Its session has it all the same, under a name of its own, so the next key sends only the message, and that under a new one.
@@ -1285,7 +1285,7 @@ impl App {
     }
 
     /// The ID of an answer: the same one again has the same, also after a new start. Another try after ph had refused it has a new one, and so has
-    /// one to a question that the phantom brought back (store.py back).
+    /// one to a question that the phantom brought back (board back).
     pub(super) fn name(&self, was: usize, words: &str) -> String {
         self.name_with(was, words, "")
     }
@@ -1314,7 +1314,7 @@ impl App {
                 continue;
             }
             let Some((name, why)) = wrote.get(&m).filter(|_| !self.returns.contains(&m)).and_then(|w| Some((w.1.clone(), self.states.wrong(&w.1)?))) else { continue };
-            // What was sent last on it, by the card itself: ph and store.py have times of their own.
+            // What was sent last on it, by the card itself: ph and the store have times of their own.
             let e = &self.entries[i];
             let said = e.each.iter().map(|q| q.said).chain([e.said]).filter_map(|s| s?.1);
             let at = e.notes.iter().chain(&e.whole).filter_map(|n| n.sent).chain(said).fold(0.0, f64::max);

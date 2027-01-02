@@ -95,10 +95,10 @@ const WORK: usize = LIST;
 const FEW: usize = 5;
 const ORDER: &str = ".order";
 
-/// What a click on the yes or the no of one of several things says. store.py takes six at most.
+/// What a click on the yes or the no of one of several things says. The store takes six at most.
 const EACH: [(&str, &str); 6] = [("y0", "n0"), ("y1", "n1"), ("y2", "n2"), ("y3", "n3"), ("y4", "n4"), ("y5", "n5")];
 
-/// The way of a piece of research, as store.py knows it too.
+/// The way of a piece of research, as the store knows it too.
 const STEPS: [&str; 3] = ["Research", "ADRs", "Verification"];
 
 /// One of several things that a card asks for.
@@ -171,9 +171,9 @@ pub struct Entry {
     instead: Option<(bool, f64, bool)>,
     /// A message with what is on it may have gone out (Doubt).
     doubt: bool,
-    /// What the card asks, as a number from store.py, and all of it as it was read (asked_of there).
+    /// What the card asks, as a number from the store, and all of it as it was read (asked_of there).
     asked_as: String,
-    /// That their answer was to another text than the card has now, in the words of store.py.
+    /// That their answer was to another text than the card has now, in the words of the store.
     older: String,
     asked_of: J,
     /// The page of one that is in no file: what Claude Code asks, or what a session waits for.
@@ -528,7 +528,7 @@ impl Entry {
         let now = ["title", "yes", "no", "asks", "go", "enter", "enter_no", "ways", "gives", "ends", "guess", "work", "step", "project", "parts", "kind"].iter().map(|k| j.get(k)).chain(&texts);
         !now.eq(self.asked_of.arr())
     }
-    /// All that is new on it as the message for the phantom, to the letter of store.py send. The first line is not set in and the others are: so ph
+    /// All that is new on it as the message for the phantom, to the letter of the store's send. The first line is not set in and the others are: so ph
     /// tells one from the next.
     fn message(&self) -> String {
         self.message_with(true)
@@ -554,7 +554,7 @@ impl Entry {
         // Only their own words have lines of their own.
         let one = |s: &str| s.replace(ENDS, " ");
         out.iter_mut().for_each(|o| *o = one(o));
-        // Which text of the card the answer is to, as store.py writes it down with it. The question of a session is its whole text and has none.
+        // Which text of the card the answer is to, as the store writes it down with it. The question of a session is its whole text and has none.
         let version = (version && !out.is_empty() && !self.ask && self.asked_as.len() == 16).then(|| format!("To version {} of the card, asked {} UTC", &self.asked_as[..4], utc(self.asked)[..16].replace('T', " ")));
         out.extend(self.notes.iter().filter(new).map(|n| format!("{}, line {}, on \"{}\": {}", one(self.parts.iter().rfind(|p| p.1 == n.part).map_or(&n.part, |p| &p.0)), n.line, one(&n.quote), n.text)));
         out.extend(self.whole.iter().filter(new).map(|n| format!("On the whole: {}", n.text)));
@@ -576,7 +576,7 @@ impl Entry {
         let all: String = if self.each.is_empty() { sign(self.said).into() } else { self.each.iter().map(|q| sign(q.said)).collect() };
         if !self.ask && self.asked_as.len() == 16 && all.contains(['y', 'n']) { format!(".{}.{}.{all}", self.asked_as, (self.asked * 1000.0) as i64) } else { String::new() }
     }
-    /// The message and all that is in it, as it is on the disk before it goes out: store.py send writes just this down. ID is what its session knows it
+    /// The message and all that is in it, as it is on the disk before it goes out: the store's send writes just this down. ID is what its session knows it
     /// by and TELL the phantom, and OLD is the record before it. If that one CAME, TEXT leaves out its words, and else it names it.
     #[allow(clippy::too_many_arguments)]
     fn record(&self, id: &str, tell: &str, mark: &str, text: &str, at: f64, old: &str, came: bool) -> String {
@@ -682,7 +682,7 @@ impl Entry {
         }
         Behind { e: self.beside(&j), record: record.into(), came: false, again: false }
     }
-    /// What was pressed for this card, as store.py send takes it.
+    /// What was pressed for this card, as the store's send takes it.
     fn keys(&self) -> String {
         let word = |s: Option<(bool, Option<f64>)>| match s { Some((true, None)) => "\"yes\"", Some((false, None)) => "\"no\"", _ => "null" };
         format!("{{\"asked_as\":{},\"yes\":{},\"each\":[{}]}}", json::quote(&self.asked_as), word(self.said), self.each.iter().map(|q| word(q.said)).collect::<Vec<_>>().join(","))
@@ -698,7 +698,7 @@ impl Entry {
         let w: Vec<String> = self.whole.iter().filter(new).map(|n| format!("{{\"text\":{},\"at\":{}}}", json::quote(&n.text), n.at)).collect();
         format!("\"comments\":[{}],\"whole\":[{}]", c.join(","), w.join(","))
     }
-    /// What is not sent yet, as store.py save takes it.
+    /// What is not sent yet, as the store's save takes it.
     fn answer(&self, away: Option<f64>) -> String {
         let word = |s: Option<(bool, Option<f64>)>| match s { None => "false", Some((true, _)) => "true", _ => "\"no\"" };
         let each: Vec<&str> = self.each.iter().map(|q| word(q.said.or(q.was.map(|w| (w, None))))).collect();
@@ -910,7 +910,7 @@ fn work_now(folder: &Path, dir: &Path, work: &str, ls: &[J], looking: bool) -> u
     h.finish()
 }
 
-/// What ph has waiting for the host user goes into a file beside the entries when it changes, and store.py makes rows of it.
+/// What ph has waiting for the host user goes into a file beside the entries when it changes, and the store makes rows of it.
 #[cfg_attr(test, allow(dead_code))]
 fn waiting(dir: PathBuf) {
     let (mut last, mut work, mut read) = (String::new(), String::new(), None::<(Instant, u64)>);
@@ -963,8 +963,8 @@ fn waiting(dir: PathBuf) {
     }
 }
 
-/// What they wrote and picked on a card is on the disk before anything else happens, whatever comes: store.py may be long in coming to it. It
-/// goes once store.py has the same, and what is there at a start was cut off. ID.json has the drafts, and ID.sent a message that goes out.
+/// What they wrote and picked on a card is on the disk before anything else happens, whatever comes: the store may be long in coming to it. It
+/// goes once the store has the same, and what is there at a start was cut off. ID.json has the drafts, and ID.sent a message that goes out.
 static TYPED: std::sync::Mutex<()> = std::sync::Mutex::new(());
 fn typed(dir: &Path, id: &str, kind: &str) -> PathBuf {
     dir.join(".typed").join(format!("{id}.{kind}"))
@@ -986,7 +986,7 @@ fn drop_typed(dir: &Path, id: &str) {
     let _one = TYPED.lock();
     let _ = std::fs::remove_file(typed(dir, id, "json"));
 }
-/// When store.py wrote down the last draft of this Floor, for each card.
+/// When the store wrote down the last draft of this Floor, for each card.
 static OURS: std::sync::Mutex<std::collections::BTreeMap<String, u128>> = std::sync::Mutex::new(std::collections::BTreeMap::new());
 
 /// A message that may have gone out, on the disk as ID.doubt: ph did not say, or the Floor ended in between. The card waits for their next key, which
@@ -1169,7 +1169,7 @@ struct Away {
     what: String,
     /// The question that it answers. The row of a session can have the next one before ph has said that it arrived.
     mark: String,
-    /// For a card and a ph that knows IDs: its ID, and what is on the disk until store.py has written it down (Entry::record).
+    /// For a card and a ph that knows IDs: its ID, and what is on the disk until the store has written it down (Entry::record).
     name: String,
     record: String,
     /// Its session has it, and only the phantom has not. And ph has all of it, so it never goes out again.
@@ -1325,7 +1325,7 @@ struct App {
     /// The words of the phantom for them, what of both was seen last, and the cards that show all of their question.
     words: Vec<asks::Words>,
     asked: String,
-    /// The questions of sessions that wait, as store.py had them last.
+    /// The questions of sessions that wait, as the store had them last.
     rows: Option<Vec<String>>,
     wholes: std::collections::HashSet<String>,
     /// ph can enter an answer in a session, and why it did not take the last one of an entry.
@@ -1420,7 +1420,7 @@ fn in_order(all: &J, dir: &Path) -> Vec<Entry> {
     entries
 }
 
-/// The one order of all that waits for them is in .order (store.py), and the sections are made out of it here: the first five that wait are the
+/// The one order of all that waits for them is in .order (the store), and the sections are made out of it here: the first five that wait are the
 /// Top 5, then comes what is blocking among the rest, then the rest. So when one has its answer the next one is up in the same moment. What has no
 /// place yet begins right behind the first five.
 fn sorted(entries: &mut [Entry], dir: &Path) {
@@ -2849,7 +2849,7 @@ impl App {
             self.goes_anew(e);
         }
         let e = &self.entries[e];
-        // While an answer is on its way store.py has what goes out, and nothing comes over it. What they write meanwhile is only in this file.
+        // While an answer is on its way the store has what goes out, and nothing comes over it. What they write meanwhile is only in this file.
         let away = self.away.get(&e.id).map(|a| a.at);
         let (id, answer, alone) = (e.id.clone(), if e.ask { e.row(away) } else { e.answer(away) }, e.ask || away.is_some());
         // The question of a session has no file but this one, and only while words on it are not sent.
@@ -2884,7 +2884,7 @@ impl App {
 
     /// A number for how the files are now: the entries, their parts and the list of tasks.
     fn look(&mut self) -> u64 {
-        // While something is on its way to store.py, nobody can say yet whose an answer is.
+        // While something is on its way to the store, nobody can say yet whose an answer is.
         let quiet = self.files == 0 || self.pending.load(Relaxed) == 0;
         let mut h = std::collections::hash_map::DefaultHasher::new();
         let mut one = |p: &Path| (p, p.metadata().ok().and_then(|m| Some((m.modified().ok()?, m.len())))).hash(&mut h);
@@ -2984,7 +2984,7 @@ impl App {
                 for e in &mut new {
                     if let Some(old) = before.iter().find(|o| o.id == e.id && !o.ask) {
                         e.keep(old);
-                        // Until the disk has their words, and until store.py has written down what is sent, only we know them.
+                        // Until the disk has their words, and until the store has written down what is sent, only we know them.
                         if self.unsaved.contains_key(&e.id) || self.away.contains_key(&e.id) {
                             (e.notes, e.whole) = (old.notes.clone(), old.whole.clone());
                             if !e.over && e.asked_as == old.asked_as && e.each.len() == old.each.len() {
@@ -3081,7 +3081,7 @@ impl App {
         cards.iter_mut().for_each(|e| e.low = e.tab_only && !e.over && self.low.contains(&asks::low_mark(e)));
         sorted(&mut cards, &self.dir);
         self.entries = cards;
-        // The questions of sessions are in no file, so store.py hears here which of them wait.
+        // The questions of sessions are in no file, so the store hears here which of them wait.
         let rows: Vec<String> = self.entries.iter().filter(|e| e.top > 0 && !e.past_asking() && (e.ask || e.parts.is_empty())).map(|e| self.for_store(e)).collect();
         if self.rows.as_ref() != Some(&rows) {
             self.rows = Some(rows);
@@ -3197,7 +3197,7 @@ impl App {
     }
 
     fn job(&mut self, j: Job) {
-        // With an ID it goes out at once and by itself: ph looks for their key only for some seconds, and store.py can take longer.
+        // With an ID it goes out at once and by itself: ph looks for their key only for some seconds, and the store can take longer.
         if let Job::Tell(id, name, text) = &j && asks::known() && !name.is_empty() {
             let (to, id, name, text) = (self.replies.0.clone(), id.clone(), name.clone(), text.clone());
             clock::spawn(move || drop(to.send(asks::Reply::Job(id, asks::floor(&text, &name).map(|_| name)))));

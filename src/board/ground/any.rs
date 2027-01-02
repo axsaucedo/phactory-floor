@@ -426,7 +426,7 @@ impl World {
             Do::Ends(n) => {
                 let Some(i) = self.one_of(*n) else { return false };
                 let id = self.cards[i].id.clone();
-                // The phantom ends no card with something unsent on it: that is its rule, and store.py does not hold it.
+                // The phantom ends no card with something unsent on it: that is its rule, and the store does not hold it.
                 if self.cards[i].marks() || !self.unsent(&id).is_empty() {
                     return false;
                 }

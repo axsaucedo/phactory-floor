@@ -9,7 +9,7 @@ def ok(what, good, more=''):
 def new(cols=100, rows=40, **x):
     subprocess.run([sys.executable, str(hand.HERE / 'demo.py'), str(d)], check=True); return hand.Hand(d, cols, rows, pictures=False, **x)
 def until(f):
-    """What is written goes through store.py beside the board, so it is there a moment later."""
+    """What is written goes through the store beside the board, so it is there a moment later."""
     end = time.time() + 8
     while time.time() < end:
         try:

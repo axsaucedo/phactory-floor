@@ -42,7 +42,7 @@ def forged():
     (f.d / '.typed').mkdir(); (f.d / '.typed/lamp.sent').write_text(json.dumps({'comments': [], 'whole': [], 'id': 'r0000000000000001', 'mark': 'lamp x', 'text': 'x', 'sent': time.time(), 'asked_as': card['asked_as'], 'yes': 'yes', 'each': []})); f.start(); f.h.settle(1500)
     f.ok('nothing went to ph', not f.got(), f.got()); f.ok('no yes that nobody pressed is written down as sent', not (f.card()['answer']['yes'] or {}).get('sent'), f.card()['answer']); return f.end()
 def forged_gives():
-    """The same on a card whose yes makes a piece of accepted work: store.py starts that by itself once a yes is written down."""
+    """The same on a card whose yes makes a piece of accepted work: the store starts that by itself once a yes is written down."""
     f = Floor('r-gives'); ph = f.D / 'ph'; ph.write_text(ph.read_text().replace("a = sys.argv[1:]; P", "a = sys.argv[1:]; open(D + '/argv', 'a').write(json.dumps(a) + chr(10)); P", 1)); f.add('--yes', 'It is built.', '--no', 'It is not.', '--gives', 'shop', '--ends', 'a lamp hangs by the door', '--guess', '20'); a = json.loads((f.D / 'answers.json').read_text()); a['answers'].append({'id': 'r0000000000000001', 'pane': '', 'state': 'read', 'why': '', 'before': 0, 'sum': 'x'}); (f.D / 'answers.json').write_text(json.dumps(a))
     (f.d / '.typed').mkdir(); (f.d / '.typed/lamp.sent').write_text(json.dumps({'comments': [], 'whole': [], 'id': 'r0000000000000001', 'mark': 'lamp x', 'text': 'x', 'sent': time.time(), 'asked_as': f.card()['asked_as'], 'yes': 'yes', 'each': []})); f.start(); told = lambda: [l for l in (f.D / 'argv').read_text().split('\n') if '"tell"' in l or '"floor"' in l]; f.until(told, 12); f.h.settle(1000)
     f.ok('nothing is told by a yes that nobody pressed', not told(), told()); w = sorted(p.name for p in (f.d.parent / 'work').glob('*.md')); f.ok('and no work is accepted by it', not w, w); return f.end()
@@ -67,7 +67,7 @@ def forged_all(only=None):
     return bad
 def asked_anew():
     """The card is asked anew while the answer to the one before is on its way to the files: that answer is none to the new question."""
-    f = ready('anew'); f.slow('[ "$2" = send ] && { sleep 1; exit 1; }'); f.h.does('\x01y', 300); f.until(f.got); time.sleep(1.1); f.slow(); f.slow('[ "$2" = send ] && [ ! -e ' + str(f.D) + '/go ] && exit 1'); f.add('--yes', 'The shop is sold.', '--no', 'It is kept.', title='Which shop is sold?'); (f.D / 'go').write_text(''); f.until(lambda: f.sent() == ['the green one']); f.h.settle(1500); c = f.card()
+    f = ready('anew'); f.slow('[ "$1" = send ] && { sleep 1; exit 1; }'); f.h.does('\x01y', 300); f.until(f.got); time.sleep(1.1); f.slow(); f.slow('[ "$1" = send ] && [ ! -e ' + str(f.D) + '/go ] && exit 1'); f.add('--yes', 'The shop is sold.', '--no', 'It is kept.', title='Which shop is sold?'); (f.D / 'go').write_text(''); f.until(lambda: f.sent() == ['the green one']); f.h.settle(1500); c = f.card()
     f.ok('the new question has no yes and waits', not (c['answer']['yes'] or {}).get('sent') and c['state'] == 'open', c); f.ok('and the old words are kept', f.sent() == ['the green one'], c['answer']); f.ok('ph has one', f.got().count(YES) == 1, f.got()); return f.end()
 def by_command():
     """The same by the command that each session has, without a Floor."""
@@ -115,7 +115,7 @@ def full():
     return f.end()
 def no_list():
     """ph's list cannot be read at the start. The words of a message that ph has must not go out twice."""
-    f = ready('no-list'); f.slow('[ "$2" = send ] && { sleep 1; exit 1; }'); f.h.does('\x01y', 300); f.until(f.got); f.h.settle(500); f.kill(); time.sleep(1.5); f.slow(); had = (f.D / 'answers.json').read_text(); (f.D / 'answers.json').unlink(); f.start(); f.h.settle(1500); (f.D / 'answers.json').write_text(had); f.h.settle(2500)
+    f = ready('no-list'); f.slow('[ "$1" = send ] && { sleep 1; exit 1; }'); f.h.does('\x01y', 300); f.until(f.got); f.h.settle(500); f.kill(); time.sleep(1.5); f.slow(); had = (f.D / 'answers.json').read_text(); (f.D / 'answers.json').unlink(); f.start(); f.h.settle(1500); (f.D / 'answers.json').write_text(had); f.h.settle(2500)
     f.ok('nothing goes out', f.got().count(YES) == 1, f.got()); f.ok('the card says that the yes may be there', 'may have gone out already' in f.row(), f.row()); f.open(); f.comment('and a shade'); f.until(lambda: 'and a shade' in f.drafts()); f.h.does('\x01y', 800); f.until(lambda: 'and a shade' in f.got(), 8); f.ok('the yes went out once', f.got().count(YES) == 1, f.got()); return f.end()
 def kills(n=8):
     """SIGKILL at a random moment behind the key, with a Python of 0.3 s and a ph of 0.2 s. SEED makes it the same again."""
@@ -129,7 +129,7 @@ def kills(n=8):
     return []
 def mended(f, then=None):
     """ph has the yes and the words, and the Floor ends before they are written down. THEN happens before the next start."""
-    f.slow('[ "$2" = send ] && { sleep 1; exit 1; }'); f.h.does('\x01y', 300); f.until(f.got); f.h.settle(800); f.kill(); time.sleep(1.5); f.slow(); then and then(); f.start(); f.h.settle(1500)
+    f.slow('[ "$1" = send ] && { sleep 1; exit 1; }'); f.h.does('\x01y', 300); f.until(f.got); f.h.settle(800); f.kill(); time.sleep(1.5); f.slow(); then and then(); f.start(); f.h.settle(1500)
 def while_silent():
     """ph is silent for good. Meanwhile they write one more comment on the same card, which saves it without what is on its way."""
     f = ready('while-silent'); f.ph.then = lambda j: time.sleep(60) if j.get('op') == 'floor' else None; f.h.does('\x01y', 500); f.h.does('g', 200); f.h.to('lamp'); f.h.does('\r', 700); f.until(lambda: f.h.state().get('screen') == 'entry'); f.comment('and a shade'); f.h.does('\x7f', 700); f.until(lambda: 'may have gone out' in f.row(), 20); f.h.take(4000, quiet=4000)

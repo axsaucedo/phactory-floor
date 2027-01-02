@@ -54,7 +54,7 @@ fn no_times(s: &str) -> String {
     c.into_iter().collect()
 }
 
-/// What the phantom does: a card, which sessions there are, and all that store.py has. The three signs of a card are made up here, else they are drawn by lot.
+/// What the phantom does: a card, which sessions there are, and all that the store has. The three signs of a card are made up here, else they are drawn by lot.
 fn phantom(w: &[Word], signs: usize) {
     let mut args: Vec<&str> = w.iter().map(|w| w.0.as_str()).collect();
     let page = args.iter().position(|a| *a == "--page").map_or("", |i| args.drain(i..i + 2).next_back().unwrap());

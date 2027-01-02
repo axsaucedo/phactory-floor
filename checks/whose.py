@@ -25,7 +25,7 @@ def a_key(s):
 def several_keys(s):
     lanterns(s, *GIVES, '--ask', 'The lamps', '--ask', 'The door'); s.ok('Yes to all begins it too', s.play(lambda: s.mine('is with painter'), 'y') and len(s.pieces()) == 1, (s.floor.read_text(), s.told.read_text())); s.ok('and each has its sign', answer(s)['told'][-1]['id'].endswith('.yy'), answer(s))
 def by_command(s):
-    lanterns(s); r = s.send(s.keys('yes', typed=False)); time.sleep(3); s.ok('store.py writes no yes down as sent that ph does not know', r.returncode and not ((s.B / 'card.answer.json').exists() and (answer(s)['yes'] or {}).get('sent')), (r.returncode, r.stderr)); none(s, 'with the mark of the Floor')
+    lanterns(s); r = s.send(s.keys('yes', typed=False)); time.sleep(3); s.ok('the store writes no yes down as sent that ph does not know', r.returncode and not ((s.B / 'card.answer.json').exists() and (answer(s)['yes'] or {}).get('sent')), (r.returncode, r.stderr)); none(s, 'with the mark of the Floor')
 def by_file(s):
     lanterns(s); now = time.time(); writes(s, yes={'at': now, 'sent': now, 'is': 'yes'}); r = begins(s); none(s, 'a yes in the file alone'); s.ok('and it says so', ASK in r.stdout, r)
     k = s.keys('yes', typed=False); writes(s, yes={'at': now, 'sent': now, 'is': 'yes'}, told=[{'sent': now, 'id': k['tell'], 'text': k['text']}]); r = begins(s); none(s, 'with a made-up ID'); s.ok('and that too', ASK in r.stdout, r)

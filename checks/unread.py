@@ -50,7 +50,7 @@ for name, (change, why) in broken_by.items():
     r = work('end', 'a2a', f'file {ph}', 'phantom') if not work('give', 'a2a', 'cart').returncode else work('a2a'); ok(f'{name}: a piece that is ended leaves a card alone that the bad one needs too', r.returncode == 0 and json.loads((B / 'c-k3k.json').read_text())['state'] == 'progress' and 'card k3k stays' in r.stdout, last(r))
     # ---- nobody touches it
     is_ = F.stat(); ok(f'{name}: no program has touched the page', (is_.st_ino, is_.st_mtime_ns, is_.st_mode) == (was.st_ino, was.st_mtime_ns, was.st_mode) and (now is None or F.read_bytes() == now) and not F.with_suffix('.new').exists())
-    # ---- the floor, for a page whose letters can be read. The others are store.py's own to pass over
+    # ---- the floor, for a page whose letters can be read. The others are the store's own to pass over
     if name in ('an odd byte', 'a file that nobody may open'): continue
     (B / '.work').write_text(work('ls', '--json').stdout); r = store('cards'); shown = {e['id']: e for e in json.loads(r.stdout)} if not r.returncode else {}; ok(f'{name}: the floor has its cards, the other pieces, and a row that says so', {'c-k3k', 'work-c2c', 'work-b2d'} <= {*shown} and 'cannot be read' in shown['work-b2d']['title'] and why in shown['work-b2d']['work']['by'] and shown['work-b2d']['work']['is'] == 'unknown', last(r))
     (B / '.work').write_text(json.dumps(list(rows.values()))); r = store('cards'); ok(f'{name}: also while its list is from before', r.returncode == 0 and 'c-k3k' in r.stdout, last(r))

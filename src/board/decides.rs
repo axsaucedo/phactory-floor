@@ -72,7 +72,7 @@ fn what_goes_out_of_a_card() {
         let names = each.iter().map(|_| "\"x\"").collect::<Vec<_>>().join(",");
         let e = entry(&format!("{{\"id\":\"a\",\"asked_as\":\"n\",\"yes\":\"Go.\",\"asks\":[{names}],\"answer\":{{\"yes\":{yes},\"each\":[{}]}}}}", each.join(",")));
         assert_eq!((e.asks(), e.early(), e.drafts()), (asks, early, 0), "{why}");
-        // Nothing was pressed, so no answer may be in what store.py send takes.
+        // Nothing was pressed, so no answer may be in what the store's send takes.
         let nulls = vec!["null"; each.len()].join(",");
         assert_eq!(e.keys(), format!("{{\"asked_as\":\"n\",\"yes\":null,\"each\":[{nulls}]}}"), "{why}");
     }

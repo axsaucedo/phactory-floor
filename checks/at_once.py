@@ -110,7 +110,7 @@ def before_drafts():
     return 0 if there and all[:all.index('send late')].count('save logo') == 1 and all[all.index('send late') - 1] == 'save late' and [bool(c['sent']) for c in said['whole']] == [True] else ' '.join(all)
 # The Floor ends in the middle, right after the last letter or right after a send. What was written and marked is there at the next start, once, as not sent.
 def ends(sent):
-    d = board('ends-sent' if sent else 'ends'); slow = d.parent / 'slow'; slow.mkdir(); f = slow / 'before'; f.write_text(f'#!/bin/sh\n[ "$1" = save ] && sleep 5\nexit 0\n'); f.chmod(0o755); text = 'half a thought'
+    d = board('ends-sent' if sent else 'ends'); slow = d.parent / 'slow'; slow.mkdir(); f = slow / 'before'; f.write_text('#!/bin/sh\n[ "$1" = save ] && sleep 5\nexit 0\n'); f.chmod(0o755); text = 'half a thought'
     h = hand.Hand(d, 100, 40, pictures=False, BOARD_BEFORE=str(f)); h.to('logo'); h.does('\r', 700); h.does('\r', 300)
     for c in text: h.does(c, 30)
     h.take(3000, quiet=400)

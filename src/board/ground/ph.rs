@@ -104,7 +104,7 @@ impl Ph {
         })
     }
 
-    /// Whether they typed this message, for store.py and ph work. It is a question and no answer, so it is not in what ph was told.
+    /// Whether they typed this message, for the store and ph work. It is a question and no answer, so it is not in what ph was told.
     fn whose(&self, id: &str, text: &str) -> String {
         if !self.new || !self.says_whose {
             return "{\"ok\":false,\"err\":\"unknown op whose\"}".into();

@@ -12,10 +12,10 @@ def ok(what, good, more=''):
 click = lambda x, y: f'\x1b[<0;{x};{y}M\x1b[<0;{x};{y}m'; NEW = 'Is the whole shop sold?'
 def held(name, ids, on, change, key, page=False):
     """Nobody reads the picture of the Floor for a while. Meanwhile CHANGE is made, the new list is ready, and KEY comes."""
-    f = Floor(name, ids); d = f.d; f.h.kill(); b = d.parent / 'bin'; b.mkdir(); slow, came, out, py = d.parent / 'slow', d.parent / 'came', d.parent / 'out', b / 'python3'
-    py.write_text(f'#!/bin/sh\n[ "$2" = cards ] && [ -e {slow} ] || exec {sys.executable} "$@"\n{sys.executable} "$@" > {out}; sleep 3; cat {out}; touch {came}\n'); py.chmod(0o755)
+    f = Floor(name, ids); d = f.d; f.h.kill(); b = d.parent / 'bin'; b.mkdir(); slow, came, py = d.parent / 'slow', d.parent / 'came', b / 'before'
+    py.write_text(f'#!/bin/sh\n[ "$1" = cards ] && [ -e {slow} ] && {{ sleep 3; touch {came}; }}\nexit 0\n'); py.chmod(0o755)
     long = d.parent / 'long.md'; long.write_text('# Lamps\n' + '\nOne more of them.\n' * 90); page and f.add(on, '--file', f'Lamps={long}')
-    h = f.h = hand.Hand(d, 65, 47, PATH=f'{b}:{hand.env(d)["PATH"]}'); f.st = h.state; f.to(on); page and h.does('\r', 700); h.settle(1500); key = key(f) if callable(key) else key
+    h = f.h = hand.Hand(d, 65, 47, BOARD_BEFORE=str(py)); f.st = h.state; f.to(on); page and h.does('\r', 700); h.settle(1500); key = key(f) if callable(key) else key
     slow.touch(); change(f, long); h.take(1500, until=b'never')
     for i in range(80):
         if h.unread() > 900: break   # the Floor stands still at its full screen, and KEY still has room behind these: nobody may read before it is sent

@@ -19,9 +19,17 @@ pub fn split(s: &str) -> impl Iterator<Item = &str> {
 pub fn ends(c: char) -> bool {
     matches!(c, '\n' | '\r' | '\u{b}' | '\u{c}' | '\u{1c}'..='\u{1e}' | '\u{85}' | '\u{2028}' | '\u{2029}')
 }
-/// str.splitlines(), for a text in which "\r\n" is "\n" already (newlines).
-pub fn lines(s: &str) -> impl Iterator<Item = &str> {
-    s.split_inclusive(ends).map(|l| l.strip_suffix(ends).unwrap_or(l))
+/// str.splitlines()
+pub fn lines(mut s: &str) -> impl Iterator<Item = &str> {
+    std::iter::from_fn(move || {
+        let (line, rest) = match s.find(ends) {
+            _ if s.is_empty() => return None,
+            Some(n) => (&s[..n], s[n..].strip_prefix("\r\n").or(s[n..].strip_prefix(ends)).unwrap_or_default()),
+            None => (s, ""),
+        };
+        s = rest;
+        Some(line)
+    })
 }
 /// A text file is read with "\n" at the end of each line, whatever stands there.
 pub fn newlines(s: String) -> String {
