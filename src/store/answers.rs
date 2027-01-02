@@ -312,8 +312,9 @@ impl Store {
             return fs::remove_file(&f).map_err(disk(&f));
         }
         let (e, _) = self.load(id)?;
-        // A no begins nothing, but it is written on the page of its piece.
-        let is_yes = fs::read_to_string(&f).ok().and_then(|t| json::parse(&t)).is_none_or(|keys| picks(&keys).iter().any(|k| !matches!(k.str(), "no")));
+        // A no begins nothing, but it is written on the page of its piece. All answers count: the last key can be the no to 1 of several questions.
+        let a = e.get("answer");
+        let is_yes = answers(a).into_iter().chain(a.get("past").arr()).any(|x| is_sent(x) && !is_no(x));
         let has_work = e.get("work").full() || e.get("gives").full() && is_yes;
         let short = or_nothing(e.get("short"));
         let words = format!("The Floor ended right after the host user's answer on card {short} was written down, so its work may not have begun. Look with ph work whether it has. If not, ph work card {short} begins it");
