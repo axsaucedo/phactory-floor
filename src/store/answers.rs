@@ -5,6 +5,10 @@ use super::*;
 pub fn whose(id: &str, words: &str) -> String {
     Some(ask_ph(&[("op", "whose"), ("id", id), ("text", words)])).filter(|s| matches!(s.as_str(), "typed" | "not typed" | "not known")).unwrap_or_default()
 }
+/// The record of a key whose work is not through. Each key has its own, since a card that is asked anew can have its next answer while the work by the first begins.
+pub fn mark(dir: &Path, id: &str, at: &str) -> PathBuf {
+    dir.join(".typed").join(format!("{id}~{}.untold", at.replace('.', "_")))
+}
 /// What ph work says of the answer on this card. It is a program of its own, so that one that hangs or breaks is ended and heard of.
 #[cfg(not(test))]
 fn by_card(dir: &Path, short: &str) -> String {
@@ -306,8 +310,8 @@ impl Store {
 
     /// The Floor or the whole machine ended between writing this answer down and the end of its work, so nobody knows how far that came. The phantom hears of it, and
     /// the record of the key stays until they have: right after a restart of ph their session may not be there yet. Where it stays, the next start tries again.
-    pub(super) fn untold(&self, id: &str) -> Out<()> {
-        let f = self.mark(id);
+    pub(super) fn untold(&self, id: &str, at: &str) -> Out<()> {
+        let f = mark(&self.dir, id, at);
         // The system frees it when goes_on ends, also by a kill, and then the record is there only if that was cut off. Of 2 starts 1 tells.
         let held = fs::File::open(&f).map_err(disk(&f))?;
         held.lock().map_err(disk(&f))?;
@@ -325,10 +329,6 @@ impl Store {
         let short = or_nothing(e.get("short"));
         let words = format!("The Floor was cut off right after the host user's answer on card {short} was written down, so its work may not have begun. Look with ph work whether it has. If not, ph work card {short} begins it");
         for _ in 0..120 {
-            // A new answer on the card may have ended it.
-            if !f.exists() {
-                return Ok(());
-            }
             // With --wake, since ph sends nothing to a session that rests without it.
             if !has_work || ph(&["tell", "phantom", "--wake", &words], 600).is_ok_and(|r| r.code == 0) {
                 return fs::remove_file(&f).map_err(disk(&f));
@@ -341,17 +341,13 @@ impl Store {
     /// A yes that was just sent goes into the accepted work by itself: a new piece for the session that the card names, or the next step of the one it is about. AT
     /// is when it was sent: if the card was asked anew meanwhile no work begins by it, and the phantom hears of it.
     pub(super) fn goes_on(&self, id: &str, at: &str) -> Out<()> {
-        let f = self.mark(id);
+        let f = mark(&self.dir, id, at);
         // Held until this ends, so that a Floor that starts meanwhile waits. Where it is not there the work is done all the same.
         let _held = fs::File::open(&f).ok().filter(|f| f.try_lock().is_ok());
         if self.begins(id, at)? {
             let _ = fs::remove_file(&f);
         }
         Ok(())
-    }
-    /// The record of a key whose work is not through.
-    pub(super) fn mark(&self, id: &str) -> PathBuf {
-        self.dir.join(".typed").join(format!("{id}.untold"))
     }
     /// Whether all is done and said.
     fn begins(&self, id: &str, at: &str) -> Out<bool> {

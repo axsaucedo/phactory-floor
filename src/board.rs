@@ -1033,8 +1033,9 @@ fn cut_off(dir: &Path) -> (HashMap<String, J>, HashMap<String, Doubt>) {
             match store_run(dir, &["unsent", id], &words) {
                 Ok(said) if said.trim() == "written down" => {
                     // Only an answer begins work. Words alone must not take the place of one that the phantom has not heard of yet.
-                    let is_pick = json::parse(&words).is_some_and(|j| j.get("yes").full() || j.get("each").arr().iter().any(J::full));
-                    let _ = if is_pick { std::fs::rename(&f, typed(dir, id, "untold")) } else { std::fs::remove_file(&f) };
+                    let j = json::parse(&words).unwrap_or(J::Null);
+                    let is_pick = j.get("yes").full() || j.get("each").arr().iter().any(J::full);
+                    let _ = if is_pick { std::fs::rename(&f, crate::store::mark(dir, id, &crate::py::say(j.get("sent")))) } else { std::fs::remove_file(&f) };
                     continue;
                 }
                 Ok(_) => drop(std::fs::rename(&f, typed(dir, id, "doubt"))),
@@ -1049,8 +1050,8 @@ fn cut_off(dir: &Path) -> (HashMap<String, J>, HashMap<String, Doubt>) {
 /// Answers that were written down as the last Floor ended, before their work had surely begun. Each goes to the phantom by a program of its own: ph may be busy.
 fn tell_cut_off(dir: &Path) {
     for f in std::fs::read_dir(dir.join(".typed")).into_iter().flatten().flatten().map(|f| f.path()).filter(|f| f.extension().is_some_and(|e| e == "untold")) {
-        if let Some(id) = f.file_stem().and_then(|s| s.to_str()) {
-            let _ = crate::store::start_alone(dir, &["untold", id]);
+        if let Some((id, at)) = f.file_stem().and_then(|s| s.to_str()).and_then(|s| s.rsplit_once('~')) {
+            let _ = crate::store::start_alone(dir, &["untold", id, at]);
         }
     }
 }

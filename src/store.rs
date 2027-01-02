@@ -10,7 +10,7 @@ mod add;
 mod answers;
 mod commands;
 mod list;
-pub use answers::whose;
+pub use answers::{mark, whose};
 pub use commands::{command, run, start_alone};
 pub use list::older;
 
