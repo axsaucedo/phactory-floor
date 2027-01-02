@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """One page of the work, or one answer on a card, that cannot be read stops nothing: an odd byte, a number that is none, no steps, or a file that nobody may open. The other pieces go
 on, no program touches the page, its ID stays taken, and what hangs on it waits. All of it is made up, with a stand-in for ph and no floor."""
-import atexit, json, os, pathlib, re, shutil, subprocess, sys
+import atexit, json, os, pathlib, re, shutil, subprocess, sys, time
 import hand
 bad = []
 def ok(what, good, more=''):
@@ -11,8 +11,8 @@ D = hand.TMP / 'unread'; shutil.rmtree(D, ignore_errors=True); P = D / 'ph'; W, 
 ph = D / 'ph-stand-in'; ph.write_text(f'#!/bin/sh\n[ "$1" = ls ] && exec cat {ls}\nprintf "%s|" "$@" >> {told}; echo >> {told}\n'); ph.chmod(0o755)
 T0 = 1798440000; (P / 'phantom/log.md').write_text('- 2026-12-28 06:00 UTC, the host user said: yes, open the shop\n- 2026-12-28 06:01 UTC, the host user said: yes, open the bar\n')
 X = {**{k: v for k, v in os.environ.items() if not k.startswith('PH_')}, 'PH_DIR': str(P), 'PH_BIN': str(ph), 'WORK_NOW': str(T0)}
-def work(*a, by='phantom'): return subprocess.run([sys.executable, str(hand.ROOT / 'work.py'), *a], capture_output=True, text=True, env={**X, 'PH_PANE': by})
-def store(*a, inp='', **more): return subprocess.run([sys.executable, str(hand.ROOT / 'store.py'), *a], input=inp, capture_output=True, text=True, env={**X, 'BOARD_DIR': str(B), **more})
+def work(*a, by='phantom'): return subprocess.run([*hand.WORK, *a], capture_output=True, text=True, env={**X, 'PH_PANE': by})
+def store(*a, inp='', **more): return subprocess.run([*hand.STORE, *a], input=inp, capture_output=True, text=True, env={**X, 'BOARD_DIR': str(B), **more})
 def piece(id, n, **head):
     f = {'id': id, 'title': f'The {id}', 'project': 'shop', 'steps': 'V', 'ends': 'it is open', 'yes': 'yes, open the shop', 'yes at': '2026-12-28 06:00', 'source': 'log 28 06:00', 'order': str(n), **{k.replace('_', ' '): v for k, v in head.items()}}
     (W / f'{id}.md').write_text('\n'.join(f'{k}: {v}' for k, v in f.items() if v) + '\n\n## Pieces, each with its check\n\n\n\n## Reports\n\n')
@@ -50,7 +50,7 @@ for name, (change, why) in broken_by.items():
     r = work('end', 'a2a', f'file {ph}', 'phantom') if not work('give', 'a2a', 'cart').returncode else work('a2a'); ok(f'{name}: a piece that is ended leaves a card alone that the bad one needs too', r.returncode == 0 and json.loads((B / 'c-k3k.json').read_text())['state'] == 'progress' and 'card k3k stays' in r.stdout, last(r))
     # ---- nobody touches it
     is_ = F.stat(); ok(f'{name}: no program has touched the page', (is_.st_ino, is_.st_mtime_ns, is_.st_mode) == (was.st_ino, was.st_mtime_ns, was.st_mode) and (now is None or F.read_bytes() == now) and not F.with_suffix('.new').exists())
-    # ---- the floor, for a page whose letters can be read. The others are store.py's own to pass over
+    # ---- the floor, for a page whose letters can be read. The others are the store's own to pass over
     if name in ('an odd byte', 'a file that nobody may open'): continue
     (B / '.work').write_text(work('ls', '--json').stdout); r = store('cards'); shown = {e['id']: e for e in json.loads(r.stdout)} if not r.returncode else {}; ok(f'{name}: the floor has its cards, the other pieces, and a row that says so', {'c-k3k', 'work-c2c', 'work-b2d'} <= {*shown} and 'cannot be read' in shown['work-b2d']['title'] and why in shown['work-b2d']['work']['by'] and shown['work-b2d']['work']['is'] == 'unknown', last(r))
     (B / '.work').write_text(json.dumps(list(rows.values()))); r = store('cards'); ok(f'{name}: also while its list is from before', r.returncode == 0 and 'c-k3k' in r.stdout, last(r))
@@ -74,9 +74,8 @@ for f, what in ((LOG, 'the log'), (P / 'mandate-ledger.md', 'the ledger'), (W / 
 (P / 'notes').mkdir(); (P / 'notes/p.txt').write_bytes(b'x.md:1: yes, open the \xff shop\nx.md:2: open the shop\n'); r = work('add', '--title', 'The gate', '--project', 'shop', '--yes', 'open the shop', '--source', 'note p.txt:1', '--ends', 'it shuts', '--steps', 'V'); ok('nor one in a note', r.returncode == 0, last(r)); (D / 'many').write_bytes(b'add \xff'); r = work('import', str(D / 'many')); ok('a list to import with one is refused with a sentence', r.returncode == 1 and r.stderr.startswith('work: refused') and r.stderr.count('\n') == 1, last(r))
 begin(); LOG.chmod(0); r = work('check'); LOG.chmod(0o644); ok('a log that nobody may open is said in a sentence', r.returncode == 1 and r.stderr.startswith('work: refused') and 'log.md' in r.stderr and r.stderr.count('\n') == 1, last(r))
 # ---- its ID stays taken: with all but two of the others gone from the pool, the new one is never b2d
-begin(); F.write_bytes(b'\xff'); few = "import random, sys; sys.argv = ['work.py']; sys.path.insert(0, sys.argv.pop() and %r)\nimport %s as m\nm.random = type('R', (), {'choices': staticmethod(lambda s, k: 'b2d'), 'choice': staticmethod(lambda s, n=iter('b2d' + 'b2d' + 'f2f' + 'f2f'): next(n) if isinstance(s, str) else ('b2d' if 'b2d' in s else 'free'))})\n%s"
-r = subprocess.run([sys.executable, '-c', few % (str(hand.ROOT), 'work', 'print(m.new_id())')], capture_output=True, text=True, env=X); ok('a new piece never gets its ID', r.stdout.strip() == 'f2f', (r.stdout, r.stderr[-200:]))
-(B / 'new.json').write_text(json.dumps({'id': 'new', 'title': 'A new one', 'state': 'open', 'holds': False})); r = subprocess.run([sys.executable, '-c', few % (str(hand.ROOT), 'store', "m.shorts(); print(m.json.loads((m.DIR / 'new.json').read_text())['short'])")], capture_output=True, text=True, env={**X, 'BOARD_DIR': str(B)}); ok('nor does a new card', r.stdout.strip() == 'free', (r.stdout, r.stderr[-200:]))
+begin(); F.write_bytes(b'\xff'); hand.only(B, 'b2d', 'f2f'); r = work('add', '--title', 'The bell', '--project', 'shop', '--yes', 'open the shop', '--source', 'log 28 06:00', '--ends', 'it rings', '--steps', 'V'); ok('a new piece never gets its ID', r.stdout.startswith('f2f is accepted'), last(r)); (W / 'f2f.md').unlink(missing_ok=True)
+(B / 'new.json').write_text(json.dumps({'id': 'new', 'title': 'A new one', 'project': 'shop', 'asked': time.time(), 'state': 'open', 'holds': False})); r = store('cards'); ok('nor does a new card', json.loads((B / 'new.json').read_text()).get('short') == 'f2f', last(r)); (B / '.shorts').unlink()
 # ---- a yes that it holds is not called one without a piece
 for name in ('Phantom', 'Phactory'):   # the second one stands in all that was written down before 2027-01-02
     begin(); (P / 'mandate-ledger.md').write_text(f'- 2026-12-28 09:00:05 UTC: the host user answered on the {name} Floor, by keys from a terminal window: "On the {name} Floor, p4p \\"A bar?\\" (shop, entry bar), the owner says:\\n    Yes: it opens"\n'); piece('b2d', 9, source='card p4p', yes='it opens'); F.write_bytes(F.read_bytes() + b'\xff'); r = work('check'); ok(f'check does not ask for a second piece for its yes on the {name} Floor', 'ledger 2026' not in r.stdout and 'b2d: its page' in r.stdout, r.stdout + r.stderr[-200:]); (P / 'mandate-ledger.md').unlink()
@@ -88,8 +87,6 @@ begin(); piece('b2d', 9, session='cart', started='2026-12-28 06:00', branch='fea
 begin(); F.unlink(); card('p4p', work='b2d c2c d2d'); r = work('card', 'p4p'); ok('a yes to several pieces goes on where a page is missing: the others have it, and the session is told', r.returncode == 0 and 'the page of b2d cannot be read: No such file' in r.stdout and all('answered:' in (W / f'{i}.md').read_text() for i in ('c2c', 'd2d')) and 'd2d' in told.read_text() and not F.exists(), (last(r), told.read_text()))
 # ---- a card that says nothing of itself
 begin(); (B / 'c-p4p.json').write_text('{}'); r = work('check'); r2 = work('ls', '--json'); ok('a card without an ID stops nothing, and is named', not r.stderr and 'card c-p4p.json cannot be read' in r.stdout and r2.returncode == 0, (last(r), last(r2)))
-# ---- a fault of our own is seen
-begin(); r = subprocess.run([sys.executable, '-c', f"import sys; sys.argv = ['work.py']; sys.path.insert(0, {str(hand.ROOT)!r})\nimport work\nclass Bad(dict): __ior__ = None\nwork.re.split = lambda *a: 1 // 0\nwork.all_work()"], capture_output=True, text=True, env=X); ok('a fault of the program itself is no bad page', r.returncode == 1 and 'ZeroDivisionError' in r.stderr, last(r))
 # ---- put right by hand, it is there again
 begin(); good = F.read_bytes(); F.write_bytes(good + b'\xff'); work('ls'); F.write_bytes(good); ok('put right by hand, it is a piece as before', work('b2d').returncode == 0 and work('ls').stdout.count('  b2d  ') == 1 and 'missing' not in work('ls').stdout)
 print('failed:', ', '.join(bad) or 'none'); sys.exit(bool(bad))

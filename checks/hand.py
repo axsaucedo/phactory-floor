@@ -1,7 +1,7 @@
 """A terminal of our own: sends it what a terminal sends, reads what it draws, and can put the
 pictures of its rows together into one PNG, which is what a terminal would show. All checks use it.
 Nothing here reaches a real ph: a stand-in named ph is first in PATH for all that is started."""
-import base64, fcntl, json, os, pathlib, pty, re, select, signal, socket, struct, subprocess, sys, termios, threading, time
+import base64, fcntl, hashlib, json, os, pathlib, pty, re, select, signal, socket, struct, subprocess, sys, termios, threading, time
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent
@@ -12,6 +12,8 @@ if int(os.environ['FLOOR_DEEP']) > 2: sys.exit(f'FAIL {sys.argv[0]} starts itsel
 PIECE = int(os.environ.get('FLOOR_PIECE', 0))   # 0 is the whole suite
 SHORT = bool(os.environ.get('FLOOR_SHORT'))   # played by make quick (fast.py): what waits on purpose, or needs a real ph, is left to the whole run
 TMP = ROOT / 'tmp' / 'checks' / (pathlib.Path(sys.argv[0]).stem + (f'-{PIECE}' if PIECE else ''))   # one for each suite and piece, since they run side by side
+STORE = [str(ROOT / 'target/release/board')]   # the store, as the Floor itself calls it if BOARD_KEY is set
+WORK = [*STORE, 'work']   # ph work, as bin/work starts it
 BOARD = pathlib.Path(os.environ.get('FLOOR_OF') or ROOT) / 'bin' / 'board'   # slower.py plays the same check with the program of another commit
 TIMES = bool(os.environ.get('FLOOR_TIMES'))   # only how long each key takes, once, for slower.py to compare
 def pieces(n):
@@ -21,7 +23,7 @@ def pieces(n):
 # All that a check starts has this home, with one made-up session in it: a real ph reads the whole history of the agents that it finds there.
 HOME, SESSION = TMP / 'home', '00000000-0000-4000-8000-00000000000a'
 os.environ['HOME'] = str(HOME); [os.environ.pop(k, None) for k in ('CLAUDE_CONFIG_DIR', 'CODEX_HOME', 'COPILOT_HOME', 'ZDOTDIR')]
-# python3 may be a script that looks for the real one at each start, as that of pyenv does: what we start finds the real one first.
+# python3 may be a script that looks for the real one at each start, as that of pyenv does: the stand-ins find the real one first.
 os.environ['PATH'] = f'{os.path.dirname(sys.executable)}:{os.environ["PATH"]}'
 if not (made := HOME / '.claude/projects/-shop' / f'{SESSION}.jsonl').exists():
     made.parent.mkdir(parents=True, exist_ok=True); new = made.with_suffix(f'.{os.getpid()}'); new.write_text(json.dumps({'type': 'user', 'sessionId': SESSION, 'cwd': '/shop', 'timestamp': '2026-01-01T10:00:00.000Z', 'message': {'role': 'user', 'content': 'Which lantern becomes the sign?'}}) + '\n'); new.replace(made)
@@ -40,7 +42,7 @@ def env(d, extra=None):
     t = TMP / 't'; t.mkdir(parents=True, exist_ok=True)
     e = {k: v for k, v in os.environ.items() if not k.startswith('PH_')}
     # bin/board finds the metrics of this Mac by itself: their strip would move every row, and count real work.
-    return {**e, 'BOARD_PYTHON': 'python3', 'BOARD_METRICS': '/usr/bin/false', 'PATH': f'{b}:{e["PATH"]}', 'BOARD_DIR': str(d), 'TMPDIR': str(t), 'METRICS_DATA': str(TMP / 'metrics-data'), **(extra or {})}
+    return {**e, 'BOARD_METRICS': '/usr/bin/false', 'PATH': f'{b}:{e["PATH"]}', 'BOARD_DIR': str(d), 'TMPDIR': str(t), 'METRICS_DATA': str(TMP / 'metrics-data'), **(extra or {})}
 
 def settled(f):
     """One that cannot be read gets no guess from here: the store has to refuse it by itself."""
@@ -107,12 +109,19 @@ class Ph:
         except OSError: pass   # who asked waits no more
         c.close()
 
+def asked_as(b, id):
+    """What a yes to this card is a yes to, as 16 signs. It is worked out here once more, from what docs/cards.md says of it, and not asked of the program."""
+    e = json.loads((b / f'{id}.json').read_text()); text = lambda n: (b / n).read_text() if (b / n).exists() else ''
+    return hashlib.sha256(json.dumps([e['title'], *[e.get(k) for k in ('yes', 'no', 'asks', 'go', 'enter', 'enter_no', 'ways', 'gives', 'ends', 'guess', 'work', 'step', 'project', 'parts', 'kind')], *[text(n) for n in (f'{id}.md', f'{id}.summary.md', *[p['file'] for p in e.get('parts', [])[:1]])]]).encode()).hexdigest()[:16]
+SIGNS = 'abcdefghjkmnpqrstuvwxyz23456789'
+def only(b, *free):
+    """All IDs of three signs are taken by questions from before, but these. So what is made next says which of them the store holds for taken."""
+    (b / '.shorts').write_text(''.join(f'{i} {"0" * 16} wait-old\n' for x in SIGNS for y in SIGNS for z in SIGNS if (i := x + y + z) not in free))
 def typed(ph, b, id):
     """The answers in this file, which a check wrote there, count as typed: ph remembers them, and the file says what it is asked for."""
-    sys.path.insert(0, str(ROOT)); import store
-    store.DIR = pathlib.Path(b); f = store.DIR / f'{id}.answer.json'; asked = int(json.loads((store.DIR / f'{id}.json').read_text()).get('asked', 0) * 1000); a = json.loads(f.read_text()); all = a.get('each') or [a.get('yes')]; words = [c for k in ('comments', 'whole') for c in a.get(k) or []]; told = []
+    b = pathlib.Path(b); f = b / f'{id}.answer.json'; asked = int(json.loads((b / f'{id}.json').read_text()).get('asked', 0) * 1000); a = json.loads(f.read_text()); all = a.get('each') or [a.get('yes')]; words = [c for k in ('comments', 'whole') for c in a.get(k) or []]; told = []
     for t in sorted({x['sent'] for x in [*all, *words] if x and x.get('sent')}):
-        signs = ''.join('-' if not x or x.get('sent') != t else 'n' if x.get('is') == 'no' else 'y' for x in all); told.append({'sent': t, 'id': f'r{len(ph.typed)}' + (f'.{store.asked_as(id)}.{asked}.{signs}' if signs.strip('-') else ''), 'text': f'On the Phantom Floor, "X" (shop, entry {id}), the owner says:\n' + '\n'.join('    ' + c['text'] for c in words if c.get('sent') == t)}); ph.typed[told[-1]['id']] = told[-1]['text'].rstrip()
+        signs = ''.join('-' if not x or x.get('sent') != t else 'n' if x.get('is') == 'no' else 'y' for x in all); told.append({'sent': t, 'id': f'r{len(ph.typed)}' + (f'.{asked_as(b, id)}.{asked}.{signs}' if signs.strip('-') else ''), 'text': f'On the Phantom Floor, "X" (shop, entry {id}), the owner says:\n' + '\n'.join('    ' + c['text'] for c in words if c.get('sent') == t)}); ph.typed[told[-1]['id']] = told[-1]['text'].rstrip()
     f.write_text(json.dumps({**a, 'told': told}))
 
 def floor(D):

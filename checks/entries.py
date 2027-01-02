@@ -72,12 +72,12 @@ def pool():
     f.card('sign', 'The sign goes out: may it?'); one = sign(hand.entry(d, 'sign')); (work / 'a4b.md').write_text('# A piece\n'); taken('a2b', 'a4b', one)
     (d / '.waiting').write_text(json.dumps([{**words('docs', 'May the lamp go?'), 'session': 'docs-1'}])); got = sign(hand.entry(d, 'wait-docs')); ok('a question never has the signs of a card or of a piece of work', got == 'a2b', (got, one))
     taken('a5b'); f.card('rope', 'The rope goes up: may it?'); ok('a card never has those of a question, also of one that is over', sign(hand.entry(d, 'rope')) == 'a5b', sign(hand.entry(d, 'rope')))
-    taken('a6b'); r = subprocess.run([sys.executable, '-c', 'import work; print(work.new_id())'], cwd=hand.ROOT, env={**hand.env(d), 'PH_DIR': str(d.parent / 'ph-dir')}, capture_output=True, text=True, timeout=60) if link(d) else None
-    ok('nor has a piece of work', r.stdout.strip() == 'a6b', (r.stdout, r.stderr)); f.end()
-def link(d): p = d.parent / 'ph-dir' / 'phantom'; p.mkdir(parents=True); (p / 'board').symlink_to(d); (p / 'work').symlink_to(d.parent / 'work'); return True
+    taken('a6b'); r = subprocess.run([*hand.WORK, 'add', '--title', 'The bell', '--project', 'shop', '--yes', 'hang it', '--source', 'log 28 06:00', '--ends', 'it rings'], env={**hand.env(d), 'PH_DIR': str(d.parent / 'ph-dir'), 'PH_PANE': 'phantom'}, capture_output=True, text=True, timeout=60) if link(d) else None
+    ok('nor has a piece of work', r.stdout.startswith('a6b is accepted'), (r.stdout, r.stderr)); f.end()
+def link(d): p = d.parent / 'ph-dir' / 'phantom'; p.mkdir(parents=True); (p / 'board').symlink_to(d); (p / 'work').symlink_to(d.parent / 'work'); (p / 'log.md').write_text('- 2026-12-28 06:00 UTC, the host user said: hang it\n'); return True
 
 def again():
-    """What store.py does with the signs when the floor names what is in its list."""
+    """What the store does with the signs when the floor names what is in its list."""
     f = Floor('again'); d = f.d; one = f'ask-pa-{T0}'; two = f'ask-pb-{T0}'
     def wait(*rows): (d / '.waiting').write_text(json.dumps(rows))
     def cards(*rows): r = f.store('cards', 'rows', *rows); return {e['id']: e['short'] for e in json.loads(r.stdout or '[]')}.get('wait-docs') if not r.returncode else r.stderr[-300:]

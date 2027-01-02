@@ -1,0 +1,16 @@
+The new ph work: a file for each piece of work, in the folder of its workstream, and work/priority.md with the order of all that are open.
+
+  ph work                    the first 30, with where each one stands. ph work all prints every piece, ph work TAG one workstream
+  ph work cards              the first 30 with their cards below them, and what you answered
+  ph work ID                 the file of a piece, and its path
+  ph work add "TITLE" TAG [--at PLACE] [--here]
+                             makes its file and its line, at the end or at that place, and prints what stands around it. --here is for what may not go to GitHub: git keeps its
+                             file on this Mac, and the list has only its ID
+  ph work move ID PLACE      to that place, and the others close up
+  ph work end ID PROOF WHO   PROOF is commit REPO SHA, file PATH, page ADDRESS, or no: REASON. WHO has looked at it, and is not its session
+  ph work runs [QUEUE.json]  the runs that wait for the machine, in the order of their pieces: the first line goes next. A queue is a list of
+                             [SESSION, MINUTES, WHAT], and without one a line of stdin is SESSION, a blank and what it is
+  ph work clean              days in work/done that are over 7 days old become a line for each piece, once GitHub has their files
+
+All else is written in the files by whoever knows it: the words of the yes, the session, the checks, what comes first. A line of priority.md may be moved by
+hand too: the next ph work puts the numbers, the headings, the titles and the tags right. A folder is a workstream, and a new one is made by hand.

@@ -4,7 +4,7 @@
 //!
 //! `cargo test decides -- --test-threads=1`, since ground.rs sets the environment.
 use super::acts::{acts, commands, short, steps};
-use super::ground::{Ground, card, hide, keep, part, python, store_py};
+use super::ground::{Ground, card, hide, keep, part};
 use super::*;
 
 fn dir(name: &str) -> PathBuf {
@@ -72,7 +72,7 @@ fn what_goes_out_of_a_card() {
         let names = each.iter().map(|_| "\"x\"").collect::<Vec<_>>().join(",");
         let e = entry(&format!("{{\"id\":\"a\",\"asked_as\":\"n\",\"yes\":\"Go.\",\"asks\":[{names}],\"answer\":{{\"yes\":{yes},\"each\":[{}]}}}}", each.join(",")));
         assert_eq!((e.asks(), e.early(), e.drafts()), (asks, early, 0), "{why}");
-        // Nothing was pressed, so no answer may be in what store.py send takes.
+        // Nothing was pressed, so no answer may be in what the store's send takes.
         let nulls = vec!["null"; each.len()].join(",");
         assert_eq!(e.keys(), format!("{{\"asked_as\":\"n\",\"yes\":null,\"each\":[{nulls}]}}"), "{why}");
     }
@@ -532,9 +532,9 @@ fn a_key_acts_beside_words_that_are_not_sent() {
 /// a shows all of a long command at once, and the short form again.
 #[test]
 fn a_long_command_is_shown_whole_at_its_key() {
-    let command = (0..60).map(|i| format!("echo {i}")).collect::<Vec<_>>().join("\n") + "\ntouch lamp";
+    let command = (0..60).map(|i| format!("echo {i}")).collect::<Vec<_>>().join("\n    ") + "\n    touch lamp";
     let mut g = Ground::new(100, 55, || ());
-    g.asks(&format!(r#"[{{"code":"a1","pane":"shop","name":"the shop","folder":"/x/shop","asks":"go on?","since":1000,"text":{}}}]"#, json::quote(&format!("tool: Bash\nfolder: /x/shop\ncommand: {command}"))));
+    g.asks(&format!(r#"[{{"code":"a1","pane":"shop","name":"the shop","folder":"/x/shop","asks":"go on?","since":1000,"text":{}}}]"#, json::quote(&format!("tool: Bash\nfolder: /x/shop\ncommand:\n    {command}"))));
     g.rest(700);
     g.key("\r");
     assert_eq!(g.state("screen"), "entry", "{}", g.words());
@@ -556,7 +556,7 @@ fn a_broken_file_holds_up_no_other_card() {
     std::fs::write(&shorts, std::fs::read_to_string(&shorts).unwrap_or_default() + "q7q 0011 ask-a1-5 and more\n").unwrap();
     assert_eq!((g.card("lamp").get("state").str(), g.card("door").get("state").str()), ("open", "open"));
     card("sign", &[], "");
-    let why = store_run(&store_py(), &g.a.dir, &["end", "t7n", "it is over"], "").unwrap_err();
+    let why = store_run(&g.a.dir, &["end", "t7n", "it is over"], "").unwrap_err();
     assert!(why.contains("torn") && !why.contains("Traceback"), "{}", hide(&why));
 }
 
@@ -566,7 +566,7 @@ fn a_numbered_list_needs_its_way() {
     let g = Ground::new(100, 55, || ());
     let add = |id: &str, more: &[&str]| {
         let all = [&["add", id, "--project", "shop", "--title", "Which lamp is it?", "--kind", "decision", "--guess", "60", "--place", "99", "--summary", "One of these:\n\n1. the red one\n2. the blue one"][..], more].concat();
-        store_run(&store_py(), &g.a.dir, &all, "")
+        store_run(&g.a.dir, &all, "")
     };
     let yes = ["--yes", "It is bought.", "--no", "Nothing is bought."];
     assert!(add("none", &yes).unwrap_err().contains("numbered list"));
@@ -584,8 +584,7 @@ fn a_piece_has_its_yes_only_when_all_is_answered() {
     card("lamp", &["--work", "b7b", "--step", "Research", "--ask", "The red one", "--ask", "The blue one"], "");
     let step = |each: &str| {
         std::fs::write(g.a.dir.join("lamp.answer.json"), format!("{{\"yes\": null, \"each\": [{each}], \"comments\": [], \"whole\": []}}")).unwrap();
-        let out = python(&store_py().with_file_name("work.py"), &["ls", "--json"], &[("WORK_BOARD", &g.a.dir.to_string_lossy())], "").unwrap_or_else(|e| panic!("work.py: {}", hide(&e)));
-        json::parse(&out).unwrap().arr()[0].get("step").str().to_string()
+        json::parse(&crate::work::list(&g.a.dir)).unwrap().arr()[0].get("step").str().to_string()
     };
     let (yes, no) = (r#"{"is": "yes", "sent": 1798800000}"#, r#"{"is": "no", "sent": 1798800000}"#);
     for (each, want) in [("null, null".to_string(), "Research"), (format!("{yes}, null"), "Research"), (format!("{no}, {no}"), "Research"), (format!("{yes}, {no}"), "ADRs")] {

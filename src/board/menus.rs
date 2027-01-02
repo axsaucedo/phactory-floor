@@ -21,12 +21,12 @@ pub(super) fn all() -> Read {
     READ.lock().unwrap().clone()
 }
 
-/// The sessions that stand at a menu, by what ph says: as store.py takes them (waits). Those whose question ph has given to the floor are not read.
+/// The sessions that stand at a menu, by what ph says: as the store takes them (waits). Those whose question ph has given to the floor are not read.
 fn at(ls: &[J], waiting: &[J]) -> Vec<(String, f64)> {
     let theirs = std::env::var_os("PH_ASKS").and_then(|f| std::fs::read_to_string(f).ok()).and_then(|t| crate::json::parse(&t));
     let one = |w: &J| (w.get("pane").str().to_string(), w.get("waiting_since").num().unwrap_or(0.0));
     let menu = |w: &&J| w.get("group").str() == "holds" && !["phantom", "needs", "page"].contains(&w.get("kind").str()) && !["working", "gone"].contains(&w.get("state").str());
-    // The last one counts, as in store.py.
+    // The last one counts, as in the store.
     let mut out: Vec<(String, f64)> = Vec::new();
     for w in waiting.iter().filter(menu).chain(ls.iter().filter(|p| p.get("state").str() == "blocked" && p.get("kind").str() == "permission" && !waiting.iter().any(|w| menu(&w) && w.get("pane").str() == p.get("pane").str()))).map(one) {
         out.retain(|o| o.0 != w.0);

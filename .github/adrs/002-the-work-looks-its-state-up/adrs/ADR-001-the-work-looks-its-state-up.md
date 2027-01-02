@@ -38,7 +38,7 @@ The first line that fits says where a piece is.
 14. **at work:** its session reported on it in the last 20 minutes and since it was given, or is at this piece and has rested for no longer than that. A turn that has just ended is no stop.
 15. **stands still:** nothing has come for longer, or its session is at another piece.
 
-In the one order of all work, on the Floor and on the page of a piece everybody reads only 8 states, made of these in 1 place (`in_words` in `work.py`):
+In the one order of all work, on the Floor and on the page of a piece everybody reads only 8 states, made of these in 1 place (`in_words` in `src/work/look.rs`):
 
 - **Running WHO:** its session is at work on it, or was in the last 20 minutes. Also what is to be ended, until its proof is in, whoever had it: that is the phantom's wording, with the host user's yes.
 - **Waits for WHAT:** a test run, a merge, what its session names, or another piece by its ID, also one that nobody has begun.

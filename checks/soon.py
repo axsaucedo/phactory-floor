@@ -28,8 +28,8 @@ def run(*first):
 _, r = run(D / 'bin'); lines = r.stdout.splitlines(); began = len(counted.read_text().split()) if counted.exists() else 0
 ok('it prints the first 30, and how many there are', len(lines) == 31 and '30 of 200' in lines[-1], r.stdout[-300:] + r.stderr[-300:])
 ok('each has what git says: not merged, merged, and a branch without work of its own', ' aa2 ' in lines[0] and all(any(x in l for l in lines) for x in ('Waits for a merge, ahead of repo0', 'Running s1, its proof is still to come', 'Stopped, s2 rests for 2 h')), lines[:3])
-ok('git begins 4 times for each repository, once more where something of it runs here and once for each of its 2 branches in main, and twice to ask which pages it keeps', began == 37, began)
-if any(os.access(p, os.X_OK) for p in ('/opt/homebrew/bin/python3', '/usr/local/bin/python3', '/usr/bin/python3')): _, r = run(D / 'shims'); ok('a script in front of python3 is not waited for', r.returncode == 0 and not waited.exists(), r.stderr[-300:])
+ok('git begins 4 times for each repository, once more where something of it runs here and once for each of its 2 branches in main, and once to ask which pages it keeps', began == 36, began)
+_, r = run(D / 'shims'); ok('no Python begins for it', r.returncode == 0 and not waited.exists(), r.stderr[-300:])
 took = sorted(run()[0] for _ in range(7)); print('      ' + ' '.join(f'{t * 1000:.0f}' for t in took) + ' ms'); ok('and it does not hang', took[0] < 2, took[0])
 if hand.TIMES: print(f'ok   ph work prints the list: {took[0] * 1000:.0f} ms')
 print('failed:', ', '.join(bad) if bad else 'none'); sys.exit(bool(bad))

@@ -11,7 +11,7 @@ D = hand.TMP / 'where'; shutil.rmtree(D, ignore_errors=True); P = D / 'ph'; W, B
 ph = D / 'ph-stand-in'; ph.write_text(f'#!/bin/sh\n[ "$1" = ls ] && exec cat {ls}\nprintf "%s|" "$PH_PANE" "$@" >> {told}; echo >> {told}\n'); ph.chmod(0o755)
 T0 = 1798440000; (P / 'phantom/log.md').write_text('- 2026-12-28 06:00 UTC, the host user said: yes, open the shop\n')
 def work(*a, by='phantom', cwd=D):
-    return subprocess.run([sys.executable, str(hand.ROOT / 'work.py'), *a], cwd=cwd, capture_output=True, text=True, env={**{k: v for k, v in os.environ.items() if not k.startswith('PH_')}, 'PH_DIR': str(P), 'PH_BIN': str(ph), 'PH_PANE': by, 'PH_SOCK': str(SOCK), 'WORK_NOW': str(T0)})
+    return subprocess.run([*hand.WORK, *a], cwd=cwd, capture_output=True, text=True, env={**{k: v for k, v in os.environ.items() if not k.startswith('PH_')}, 'PH_DIR': str(P), 'PH_BIN': str(ph), 'PH_PANE': by, 'PH_SOCK': str(SOCK), 'WORK_NOW': str(T0)})
 def session(state='', about='', needs='', rests=0, more=()):
     """What ph says of the session shop, and for how many minutes it has been in that state."""
     ls.write_text(json.dumps([{'pane': 'shop', 'state': state, 'about': about, 'needs': needs}, *more] if state else list(more))); (P / 'log.jsonl').write_text(json.dumps({'pane': 'shop', 'state': state or 'idle', 't': (T0 - rests * 60) * 1000}) + '\n')
@@ -118,5 +118,5 @@ empty(); piece('aa2', 'shop', 'going: the door', 'checked 1: it opens', state='g
 # ---- the floor starts on a list that an older ph work left: its rows do not say by what, at which piece and on which branch
 empty(); piece('aa2', 'shop', 'going: the door'); old = {k: v for k, v in row('aa2').items() if k not in ('at', 'by', 'branch', 'says')}; (B / '.work').write_text(json.dumps([old])); card('c2c', project='shop', holds=False, parts=[])
 (B / '.waiting').write_text(json.dumps([{'n': 1, 'pane': 'shop', 'who': 'shop', 'group': 'holds', 'kind': 'needs', 'state': 'idle', 'message': 'Red or green?', 'waiting_since': T0}]))
-r = subprocess.run([sys.executable, str(hand.ROOT / 'store.py'), 'cards'], capture_output=True, text=True, env={**os.environ, 'BOARD_DIR': str(B), 'PH_BIN': str(ph), 'PH_NOTES': str(D / 'notes')}); ok('an old list stops nothing: the card, the session that waits and the piece are there', r.returncode == 0 and all(f'"{i}"' in r.stdout for i in ('c-c2c', 'wait-shop', 'work-aa2')), r.stderr[-300:])
+r = subprocess.run([*hand.STORE, 'cards'], capture_output=True, text=True, env={**os.environ, 'BOARD_DIR': str(B), 'PH_BIN': str(ph), 'PH_NOTES': str(D / 'notes')}); ok('an old list stops nothing: the card, the session that waits and the piece are there', r.returncode == 0 and all(f'"{i}"' in r.stdout for i in ('c-c2c', 'wait-shop', 'work-aa2')), r.stderr[-300:])
 print('failed:', ', '.join(bad) or 'none'); sys.exit(bool(bad))

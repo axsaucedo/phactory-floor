@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """The new ph work, played through with made-up pieces: the files, the order, a list that was changed by hand, the end, and the clean-up against a GitHub that is
 a bare repository beside it."""
-import atexit, datetime, fcntl, json, os, pathlib, re, shutil, subprocess, sys, time
+import atexit, datetime, fcntl, json, os, pathlib, random, re, shutil, subprocess, sys, time
 import hand
 bad = []
 def ok(what, good, more=''):
     print('ok  ' if good else 'FAIL', what, '' if good else more, flush=True)
     if not good: bad.append(what)
-D = hand.TMP / 'pieces'; shutil.rmtree(D, ignore_errors=True); P = D / 'ph/phantom'; W, B = P / 'work', P / 'board'; B.mkdir(parents=True); subprocess.run(['git', 'init', '-q', '-b', 'main', str(P)]); L = W / 'priority.md'; ls = D / 'ls.json'; ls.write_text('[]')
+D = hand.TMP / 'pieces'; shutil.rmtree(D, ignore_errors=True); P = D / 'ph/phantom'; W, B = P / 'work', P / 'board'; B.mkdir(parents=True); W.mkdir(); (W / 'priority.md').write_text(''); subprocess.run(['git', 'init', '-q', '-b', 'main', str(P)]); L = W / 'priority.md'; ls = D / 'ls.json'; ls.write_text('[]')
 ph = D / 'ph-stand-in'; ph.write_text(f'#!/bin/sh\ncat {ls}\n'); ph.chmod(0o755); env = {**{k: v for k, v in os.environ.items() if not k.startswith(('PH_', 'BOARD'))}, 'PH_DIR': str(D / 'ph'), 'PH_BIN': str(ph)}; SOCK = pathlib.Path(f'/tmp/floor-pieces-{os.getpid()}.s'); PHS = hand.Ph(SOCK); env['PH_SOCK'] = str(SOCK); atexit.register(SOCK.unlink, missing_ok=True)
-def work(*a, by='phantom'): return subprocess.run([sys.executable, str(hand.ROOT / 'pieces.py'), *map(str, a)], capture_output=True, text=True, env={**env, 'PH_PANE': by})
+def work(*a, by='phantom'): return subprocess.run([*hand.WORK, *map(str, a)], capture_output=True, text=True, env={**env, 'PH_PANE': by})
 def refused(what, r, word): ok(f'refused: {what}', r.returncode == 1 and word in r.stderr and 'Traceback' not in r.stderr, (r.returncode, r.stdout, r.stderr))
 def add(*a): r = work('add', *a); return r.stdout[:3] if r.returncode == 0 else sys.exit(f'FAIL add: {r.stderr}')
 def lines(): return re.findall(r'^(\d+)\. (\S{3}) ', L.read_text(), re.M)
@@ -34,8 +34,14 @@ r = work('add', 'The last', 'yard').stdout; X = r[:3]; ids.append(X); names[X] =
 # ---- where it stands
 def free(*more):
     """An ID for what the check makes by itself: one that nothing has at this moment, since the program draws its own by chance."""
-    sys.path.insert(0, str(hand.ROOT)); import store
-    return store.a_new_one({json.loads(f.read_text()).get('short') for f in B.glob('*.json') if not f.name.endswith('.answer.json')} | store.ever(W) | {*more})
+    there = {json.loads(f.read_text()).get('short') for f in B.glob('*.json') if not f.name.endswith('.answer.json')} | {*re.findall(r'\b[a-z0-9]{3}\b', ' '.join([f.name for f in W.rglob('*')] + [f.read_text(errors='replace') for f in W.rglob('*.*') if f.is_file()]))} | {*more}
+    while (id := ''.join(random.choices(hand.SIGNS, k=3))) in there or id.isdigit() or id.isalpha(): pass
+    return id
+def gets(*ids):
+    """Which of these IDs a new piece gets, when all others are taken."""
+    had = (B / '.shorts').read_bytes() if (B / '.shorts').exists() else None; hand.only(B, *ids); r = work('add', 'One to try', 'yard').stdout; (B / '.shorts').unlink() if had is None else (B / '.shorts').write_bytes(had)
+    if r[:3] in ids: work('end', r[:3], 'no: only tried', 'phantom'); [f.unlink() for f in W.glob(f'done/*/{r[:3]}.md')]
+    return r[:3]
 def field(id, text): f = next(W.glob(f'*/{id}.md')); f.write_text(f.read_text().replace('\n\n', f'\n{text}\n\n', 1))
 def stands(id): return next(l.split(' · ')[1] for l in work('all').stdout.split('\n') if f' {id} ' in l)
 a2b = free()
@@ -54,7 +60,7 @@ old, week = day(9), day(7); (W / f'done/{today}/{A}.md').rename(old / f'{A}.md')
 r = work('clean'); ok('nothing goes while GitHub has nothing', (old / f'{A}.md').exists() and r.returncode == 1, r); git('push', '-q', 'origin', 'main', at=P); (old / f'{A}.md').write_text((old / f'{A}.md').read_text() + 'one more word\n'); r = work('clean'); ok('nor while a file differs from the one there', (old / f'{A}.md').exists() and 'stays' in r.stderr, r)
 (old / 'note.txt').write_text('mine'); git('add', '-A', at=P); git('commit', '-qm', 'b', at=P); r = work('clean'); ok('nor by a commit that was not pushed', (old / 'note.txt').exists() and 'stays' in r.stderr, r); git('push', '-q', 'origin', 'main', at=P); r = work('clean')
 y, w, _ = (today - datetime.timedelta(days=9)).isocalendar(); wk = W / f'done/{y}-w{w:02}.md'; gone = not old.exists(); late = W / 'done' / str(today - datetime.timedelta(days=9)); late.mkdir(); k7k, m6m = sorted((one := free(), free(one))); (late / f'{m6m}.md').write_text(f'id: {m6m}\ntitle: Named above\n'); (late / f'{k7k}.md').write_text(f'id: {k7k}\ntitle: Says - {m6m} in it\n'); git('add', '-A', at=P); git('commit', '-qm', 'c', at=P); git('push', '-q', 'origin', 'main', at=P); work('clean'); ok('a piece whose ID stands in the title of another has its own line', f'\n- {m6m} Named above' in wk.read_text(), wk.read_text()); ok('then the day goes, and its line stays', gone and week.exists() and wk.exists() and f'- {A} The sign over the door #shop' in wk.read_text() and 'hang it' in wk.read_text(), r)
-sys.path.insert(0, str(hand.ROOT)); os.environ.update(PH_DIR=str(D / 'ph')); import pieces; ok('its ID stays given out', A in pieces.ended() and C in pieces.ended())
+x = free(); ok('its ID stays given out', gets(A, C, x) == x)
 # ---- what git keeps on this Mac
 zz9 = 'zz' + 'i'   # i is in no ID that is drawn
 (P / '.gitignore').write_text(f'# only here\n/work/**/{zz9}.md\n# more\n/tmp/\n'); S = add('The safe behind the wall', 'yard', '--here'); ok('git is told of it behind the others', (P / '.gitignore').read_text() == f'# only here\n/work/**/{zz9}.md\n/work/**/{S}.md\n/board/**/work-{S}.*\n/floor/**/work-{S}.*\n# more\n/tmp/\n', (P / '.gitignore').read_text()); ok('a piece that stays on this Mac has only its ID in the list, and on the screen', f'. {S} on this Mac\n' in L.read_text() and 'safe' not in L.read_text() + work('all').stdout, work('all').stdout)
@@ -65,7 +71,7 @@ f = next(W.glob(f'*/{more[8]}.md')); was = f.read_bytes(); wrong = []
 for text in (b'', was.split(b'\n\n', 1)[1], was.replace(b'title', b'project')):
     f.write_bytes(text); r = [old(more[8], 'going', 'I saw'), old(more[8], 'project', 'shop'), work('end', more[8], 'no: not now', 'phantom')]; wrong += [(text, x) for x in r if x.returncode != 1 or 'cannot be read' not in x.stderr]; f.read_bytes() == text or wrong.append((text, f.read_bytes()))
 f.write_bytes(was); ok('an empty page, or one that has lost its head, is refused and stays as it is', not wrong, wrong)
-R = rows(); ok('the Floor gets every page, open and ended, and says what needs a card', {*pieces.files()} <= {*R} and R[C]['is'] == 'done' and R[more[0]]['is'] == 'needs a card' and R[more[0]]['project'] == 'shop', old('ls', '--json').stderr)
+R = rows(); ok('the Floor gets every page, open and ended, and says what needs a card', {f.stem for f in W.glob('*/???.md')} <= {*R} and R[C]['is'] == 'done' and R[more[0]]['is'] == 'needs a card' and R[more[0]]['project'] == 'shop', old('ls', '--json').stderr)
 q9q = free()
 ok('ph work all is every piece, also by the command itself', old('all').stdout.count('#') == len(lines()), old('all')); (W / f'{q9q}.md').write_text(f'id: {q9q}\ntitle: By hand\n'); ok('a page beside the folders has its place too, and is named', f'{q9q}.md' in work().stderr and lines()[-1][1] == q9q, work()); (W / f'{q9q}.md').unlink(); L.write_text(re.sub(rf'\d+\. {q9q} .*\n', '', L.read_text()))
 o9 = free(); (W / f'{o9}.md').write_text(f'id: {o9}\ntitle: Long over\nended: 2026-12-01 06:00\n'); ok('a page beside the folders that has ended is no open piece', o9 not in work('all').stdout + work().stderr and o9 not in L.read_text()); (W / f'{o9}.md').unlink()
@@ -76,22 +82,21 @@ c3d = free()
 card('oil', c3d, gives='smith', ends='it is oiled', yes='I oil it', asks=[], step=None, kind='decision'); (B / 'oil.answer.json').write_text(json.dumps({'yes': {'is': 'yes', 'sent': 5}, 'each': [], 'comments': [], 'whole': []})); hand.typed(PHS, B, 'oil'); r = old('card', c3d); I = r.stdout[:3]
 ok('a yes on a card makes its piece, and that has its place in the order', (W / f'unsorted/{I}.md').exists() and lines()[-1][1] == I and '#unsorted' in L.read_text(), (r.stdout, r.stderr))
 e5f = free()
-card('bell', e5f, work=N, yes='I ring it', asks=[], step=None, kind='decision'); (B / 'bell.answer.json').write_text(json.dumps({'yes': {'is': 'yes', 'sent': 5}, 'each': [], 'comments': [], 'whole': []})); hand.typed(PHS, B, 'bell'); old('card', e5f); ok('a yes to a piece that had none is its yes', pieces.head(W / f'yard/{N}.md').get('source') == f'card {e5f}', (W / f'yard/{N}.md').read_text())
+card('bell', e5f, work=N, yes='I ring it', asks=[], step=None, kind='decision'); (B / 'bell.answer.json').write_text(json.dumps({'yes': {'is': 'yes', 'sent': 5}, 'each': [], 'comments': [], 'whole': []})); hand.typed(PHS, B, 'bell'); old('card', e5f); ok('a yes to a piece that had none is its yes', f'\nsource: card {e5f}\n' in (W / f'yard/{N}.md').read_text(), (W / f'yard/{N}.md').read_text())
 (D / 'ph/mandate-ledger.md').write_text('- 1969-12-31 09:00:05 UTC: the host user answered on the Phantom Floor: "On the Phantom Floor, z8z \\"A nail?\\", the owner says:\\n    Yes: a nail\n'); r = old('check').stdout; ok('ph work check calls no piece wrong for having no yes yet, and lists no yes from before there was any', f'{more[5]}: a source' not in r and '1969-12-31' not in r and f'{S}: ' not in r, r[:600])
 g7h = free()
 card('rope', g7h, gives='smith', ends='it holds', yes='I tie it', asks=[], step=None, kind='decision'); (B / 'rope.answer.json').write_text(json.dumps({'yes': {'is': 'yes', 'sent': 5}, 'each': [], 'comments': [], 'whole': []})); hand.typed(PHS, B, 'rope'); was = L.read_bytes(); L.write_bytes(was + b'\xff\n'); ls.write_text(json.dumps([{'pane': 'smith', 'state': 'idle', 'about': ''}])); r = old('card', g7h); L.write_bytes(was); I = r.stdout[r.stdout.find(' is made') - 3:][:3]
 ok('a broken list keeps no yes from its session', r.returncode == 0 and 'session: smith' in (W / f'unsorted/{I}.md').read_text() and 'no line in' in r.stdout, (r.stdout, r.stderr)); work()
-def pool(): return subprocess.run([sys.executable, '-c', 'import store, work; print(*store.taken()); print(work.new_id())'], cwd=hand.ROOT, capture_output=True, text=True, env={**env, 'BOARD_DIR': str(B), 'WORK_BOARD': str(B)})
-ok('no ID is given twice, also not one that has only its line left', {A, C, S, N} <= {*pool().stdout.split()}, pool())
+x = free(); got = gets(A, C, S, N, x); ok('no ID is given twice, also not one that has only its line left', got == x, got)
 # ---- the runs for the machine
 for n, who in ((0, 'baker'), (1, 'cook'), (2, 'cook')): field(more[n], f'session: {who}')
 q = D / 'queue.json'; q.write_text(json.dumps([['nobody', 5, 'a run of nobody'], ['cook', 5, 'which one?'], ['helper', 9, 'the long one'], ['cook', 5, f'{more[1]} the first shelf'], ['baker', 2, 'the second one']])); ls.write_text(json.dumps([{'pane': 'helper', 'state': 'working', 'parent': 'baker'}, {'pane': 'baker', 'state': 'idle', 'parent': None}]))
-slow = subprocess.Popen([sys.executable, str(hand.ROOT / 'pieces.py'), 'runs'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env={**env, 'PH_PANE': 'phantom'}); t = time.time()
+slow = subprocess.Popen([*hand.WORK, 'runs'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env={**env, 'PH_PANE': 'phantom'}); t = time.time()
 while (free := open(W / '.lock', 'w')) and time.time() < t + 1: fcntl.flock(free, fcntl.LOCK_EX | fcntl.LOCK_NB); free.close(); time.sleep(.05)
 ok('while it waits for its list, everybody else goes on', slow.poll() is None, slow.poll()); said = slow.communicate('baker the second one\n', timeout=20); ok('and then it says the place', 'baker: the second one' in said[0], said)
 r = work('runs', q); got = [l.split(': ', 1)[1] for l in r.stdout.splitlines()]; ok('a run goes by its piece, that of a worker by the one that started it, and the older first', [x.split(' (')[0] for x in got] == ['the long one', 'the second one', f'{more[1]} the first shelf', 'which one?', 'a run of nobody'], (r.stdout, r.stderr))
 ok('a session with 2 pieces that names none goes by the lower one, and is told so', 'cook has 2 pieces' in r.stdout and f' {more[2]} cook: which one?' in r.stdout, r.stdout); work('move', more[2], 1); work('move', more[1], 1); r = work('runs', q); ok('a move of the piece moves its run', r.stdout.startswith(f'  1 {more[1]} cook: {more[1]} the first shelf\n  2 {more[2]} cook: which one?'), r.stdout)
 q.write_text('{"a": 1}'); refused('a queue that is none', work('runs', q), 'no list')
 # ---- 2 at the same moment
-two = [subprocess.Popen([sys.executable, str(hand.ROOT / 'pieces.py'), 'add', f'Nail {n}', 'yard'], env=env, stdout=subprocess.DEVNULL) for n in range(8)]; [p.wait() for p in two]; ok('8 at the same moment all get their line', L.read_text().count(' Nail ') == 8 and len({i for _, i in lines()}) == len(lines()) == len(list(W.glob('*/???.md'))), len(lines()))
+two = [subprocess.Popen([*hand.WORK, 'add', f'Nail {n}', 'yard'], env=env, stdout=subprocess.DEVNULL) for n in range(8)]; [p.wait() for p in two]; ok('8 at the same moment all get their line', L.read_text().count(' Nail ') == 8 and len({i for _, i in lines()}) == len(lines()) == len(list(W.glob('*/???.md'))), len(lines()))
 print('failed: ' + ', '.join(bad) if bad else 'all passed'); sys.exit(bool(bad))

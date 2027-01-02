@@ -4,7 +4,7 @@
 //!
 //! `cargo test played -- --test-threads=1` plays all of it twice. It writes what it saw into tmp/played.txt, so a change that is wanted is taken over by
 //! `cp tmp/played.txt checks/played.txt`, and git shows what became different. A new recording is new lines at the left edge.
-use super::ground::{Ground, How, as_it_was, card, ended, fix, hide, python, sessions, store, store_py, tells};
+use super::ground::{Ground, How, as_it_was, card, ended, fix, hide, sessions, store, tells};
 use super::*;
 
 /// A word of a line, and whether it stood in quotes.
@@ -54,7 +54,7 @@ fn no_times(s: &str) -> String {
     c.into_iter().collect()
 }
 
-/// What the phantom does: a card, which sessions there are, and all that store.py has. The three signs of a card are made up here, else they are drawn by lot.
+/// What the phantom does: a card, which sessions there are, and all that the store has. The three signs of a card are made up here, else they are drawn by lot.
 fn phantom(w: &[Word], signs: usize) {
     let mut args: Vec<&str> = w.iter().map(|w| w.0.as_str()).collect();
     let page = args.iter().position(|a| *a == "--page").map_or("", |i| args.drain(i..i + 2).next_back().unwrap());
@@ -70,9 +70,7 @@ fn phantom(w: &[Word], signs: usize) {
 
 /// The accepted work as `ph work ls` has it: a piece's state, its step and where it stands are in no file, they are looked up.
 fn work(g: &Ground) -> String {
-    let py = store_py().with_file_name("work.py");
-    let out = python(&py, &["ls", "--json"], &[("WORK_BOARD", &g.a.dir.to_string_lossy())], "").unwrap_or_else(|e| panic!("work.py: {}", hide(&e)));
-    let all = json::parse(&out).expect("work.py gave no JSON");
+    let all = json::parse(&crate::work::list(&g.a.dir)).expect("ph work gave no JSON");
     let piece = |w: &J| ["title", "state", "step", "is", "by", "session", "ends", "yes", "source"].iter().map(|k| (k, w.get(k).str())).filter(|x| !x.1.is_empty()).map(|(k, v)| format!("{k}: {v}")).collect::<Vec<_>>().join("\n");
     all.arr().iter().map(piece).collect::<Vec<_>>().join("\n--\n")
 }
@@ -113,7 +111,7 @@ fn came(g: &Ground, ids: &[String]) -> Vec<(String, String)> {
     all.extend([("to the phantom".into(), g.sent()), ("to ph".into(), ph.join("\n")), ("to a session".into(), tells())]);
     let pages: Vec<PathBuf> = std::fs::read_dir(g.a.dir.with_file_name("work")).into_iter().flatten().flatten().map(|f| f.path()).filter(|f| f.extension().is_some_and(|e| e == "md")).collect();
     all.push(("the work".into(), if pages.is_empty() { String::new() } else { work(g) }));
-    // A piece of work has three signs too, which work.py draws by lot.
+    // A piece of work has three signs too, which ph work draws by lot.
     let signs: Vec<&str> = pages.iter().filter_map(|f| f.file_stem()?.to_str()).filter(|s| s.len() == 3).collect();
     all.iter_mut().for_each(|a| a.1 = signs.iter().fold(no_times(&hide(&a.1)), |t, s| t.replace(s, "???")));
     all

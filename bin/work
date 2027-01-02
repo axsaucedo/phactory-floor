@@ -1,14 +1,6 @@
 #!/bin/sh
-# ph work, by the plugin in plugin/work. With work/priority.md the order is that of pieces.py, and work.py has what sessions and the Floor say to it.
-here=$(cd "$(dirname "$0")/.." && pwd)
-# A manager of versions puts a script in front of python3, which takes longer to begin than all of ph work. Then the Python of the Mac does it.
-py=python3
-case "$(command -v python3)" in */shims/*) for p in /opt/homebrew/bin/python3 /usr/local/bin/python3 /usr/bin/python3; do [ -x "$p" ] && py=$p && break; done ;; esac
-if [ -f "${PH_WORK:-${PH_DIR:-$HOME/.ph}/phantom/work}/priority.md" ]; then
-  case "$1" in
-    ls|card|give|yes|approved|check|skip) ;;
-    [a-z0-9][a-z0-9][a-z0-9]) case "$1" in add|end|all) exec "$py" "$here/pieces.py" "$@" ;; esac; [ -d "${PH_WORK:-${PH_DIR:-$HOME/.ph}/phantom/work}/$1" ] && exec "$py" "$here/pieces.py" "$@" ;;
-    *) exec "$py" "$here/pieces.py" "$@" ;;
-  esac
-fi
-exec "$py" "$here/work.py" "$@"
+# ph work, by the plugin in plugin/work. It is a part of the program of the Floor (src/work.rs), which make build makes.
+HERE=$(cd "$(dirname "$0")/.." && pwd)
+BIN=${BOARD_BIN:-$HERE/target/release/board}
+if [ ! -x "$BIN" ]; then echo "ph work is not built: make -C $HERE build" >&2; exit 1; fi
+exec "$BIN" work "$@"

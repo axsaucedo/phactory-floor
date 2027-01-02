@@ -116,11 +116,11 @@ def row_types():
     b.does('C', 300); [b.does(x, 500) for x in ('and ', 'a small ', 'one')]; b.does('\r', 500); both(a, b); ok('somebody types in the second after the first has sent: only the new comment is not sent', there and kept(d, L) == ['and a small one'] and drafts(b) == '1', (there, kept(d, L), b.state()))
     b.does('\x01\r', 900); ok('and only that one goes out', hand.until(b, lambda: went(d, 'and a small one') == 1) and went(d, 'a green one') == 1, (d.parent / 'notes.txt').read_text()); a.kill(); b.kill()
 
-# Each letter is a draft that is written down. A stand-in for Python notes what the floor asks of store.py.
+# Each letter is a draft that is written down. BOARD_BEFORE notes what the floor asks of the store.
 def letters():
-    d = floor('letters', 'lamp', 'bell'); b = d.parent / 'bin'; b.mkdir(); log = d.parent / 'asked'; log.write_text(''); (b / 'python3').write_text(f'#!/bin/sh\necho "$2" >> {log}\nexec {sys.executable} "$@"\n'); (b / 'python3').chmod(0o755)
+    d = floor('letters', 'lamp', 'bell'); b = d.parent / 'bin'; b.mkdir(); log = d.parent / 'asked'; log.write_text(''); (b / 'before').write_text(f'#!/bin/sh\necho "$1" >> {log}\n'); (b / 'before').chmod(0o755)
     asked = lambda what: log.read_text().split('\n').count(what)
-    h = hand.Hand(d, 100, 40, pictures=False, PATH=f'{b}:{hand.TMP}/bin:{os.environ["PATH"]}'); h.does('\r', 900); h.does('C', 300); h.settle(3000); lists = asked('cards')
+    h = hand.Hand(d, 100, 40, pictures=False, BOARD_BEFORE=str(b / 'before')); h.does('\r', 900); h.does('C', 300); h.settle(3000); lists = asked('cards')
     for c in 'a lamp that is seen from across the street': h.does(c, 150)
     h.settle(2500); lists, saves = asked('cards') - lists, asked('save'); print(f'     {lists} readings of the list, {saves} savings'); h.does('\r', 300); h.kill()
     ok('what is typed here brings no new reading of the list', lists == 0 and saves > 2, (lists, saves))

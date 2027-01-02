@@ -64,7 +64,7 @@ def refused():
     p.d.chmod(0o555)
     try: p.write(); p.until(lambda: 'not written' in p.h.state().get('bar', '').replace('_', ' '), 5); first = time.time()
     finally: p.d.chmod(0o755)
-    with open(p.d / '.lock', 'w') as lock:   # store.py waits here, so the words are due to be written again while the answer is on its way
+    with open(p.d / '.lock', 'w') as lock:   # the store waits here, so the words are due to be written again while the answer is on its way
         fcntl.flock(lock, fcntl.LOCK_EX); p.h.does('\x01\r', 400); p.until(lambda: time.time() - first > 7, 9); fcntl.flock(lock, fcntl.LOCK_UN)
     p.until(lambda: 'not sent, send it again' in p.row(LAMP), 25); p.h.settle(1500); p.ok('words that ph refuses are on the card again', '1 not sent' in p.row(LAMP), p.row(LAMP)); p.ok('and in its file', p.until(lambda: p.words('logo') == [(TEXT, False)]), p.words('logo'))
     p.on('logo'); hold.touch(); p.h.does('\x01\r', 100); p.until(lambda: 'sending' in p.row(LAMP), 3); p.on('logo'); p.write('and a red one'); hold.unlink(); p.h.does('\x7f', 900); both = [(TEXT, False), ('and a red one', False)]

@@ -1,4 +1,4 @@
-//! The board without a terminal, for checks: the real App, its real loop and the real store.py, with made-up cards. The terminal is a stand-in that
+//! The board without a terminal, for checks: the real App, its real loop and the real store, with made-up cards. The terminal is a stand-in that
 //! gives the keys and says it is gone once they are through, so that `run` comes back. Time stands still but for the pauses of the board, which are
 //! jumped over (src/clock.rs). ph is a socket that answers as the real one does (ground/ph.rs), and nothing here starts `open`, `pbpaste` or the
 //! real ph. Not here: the thread `waiting`, which asks ph each 4 seconds, and the pictures of the page, which nobody reads.
@@ -106,8 +106,6 @@ impl Tty {
 struct Place {
     at: PathBuf,
     ph: Arc<Mutex<Ph>>,
-    /// Where store.py and work.py are played (checks/fast.py).
-    fast: PathBuf,
 }
 
 fn place_of_ours() -> &'static Place {
@@ -120,19 +118,6 @@ fn place_of_ours() -> &'static Place {
         for d in ["bin", "home", "t"] {
             std::fs::create_dir_all(at.join(d)).unwrap();
         }
-        // checks/fast.py has a server for all of them. Without it this process gets one of its own, while HOME is still the real one: python3 may be a script.
-        let fast = std::env::var_os("FLOOR_FAST").map_or_else(
-            || {
-                let s = at.join("py");
-                let mut p = std::process::Command::new("python3").args(["checks/fast.py", "serve"]).arg(&s).current_dir(env!("CARGO_MANIFEST_DIR")).spawn().unwrap();
-                while !s.exists() {
-                    assert!(p.try_wait().unwrap().is_none(), "checks/fast.py has ended, its words stand above");
-                    std::thread::sleep(Duration::from_millis(2));
-                }
-                s
-            },
-            PathBuf::from,
-        );
         // ph says which sessions there are, and keeps what they are told. All else it does not know.
         let ph = format!("#!/bin/sh\n[ \"$1\" = ls ] && exec cat '{0}/ls.json'\n[ \"$1\" = tell ] && {{ printf '%s|' \"$@\"; echo; }} >> '{0}/tells' && exit\nexit 1\n", at.display());
         for (f, does) in [("ph", ph.as_str()), ("open", "#!/bin/sh\nexit 1\n"), ("pbpaste", "#!/bin/sh\nexit 1\n")] {
@@ -166,7 +151,7 @@ fn place_of_ours() -> &'static Place {
                 }
             }
         });
-        Place { at, ph, fast }
+        Place { at, ph }
     })
 }
 
@@ -177,10 +162,6 @@ pub struct Ground {
     /// Who writes the cards, and who writes down each key that answers.
     writes: Vec<std::thread::JoinHandle<()>>,
     _one: MutexGuard<'static, ()>,
-}
-
-pub fn store_py() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("store.py")
 }
 
 /// The folder of this process and that of the repository by a word: neither says anything of the board, and they have the name of a person and a number
@@ -204,32 +185,12 @@ fn a_path_of_this_mac_is_seen_and_hidden() {
     assert!(hide(&text) == "a line\nIts page: GROUND/p/work/abc.md ." && private(&hide(&text)).is_none());
 }
 
-/// store.py or work.py with these words, as a program of its own would play it (checks/fast.py): what it says, or why not.
-pub fn python(script: &Path, args: &[&str], more: &[(&str, &str)], input: &str) -> Result<String, String> {
-    use std::io::Read;
-    let env: HashMap<String, String> = std::env::vars().chain(more.iter().map(|(k, v)| (k.to_string(), v.to_string()))).collect();
-    let env: Vec<String> = env.iter().map(|(k, v)| format!("{}:{}", json::quote(k), json::quote(v))).collect();
-    let args: Vec<String> = args.iter().map(|a| json::quote(a)).collect();
-    // Each has a helper of its own behind it, which is kept for the next request. Two at once have two.
-    static KEPT: Mutex<Vec<std::os::unix::net::UnixStream>> = Mutex::new(Vec::new());
-    let kept = KEPT.lock().unwrap().pop();
-    let mut c = kept.map_or_else(|| std::os::unix::net::UnixStream::connect(&place_of_ours().fast), Ok).map_err(|e| format!("checks/fast.py: {e}"))?;
-    let mut head = [0; 4];
-    let all = format!("{{\"script\":{},\"args\":[{}],\"env\":{{{}}},\"in\":{}}}", json::quote(&script.to_string_lossy()), args.join(","), env.join(","), json::quote(input));
-    c.write_all(&[&(all.len() as u32).to_be_bytes(), all.as_bytes()].concat()).and_then(|_| c.read_exact(&mut head)).map_err(|e| format!("checks/fast.py: it ended without a word: {e}"))?;
-    let mut said = vec![0; u32::from_be_bytes(head) as usize];
-    c.read_exact(&mut said).map_err(|e| e.to_string())?;
-    KEPT.lock().unwrap().push(c);
-    let j = json::parse(&String::from_utf8_lossy(&said)).ok_or("checks/fast.py gave no JSON")?;
-    if j.get("code").num() == Some(0.0) { Ok(j.get("out").str().into()) } else { Err(j.get("err").str().trim().into()) }
-}
-
-/// A card as the phantom adds it. `more` is what else store.py takes, as `--ask`.
+/// A card as the phantom adds it. `more` is what else the store takes, as `--ask`.
 pub fn card(id: &str, more: &[&str], page: &str) {
     let dir = place_of_ours().at.join("p/board");
     let mut args = vec!["add", id];
     for (k, v) in [("--project", "shop"), ("--title", "May the lantern move?"), ("--kind", "permission"), ("--summary", "The old lamp stands in the way of the shop's door."), ("--yes", "It moves to the window."), ("--no", "It stays."), ("--place", "99")] {
-        // What --enter puts into a session is what a yes and a no do there, so store.py takes no words for them beside it.
+        // What --enter puts into a session is what a yes and a no do there, so the store takes no words for them beside it.
         if !more.contains(&k) && !(more.contains(&"--enter") && ["--yes", "--no"].contains(&k)) {
             args.extend([k, v]);
         }
@@ -238,10 +199,10 @@ pub fn card(id: &str, more: &[&str], page: &str) {
         args.extend(["--guess", "60"]);
     }
     args.extend(more);
-    store_run(&store_py(), &dir, &args, page).unwrap_or_else(|e| panic!("{}", hide(&e)));
+    store_run(&dir, &args, page).unwrap_or_else(|e| panic!("{}", hide(&e)));
 }
 
-/// The cards as they are now, for a check that begins anew with the same ones: store.py makes them once, and then they are only copied.
+/// The cards as they are now, for a check that begins anew with the same ones: the store makes them once, and then they are only copied.
 pub struct Kept(Vec<(PathBuf, Vec<u8>)>);
 pub fn keep() -> Kept {
     let all = std::fs::read_dir(place_of_ours().at.join("p/board")).unwrap().flatten().filter(|f| f.path().is_file());
@@ -253,7 +214,7 @@ impl Kept {
     }
 }
 
-/// The three signs of a card and its age in minutes, which store.py makes up new for each.
+/// The three signs of a card and its age in minutes, which the store makes up new for each.
 pub fn fix(id: &str, short: &str, min: f64) {
     let f = place_of_ours().at.join("p/board").join(format!("{id}.json"));
     let row = |l: &str| match l.trim_start().split(':').next() {
@@ -279,25 +240,25 @@ pub fn work(all: &[(&str, &str, &str)]) {
     });
     std::fs::write(p.join("board/.work"), format!("[{}]", rows.collect::<Vec<_>>().join(",\n"))).unwrap();
 }
-/// Today as store.py has it, for what is done today.
+/// Today as the store has it, for what is done today.
 fn clock_day() -> String {
     String::from_utf8(std::process::Command::new("date").args(["-u", "+%Y-%m-%d"]).output().unwrap().stdout).unwrap().trim().into()
 }
-/// Any other command of store.py.
+/// Any other command of the store.
 pub fn store(args: &[&str], page: &str) -> String {
-    store_run(&store_py(), &place_of_ours().at.join("p/board"), args, page).unwrap_or_else(|e| panic!("{}", hide(&e)))
+    store_run(&place_of_ours().at.join("p/board"), args, page).unwrap_or_else(|e| panic!("{}", hide(&e)))
 }
-/// The three signs of a session's question, which store.py draws by lot for one that it has not seen. `id` is that of its entry. It comes before the question.
+/// The three signs of a session's question, which the store draws by lot for one that it has not seen. `id` is that of its entry. It comes before the question.
 pub fn fix_ask(question: &str, id: &str, short: &str) {
     let f = place_of_ours().at.join("p/board/.shorts");
     let all = std::fs::read_to_string(&f).unwrap_or_default();
     std::fs::write(f, format!("{all}{short} {question} {id}\n")).unwrap();
 }
-/// After a yes or no store.py starts itself once more, for the work, and that takes the time of the Mac. This waits until it is through.
+/// After a yes or no the store starts itself once more, for the work, and that takes the time of the Mac. This waits until it is through.
 pub fn ended() {
     let end = std::time::Instant::now() + Duration::from_secs(30);
     while std::fs::read_dir(&place_of_ours().at).unwrap().flatten().any(|f| f.file_name().to_string_lossy().starts_with("goes-on-")) {
-        assert!(std::time::Instant::now() < end, "store.py goes-on is at work for half a minute");
+        assert!(std::time::Instant::now() < end, "the work after a yes is at it for half a minute");
         clock::wait();
     }
 }
@@ -414,7 +375,7 @@ impl Ground {
     pub fn new(cols: usize, rows: usize, cards: impl FnOnce()) -> Ground {
         Ground::beside(true, cols, rows, cards)
     }
-    /// The same beside an older ph, which knows no IDs and takes no letters: there store.py sends what is answered.
+    /// The same beside an older ph, which knows no IDs and takes no letters: there the store sends what is answered.
     pub fn beside_an_old_ph(cols: usize, rows: usize, cards: impl FnOnce()) -> Ground {
         Ground::beside(false, cols, rows, cards)
     }
@@ -444,7 +405,7 @@ impl Ground {
         asks::ONE.store(false, Relaxed);
         place_of_ours().ph.lock().unwrap().letters.clear();
         let tty = Tty { keys: VecDeque::new(), end: Instant::now(), size, prefix: None, pending: Default::default(), worked: false, slept: 0, out: String::new(), lent: Vec::new() };
-        super::run(tty, store_py(), dir.into(), size).unwrap_or_else(|e| panic!("{}", hide(&e)));
+        super::run(tty, dir.into(), size).unwrap_or_else(|e| panic!("{}", hide(&e)));
         let (mut a, writes) = MADE.take().unwrap();
         a.tty.pending = a.pending.clone();
         // The first picture, and all that the board does at its start.
@@ -532,9 +493,9 @@ impl Ground {
         let all = said_there(&place_of_ours().at.join("state"));
         all.split([' ', '\n']).find_map(|w| w.strip_prefix(k)?.strip_prefix('=')).unwrap_or("").into()
     }
-    /// A card as store.py has it.
+    /// A card as the store has it.
     pub fn card(&self, id: &str) -> J {
-        let all = json::parse(&store_run(&store_py(), &self.dir, &["cards"], "").unwrap()).unwrap();
+        let all = json::parse(&store_run(&self.dir, &["cards"], "").unwrap()).unwrap();
         match all {
             J::Arr(all) => all.into_iter().find(|c| c.get("id").str() == id).unwrap_or(J::Null),
             _ => J::Null,

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """ph restarts while the Floor is open in it: a real ph of our own, with a home and a folder of its own, ended and started again by its process id. The Floor goes with
 it and comes back with it. Then it says what is not sent and what may have gone out, nothing that was typed is lost, and each answer is with the phantom once.
-Saving and sending hang in store.py until ph has ended, so what comes back is what the Floor itself had written down."""
+Saving and sending hang before the store until ph has ended, so what comes back is what the Floor itself had written down."""
 import json, os, subprocess, sys, time
 import hand, house
 P = house.P; d, notes, hangs = P / 'phantom/board', P / 'phantom/page-comments.txt', P / 'hangs'; bad = []
@@ -12,10 +12,10 @@ def ok(what, good, more=''):
 class Ours(house.House):
     """With a phantom, which is a stand-in for Claude Code that never thinks, and the Floor beside it."""
     def before(self):
-        self.env.update(PH_TERMINAL=house.me(), BOARD_PYTHON='python3')   # ph hands our letters over only after a key of a person
+        self.env.update(PH_TERMINAL=house.me(), BOARD_BEFORE=str(P / 'bin/before'))   # ph hands our letters over only after a key of a person
         (P / 'settings.json').write_text(json.dumps({'phantom': 'claude', 'panel': str(hand.BOARD)})); subprocess.run([sys.executable, str(hand.HERE / 'demo.py'), str(d)], check=True)
         r = hand.store(d, 'add', 'bell', '--project', 'shop', '--title', BELL, '--kind', 'permission', '--summary', 'The shop has a new bell. A yes costs an hour, a no costs nothing.', '--yes', 'It rings at eight.', '--no', 'It stays silent.', inp='It hangs over the door already.'); assert not r.returncode, r.stderr
-        f = P / 'bin/python3'; f.write_text(f'#!/bin/sh\ncase "$2" in save|send) if [ -e "{hangs}" ]; then while [ -e "{hangs}" ]; do sleep 0.1; done; exit 1; fi;; esac\nexec "{sys.executable}" "$@"\n'); f.chmod(0o755)
+        f = P / 'bin/before'; f.write_text(f'#!/bin/sh\ncase "$1" in save|send) if [ -e "{hangs}" ]; then while [ -e "{hangs}" ]; do sleep 0.1; done; exit 1; fi;; esac\nexit 0\n'); f.chmod(0o755)
 H = Ours(169, 51)
 text = lambda f: f.read_text() if f.exists() else ''
 shown = lambda: text(d / '.shown.txt')

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The folder of the cards gets the name floor at a start of the Floor: no file of it is changed, the old name leads there, and who writes at that moment loses nothing.
 The program of the Floor is a stand-in that says which folder it was given. With a folder as its argument a copy of that one is moved, and only counts are said."""
-import fcntl, hashlib, os, shutil, subprocess, sys, time
+import json, fcntl, hashlib, os, shutil, subprocess, sys, time
 import hand
 D = hand.TMP / 'moved'; shutil.rmtree(D, ignore_errors=True); D.mkdir(parents=True); bad = []
 says = D / 'program'; says.write_text('#!/bin/sh\necho "$BOARD_DIR"\n'); says.chmod(0o755)
@@ -27,8 +27,13 @@ ok(f'all {len(was)} files are there as they were, and none more', was and was ==
 ok('the old name is a link to the new one', old.is_symlink() and os.readlink(old) == 'floor' and sorted(x.name for x in p.iterdir()) == ['board', 'floor'], sorted(x.name for x in p.iterdir()))
 ok('the order and all cards read the same', board(p, 'ls').stdout == ls.stdout and ls.stdout.strip() != ''); r = board(p); ok('a second start changes nothing', r.stdout.strip() == str(new) and all_of(new).keys() == was.keys() and old.is_symlink(), r.stderr)
 (old / 'asks').mkdir(exist_ok=True); (old / 'asks/by-the-old-path.md').write_text('x'); ok('what is written by the old path is in the new folder', (new / 'asks/by-the-old-path.md').read_text() == 'x')
-w = subprocess.run([sys.executable, '-c', 'import work; print(work.BOARDS, work.WORK)'], cwd=hand.ROOT, env=env(p), capture_output=True, text=True); ok('ph work reads the new folder, and its pages stay where they were', w.stdout.split() == [str(new), str(p / 'work')], w.stdout + w.stderr)
+if shop:
+    (p / 'work').mkdir(); (p / 'work/a9a.md').write_text('id: a9a\ntitle: The lamp\n\n## Pieces, each with its check\n\n## Reports\n'); (new / 'lamp.json').write_text(json.dumps({'id': 'lamp', 'short': 'c9c', 'title': 'A lamp?', 'state': 'open', 'holds': False, 'work': 'a9a'})); old.rename(p / 'away')
+    w = subprocess.run([*hand.WORK, 'ls', '--json'], env=env(p), capture_output=True, text=True); ok('ph work reads the new folder, and its pages stay where they were', w.returncode == 0 and [(r['id'], r['by']) for r in json.loads(w.stdout)] == [('a9a', 'card c9c')], w.stdout + w.stderr); (p / 'away').rename(old); (new / 'lamp.json').unlink()
 old.unlink(); board(p); ok('after a power cut between the two steps the next start makes the link', old.is_symlink() and all_of(new).keys() >= was.keys())
+p = home('shut'); (p / 'board/.lock').unlink(missing_ok=True); (p / 'board/.lock').mkdir()
+try: r = board(p, timeout=10); ok('where the lock cannot be opened it says so and ends', r.returncode != 0 and '.lock' in r.stderr, r.stdout + r.stderr)
+except subprocess.TimeoutExpired: ok('where the lock cannot be opened it says so and ends', False, 'it ran in a circle')
 if shop:
     # Somebody writes while the Floor starts, and somebody else waits behind them with the old path in hand.
     p = home('busy'); old, new = p / 'board', p / 'floor'; lock = open(old / '.lock', 'w'); fcntl.flock(lock, fcntl.LOCK_EX)

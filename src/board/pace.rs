@@ -4,6 +4,10 @@ use super::*;
 
 /// So often it is asked for anew. One count takes about 5 seconds of a processor.
 const EVERY: Duration = Duration::from_secs(300);
+/// The same, or what a check says that has no 5 minutes.
+fn every() -> Duration {
+    std::env::var("BOARD_EVERY").ok().and_then(|s| s.parse().ok()).map_or(EVERY, Duration::from_secs)
+}
 /// And while it has none, for a Mac that is busy at the start.
 const AGAIN: Duration = Duration::from_secs(10);
 /// Leaving the pane says nothing, so the box of a pointer that rests goes by itself.
@@ -23,8 +27,15 @@ struct Shape {
     say: Option<J>,
     /// The file that was read last, by when it was written.
     read: Option<std::time::SystemTime>,
-    runs: Option<std::process::Child>,
+    /// The command, and since when it runs.
+    runs: Option<(std::process::Child, Instant)>,
     began: Option<Instant>,
+    /// The same by the clock of the files: what was written before is no answer.
+    asked: Option<std::time::SystemTime>,
+    /// When the last one came, or when it was first asked for.
+    since: Option<Instant>,
+    /// Why there is none, or nothing.
+    bad: &'static str,
 }
 
 impl Shape {
@@ -32,21 +43,32 @@ impl Shape {
     fn due(&mut self, tmp: &Path) -> (bool, bool) {
         let out = tmp.join(format!("pace-{}x{}", self.size.0, self.size.1));
         let file = |end: &str| PathBuf::from(format!("{}.{end}", out.display()));
-        if let Some(done) = self.runs.as_mut().and_then(|c| c.try_wait().ok().flatten()) {
+        if let Some(done) = self.runs.as_mut().and_then(|c| c.0.try_wait().ok().flatten()) {
             self.runs = None;
             if !done.success() && self.read.is_none() && self.began.is_some() {
-                return (false, true);
+                self.bad = "fails";
             }
         }
-        let every = if self.read.is_none() { AGAIN } else { EVERY };
+        // One that fails, hangs or writes nothing leaves the old picture, which is right for a while and then no longer. Without one nobody waits that long.
+        let late = 3 * every();
+        if self.since.is_some_and(|s| s.elapsed() >= if self.read.is_none() { late.min(6 * AGAIN) } else { late }) {
+            self.bad = "gives nothing new";
+        }
+        if let Some((mut c, _)) = self.runs.take_if(|r| r.1.elapsed() >= late) {
+            let _ = c.kill();
+            let _ = c.wait();
+        }
+        let every = if self.read.is_none() || !self.bad.is_empty() { AGAIN.min(every()) } else { every() };
         if self.runs.is_none() && self.began.is_none_or(|b| b.elapsed() >= every) {
-            let Some(m) = std::env::var_os("BOARD_METRICS") else { return (false, false) };
+            let Some(m) = std::env::var_os("BOARD_METRICS") else { return (false, true) };
             let none = std::process::Stdio::null;
             let run = std::process::Command::new(m).args(["strip", &self.size.0.to_string(), &self.size.1.to_string()]).arg(&out).stdin(none()).stdout(none()).stderr(none()).spawn();
             if run.is_err() {
-                return (false, true);
+                self.bad = "does not start";
             }
-            (self.runs, self.began) = (run.ok(), Some(Instant::now()));
+            (self.asked, self.began) = (Some(std::time::SystemTime::now()), Some(Instant::now()));
+            self.runs = run.ok().zip(self.began);
+            self.since = self.since.or(self.began);
         }
         // The words are written after the picture.
         let written = std::fs::metadata(file("json")).and_then(|m| m.modified()).ok();
@@ -54,10 +76,13 @@ impl Shape {
             let (px, say) = (std::fs::read(file("rgba")).unwrap_or_default(), std::fs::read_to_string(file("json")).ok().and_then(|s| json::parse(&s)));
             if px.len() == self.size.0 * self.size.1 * 4 && say.is_some() {
                 (self.px, self.say, self.read) = (px, say, written);
-                return (true, false);
+                if self.asked.is_some() && written >= self.asked {
+                    (self.since, self.bad) = (Some(Instant::now()), "");
+                }
+                return (true, !self.bad.is_empty());
             }
         }
-        (false, false)
+        (false, !self.bad.is_empty())
     }
 }
 
@@ -69,6 +94,8 @@ pub(super) struct Pace {
     pub rows: usize,
     /// It cannot be had now: the metrics are missing, too old to know it, or did not answer. It is asked for all the same.
     pub gone: bool,
+    /// It was there before, also before this start, so whoever looks for it has to read why it isn't.
+    had: bool,
     /// The whole pane, with the rows of the strip and of the keys.
     pane: Option<Size>,
     now: Shape,
@@ -82,11 +109,11 @@ pub(super) struct Pace {
 impl Pace {
     pub fn new(dir: &Path) -> Pace {
         let on = std::fs::read_to_string(dir.join(".pace")).map_or(true, |v| v.trim() != "off");
-        Pace { on, gone: std::env::var_os("BOARD_METRICS").is_none_or(|m| m.is_empty()), ..Default::default() }
+        Pace { on, gone: std::env::var_os("BOARD_METRICS").is_none_or(|m| m.is_empty()), had: dir.join(".charts").exists(), ..Default::default() }
     }
     /// Its rows over a list in this pane. Over a card it has none, since that needs the room.
     pub fn high(&self) -> usize {
-        if self.gone { 0 } else { self.tall() }
+        if self.gone { (self.had && self.tall() > 0) as usize } else { self.tall() }
     }
     /// The same, if it can be had.
     fn tall(&self) -> usize {
@@ -108,7 +135,9 @@ impl App {
         self.size = Size { cols: size.cols.min(WIDEST), rows: size.rows.saturating_sub(1 + p.rows).max(2), ..size };
         let px = (self.size.cols * self.size.cell.0, p.tall() * self.size.cell.1);
         if p.now.size != px {
-            p.now = Shape { size: px, runs: p.now.runs.take(), ..Default::default() };
+            // The wait for a picture of this size begins now, unless they were gone before.
+            let since = if p.now.bad.is_empty() { Some(Instant::now()) } else { p.now.since };
+            p.now = Shape { size: px, runs: p.now.runs.take(), since, bad: p.now.bad, ..Default::default() };
         }
         p.at = None;
         p.ids.clear();
@@ -153,8 +182,9 @@ impl App {
         if p.tall() == 0 {
             return false;
         }
+        let was = p.now.bad;
         let (new, gone) = p.now.due(&self.tmp);
-        if gone != p.gone && (gone || new) {
+        if gone != p.gone && (gone || new) || gone && was != p.now.bad {
             p.gone = gone;
             RESIZED.store(true, Relaxed);
         }
@@ -164,6 +194,9 @@ impl App {
         if new {
             // What draws it can also open them.
             self.metrics = self.metrics.take().or_else(metrics);
+            if !std::mem::replace(&mut p.had, true) {
+                let _ = std::fs::write(self.dir.join(".charts"), "");
+            }
             p.ids.clear();
             return p.rows > 0;
         }
@@ -177,7 +210,7 @@ impl App {
 
     /// Whether it is waited for, so that its first picture comes at once.
     pub(super) fn pace_waits(&self) -> bool {
-        self.pace.rows > 0 && self.pace.now.read.is_none()
+        self.pace.rows > 0 && !self.pace.gone && self.pace.now.read.is_none()
     }
 
     /// The pointer is here, in pixels of the strip, or not on it.
@@ -267,6 +300,16 @@ impl App {
     pub(super) fn pace_rows(&mut self) -> String {
         let mut f = String::new();
         if self.pace.rows == 0 {
+            return f;
+        }
+        if self.pace.gone {
+            if self.last.is_empty() {
+                let m = std::env::var_os("BOARD_METRICS").map(PathBuf::from).and_then(|m| Some(m.file_name()?.to_string_lossy().into_owned()));
+                let why = if self.pace.now.bad.is_empty() { "does not answer" } else { self.pace.now.bad };
+                let words = m.map_or("No charts: the metrics are not installed".into(), |m| format!("No charts: {m} {why}. It is tried again"));
+                let words: String = words.chars().take(self.size.cols).collect();
+                f = format!("\x1b[1;1H\x1b[0m\x1b[K\x1b[1;{}H\x1b[38;2;255;110;199m{words}\x1b[0m", self.left + 1);
+            }
             return f;
         }
         let ids = self.pace_pics();

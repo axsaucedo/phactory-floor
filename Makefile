@@ -6,7 +6,7 @@ override HERE := $(patsubst %/,%,$(dir $(abspath $(lastword $(MAKEFILE_LIST)))))
 export HERE
 # Our reader, at one commit. EDITOR_FROM=FOLDER takes it from a checkout, and VIM= and MERMAID= do so for its two engines.
 EDITOR_FROM ?= https://github.com/axsaucedo/md-editor.git
-EDITOR_AT := 8a5af521725ecef77b16d8c9a4e31c6805d889de
+EDITOR_AT := a896a4433be676bde1230ae09f06b35ad11cce5f
 export CARGO_NET_OFFLINE ?= true
 
 .PHONY: help setup build run try quick test lint slower speed film plugin clean
@@ -27,10 +27,10 @@ try: build ## the floor with made-up cards, in this terminal. Nothing is sent an
 	@cd "$$HERE" && rm -rf tmp/try/board && python3 checks/demo.py tmp/try/board && env -u PH_NOTES PH_BIN=/usr/bin/false BOARD_DIR="$$HERE/tmp/try/board" bin/board
 # The longest first. Each suite has a folder, sockets and programs of its own in tmp/checks/NAME, so they run side by side: most of their time is waiting.
 # A long suite is in pieces: words-1 is checks/words.py with FLOOR_PIECE=1, and ONLY=words still plays all of it. PIECED is what is listed only by its pieces.
-SUITES := questions play answers keys asks typed store states row answered entries-1 order whose links top-2 top-3 kept words-4 at_key-1 top-1 seen-1 words-1 at_key-2 entries-2 words-2 fast work-1 work-2 words-3 seen-3 screen away seen-2 at_key-4 at_key-3 guard at_once each_key restarts pace soon words-5 unread scores entries-3 panel again starts mark where pieces ways gives which_card project beside top-4 options moved key_time deletes days
+SUITES := questions play gifs answers keys asks typed store states row answered entries-1 order whose links top-2 top-3 kept words-4 at_key-1 top-1 seen-1 words-1 at_key-2 entries-2 words-2 fast work-1 work-2 words-3 seen-3 screen away seen-2 at_key-4 at_key-3 guard at_once each_key restarts pace soon words-5 unread scores entries-3 panel again starts mark where pieces ways gives which_card project beside top-4 options moved key_time deletes
 PIECED = $(sort $(foreach s,$(SUITES),$(if $(findstring -,$s),$(firstword $(subst -, ,$s)))))
 JOBS ?= 11
-quick: ## after each change: the board without a terminal, the checks that find the most for their time, in seconds
+quick: build ## after each change: the board without a terminal, the checks that find the most for their time, in seconds
 	@python3 $(HERE)/checks/fast.py quick
 # What judges time plays only on GitHub's Macs: no test gets this one for itself, and beside others its seconds say nothing. GitHub sets GITHUB_ACTIONS in each run.
 TIMED := at_once each_key key_time pace soon
@@ -61,9 +61,9 @@ test-all: ## test and the shader of ph: all that can be red, the fast checks fir
 	$(MAKE) --no-print-directory test JOBS=1 ONLY="$(TIMED)" || echo "!! what judges time is red"; fi; } 2>&1 | tee tmp/checks/all.txt; \
 	awk -v left="$(words $(LEFT_OUT))" -v all="$(filter-out $(LEFT_OUT),$(sort $(SUITES) $(filter-out $(NO_SUITES) $(PIECED),$(notdir $(basename $(wildcard $(HERE)/checks/*.py)))))) shader" '/^== /{is[$$2] = /, RED$$/ ? 1 : 2} /^!! /{bad = 1} END{n = split(all, a, " "); for (i = 1; i <= n; i++) {k = is[a[i]] + 0; c[k]++; if (k < 2) w[k] = w[k] " " a[i]}; \
 	printf "test-all: %d passed, %d failed%s, %d did not run%s%s\n", c[2], c[1], w[1], c[0], w[0], left ? ", " left " left out, since they judge time" : ""; exit bad || c[2] < n}' tmp/checks/all.txt
-lint: ## clippy, ruff for the Python and shellcheck for bin, no warning allowed
+lint: ## clippy, ruff for the checks and shellcheck for bin, no warning allowed
 	@for w in ruff shellcheck; do command -v $$w > /dev/null || { echo "make lint needs $$w, which is not on this Mac"; exit 1; }; done
-	@cd "$$HERE" && ruff check --quiet --isolated --no-cache --select F,E9 *.py checks docs
+	@cd "$$HERE" && ruff check --quiet --isolated --no-cache --select F,E9 checks docs
 	@cd "$$HERE" && shellcheck bin/*
 	@cargo clippy --release --quiet --manifest-path $(HERE)/Cargo.toml -- -D warnings
 # For GitHub's Macs: whether keys got slower, by both commits in turns on one machine, in about half an hour. at_once, each_key and soon are those of this folder for both of them.
@@ -74,7 +74,7 @@ speed: build ## from a key to the finished picture, on a calm Mac
 	@python3 $(HERE)/checks/measure.py --brief
 film: build ## draw the film of the README anew, without a window. It needs Pillow
 	@python3 $(HERE)/docs/film.py
-plugin: ## put the command ph work into ~/.ph/plugins/work, a copy of its files as they are here now
-	@to="$${PH_DIR:-$$HOME/.ph}/plugins/work" && mkdir -p "$$to/bin" && cd "$$HERE" && install -m 755 bin/work "$$to/bin/" && install -m 644 work.py pieces.py store.py plugin/work/plugin.conf "$$to/" && echo "ph work is there: ph work help"
+plugin: ## put the command ph work into ~/.ph/plugins/work, a copy of the program as make build made it
+	@to="$${PH_DIR:-$$HOME/.ph}/plugins/work" && mkdir -p "$$to/bin" && cd "$$HERE" && install -m 755 bin/work "$$to/bin/" && install -d "$$to/target/release" && install -m 755 target/release/board "$$to/target/release/" && install -m 644 plugin/work/plugin.conf "$$to/" && echo "ph work is there: ph work help"
 clean: ## what was built and tried
 	@cd "$$HERE" && rm -rf target tmp/checks tmp/try tmp/film
