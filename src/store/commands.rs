@@ -74,13 +74,12 @@ pub fn command(dir: &Path, words: &[&str], input: &str, floor: bool) -> Out<Stri
         ("send", [_]) => {
             let (was, pressed) = (s.answer_of(&id)?, if input.trim_matches(space).is_empty() { object([]) } else { keys(input, &[])? });
             if floor && pressed.get("id").full() { s.book(&id, &keys(input, &PRESSED)?)? } else { s.send(&id, &pressed)? }
-            let is = s.answer_of(&id)?;
+            let (is, mark) = (s.answer_of(&id)?, s.mark(&id));
             drop(s);
             if ["yes", "each"].iter().any(|k| was.get(k) != is.get(k)) {
-                // The Floor hands it in again and finds it written down, so the next start has to know of it.
-                start_alone(dir, &["goes-on", &id, &or_nothing(pressed.get("sent"))]).inspect_err(|_| {
-                    let _ = fs::create_dir_all(dir.join(".typed")).and_then(|()| fs::write(dir.join(format!(".typed/{id}.untold")), input));
-                })?;
+                // It stays until the work is through, so that the next start knows of one that was cut off or could not begin.
+                let _ = fs::create_dir_all(dir.join(".typed")).and_then(|()| fs::write(mark, input));
+                start_alone(dir, &["goes-on", &id, &or_nothing(pressed.get("sent"))])?;
             }
             Ok(String::new())
         }

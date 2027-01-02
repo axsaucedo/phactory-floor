@@ -304,10 +304,16 @@ impl Store {
         self.dump(&self.file(id, ".answer")?, &a)
     }
 
-    /// The Floor ended between writing this answer down and beginning its work, so nobody knows whether that began. The phantom hears of it, and the record of the
-    /// key stays until they have: right after a restart of ph their session may not be there yet. Where it stays, the next start tries again.
+    /// The Floor or the whole machine ended between writing this answer down and the end of its work, so nobody knows how far that came. The phantom hears of it, and
+    /// the record of the key stays until they have: right after a restart of ph their session may not be there yet. Where it stays, the next start tries again.
     pub(super) fn untold(&self, id: &str) -> Out<()> {
-        let f = self.dir.join(".typed").join(format!("{id}.untold"));
+        let f = self.mark(id);
+        // The system frees it when goes_on ends, also by a kill, and then the record is there only if that was cut off. Of 2 starts 1 tells.
+        let held = fs::File::open(&f).map_err(disk(&f))?;
+        held.lock().map_err(disk(&f))?;
+        if !f.exists() {
+            return Ok(());
+        }
         if self.card(id)?.is_none() {
             return fs::remove_file(&f).map_err(disk(&f));
         }
@@ -317,9 +323,9 @@ impl Store {
         let is_yes = answers(a).into_iter().chain(a.get("past").arr()).any(|x| is_sent(x) && !is_no(x));
         let has_work = e.get("work").full() || e.get("gives").full() && is_yes;
         let short = or_nothing(e.get("short"));
-        let words = format!("The Floor ended right after the host user's answer on card {short} was written down, so its work may not have begun. Look with ph work whether it has. If not, ph work card {short} begins it");
+        let words = format!("The Floor was cut off right after the host user's answer on card {short} was written down, so its work may not have begun. Look with ph work whether it has. If not, ph work card {short} begins it");
         for _ in 0..120 {
-            // Another start may have told it.
+            // A new answer on the card may have ended it.
             if !f.exists() {
                 return Ok(());
             }
@@ -335,27 +341,40 @@ impl Store {
     /// A yes that was just sent goes into the accepted work by itself: a new piece for the session that the card names, or the next step of the one it is about. AT
     /// is when it was sent: if the card was asked anew meanwhile no work begins by it, and the phantom hears of it.
     pub(super) fn goes_on(&self, id: &str, at: &str) -> Out<()> {
+        let f = self.mark(id);
+        // Held until this ends, so that a Floor that starts meanwhile waits. Where it is not there the work is done all the same.
+        let _held = fs::File::open(&f).ok().filter(|f| f.try_lock().is_ok());
+        if self.begins(id, at)? {
+            let _ = fs::remove_file(&f);
+        }
+        Ok(())
+    }
+    /// The record of a key whose work is not through.
+    pub(super) fn mark(&self, id: &str) -> PathBuf {
+        self.dir.join(".typed").join(format!("{id}.untold"))
+    }
+    /// Whether all is done and said.
+    fn begins(&self, id: &str, at: &str) -> Out<bool> {
         let e = self.load(id)?.0;
         let (a, short, has_work) = (e.get("answer"), or_nothing(e.get("short")), e.get("work").full());
         if !(e.get("gives").full() || has_work) || set("PH_NOTES").is_none() {
-            return Ok(());
+            return Ok(true);
         }
         let said: Vec<&J> = answers(a).into_iter().filter(|x| is_sent(x)).collect();
         let is_yes = said.iter().any(|x| !is_no(x));
-        let tell = |words: String| drop(ph(&["tell", "phantom", &words], 600));
+        // ph takes nothing for a session that rests, but it keeps it for later.
+        let says = |words: &[&str]| ph(words, 600).is_ok_and(|r| r.code == 0);
+        let tell = |words: String| says(&["tell", "phantom", &words]) || says(&["tell", "phantom", "--later", &words]);
         // A no is written on the page of its piece.
         if !is_yes && (said.is_empty() || !has_work) {
             if a.get("past").arr().iter().any(|x| say(x.get("sent")) == at && !matches!(x.get("is").str(), "no" | "")) {
-                tell(format!("The card {short} was asked anew before its yes was in the accepted work, so nothing began by that yes. Look whether it still counts"));
+                return Ok(tell(format!("The card {short} was asked anew before its yes was in the accepted work, so nothing began by that yes. Look whether it still counts")));
             }
-            return Ok(());
+            return Ok(true);
         }
         let said = by_card(&self.dir, &short);
         let said = said.split('\n').collect::<Vec<_>>().join("; ");
         let said = said.trim_matches([';', ' ']);
-        if !said.is_empty() {
-            tell(format!("ph work, by the {} on card {short}: {said}", if is_yes { "yes" } else { "no" }));
-        }
-        Ok(())
+        Ok(said.is_empty() || tell(format!("ph work, by the {} on card {short}: {said}", if is_yes { "yes" } else { "no" })))
     }
 }
