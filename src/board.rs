@@ -1032,7 +1032,7 @@ fn cut_off(dir: &Path) -> (HashMap<String, J>, HashMap<String, Doubt>) {
         if kind == "sent" {
             match store_run(dir, &["unsent", id], &words) {
                 Ok(said) if said.trim() == "written down" => {
-                    has_typed(dir, id, kind, &words);
+                    let _ = std::fs::rename(&f, typed(dir, id, "untold"));
                     continue;
                 }
                 Ok(_) => drop(std::fs::rename(&f, typed(dir, id, "doubt"))),
@@ -1042,6 +1042,15 @@ fn cut_off(dir: &Path) -> (HashMap<String, J>, HashMap<String, Doubt>) {
         doubts.insert(id.to_string(), Doubt { record: words, away: None });
     }
     (rows, doubts)
+}
+
+/// Answers that were written down as the last Floor ended, before their work had surely begun. Each goes to the phantom by a program of its own: ph may be busy.
+fn tell_cut_off(dir: &Path) {
+    for f in std::fs::read_dir(dir.join(".typed")).into_iter().flatten().flatten().map(|f| f.path()).filter(|f| f.extension().is_some_and(|e| e == "untold")) {
+        if let Some(id) = f.file_stem().and_then(|s| s.to_str()) {
+            let _ = crate::store::start_alone(dir, &["untold", id]);
+        }
+    }
 }
 
 /// What came back without proof of a key and was not sent since, also before this start. That of a card that is gone goes too.
@@ -1448,6 +1457,7 @@ pub fn run(mut tty: Tty, dir: PathBuf, size: Size) -> Result<(), String> {
     // What an earlier start wrote down there is old by now, and a card may end by it.
     let _ = std::fs::remove_file(dir.join(".waiting"));
     let (cut_rows, doubts) = cut_off(&dir);
+    tell_cut_off(&dir);
     let unproved = no_proofs(&dir);
     let all = json::parse(&store_run(&dir, &["cards"], "")?).ok_or("the store gave no JSON")?;
     let entries = in_order(&all, &dir);

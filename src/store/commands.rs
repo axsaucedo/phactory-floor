@@ -3,12 +3,12 @@ use super::*;
 
 /// What the Floor calls, and what it calls by itself after an answer.
 #[cfg(not(test))]
-fn start_goes_on(dir: &Path, id: &str, at: &str) -> Out<()> {
+pub fn start_alone(dir: &Path, words: &[&str]) -> Out<()> {
     use std::os::unix::process::CommandExt;
     use std::process::{Command, Stdio};
     // By itself, and it goes on when the Floor ends: it writes to sessions, and that takes as long as they are busy. The next answer must not wait for it.
     let mut c = Command::new(env::current_exe().unwrap_or_default());
-    c.args(["goes-on", id, at]).env("BOARD_DIR", dir).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    c.args(words).env("BOARD_DIR", dir).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
     // SAFETY: setsid only takes it out of the terminal, and touches nothing of ours.
     unsafe { c.pre_exec(|| if libc::setsid() < 0 { Err(std::io::Error::last_os_error()) } else { Ok(()) }) };
     let mut c = c.spawn().map_err(|e| format!("it is written down as sent, but the work by it did not begin: {e}. ph work card begins it"))?;
@@ -17,13 +17,13 @@ fn start_goes_on(dir: &Path, id: &str, at: &str) -> Out<()> {
 }
 /// Without a program of its own. Its mark is there until it is through: ended() in src/board/ground.rs looks for it.
 #[cfg(test)]
-fn start_goes_on(dir: &Path, id: &str, at: &str) -> Out<()> {
+pub fn start_alone(dir: &Path, words: &[&str]) -> Out<()> {
     static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let mark = dir.join(format!("../../goes-on-{}", N.fetch_add(1, std::sync::atomic::Ordering::Relaxed)));
     fs::write(&mark, "").unwrap();
-    let (dir, id, at) = (dir.to_path_buf(), id.to_string(), at.to_string());
+    let (dir, words) = (dir.to_path_buf(), words.iter().map(|w| w.to_string()).collect::<Vec<_>>());
     std::thread::spawn(move || {
-        let done = Store::at(&dir).goes_on(&id, &at);
+        let done = command(&dir, &words.iter().map(String::as_str).collect::<Vec<_>>(), "", true);
         let _ = fs::remove_file(&mark);
         done.unwrap();
     });
@@ -52,6 +52,9 @@ pub fn command(dir: &Path, words: &[&str], input: &str, floor: bool) -> Out<Stri
     if cmd == "goes-on" && !a.is_empty() {
         return Store::at(dir).goes_on(a[0], a.get(1).unwrap_or(&"")).map(|()| String::new());
     }
+    if cmd == "untold" && !a.is_empty() {
+        return Store::at(dir).untold(a[0]).map(|()| String::new());
+    }
     let mut s = Store::open(dir)?;
     if cmd == "cards" {
         s.seen = Some(RefCell::default());
@@ -74,7 +77,7 @@ pub fn command(dir: &Path, words: &[&str], input: &str, floor: bool) -> Out<Stri
             let is = s.answer_of(&id)?;
             drop(s);
             if ["yes", "each"].iter().any(|k| was.get(k) != is.get(k)) {
-                start_goes_on(dir, &id, &or_nothing(pressed.get("sent")))?;
+                start_alone(dir, &["goes-on", &id, &or_nothing(pressed.get("sent"))])?;
             }
             Ok(String::new())
         }

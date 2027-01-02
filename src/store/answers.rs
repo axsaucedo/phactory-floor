@@ -304,6 +304,29 @@ impl Store {
         self.dump(&self.file(id, ".answer")?, &a)
     }
 
+    /// The Floor ended between writing this answer down and beginning its work, so nobody knows whether that began. The phantom hears of it, and the record of the
+    /// key stays until they have: right after a restart of ph their session may not be there yet. Where it stays, the next start tries again.
+    pub(super) fn untold(&self, id: &str) -> Out<()> {
+        let f = self.dir.join(".typed").join(format!("{id}.untold"));
+        let (e, _) = self.load(id)?;
+        let has_work = e.get("gives").full() || e.get("work").full();
+        let is_pick = fs::read_to_string(&f).ok().and_then(|t| json::parse(&t)).is_some_and(|keys| !picks(&keys).is_empty());
+        let short = or_nothing(e.get("short"));
+        let words = format!("The Floor ended right after the host user's answer on card {short} was written down, so its work may not have begun. Look with ph work whether it has. If not, ph work card {short} begins it");
+        for _ in 0..120 {
+            // Another start may have told it.
+            if !f.exists() {
+                return Ok(());
+            }
+            // With --wake, since ph sends nothing to a session that rests without it.
+            if !has_work || !is_pick || ph(&["tell", "phantom", "--wake", &words], 600).is_ok_and(|r| r.code == 0) {
+                return fs::remove_file(&f).map_err(disk(&f));
+            }
+            std::thread::sleep(std::time::Duration::from_secs(5));
+        }
+        Ok(())
+    }
+
     /// A yes that was just sent goes into the accepted work by itself: a new piece for the session that the card names, or the next step of the one it is about. AT
     /// is when it was sent: if the card was asked anew meanwhile no work begins by it, and the phantom hears of it.
     pub(super) fn goes_on(&self, id: &str, at: &str) -> Out<()> {

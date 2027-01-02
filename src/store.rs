@@ -11,7 +11,7 @@ mod answers;
 mod commands;
 mod list;
 pub use answers::whose;
-pub use commands::{command, run};
+pub use commands::{command, run, start_alone};
 pub use list::older;
 
 /// Without those that look alike: 0 and o, 1 and l and i.

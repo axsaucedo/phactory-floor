@@ -96,6 +96,19 @@ def half_way(s):
     s.run('store', 'save', 'card', inp='{"comments": [], "whole": [], "yes": null, "each": []}'); s.ok('where the answer cannot be written the card is in progress without it', stopped(answer) and is_(now()) == ('progress', None), now())
     r = s.run('store', 'unsent', 'card', inp=json.dumps(keys)); s.ok('the next Floor makes it open again, with the yes as a draft', not r.returncode and is_(now()) == ('open', None) and now()['answer']['yes']['is'] == 'yes', (r.stderr, now())); time.sleep(1); s.ok('and no work has begun by any of it', not s.pieces(), s.pieces())
     r = s.send(keys); [time.sleep(.2) for _ in range(75) if not s.heard('painter')]; s.ok('handed in again it is written down once, and its work begins', not r.returncode and is_(now()) == ('progress', keys['sent']) and len(now()['answer']['told']) == 1 and len(s.pieces()) == 1 and len(s.heard('painter')) == 1, (r.stderr, now(), s.told.read_text()))
+def cut_off(s):
+    """The Floor ends between the written yes and its work. The next one tells the phantom, as soon as that one can be reached."""
+    s.add('Paint the lanterns blue?', *GIVES); keys = json.dumps(s.keys('yes')); own = s.D / 'store'; shutil.copy2(hand.STORE[0], own)
+    r = subprocess.Popen([str(own), 'send', 'card'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env={**hand.env(s.B), **s.more, 'BOARD_KEY': '1', 'WORK_BOARD': str(s.B)}); own.rename(s.D / 'moved'); r.communicate(keys, timeout=30)
+    s.ok('the check itself: the yes is written down and nobody has its work', hand.entry(s.B, 'card')['answer']['yes']['sent'] and not s.pieces() and not s.told.read_text(), s.told.read_text())
+    (s.B / '.typed').mkdir(exist_ok=True); sent, left = s.B / '.typed/card.sent', s.B / '.typed/card.untold'; sent.write_text(keys)
+    p = s.D / 'ph-stand-in'; was = p.read_text(); tried = s.D / 'tried'; p.write_text(was.replace('#!/bin/sh\n', f'#!/bin/sh\n[ "$1" = tell ] && [ ! -e {s.D}/there ] && {{ echo >> {tried}; exit 1; }}\n', 1))
+    def start(done): h = hand.Hand(s.B, 100, 40, pictures=False, **s.more); [h.take(100, quiet=100) for _ in range(150) if not done()]; h.kill()
+    start(tried.exists); s.ok('while ph has no phantom it is not forgotten', tried.exists() and left.exists() and not sent.exists() and not s.told.read_text(), list((s.B / '.typed').iterdir()))
+    (s.D / 'there').write_text(''); [time.sleep(.2) for _ in range(75) if left.exists()]; told = s.heard('phantom')
+    s.ok('then the phantom hears it once, also where it rests, and with the card', len(told) == 1 and told[0].startswith('tell|phantom|--wake|') and f'card {s.short()} ' in told[0] and not left.exists(), told); s.ok('no work began by a start', not s.pieces(), s.pieces())
+    began = time.time(); start(lambda: time.time() > began + 2); s.ok('the next start says nothing more', len(s.heard('phantom')) == 1, s.told.read_text())
+    s.run('work', 'card', s.short()); r = s.run('work', 'card', s.short()); s.ok('and what the message names begins the work, and a second time makes no second piece', len(s.pieces()) == 1 and 'already' in r.stderr, (r.stderr, s.pieces()))
 def the_next_step(s):
     s.add('The plan for the shop: shall it be built?', *GIVES, '--step', 'Research', kind='review'); s.ok('a yes to the Research begins with the ADRs', s.play(lambda: s.mine('is with painter'), 'y') and s.step() == ['ADRs'] and 'steps: R A V' in s.pieces()[0], s.pieces()); w = s.pieces()[0][4:7]
     hand.store(s.B, 'end', 'card', **s.more); s.told.write_text(''); s.add('The three decisions: like this?', '--work', w, '--step', 'ADRs', id='second', kind='review')
@@ -104,7 +117,7 @@ def kept(s):
     s.add('Paint the lanterns blue?', *GIVES); r = s.add('Paint the lanterns blue?', *GIVES[:4]); s.ok('a card that is changed gives its work with the guess that it had', not r.returncode and json.loads((s.B / 'card.json').read_text())['guess'] == 40, r.stderr)
 def gone(s): s.add('Hang the lanterns up again?', *GIVES); s.there('phantom'); s.ok('if the session has gone the piece is there under next, and the phantom hears it', s.play(lambda: s.mine('is not there'), 'y') and not s.heard('painter') and 'session: ' not in ''.join(s.pieces()), s.told.read_text())
 def plain(s): r = s.add('Is the shop open on Sunday?', '--guess', '40'); s.ok('a guess may stand alone', not r.returncode, r.stderr); s.ok('a card without these words does what it did', s.play(lambda: 'Yes:' in s.floor.read_text(), 'y') and not s.pieces() and not s.told.read_text(), s.told.read_text())
-CASES = {f.__name__: f for f in (hangs, a_yes, breaks, half_way, the_next_step, with_a_comment, a_permission, only_a_comment, a_no, a_plain_permission, gone, plain, several, asked_anew, refusals, kept)}
+CASES = {f.__name__: f for f in (hangs, a_yes, breaks, half_way, cut_off, the_next_step, with_a_comment, a_permission, only_a_comment, a_no, a_plain_permission, gone, plain, several, asked_anew, refusals, kept)}
 if __name__ == '__main__':
     # A process for each, since the state file of a program is named by the process that began it.
     if len(sys.argv) > 1: s = Shop(sys.argv[1]); CASES[sys.argv[1]](s); os.unlink(s.more['PH_SOCK']); sys.exit(not s.good)
