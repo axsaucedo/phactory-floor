@@ -6,10 +6,16 @@ const STEPS: [&str; 3] = ["Research", "ADRs", "Verification"];
 /// As in src/entry.rs, beside().
 const PICTURES: [&str; 6] = [".png", ".jpg", ".jpeg", ".gif", ".webp", ".heic"];
 
-/// Whether a text has only signs that one can see, and blanks.
+/// Whether a text has only signs that one can see, and blanks. Rust writes each of the others by its number when it quotes a text. These three it quotes too.
 fn is_printable(s: &str) -> bool {
-    let unseen = |c: char| c.is_control() || c != ' ' && space(c) || matches!(c, '\u{ad}' | '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{feff}' | '\u{e000}'..='\u{f8ff}');
-    !s.chars().any(unseen)
+    s.chars().all(|c| matches!(c, '\'' | '"' | '\\') || format!("a{c}").escape_debug().nth(1) == Some(c))
+}
+#[test]
+fn a_hidden_sign_is_found() {
+    assert!(is_printable("yes, \"hang\" it\\'s gr\u{fc}n e\u{301} \u{1f4a1} \u{5b57}"));
+    for c in "\n\t\u{7f}\u{a0}\u{ad}\u{61c}\u{600}\u{180e}\u{200b}\u{202e}\u{2028}\u{fff9}\u{e000}\u{e0001}\u{e0041}\u{f0000}\u{378}".chars() {
+        assert!(!is_printable(&format!("yes{c}")), "{c:?}");
+    }
 }
 /// A text without the addresses of its links: they are not read.
 fn without_addresses(s: &str) -> String {
