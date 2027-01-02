@@ -532,9 +532,9 @@ fn a_key_acts_beside_words_that_are_not_sent() {
 /// a shows all of a long command at once, and the short form again.
 #[test]
 fn a_long_command_is_shown_whole_at_its_key() {
-    let command = (0..60).map(|i| format!("echo {i}")).collect::<Vec<_>>().join("\n") + "\ntouch lamp";
+    let command = (0..60).map(|i| format!("echo {i}")).collect::<Vec<_>>().join("\n    ") + "\n    touch lamp";
     let mut g = Ground::new(100, 55, || ());
-    g.asks(&format!(r#"[{{"code":"a1","pane":"shop","name":"the shop","folder":"/x/shop","asks":"go on?","since":1000,"text":{}}}]"#, json::quote(&format!("tool: Bash\nfolder: /x/shop\ncommand: {command}"))));
+    g.asks(&format!(r#"[{{"code":"a1","pane":"shop","name":"the shop","folder":"/x/shop","asks":"go on?","since":1000,"text":{}}}]"#, json::quote(&format!("tool: Bash\nfolder: /x/shop\ncommand:\n    {command}"))));
     g.rest(700);
     g.key("\r");
     assert_eq!(g.state("screen"), "entry", "{}", g.words());

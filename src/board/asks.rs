@@ -30,6 +30,8 @@ pub(super) struct Ask {
     says: String,
     /// The command of a shell, if that is what it asks about, and what Claude Code says about why.
     command: Option<String>,
+    /// What ph writes below the command of a question that it holds: its other fields, where it goes, and why it waits.
+    below: String,
     why: String,
     /// It has left the screen: a yes lets Claude Code try it once more, from its list of what was stopped.
     gone: bool,
@@ -69,10 +71,24 @@ fn of_folder(folder: &str) -> String {
     at.trim_end_matches('/').rsplit('/').next().unwrap_or("").into()
 }
 
+/// The command in the text of a question that ph holds, and what stands below it there. ph writes each field as `name: words` in 1 line, and one
+/// with several lines as `name:` with 4 spaces before each of them. So no line of a command passes for a field, and no field for a command.
+fn of_ph(text: &str) -> Option<(String, String)> {
+    let rows: Vec<&str> = text.split('\n').collect();
+    let at = rows.iter().position(|r| *r == "command:" || r.starts_with("command: "))?;
+    let (command, end) = if let Some(one) = rows[at].strip_prefix("command: ") {
+        (one.to_string(), at + 1)
+    } else {
+        let end = rows[at + 1..].iter().position(|r| !r.starts_with("    ")).map_or(rows.len(), |n| at + 1 + n);
+        (rows[at + 1..end].iter().map(|r| &r[4..]).collect::<Vec<_>>().join("\n"), end)
+    };
+    Some((command, rows[end..].iter().filter(|r| !r.trim().is_empty()).map(|r| format!("{r}\n")).collect()))
+}
+
 impl Ask {
     fn read(j: &J) -> Ask {
         let s = |k: &str| j.get(k).str().to_string();
-        Ask { note: s("note"), agent: s("agent"), failed: s("failed"), ends: j.get("ends").yes(), code: s("code"), pane: s("pane"), session: s("session"), name: s("name"), project: of_folder(j.get("folder").str()), about: s("about"), folder: s("folder"), asks: s("asks"), text: s("text"), since: j.get("since").num().unwrap_or(0.0), keys: if s("kind") == "dialog" { (s("yes"), s("no")) } else { Default::default() }, cut: j.get("cut").yes(), says: s("says"), command: None, why: String::new(), gone: j.get("gone").yes(), lasting: j.get("lasting").yes(),
+        Ask { below: String::new(), note: s("note"), agent: s("agent"), failed: s("failed"), ends: j.get("ends").yes(), code: s("code"), pane: s("pane"), session: s("session"), name: s("name"), project: of_folder(j.get("folder").str()), about: s("about"), folder: s("folder"), asks: s("asks"), text: s("text"), since: j.get("since").num().unwrap_or(0.0), keys: if s("kind") == "dialog" { (s("yes"), s("no")) } else { Default::default() }, cut: j.get("cut").yes(), says: s("says"), command: None, why: String::new(), gone: j.get("gone").yes(), lasting: j.get("lasting").yes(),
             dialog: s("kind") == "dialog",
             options: j.get("options").arr().iter().map(|o| Opt { n: o.get("n").num().unwrap_or(0.0) as usize, words: flat(o.get("words").str()), recommended: o.get("recommended").yes(), lasting: o.get("lasting").yes(), is: match o.get("is").str() { "yes" => Some(true), "no" => Some(false), _ => None } }).filter(|o| (1..=9).contains(&o.n)).collect(),
             alike: s("same"), size: [("age", " old"), ("size", "")].iter().filter(|x| !s(x.0).is_empty()).map(|x| s(x.0) + x.1).collect::<Vec<_>>().join(", ") }.with_command(s("kind") == "dialog")
@@ -85,7 +101,7 @@ impl Ask {
     /// rows are broken, so a new row in a command cannot be told from a long one. What is answered is always the whole text.
     fn with_command(mut self, screen: bool) -> Ask {
         if !screen {
-            self.command = self.text.find("command: ").filter(|at| *at == 0 || self.text[..*at].ends_with('\n')).map(|at| self.text[at + 9..].to_string());
+            (self.command, self.below) = of_ph(&self.text).map_or_else(Default::default, |(c, below)| (Some(c), below));
             return self;
         }
         let rows: Vec<&str> = self.text.lines().collect();
@@ -218,7 +234,7 @@ impl Ask {
     /// What Claude Code gives, to the letter, as rows of code. Only what cannot be seen has its number.
     fn letters(&self) -> String {
         let text: String = match (&self.command, self.on_screen()) {
-            (Some(c), false) => commands(c).iter().map(|x| format!("{}\n", c[x.at.clone()].trim_end())).collect(),
+            (Some(c), false) => commands(c).iter().map(|x| format!("{}\n", c[x.at.clone()].trim_end())).collect::<String>() + &self.below,
             // Without the frame that is drawn round it. Every word stays.
             _ => {
                 let frame = |c: char| ('\u{2500}'..='\u{257f}').contains(&c);
@@ -397,7 +413,7 @@ fn card(asks: &[&Ask], words: Option<&Words>, beside: &[(String, String, String)
     let much = if asks.iter().any(|a| a.cut) { "as much of it as there is" } else { "all of it" };
     match (whole, first.command.is_some()) {
         (true, true) if act => page += &format!("**Command**, {much}.{keys}\n\n"),
-        (false, true) => page += &format!("**Command** (shortened, `a` shows all of it)\n\n{}\n", fence(&plain(&short(&all)))),
+        (false, true) => page += &format!("**Command** (shortened, `a` shows all of it)\n\n{}\n", fence(&plain(&format!("{}\n{}", short(&all).trim_end(), first.below)))),
         (true, true) => page += &format!("**Command**, {much} (`a` shortens it).{keys}\n\n"),
         _ => page += &format!("**On the screen of {}**, {}.{keys}\n\n", if asks.len() > 1 { "each session" } else { "the session" }, if asks.iter().any(|a| a.cut) { "as many of its words as there are" } else { "all its words" }),
     }
@@ -1531,4 +1547,17 @@ impl App {
             }
         }
     }
+}
+
+/// What ph writes below a command is no command, whether that has 1 line or several.
+#[test]
+fn only_the_command_is_read_as_one() {
+    let below = "description: Take the oil away\ntarget: example.com\nit waits since: it cannot be taken back\n";
+    let card = |command: &str| format!("tool: Bash\nfolder: /x/shop\n{command}\n{}", below.trim_end());
+    let one = of_ph(&card("command: sh buy-lamps.sh 'The second level'"));
+    assert_eq!(one, Some(("sh buy-lamps.sh 'The second level'".into(), below.into())));
+    assert_eq!(commands(&one.unwrap().0).len(), 1);
+    assert_eq!(of_ph(&card("command:\n    ls\n    \n    description: x")), Some(("ls\n\ndescription: x".into(), below.into())));
+    assert_eq!(of_ph("tool: Bash\nfolder: /x\ncommand: ls"), Some(("ls".into(), String::new())));
+    assert_eq!(of_ph("tool: Read\nfolder: /x\nfile_path: a"), None);
 }

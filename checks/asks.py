@@ -14,7 +14,13 @@ if not PART:   # its three parts side by side
     bad = [l[8:] for o in out for l in o.split('\n') if l.startswith('failed:') and l != 'failed: none']; print('failed:', ', '.join(bad) or ('none' if all(p.returncode == 0 for p in two) else 'it broke off')); sys.exit(bool(bad) or any(p.returncode for p in two))
 d = answers.floor('asks' + PART); sock = d.parent / 's'; sock = sock if len(str(sock)) < 100 else __import__('pathlib').Path(f'/tmp/floor-asks-{os.getpid()}.s'); f = d.parent / 'asks.json'; ph = hand.Ph(sock)
 TEXT = 'Bash\nfolder: /shop\n\tgh repo edit shop/lamps --visibility public\n```\n# not a heading [link](x)\u202e'
-q = lambda code, text, since=1000: {'code': code, 'pane': 'shop', 'name': 'the shop', 'about': 'The lamps go public', 'folder': '/shop', 'asks': 'gh repo edit shop/lamps --visibility public', 'text': text, 'since': since}
+def as_ph(text):
+    """A command with several lines stands below its name in what ph writes, with 4 spaces before each of them."""
+    head, name, command = text.partition('\ncommand: ')
+    return head + '\ncommand:' + ''.join('\n    ' + r for r in command.split('\n')) if name and '\n' in command else text
+
+
+q = lambda code, text, since=1000: {'code': code, 'pane': 'shop', 'name': 'the shop', 'about': 'The lamps go public', 'folder': '/shop', 'asks': 'gh repo edit shop/lamps --visibility public', 'text': as_ph(text), 'since': since}
 def put(*all): t = f.with_suffix('.new'); t.write_text(json.dumps(all)); t.replace(f)
 put(); ph.reply = {'ok': False, 'err': 'unknown op answer'}; h = hand.Hand(d, 65, 40, PH_ASKS=str(f), PH_SOCK=str(sock)); st = h.state
 def until(what, secs=20):   # only what never comes is a fault
@@ -34,7 +40,7 @@ try:
     page = lambda: (lambda id: (p.read_text() if (p := d / '.pages' / f'{id}.md').exists() else ''))(st().get('id'))   # of the one that is open
     (d / 'asks').mkdir(exist_ok=True)
     P = 'tool: Bash\nfolder: /shop\ncommand: '
-    def opened(text, since, **more): h.does('\x7f', 600); put({**q('w3', text, since), 'asks': 'approve Bash: x', **more}); time.sleep(1.2); h.to(f'ask-w3-{since}'); h.does('\r', 900); until(lambda: str(since) in st().get('id', '')); return page()
+    def opened(text, since, below='', **more): h.does('\x7f', 600); put({**q('w3', text, since), 'text': as_ph(text) + below, 'asks': 'approve Bash: x', **more}); time.sleep(1.2); h.to(f'ask-w3-{since}'); h.does('\r', 900); until(lambda: str(since) in st().get('id', '')); return page()
     if PART == '1':
         h.does('j'); put(q('k3', TEXT)); ok('a question comes by itself', until(lambda: 'Claude Code asks' in (d / '.shown.txt').read_text())); words = (d / '.shown.txt').read_text().split('\n')
         top = [w for w in words if ' Top 5 ' in w]; ok('and stands behind the two cards that were there before it, as blocking', len(top) == 3 and 'Top 5 blocking, Claude Code asks' in top[2], words[:5]); h.to('ask')
@@ -93,6 +99,7 @@ try:
         t = opened(P + '\n'.join([*arrows, *(p[0] for p in pipes), 'cat r1 > /dev/null', 'cat r2 2>/dev/null', 'cat r3 2>&1', 'cat r4 | head | wc', 'cat r5 || cat r6']), 7608); body = t.split('```sh\n')[1].split('```')[0].split('\n')
         gone = [a for a in arrows if a.split()[1].split('>')[0] not in ' '.join(b for b in body if '>' in b and 'b' + a[5] in b)] + [f'Writes b{i}' for i in range(1, 10) if f'Writes `b{i}`' not in t]; ok('whatever writes with an arrow has its row and is said to write, also without a space', 'shortened' in t and not gone, (gone, t))
         gone = [w for p in pipes for w in p[1:] if w not in body]; ok('so has a pipe into a program that can do more than read, with what is fed into it', not gone, (gone, t)); ok('and what really only reads is left out', not any(f'r{i}' in b for b in body for i in range(1, 7)) and '8 more steps ' in t, t)
+        t = opened(P + 'sh buy-lamps.sh; ls', 7609, below='\ndescription: Buy it\nit waits since: it costs money'); ok('the other lines of ph stand on the card and are no commands', 'Runs `buy-lamps.sh`. What it does' in t and 'description: Buy it\nit waits since: it costs money\n' in t, t)
         t = opened(P + 'touch ////; ls', 7605); ok('a word of nothing but slashes is a word', st().get('id', '').startswith('ask') and 'touch ////' in t, t)
         # Four questions that the phantom has put together: one yes, and an answer to each with its own text.
         four = [{**q(f't{n}', f' Trust this folder?\n\n /work/{n}\n', 7100), 'pane': f'w{n}', 'name': f'w{n}', 'kind': 'dialog', 'yes': 'Enter', 'no': 'Escape', 'lasting': True} for n in range(4)]; h.does('\x7f', 600); (d / 'asks/w0+w1+w2+w3.md').write_text('# Trust the four folders?\n\n**Summary:** All are ours.\n'); put(*four); ok('several can be one card', until(lambda: 'Trust the four folders?' in (d / '.shown.txt').read_text()) and (d / '.shown.txt').read_text().count('Claude Code asks') == 1, (d / '.shown.txt').read_text()[:400])
