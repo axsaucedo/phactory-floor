@@ -4,7 +4,7 @@
 //!
 //! `cargo test decides -- --test-threads=1`, since ground.rs sets the environment.
 use super::acts::{acts, commands, short, steps};
-use super::ground::{Ground, card, hide, keep, part, store_py};
+use super::ground::{Ground, card, hide, keep, part};
 use super::*;
 
 fn dir(name: &str) -> PathBuf {
@@ -556,7 +556,7 @@ fn a_broken_file_holds_up_no_other_card() {
     std::fs::write(&shorts, std::fs::read_to_string(&shorts).unwrap_or_default() + "q7q 0011 ask-a1-5 and more\n").unwrap();
     assert_eq!((g.card("lamp").get("state").str(), g.card("door").get("state").str()), ("open", "open"));
     card("sign", &[], "");
-    let why = store_run(&store_py(), &g.a.dir, &["end", "t7n", "it is over"], "").unwrap_err();
+    let why = store_run(&g.a.dir, &["end", "t7n", "it is over"], "").unwrap_err();
     assert!(why.contains("torn") && !why.contains("Traceback"), "{}", hide(&why));
 }
 
@@ -566,7 +566,7 @@ fn a_numbered_list_needs_its_way() {
     let g = Ground::new(100, 55, || ());
     let add = |id: &str, more: &[&str]| {
         let all = [&["add", id, "--project", "shop", "--title", "Which lamp is it?", "--kind", "decision", "--guess", "60", "--place", "99", "--summary", "One of these:\n\n1. the red one\n2. the blue one"][..], more].concat();
-        store_run(&store_py(), &g.a.dir, &all, "")
+        store_run(&g.a.dir, &all, "")
     };
     let yes = ["--yes", "It is bought.", "--no", "Nothing is bought."];
     assert!(add("none", &yes).unwrap_err().contains("numbered list"));

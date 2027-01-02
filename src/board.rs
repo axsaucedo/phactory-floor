@@ -521,9 +521,7 @@ impl Entry {
         let j = std::fs::read_to_string(dir.join(format!("{}.json", self.id))).ok().and_then(|t| json::parse(&t)).unwrap_or(J::Null);
         // As words_of there reads a page: a byte that is no letter as its number.
         let text = |file: &str| {
-            let all = std::fs::read(dir.join(file)).unwrap_or_default();
-            let words: String = all.utf8_chunks().map(|c| c.valid().to_string() + &c.invalid().iter().map(|b| format!("\\x{b:02x}")).collect::<String>()).collect();
-            J::Str(words.replace("\r\n", "\n").replace('\r', "\n"))
+            J::Str(crate::store::words_of(&dir.join(file)))
         };
         let mut texts = vec![text(&format!("{}.md", self.id)), text(&format!("{}.summary.md", self.id))];
         texts.extend(j.get("parts").arr().first().map(|p| text(p.get("file").str())));
@@ -797,39 +795,15 @@ enum Job {
     List(u64, Option<Vec<String>>),
 }
 
-/// The Python that python3 leads to. It can be the script of a manager of versions, which takes a second and more to begin on a full Mac. It is looked up beside the start, so
-/// nothing waits for it, and until then and where that fails it is python3. BOARD_PYTHON names another one.
-static PYTHON: std::sync::OnceLock<String> = std::sync::OnceLock::new();
-#[cfg_attr(test, allow(dead_code))]
-fn find_python() {
-    let named = std::env::var("BOARD_PYTHON").ok().filter(|p| !p.is_empty());
-    let looked = || {
-        let out = std::process::Command::new("python3").args(["-c", "import sys; print(sys.executable)"]).stdin(std::process::Stdio::null()).output().ok().filter(|o| o.status.success())?;
-        Some(String::from_utf8(out.stdout).ok()?.trim().to_string()).filter(|p| Path::new(p).is_absolute() && Path::new(p).is_file())
-    };
-    if let Some(p) = named.or_else(looked) {
-        let _ = PYTHON.set(p);
+/// A command of the store, in this very program. A fault in it ends only this command: what was typed is on the disk, and the Floor says that it was not saved.
+fn store_run(dir: &Path, args: &[&str], input: &str) -> Result<String, String> {
+    // For the checks: a program that is asked before each command, with its words. It can take its time, or refuse.
+    #[cfg(not(test))]
+    if let Some(p) = std::env::var_os("BOARD_BEFORE") && !std::process::Command::new(p).args(args).stdin(std::process::Stdio::null()).output().is_ok_and(|o| o.status.success()) {
+        return Err("floor: refused, what BOARD_BEFORE names said no".into());
     }
-}
-#[cfg(not(test))]
-fn python() -> &'static str {
-    // One that has gone since, as after an update, is not used.
-    PYTHON.get().map(String::as_str).filter(|p| !p.starts_with('/') || Path::new(p).is_file()).unwrap_or("python3")
-}
-
-#[cfg(test)]
-fn store_run(store: &Path, dir: &Path, args: &[&str], input: &str) -> Result<String, String> {
-    ground::python(store, args, &[("BOARD_DIR", &dir.to_string_lossy()), ("BOARD_KEY", "1")], input)
-}
-#[cfg(not(test))]
-fn store_run(store: &Path, dir: &Path, args: &[&str], input: &str) -> Result<String, String> {
-    use std::process::{Command, Stdio};
-    let mut c = Command::new(python()).arg(store).args(args).env("BOARD_DIR", dir).env("BOARD_KEY", "1").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(|e| format!("python3: {e}"))?;
-    if let Some(mut i) = c.stdin.take() {
-        let _ = i.write_all(input.as_bytes());
-    }
-    let out = c.wait_with_output().map_err(|e| e.to_string())?;
-    if out.status.success() { Ok(String::from_utf8_lossy(&out.stdout).into_owned()) } else { Err(String::from_utf8_lossy(&out.stderr).trim().to_string()) }
+    let all = std::panic::catch_unwind(|| crate::store::command(dir, args, input, true)).unwrap_or_else(|_| Err("the store broke at it".into()));
+    all.map_err(|why| format!("floor: refused, {why}"))
 }
 
 fn ph() -> std::process::Command {
@@ -1038,7 +1012,7 @@ const DOUBT: &str = "it may have gone out already, press once more";
 
 /// What the last Floor could not hand over any more. The drafts come first. A message that was on its way is in doubt, and its words are drafts: a file
 /// is no key, so nothing in it is written down as sent, whatever ph says of it. Nothing goes out here.
-fn cut_off(store: &Path, dir: &Path) -> (HashMap<String, J>, HashMap<String, Doubt>) {
+fn cut_off(dir: &Path) -> (HashMap<String, J>, HashMap<String, Doubt>) {
     let (mut rows, mut doubts) = (HashMap::new(), HashMap::new());
     let mut all: Vec<PathBuf> = std::fs::read_dir(dir.join(".typed")).into_iter().flatten().flatten().map(|f| f.path()).collect();
     all.sort_by_key(|f| f.extension().is_some_and(|e| e == "sent"));
@@ -1049,14 +1023,14 @@ fn cut_off(store: &Path, dir: &Path) -> (HashMap<String, J>, HashMap<String, Dou
             rows.extend(json::parse(&format!("{{\"answer\":{words}}}")).map(|j| (id.into(), j)));
             continue;
         }
-        if kind == "json" && store_run(store, dir, &["save", id], &words).is_ok() {
+        if kind == "json" && store_run(dir, &["save", id], &words).is_ok() {
             has_typed(dir, id, kind, &words);
         }
         if !matches!(kind, "sent" | "doubt") || json::parse(&words).is_none_or(|j| j.get("id").str().is_empty()) {
             continue;
         }
         if kind == "sent" {
-            match store_run(store, dir, &["unsent", id], &words) {
+            match store_run(dir, &["unsent", id], &words) {
                 Ok(said) if said.trim() == "written down" => {
                     has_typed(dir, id, kind, &words);
                     continue;
@@ -1093,8 +1067,8 @@ fn next(queue: &VecDeque<Job>) -> usize {
     queue.iter().take(sent).position(|j| matches!((j, &queue[sent]), (Job::Save(a, _), Job::Send(b, _) | Job::Back(b, _) | Job::Again(b, ..)) if a == b)).unwrap_or(sent)
 }
 
-/// What is written goes through store.py, beside the board: no key waits for Python.
-fn worker(rx: mpsc::Receiver<Job>, store: PathBuf, dir: PathBuf, pending: Arc<AtomicUsize>, errs: mpsc::Sender<(String, Result<(), String>)>, lists: mpsc::Sender<(u64, String)>, replies: mpsc::Sender<asks::Reply>) {
+/// What is written goes through the store, beside the board: no key waits for the disk.
+fn worker(rx: mpsc::Receiver<Job>, dir: PathBuf, pending: Arc<AtomicUsize>, errs: mpsc::Sender<(String, Result<(), String>)>, lists: mpsc::Sender<(u64, String)>, replies: mpsc::Sender<asks::Reply>) {
     let mut queue: VecDeque<Job> = VecDeque::new();
     // The cards of which the disk did not take the last words: an answer never goes out without them.
     let mut lacks = std::collections::HashSet::new();
@@ -1115,7 +1089,7 @@ fn worker(rx: mpsc::Receiver<Job>, store: PathBuf, dir: PathBuf, pending: Arc<At
         };
         let done = match &job {
             _ if stale => Ok(String::new()),
-            Job::Save(id, answer) => store_run(&store, &dir, &["save", id], answer).inspect(|at| {
+            Job::Save(id, answer) => store_run(&dir, &["save", id], answer).inspect(|at| {
                 if let (Ok(mut ours), Ok(at)) = (OURS.lock(), at.trim().parse()) {
                     ours.insert(id.clone(), at);
                 }
@@ -1123,11 +1097,11 @@ fn worker(rx: mpsc::Receiver<Job>, store: PathBuf, dir: PathBuf, pending: Arc<At
             }),
             // What went out from here has its words with it.
             Job::Send(id, keys) if lacks.contains(id) && json::parse(keys).is_none_or(|j| j.get("id").str().is_empty()) => Err("the disk did not take your words".into()),
-            Job::Send(id, keys) => store_run(&store, &dir, &["send", id], keys).map(|_| String::new()).inspect(|_| has_typed(&dir, id, "sent", keys)),
-            Job::Tell(_, name, text) => store_run(&store, &dir, &["tell"], text).map(|_| name.clone()),
-            Job::Back(id, record) => store_run(&store, &dir, &["unsent", id], record).inspect(|_| has_typed(&dir, id, "sent", record)),
-            Job::Again(id, ..) => store_run(&store, &dir, &["again", id], ""),
-            Job::List(n, rows) => store_run(&store, &dir, &[&["cards"][..], &rows.iter().flat_map(|r| std::iter::once("rows").chain(r.iter().map(String::as_str))).collect::<Vec<_>>()].concat(), "").inspect(|all| {
+            Job::Send(id, keys) => store_run(&dir, &["send", id], keys).map(|_| String::new()).inspect(|_| has_typed(&dir, id, "sent", keys)),
+            Job::Tell(_, name, text) => store_run(&dir, &["tell"], text).map(|_| name.clone()),
+            Job::Back(id, record) => store_run(&dir, &["unsent", id], record).inspect(|_| has_typed(&dir, id, "sent", record)),
+            Job::Again(id, ..) => store_run(&dir, &["again", id], ""),
+            Job::List(n, rows) => store_run(&dir, &[&["cards"][..], &rows.iter().flat_map(|r| std::iter::once("rows").chain(r.iter().map(String::as_str))).collect::<Vec<_>>()].concat(), "").inspect(|all| {
                 drop(lists.send((*n, all.clone())));
                 FRESH.store(true, Relaxed);
             }),
@@ -1466,16 +1440,16 @@ fn sorted(entries: &mut [Entry], dir: &Path) {
 }
 
 #[cfg_attr(test, allow(unreachable_code))]
-pub fn run(mut tty: Tty, store: PathBuf, dir: PathBuf, size: Size) -> Result<(), String> {
+pub fn run(mut tty: Tty, dir: PathBuf, size: Size) -> Result<(), String> {
     for s in [libc::SIGWINCH, libc::SIGHUP, libc::SIGTERM, libc::SIGINT] {
         // SAFETY: the handler only sets a flag.
         unsafe { libc::signal(s, on_signal as *const () as libc::sighandler_t) };
     }
     // What an earlier start wrote down there is old by now, and a card may end by it.
     let _ = std::fs::remove_file(dir.join(".waiting"));
-    let (cut_rows, doubts) = cut_off(&store, &dir);
+    let (cut_rows, doubts) = cut_off(&dir);
     let unproved = no_proofs(&dir);
-    let all = json::parse(&store_run(&store, &dir, &["cards"], "")?).ok_or("store.py gave no JSON")?;
+    let all = json::parse(&store_run(&dir, &["cards"], "")?).ok_or("the store gave no JSON")?;
     let entries = in_order(&all, &dir);
     // The pictures of a board that was killed are still there.
     for d in std::fs::read_dir(std::env::temp_dir()).into_iter().flatten().flatten() {
@@ -1493,11 +1467,9 @@ pub fn run(mut tty: Tty, store: PathBuf, dir: PathBuf, size: Size) -> Result<(),
     let (list_tx, lists) = mpsc::channel();
     let pending = Arc::new(AtomicUsize::new(0));
     let w = {
-        let (pending, dir, store, replies) = (pending.clone(), dir.clone(), store.clone(), rep_tx.clone());
-        std::thread::spawn(move || worker(rx, store, dir, pending, err_tx, list_tx, replies))
+        let (pending, dir, replies) = (pending.clone(), dir.clone(), rep_tx.clone());
+        std::thread::spawn(move || worker(rx, dir, pending, err_tx, list_tx, replies))
     };
-    #[cfg(not(test))]
-    clock::spawn(find_python);
     let (press_tx, presses) = mpsc::channel();
     let p = {
         let file = dir.join(".pressed");

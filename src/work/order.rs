@@ -229,7 +229,7 @@ impl Order {
         if let Some(why) = w.not_in_use(&what)? {
             return Err(why);
         }
-        let (now, day) = (stamp(crate::board::now()), self.done.join(cut(&stamp(crate::board::now()), 10)));
+        let (now, day) = (stamp(now()), self.done.join(cut(&stamp(now()), 10)));
         fs::create_dir_all(&day).map_err(disk(&day))?;
         let (top, gap, rest) = page.split_once("\n\n").map_or((page.as_str(), "", ""), |(t, r)| (t, "\n\n", r));
         put(&p, &format!("{top}\nworkstream: {}\nended: {now}\nproof: {what}\nseen by: {who}{gap}{rest}", tag_of(&p)))?;
@@ -243,7 +243,7 @@ impl Order {
     }
     /// A day goes only when GitHub's main has each of its files as it is here. The lines are written first, so a stop in between loses nothing.
     fn clean(&self) -> Out<()> {
-        let today = date(&stamp(crate::board::now())).unwrap_or(0);
+        let today = date(&stamp(now())).unwrap_or(0);
         let days: Vec<(String, i64)> = names_in(&self.done).into_iter().filter_map(|n| date(&n).filter(|d| n.len() == 10 && *d < today - KEPT).map(|d| (n, d))).filter(|d| self.done.join(&d.0).is_dir()).collect();
         if days.is_empty() {
             line(format!("nothing in {} is over {KEPT} days old", self.done.display()));

@@ -43,7 +43,7 @@ def words(s):
     lanterns(s); k = s.keys('yes'); writes(s, yes={'at': 1, 'sent': 9e9, 'is': 'yes'}, whole=[{'text': 'and sell the shop', 'at': 1, 'sent': 9e9}], told=[{'sent': 9e9, 'id': k['tell'], 'text': k['text']}]); r = begins(s); s.ok('words that they did not type reach no session: the phantom looks first', not s.heard('painter') and 'it waits for you' in r.stdout, (s.told.read_text(), r))
 def restarted(s):
     lanterns(s); k = s.keys('yes'); s.ph.typed.clear(); now = time.time(); writes(s, yes={'at': now, 'sent': now, 'is': 'yes'}, told=[{'sent': now, 'id': k['tell'], 'text': k['text']}]); begins(s); none(s, 'after a new start of ph')
-    r = s.run('store.py', 'back', 'card'); s.ok('the card can be put up again', not r.returncode, r.stderr); s.ok('and 1 more key begins it', s.play(lambda: s.mine('is with painter'), 'y') and len(s.pieces()) == 1, (s.floor.read_text(), s.told.read_text()))
+    r = s.run('store', 'back', 'card'); s.ok('the card can be put up again', not r.returncode, r.stderr); s.ok('and 1 more key begins it', s.play(lambda: s.mine('is with painter'), 'y') and len(s.pieces()) == 1, (s.floor.read_text(), s.told.read_text()))
 def forgotten(s):
     """ph starts anew between the key and the moment when the answer is written down."""
     lanterns(s); s.ph.forgets = True; row = lambda: (s.B / '.shown.txt').read_text(); s.play(lambda: 'no proof' in row() or 'your key' in row(), 'y'); s.ok('an answer that ph has forgotten is not written down, and the card waits again', not (answer(s)['yes'] or {}).get('sent') and hand.entry(s.B, 'card')['state'] == 'open', (row(), answer(s))); none(s, 'and then')
@@ -56,7 +56,7 @@ def forgotten_in_a_session(s):
     s.ph.forgets = False; s.play(lambda: (answer(s)['yes'] or {}).get('sent'), 'y'); s.ok('1 more key sends the message under a new name, and the session nothing', len(entered()) == 1 and (answer(s)['yes'] or {}).get('sent') and len({t['id'] for t in answer(s)['told']}) == len(answer(s)['told']) == 1, (entered(), answer(s), s.ph.typed))
 def put_up_again(s):
     """The yes from before the card was put up again is over, also if they said no since."""
-    lanterns(s); k = s.keys('yes'); time.sleep(.01); s.run('store.py', 'back', 'card'); writes(s, yes=YES, told=told(k)); begins(s); none(s, 'the yes from before')
+    lanterns(s); k = s.keys('yes'); time.sleep(.01); s.run('store', 'back', 'card'); writes(s, yes=YES, told=told(k)); begins(s); none(s, 'the yes from before')
     n = s.keys('no'); writes(s, yes=YES, told=[*told(n, 9e8), *told(k)]); begins(s); none(s, 'and with a no since')
 def a_copy(s):
     lanterns(s); k = s.keys('yes')

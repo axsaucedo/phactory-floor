@@ -2,22 +2,21 @@
 # The board beside the phantom. Alone it shows itself, which ph does in the phantom's tab for the one that it brings along.
 # With a command it is for the phantom: board add, board end, board ls. Nothing is built here: make build does that.
 HERE=$(cd "$(dirname "$0")/.." && pwd)
-export BOARD_STORE="$HERE/store.py"
+BIN=${BOARD_BIN:-$HERE/target/release/board}
+if [ ! -x "$BIN" ]; then echo "Phactory Floor is not built: make -C $HERE build" >&2; exit 1; fi
+unset BOARD_KEY
 # The cards are in phantom/floor. A folder of the older name, board, becomes it when the Floor itself starts, and until then a command goes on in the older one.
 if [ -z "$BOARD_DIR" ]; then
   export BOARD_DIR="${PH_DIR:-$HOME/.ph}/phantom/floor"
-  if [ $# = 0 ]; then python3 "$BOARD_STORE" moved || exit 1; fi
+  if [ $# = 0 ]; then "$BIN" moved || exit 1; fi
   if [ ! -d "$BOARD_DIR" ] && [ -d "${BOARD_DIR%floor}board" ]; then BOARD_DIR="${BOARD_DIR%floor}board"; fi
 fi
-unset BOARD_KEY
-if [ $# -gt 0 ]; then exec python3 "$BOARD_STORE" "$@"; fi
+if [ $# -gt 0 ]; then exec "$BIN" "$@"; fi
 # The metrics: the command that their make install puts there, or their folder beside this one. In a worktree that is beside the main folder.
 MAIN=$(dirname "$(git -C "$HERE" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || echo "$HERE/.git")")
 for m in "$(command -v phactory-metrics)" "$HOME/.local/bin/phactory-metrics" "$MAIN"/../phactory-metrics/now "$MAIN"/../factory-metrics/now; do
   if [ -z "$BOARD_METRICS" ] && [ -x "$m" ]; then export BOARD_METRICS="$m"; fi
 done
-BIN=${BOARD_BIN:-$HERE/target/release/board}
-if [ ! -x "$BIN" ]; then echo "Phactory Floor is not built: make -C $HERE build" >&2; exit 1; fi
 # The commit that it was built from, unless somebody has built it since without saying.
 FLOOR_AT=$([ "$BIN" -nt "$BIN.at" ] || cat "$BIN.at" 2>/dev/null)
 export FLOOR_AT

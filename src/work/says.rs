@@ -374,7 +374,7 @@ impl Work {
         !(its.iter().any(|x| x.full() && !is_no(x)) && self.allowed(&c, &its, &Self::typed(&a)))
     }
     /// The yes that was sent on a card: a new piece for the session that the card names, or the next step of the piece it is about.
-    fn by_card(&self, short: &str) -> Out<()> {
+    pub fn by_card(&self, short: &str) -> Out<()> {
         let c = self.card(short).ok_or_else(|| format!("there is no card {short}"))?;
         let Some(a) = self.answer(&c) else {
             return Err(format!("the answer on card {short} cannot be read, so no piece is made and nobody has the yes. Put {} right by hand, and then: ph work card {short}", self.answer_file(&c).display()));

@@ -2,7 +2,7 @@
 // and git (src/work/look.rs). The one order of all work is in work/priority.md (src/work/order.rs), and what sessions and the phantom say to it in src/work/says.rs.
 use crate::json::{self, J};
 use crate::py::*;
-use crate::store::{self, Store, answers, ask_ph, is_no, is_sent, is_short, pages};
+use crate::store::{self, Store, answers, ask_ph, is_no, is_sent, is_short, pages, placed};
 use std::cell::{OnceCell, RefCell};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::ffi::{CString, c_char, c_int, c_uint, c_void};
@@ -63,6 +63,13 @@ pub fn run(words: &[String]) -> i32 {
         }
     }
 }
+/// What was answered on this card, for the work beside this folder of cards. Gives what there is to say of it.
+pub fn by_card(board: &Path, short: &str) -> Out<String> {
+    let w = Work { tells: false, ..Work::at(board.into()) };
+    let done = w.alone().and_then(|()| w.by_card(short));
+    let said = SAID.take();
+    done.map(|()| said)
+}
 /// The list for a program, of the work beside this folder of cards.
 #[cfg(test)]
 pub fn list(board: &Path) -> String {
@@ -102,15 +109,6 @@ fn stamped(r: &str) -> Option<(&str, &str)> {
 }
 fn starts_with_word(s: &str, w: &str) -> bool {
     s.strip_prefix(w).is_some_and(is_over)
-}
-/// The pieces of a list with their places: "12. a2b TITLE".
-fn placed(list: &str) -> Vec<(usize, &str)> {
-    let one = |l: &'_ str| -> Option<(usize, usize)> {
-        let (n, rest) = l.split_once(". ")?;
-        let id = rest.split_once(' ')?.0;
-        (digits(n) && id.chars().count() == 3 && id.chars().all(is_word)).then(|| n.parse().ok().map(|p| (p, n.len() + 2)))?
-    };
-    list.split('\n').filter_map(|l| one(l).map(|(n, at)| (n, l[at..].split(' ').next().unwrap_or("")))).collect()
 }
 
 impl Piece {
@@ -264,6 +262,8 @@ pub struct Work {
     /// The pane that calls.
     me: String,
     now: f64,
+    /// Whether what it says goes out at once, before ph is told something.
+    tells: bool,
     lock: RefCell<Option<fs::File>>,
     /// The pages that cannot be read, with why. They hold up no other one.
     unread: RefCell<BTreeMap<String, String>>,
@@ -290,7 +290,8 @@ impl Work {
             work: board.with_file_name("work"),
             board,
             me: set("PH_PANE").unwrap_or_default(),
-            now: set("WORK_NOW").and_then(|n| n.parse().ok()).unwrap_or_else(crate::board::now),
+            now: set("WORK_NOW").and_then(|n| n.parse().ok()).unwrap_or_else(now),
+            tells: true,
             lock: RefCell::default(),
             unread: RefCell::default(),
             broken: RefCell::default(),
@@ -315,7 +316,9 @@ impl Work {
     /// A command of ph for a session.
     fn tell(&self, words: &[&str], quiet: bool) -> Out<()> {
         self.lock.take();
-        say_it();
+        if self.tells {
+            say_it();
+        }
         let r = ph(words, 600).map_err(disk(Path::new("ph")))?;
         if r.code != 0 && !quiet {
             warn(&format!("ph {} said: {}", words[0], or(&r.err, &r.out).trim_matches(space)));

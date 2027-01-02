@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """One page of the work, or one answer on a card, that cannot be read stops nothing: an odd byte, a number that is none, no steps, or a file that nobody may open. The other pieces go
 on, no program touches the page, its ID stays taken, and what hangs on it waits. All of it is made up, with a stand-in for ph and no floor."""
-import atexit, json, os, pathlib, re, shutil, subprocess, sys
+import atexit, json, os, pathlib, re, shutil, subprocess, sys, time
 import hand
 bad = []
 def ok(what, good, more=''):
@@ -12,7 +12,7 @@ ph = D / 'ph-stand-in'; ph.write_text(f'#!/bin/sh\n[ "$1" = ls ] && exec cat {ls
 T0 = 1798440000; (P / 'phantom/log.md').write_text('- 2026-12-28 06:00 UTC, the host user said: yes, open the shop\n- 2026-12-28 06:01 UTC, the host user said: yes, open the bar\n')
 X = {**{k: v for k, v in os.environ.items() if not k.startswith('PH_')}, 'PH_DIR': str(P), 'PH_BIN': str(ph), 'WORK_NOW': str(T0)}
 def work(*a, by='phantom'): return subprocess.run([*hand.WORK, *a], capture_output=True, text=True, env={**X, 'PH_PANE': by})
-def store(*a, inp='', **more): return subprocess.run([sys.executable, str(hand.ROOT / 'store.py'), *a], input=inp, capture_output=True, text=True, env={**X, 'BOARD_DIR': str(B), **more})
+def store(*a, inp='', **more): return subprocess.run([*hand.STORE, *a], input=inp, capture_output=True, text=True, env={**X, 'BOARD_DIR': str(B), **more})
 def piece(id, n, **head):
     f = {'id': id, 'title': f'The {id}', 'project': 'shop', 'steps': 'V', 'ends': 'it is open', 'yes': 'yes, open the shop', 'yes at': '2026-12-28 06:00', 'source': 'log 28 06:00', 'order': str(n), **{k.replace('_', ' '): v for k, v in head.items()}}
     (W / f'{id}.md').write_text('\n'.join(f'{k}: {v}' for k, v in f.items() if v) + '\n\n## Pieces, each with its check\n\n\n\n## Reports\n\n')
@@ -74,9 +74,8 @@ for f, what in ((LOG, 'the log'), (P / 'mandate-ledger.md', 'the ledger'), (W / 
 (P / 'notes').mkdir(); (P / 'notes/p.txt').write_bytes(b'x.md:1: yes, open the \xff shop\nx.md:2: open the shop\n'); r = work('add', '--title', 'The gate', '--project', 'shop', '--yes', 'open the shop', '--source', 'note p.txt:1', '--ends', 'it shuts', '--steps', 'V'); ok('nor one in a note', r.returncode == 0, last(r)); (D / 'many').write_bytes(b'add \xff'); r = work('import', str(D / 'many')); ok('a list to import with one is refused with a sentence', r.returncode == 1 and r.stderr.startswith('work: refused') and r.stderr.count('\n') == 1, last(r))
 begin(); LOG.chmod(0); r = work('check'); LOG.chmod(0o644); ok('a log that nobody may open is said in a sentence', r.returncode == 1 and r.stderr.startswith('work: refused') and 'log.md' in r.stderr and r.stderr.count('\n') == 1, last(r))
 # ---- its ID stays taken: with all but two of the others gone from the pool, the new one is never b2d
-begin(); F.write_bytes(b'\xff'); few = "import random, sys; sys.argv = ['store.py']; sys.path.insert(0, sys.argv.pop() and %r)\nimport %s as m\nm.random = type('R', (), {'choices': staticmethod(lambda s, k: 'b2d'), 'choice': staticmethod(lambda s, n=iter('b2d' + 'b2d' + 'f2f' + 'f2f'): next(n) if isinstance(s, str) else ('b2d' if 'b2d' in s else 'free'))})\n%s"
-S = 'abcdefghjkmnpqrstuvwxyz23456789'; (B / '.shorts').write_text(''.join(f'{i} {"0" * 16} wait-old\n' for a in S for b in S for c in S if (i := a + b + c) not in ('b2d', 'f2f'))); r = work('add', '--title', 'The bell', '--project', 'shop', '--yes', 'open the shop', '--source', 'log 28 06:00', '--ends', 'it rings', '--steps', 'V'); ok('a new piece never gets its ID', r.stdout.startswith('f2f is accepted'), last(r)); (B / '.shorts').unlink(); (W / 'f2f.md').unlink(missing_ok=True)
-(B / 'new.json').write_text(json.dumps({'id': 'new', 'title': 'A new one', 'state': 'open', 'holds': False})); r = subprocess.run([sys.executable, '-c', few % (str(hand.ROOT), 'store', "m.shorts(); print(m.json.loads((m.DIR / 'new.json').read_text())['short'])")], capture_output=True, text=True, env={**X, 'BOARD_DIR': str(B)}); ok('nor does a new card', r.stdout.strip() == 'free', (r.stdout, r.stderr[-200:]))
+begin(); F.write_bytes(b'\xff'); hand.only(B, 'b2d', 'f2f'); r = work('add', '--title', 'The bell', '--project', 'shop', '--yes', 'open the shop', '--source', 'log 28 06:00', '--ends', 'it rings', '--steps', 'V'); ok('a new piece never gets its ID', r.stdout.startswith('f2f is accepted'), last(r)); (W / 'f2f.md').unlink(missing_ok=True)
+(B / 'new.json').write_text(json.dumps({'id': 'new', 'title': 'A new one', 'project': 'shop', 'asked': time.time(), 'state': 'open', 'holds': False})); r = store('cards'); ok('nor does a new card', json.loads((B / 'new.json').read_text()).get('short') == 'f2f', last(r)); (B / '.shorts').unlink()
 # ---- a yes that it holds is not called one without a piece
 begin(); (P / 'mandate-ledger.md').write_text('- 2026-12-28 09:00:05 UTC: the host user answered on the Phactory Floor, by keys from a terminal window: "On the Phactory Floor, p4p \\"A bar?\\" (shop, entry bar), the owner says:\\n    Yes: it opens"\n'); piece('b2d', 9, source='card p4p', yes='it opens'); F.write_bytes(F.read_bytes() + b'\xff'); r = work('check'); ok('check does not ask for a second piece for its yes', 'ledger 2026' not in r.stdout and 'b2d: its page' in r.stdout, r.stdout + r.stderr[-200:]); (P / 'mandate-ledger.md').unlink()
 # ---- a file whose name is no ID

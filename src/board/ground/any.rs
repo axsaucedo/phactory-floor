@@ -210,7 +210,7 @@ fn cards_dir() -> PathBuf {
 }
 
 fn store(args: &[&str], text: &str) {
-    store_run(&store_py(), &cards_dir(), args, text).unwrap_or_else(|e| panic!("the check itself: {args:?}: {e}"));
+    store_run(&cards_dir(), args, text).unwrap_or_else(|e| panic!("the check itself: {args:?}: {e}"));
 }
 
 fn asks_file(text: &str) {

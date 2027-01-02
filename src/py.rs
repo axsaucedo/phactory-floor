@@ -132,6 +132,10 @@ pub fn home(p: &str) -> PathBuf {
 pub fn set(k: &str) -> Option<String> {
     env::var(k).ok().filter(|v| !v.is_empty())
 }
+/// The time, in seconds.
+pub fn now() -> f64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0.0, |d| d.as_secs_f64())
+}
 /// ph's own folder.
 pub fn ph_dir() -> PathBuf {
     set("PH_DIR").map_or_else(|| home("~").join(".ph"), PathBuf::from).components().collect()
@@ -173,7 +177,10 @@ pub fn disk(p: &Path) -> impl Fn(Error) -> String {
 }
 /// All of a file, or why it cannot be read.
 pub fn strict(p: &Path) -> Out<String> {
-    let all = fs::read(p).map_err(|e| why(&e))?;
+    letters(fs::read(p).map_err(|e| why(&e))?)
+}
+/// The text that these bytes are, or which one is no letter.
+pub fn letters(all: Vec<u8>) -> Out<String> {
     String::from_utf8(all).map(newlines).map_err(|e| format!("byte {} is no letter", e.utf8_error().valid_up_to() + 1))
 }
 /// All of a file, with a sign in place of each byte that is no letter.
