@@ -106,7 +106,7 @@ impl Tty {
 struct Place {
     at: PathBuf,
     ph: Arc<Mutex<Ph>>,
-    /// Where store.py and work.py are played (checks/fast.py).
+    /// Where store.py is played (checks/fast.py).
     fast: PathBuf,
 }
 
@@ -204,7 +204,7 @@ fn a_path_of_this_mac_is_seen_and_hidden() {
     assert!(hide(&text) == "a line\nIts page: GROUND/p/work/abc.md ." && private(&hide(&text)).is_none());
 }
 
-/// store.py or work.py with these words, as a program of its own would play it (checks/fast.py): what it says, or why not.
+/// store.py with these words, as a program of its own would play it (checks/fast.py): what it says, or why not.
 pub fn python(script: &Path, args: &[&str], more: &[(&str, &str)], input: &str) -> Result<String, String> {
     use std::io::Read;
     let env: HashMap<String, String> = std::env::vars().chain(more.iter().map(|(k, v)| (k.to_string(), v.to_string()))).collect();

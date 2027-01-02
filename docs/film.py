@@ -18,7 +18,7 @@ ph = D / 'ph-stand-in'; ph.write_text(f'#!/bin/sh\n[ "$1" = ls ] && cat {D}/ls.j
 
 def work(*a, ago=0, by='phantom'):
     e = {k: v for k, v in os.environ.items() if not k.startswith('PH_')} | {'PH_DIR': str(P), 'PH_BIN': str(ph), 'PH_PANE': by, 'WORK_NOW': str(now - ago * 60)}
-    r = subprocess.run([sys.executable, str(ROOT / 'work.py'), *map(str, a)], capture_output=True, text=True, env=e)
+    r = subprocess.run([str(ROOT / 'target/release/board'), 'work', *map(str, a)], capture_output=True, text=True, env=e)
     if r.returncode: sys.exit(r.stderr)
     return (r.stdout.split() or [''])[0]
 def piece(title, project, guess, *more, ago=0): return work('add', '--title', title, '--project', project, '--yes', 'go on', '--source', f'ledger {stamp(0)}', '--ends', 'it is there', '--guess', guess * 3, *more, ago=ago)

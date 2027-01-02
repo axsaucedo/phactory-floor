@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """python3 checks/fast.py: the checks that decide a merge. It builds the test program once and plays all its checks side by side: a program for each part of a long one, and a few programs for all the short ones.
 
-Each request of the board to store.py, and of a check to work.py, is played in a fork of this very process, which has both compiled: one for each connection, and the
+Each request of the board to store.py is played in a fork of this very process, which has both compiled: one for each connection, and the
 script begins anew in it for each request, with nothing left of the last one. So no program starts for it, and it's the same store.py with the same words, files and lock. What these scripts start themselves, each other and ph, is played here too: ph is the stand-in
 of src/board/ground.rs, which knows ls and tell.
 
@@ -9,7 +9,7 @@ A program that takes longer than LIMIT seconds (30), and 10 for each further che
 It says how much of the time was work, of the checks and of store.py. The rest was waiting: for an event, a file, or a core of a busy Mac.
 quick leaves out the chance sequences and what cost half of the work and found next to nothing that the others don't (LEFT). It plays the suite work too, unless that was green on the same files (ALSO). NAME... plays only checks with that in their name. serve SOCKET is for a test program that nobody gave a server (cargo test)."""
 import io, json, os, pathlib, random, socket, subprocess, sys, tempfile, time, traceback
-import argparse, datetime, fcntl, functools, gzip, hashlib, re, runpy, shlex, signal, struct, warnings, zlib  # noqa: F401  store.py and work.py use these: a fork that has to load them needs 9 ms more
+import argparse, datetime, fcntl, functools, gzip, hashlib, re, runpy, shlex, signal, struct, warnings, zlib  # noqa: F401  store.py uses these: a fork that has to load them needs 9 ms more
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CODE = {}
 time.strptime('2026', '%Y')   # it loads its own module at its first use, 10 ms in each fork
@@ -51,7 +51,7 @@ def ours(a): return len(a) > 1 and a[0] == sys.executable and str(a[1]).startswi
 
 
 def run(a, **k):
-    """subprocess.run as store.py and work.py call it."""
+    """subprocess.run as store.py calls it."""
     a = [str(x) for x in a]; env = {**(k.get('env') or os.environ)}; text = k.get('input') or ''
     if ours(a):
         r, w = os.pipe(); pid = os.fork()
@@ -80,7 +80,7 @@ def popen(a, **k):
 
 
 def suite(name):
-    """A suite that plays only commands, as it is, in this process: each store.py, work.py and pieces.py that it starts is a fork of it."""
+    """A suite that plays only commands, as it is, in this process: each store.py that it starts is a fork of it."""
     os.environ['FLOOR_SHORT'] = '1'; sys.argv = [f'quick-{name}.py']; sys.path[0] = str(ROOT / 'checks'); import hand
     [code(str(ROOT / f'{n}.py')) for n in COMMANDS]; warnings.filterwarnings('ignore', 'This process', DeprecationWarning)
     def start(a, **k):
@@ -104,13 +104,13 @@ def suite(name):
 
 def same(name):
     """All that such a suite depends on, as one number."""
-    return hashlib.sha256(b''.join(p.read_bytes() for p in (*(ROOT / f'{n}.py' for n in COMMANDS), *sorted((ROOT / 'bin').iterdir()), *(ROOT / f'checks/{n}.py' for n in (name, 'hand', 'fast'))))).hexdigest()
+    return hashlib.sha256(b''.join(p.read_bytes() for p in (*(ROOT / f'{n}.py' for n in COMMANDS), *sorted((ROOT / 'bin').iterdir()), ROOT / 'target/release/board', *(ROOT / f'checks/{n}.py' for n in (name, 'hand', 'fast'))))).hexdigest()
 
 
 def serve(path, parent):
     """Ends with the process that wanted it."""
     signal.signal(signal.SIGCHLD, signal.SIG_IGN)
-    s = socket.socket(socket.AF_UNIX); s.bind(path); s.listen(128); s.settimeout(.5); [code(str(ROOT / n)) for n in ('store.py', 'work.py')]; pathlib.Path.read_bytes, pathlib.Path.read_text = read_bytes, read_text
+    s = socket.socket(socket.AF_UNIX); s.bind(path); s.listen(128); s.settimeout(.5); [code(str(ROOT / n)) for n in ('store.py',)]; pathlib.Path.read_bytes, pathlib.Path.read_text = read_bytes, read_text
     while os.getppid() == parent:
         try: c, _ = s.accept()
         except TimeoutError: continue
@@ -141,9 +141,9 @@ SHARED = ('board::played::', 7), ('board::screens::', 7), ('board::decides::a_cl
 # Of 41 faults that were hidden in the board the fast checks found 20, and quick finds the same 20. The click check found 3, each of them also found by another. Of the played keys 1 part found 1 that nothing else did.
 LEFT = 'board::decides::a_click_answers', 'board::played::'
 STAYS = '4/7'
-# This suite of the whole run is in quick too. Of 12 faults in work.py and store.py that the checks here missed it found the 3 that did harm, among them a done that does nothing. The suites store and
+# This suite of the whole run is in quick too. Of 12 faults in ph work and the store that the checks here missed it found the 3 that did harm, among them a done that does nothing. The suites store and
 # pieces found none of them. If it was green on the very same files it isn't played again.
-COMMANDS, ALSO = ('store', 'work', 'pieces'), ('work',)
+COMMANDS, ALSO = ('store',), ('work',)
 
 # The other checks are so short that these few programs play them, one after the other in each: 10 programs that start at once take 0.7 s only for that.
 TOGETHER = int(os.environ.get('TOGETHER', 6))

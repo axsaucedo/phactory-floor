@@ -104,7 +104,7 @@ impl Ph {
         })
     }
 
-    /// Whether they typed this message, for store.py and work.py. It is a question and no answer, so it is not in what ph was told.
+    /// Whether they typed this message, for store.py and ph work. It is a question and no answer, so it is not in what ph was told.
     fn whose(&self, id: &str, text: &str) -> String {
         if !self.new || !self.says_whose {
             return "{\"ok\":false,\"err\":\"unknown op whose\"}".into();
@@ -237,6 +237,7 @@ fn written(j: &J) -> String {
     match j {
         J::Null => "null".into(),
         J::Bool(b) => b.to_string(),
+        J::Int(n) => n.clone(),
         J::Num(n) => n.to_string(),
         J::Str(s) => quote(s),
         J::Arr(a) => format!("[{}]", a.iter().map(written).collect::<Vec<_>>().join(",")),

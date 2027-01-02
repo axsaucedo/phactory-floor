@@ -12,6 +12,7 @@ if int(os.environ['FLOOR_DEEP']) > 2: sys.exit(f'FAIL {sys.argv[0]} starts itsel
 PIECE = int(os.environ.get('FLOOR_PIECE', 0))   # 0 is the whole suite
 SHORT = bool(os.environ.get('FLOOR_SHORT'))   # played by make quick (fast.py): what waits on purpose, or needs a real ph, is left to the whole run
 TMP = ROOT / 'tmp' / 'checks' / (pathlib.Path(sys.argv[0]).stem + (f'-{PIECE}' if PIECE else ''))   # one for each suite and piece, since they run side by side
+WORK = [str(ROOT / 'target/release/board'), 'work']   # ph work, as bin/work starts it
 BOARD = pathlib.Path(os.environ.get('FLOOR_OF') or ROOT) / 'bin' / 'board'   # slower.py plays the same check with the program of another commit
 TIMES = bool(os.environ.get('FLOOR_TIMES'))   # only how long each key takes, once, for slower.py to compare
 def pieces(n):

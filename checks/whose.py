@@ -10,7 +10,7 @@ def lanterns(s, *a, **k): r = s.add('Paint the lanterns blue?', *(a or GIVES), *
 def answer(s): return json.loads((s.B / 'card.answer.json').read_text())
 def writes(s, **more): (s.B / 'card.answer.json').write_text(json.dumps({'comments': [], 'whole': [], 'yes': None, **more}))
 def none(s, what): s.ok(f'{what}: no piece, and no session hears of it', not s.pieces() and not s.heard('painter'), (s.pieces(), s.told.read_text()))
-def begins(s, id='card'): return s.run('work.py', 'card', json.loads((s.B / f'{id}.json').read_text())['short'])
+def begins(s, id='card'): return s.run('work', 'card', json.loads((s.B / f'{id}.json').read_text())['short'])
 def end(s, id='card', signs='y'): e = hand.entry(s.B, id); return f".{e['asked_as']}.{int(e['asked'] * 1000)}.{signs}"
 def told(k, sent=9e9): return [{'sent': sent, 'id': k['tell'], 'text': k['text']}]
 YES = {'at': 1, 'sent': 9e9, 'is': 'yes'}
@@ -71,8 +71,8 @@ def a_name_of_another(s):
     s.play(lambda: s.ph.typed, 'y'); s.ok('their key goes out under the name of the card that they answered', s.ph.typed and all(i.endswith(end(s)) for i in s.ph.typed), s.ph.typed); (s.B / 'other.answer.json').write_text(json.dumps({'comments': [], 'whole': [], 'yes': YES, 'told': [{'sent': 9e9, 'id': name, 'text': text}]})); begins(s, 'other'); none(s, 'and the other card')
 def by_hand(s):
     """The phantom takes a yes from a card: the page says what ph says of it, and so does the message."""
-    lanterns(s); writes(s, yes={'at': 1, 'sent': time.time(), 'is': 'yes'}); add = lambda t: s.run('work.py', 'add', '--title', t, '--project', 'shop', '--yes', 'All twelve lanterns are painted blue', '--source', f'card {s.short()}', '--ends', 'it is blue', '--steps', 'V').stdout[:3]
-    os.environ['PH_PANE'] = 'phantom'; s.more['PH_PANE'] = 'phantom'; a = add('By hand'); s.ok('its page says that ph does not confirm it', a and 'does not confirm this yes' in ''.join(s.pieces()), (a, s.pieces())); s.run('work.py', 'give', a, 'painter'); s.ok('and so does the message to its session', 'Ph does not confirm this yes' in ''.join(s.heard('painter')), s.told.read_text())
+    lanterns(s); writes(s, yes={'at': 1, 'sent': time.time(), 'is': 'yes'}); add = lambda t: s.run('work', 'add', '--title', t, '--project', 'shop', '--yes', 'All twelve lanterns are painted blue', '--source', f'card {s.short()}', '--ends', 'it is blue', '--steps', 'V').stdout[:3]
+    os.environ['PH_PANE'] = 'phantom'; s.more['PH_PANE'] = 'phantom'; a = add('By hand'); s.ok('its page says that ph does not confirm it', a and 'does not confirm this yes' in ''.join(s.pieces()), (a, s.pieces())); s.run('work', 'give', a, 'painter'); s.ok('and so does the message to its session', 'Ph does not confirm this yes' in ''.join(s.heard('painter')), s.told.read_text())
     k = s.keys('yes'); writes(s, yes=YES, told=told(k)); b = add('With a key'); s.ok('with a key it says nothing of it', b and 'does not confirm' not in next(p for p in s.pieces() if 'With a key' in p), s.pieces())
 def older(s):
     """A ph that does not know the question."""

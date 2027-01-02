@@ -514,7 +514,7 @@ def goes_on(id, at=''):
     if not any(x.get('is') != 'no' for x in said) and not (said and e.get('work')):   # a no is written on the page of its piece
         if any(str(x.get('sent')) == at and x.get('is', 'no') != 'no' for x in a.get('past') or []): subprocess.run([os.environ.get('PH_BIN', 'ph'), 'tell', 'phantom', f'The card {e["short"]} was asked anew before its yes was in the accepted work, so nothing began by that yes. Look whether it still counts'], capture_output=True)
         return
-    try: r = subprocess.run([sys.executable, str(pathlib.Path(__file__).with_name('work.py')), 'card', e['short']], capture_output=True, text=True, timeout=60, env={**os.environ, 'WORK_BOARD': str(DIR)}); line = '; '.join((r.stdout if r.returncode == 0 else r.stderr).split('\n')).strip('; ')
+    try: r = subprocess.run([str(pathlib.Path(__file__).with_name('target') / 'release/board'), 'work', 'card', e['short']], capture_output=True, text=True, timeout=60, env={**os.environ, 'WORK_BOARD': str(DIR)}); line = '; '.join((r.stdout if r.returncode == 0 else r.stderr).split('\n')).strip('; ')
     except subprocess.TimeoutExpired: line = 'nothing came back for a minute'
     if line: subprocess.run([os.environ.get('PH_BIN', 'ph'), 'tell', 'phantom', f'ph work, by the {"yes" if any(x.get("is") != "no" for x in said) else "no"} on card {e["short"]}: {line}'], capture_output=True)
 

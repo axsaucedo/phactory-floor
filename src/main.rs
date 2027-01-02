@@ -5,10 +5,17 @@ mod draw;
 mod entry;
 mod json;
 mod place;
+mod py;
+mod store;
+mod work;
 
 use md_editor::page;
 
 fn main() {
+    let words: Vec<String> = std::env::args_os().skip(1).map(|w| w.to_string_lossy().into_owned()).collect();
+    if words.first().is_some_and(|w| w == "work") {
+        std::process::exit(work::run(&words[1..]));
+    }
     let (Some(store), Some(dir)) = (std::env::var_os("BOARD_STORE"), std::env::var_os("BOARD_DIR")) else { fail("start it with bin/board, which knows where its entries are", 1) };
     // The three colours that lead, as ph names them: rrggbb,rrggbb,rrggbb.
     let one = |h: &str| u32::from_str_radix(h, 16).ok().map(|v| ((v >> 16) as u8, (v >> 8) as u8, v as u8));

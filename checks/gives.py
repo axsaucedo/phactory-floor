@@ -25,14 +25,14 @@ class Shop:
         with open(self.floor, 'a') as f: f.write(text + '\n')
         return {'comments': [], 'whole': [], 'id': tell, 'tell': tell, 'text': text, 'sent': time.time(), 'asked_as': e['asked_as'], 'yes': yes, 'each': list(each)}
     def send(self, keys, id='card'): return self.run('store.py', 'send', id, inp=json.dumps(keys))
-    def run(self, program, *a, inp=''): return subprocess.run([sys.executable, str(hand.ROOT / program), *a], input=inp, capture_output=True, text=True, env={**hand.env(self.B), **self.more, 'BOARD_KEY': '1', 'WORK_BOARD': str(self.B)})
+    def run(self, program, *a, inp=''): return subprocess.run([*(hand.WORK if program == 'work' else [sys.executable, str(hand.ROOT / program)]), *a], input=inp, capture_output=True, text=True, env={**hand.env(self.B), **self.more, 'BOARD_KEY': '1', 'WORK_BOARD': str(self.B)})
     def there(self, *panes): (self.D / 'ls.json').write_text(json.dumps([{'pane': p, 'state': 'idle', 'about': ''} for p in panes]))
     def ok(self, what, good, more=''):
         print('ok  ' if good else 'FAIL', what, '' if good else more, flush=True); self.good &= bool(good)
     def add(self, title, *a, id='card', kind='decision'):
         return hand.store(self.B, 'add', id, '--title', title, '--project', 'shop', '--kind', kind, '--summary', 'The shop has twelve lanterns. A yes costs an hour, a no costs nothing.', '--yes', 'All twelve lanterns are painted blue.', '--no', 'They stay as they are.', *a, inp='Twelve lanterns are there, and the paint too.', **self.more)
     def pieces(self): return [f.read_text() for f in sorted(self.W.glob('???.md'))] if self.W.exists() else []
-    def step(self): r = subprocess.run([sys.executable, str(hand.ROOT / 'work.py'), 'ls', '--json'], capture_output=True, text=True, env={**os.environ, **self.more, 'WORK_BOARD': str(self.B)}); return [w['step'] for w in json.loads(r.stdout)]
+    def step(self): r = subprocess.run([*hand.WORK, 'ls', '--json'], capture_output=True, text=True, env={**os.environ, **self.more, 'WORK_BOARD': str(self.B)}); return [w['step'] for w in json.loads(r.stdout)]
     def heard(self, who): return [l for l in self.told.read_text().split('\n') if l.startswith(f'tell|{who}|')]
     def short(self): return json.loads((self.B / 'card.json').read_text())['short']
     def play(self, done, *keys, comment=''):

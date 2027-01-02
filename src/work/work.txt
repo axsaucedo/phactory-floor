@@ -1,0 +1,45 @@
+ph work: the accepted work, a page for each piece in ~/.ph/phantom/work, with the source of its yes and its proof. Where a
+piece stands is not typed: it is looked up from the cards of the floor, the sessions of ph and git.
+
+  ph work                       what waits for the host user, for a merge, a test run, another piece or its end, what stands still, is at work and is next (ls --json for a program)
+  ph work ID                    the page of a piece, where it stands and by what, and all its cards with their answers
+
+Of the session that has the piece:
+  ph work ID branch [REPO BRANCH]... the branches it is built on, all of them, or without words the one of this folder. Once is enough: git tells the rest
+  ph work ID going "COMMENT"        a step began or is done, or the plan changed. It wakes nobody
+  ph work ID review "COMMENT"       the page of the step is ready for the host user
+  ph work ID question "COMMENT"     you cannot go on without an answer: the question with your advice
+  ph work ID stuck "COMMENT"        you cannot go on, and why
+  ph work ID waits run "WHICH"     it is held up by a test run, until your next report
+  ph work ID waits OTHER_ID         it is held up by another piece, until that one ends or you report again
+  ph work ID done "COMMENT"         all of it is finished, with what shows it
+  ph work ID piece "WHAT: ITS CHECK"    one more piece of the Verification
+  ph work ID checked N "PROOF"      piece N has passed its check against the real thing
+  ph work ID failed N "WHY"         its check fails, so it is open again
+
+Of the phantom alone:
+  ph work add --title T --project P --yes "THE WORDS" --source SOURCE --ends "WHERE"
+              [--steps V] [--begins V] [--piece "WHAT: ITS CHECK"]... [--after ID] [--found-in ID]
+              SOURCE is where the yes can be looked up: "ledger 2026-12-28 14:08:09", "card dm7", "log 2026-12-28 14:08" or "note FILE:LINE",
+              each in quotes. The time of the yes is taken from there
+              --steps V is for small work that never had the others. --begins V is for work whose ADRs have their yes already: it keeps
+              R and A as steps that are behind it, with this yes
+              [--guess MINUTES] is kept, and nothing counts with it
+  ph work import FILE           many at once: a line for each, as add and skip take them, and # before a remark. add ... --as NAME gives a piece a
+                                name that --after and --found-in of other lines may use. Every line is looked at first, and then all are written
+                                or none
+  ph work yes ID "THE WORDS" SOURCE     other words of the yes, or another source for them
+  ph work first ID              it is the next one
+  ph work give ID PANE          to a session, which gets one message with the page
+  ph work card SHORT            what the floor calls when a yes is sent: a card with --gives makes its piece and gives it, one with --work ID goes on
+                                a step. You get one line on it. On a permission with a comment beside the yes the piece waits for you to give it
+  ph work ID cards SHORT...     cards that belong to it and do not name it themselves, as older ones
+  ph work approved ID STEP "THE WORDS" SOURCE    a yes to a step that was not on a card. The next one begins
+  ph work end ID PROOF WHO      PROOF is commit REPO SHA, file PATH or page ADDRESS. WHO has looked at it, and is not the
+              session that did it. A commit has to be in main.
+              Its card goes from in progress by itself, and so it does after drop
+  ph work drop ID "REASON"      SOURCE of a later no, or the ID that replaces it
+  ph work check                 whether each source has its words and each proof is there, each yes has its piece, also one in a comment, on a page
+                                or in the chat, what is over and waits for its end, what stands still, what cannot be looked up, and what is
+                                under next though a session says it is at it. Sentences that are only perhaps a yes are counted; check --all lists them
+  ph work skip SOURCE "WHY"     that yes needs no piece, or it was none

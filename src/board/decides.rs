@@ -4,7 +4,7 @@
 //!
 //! `cargo test decides -- --test-threads=1`, since ground.rs sets the environment.
 use super::acts::{acts, commands, short, steps};
-use super::ground::{Ground, card, hide, keep, part, python, store_py};
+use super::ground::{Ground, card, hide, keep, part, store_py};
 use super::*;
 
 fn dir(name: &str) -> PathBuf {
@@ -584,8 +584,7 @@ fn a_piece_has_its_yes_only_when_all_is_answered() {
     card("lamp", &["--work", "b7b", "--step", "Research", "--ask", "The red one", "--ask", "The blue one"], "");
     let step = |each: &str| {
         std::fs::write(g.a.dir.join("lamp.answer.json"), format!("{{\"yes\": null, \"each\": [{each}], \"comments\": [], \"whole\": []}}")).unwrap();
-        let out = python(&store_py().with_file_name("work.py"), &["ls", "--json"], &[("WORK_BOARD", &g.a.dir.to_string_lossy())], "").unwrap_or_else(|e| panic!("work.py: {}", hide(&e)));
-        json::parse(&out).unwrap().arr()[0].get("step").str().to_string()
+        json::parse(&crate::work::list(&g.a.dir)).unwrap().arr()[0].get("step").str().to_string()
     };
     let (yes, no) = (r#"{"is": "yes", "sent": 1798800000}"#, r#"{"is": "no", "sent": 1798800000}"#);
     for (each, want) in [("null, null".to_string(), "Research"), (format!("{yes}, null"), "Research"), (format!("{no}, {no}"), "Research"), (format!("{yes}, {no}"), "ADRs")] {

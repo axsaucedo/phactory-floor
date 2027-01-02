@@ -572,7 +572,7 @@ impl Entry {
         text.trim_end().into()
     }
     /// What the new answers in the message are, and to which card as it stands here: the fingerprint of all that it asks and begins, when it was asked, and
-    /// y or n for each thing it asks. work.py compares it with the card before any work begins. Nothing for a message with no new answer, or for a session's question.
+    /// y or n for each thing it asks. ph work compares it with the card before any work begins. Nothing for a message with no new answer, or for a session's question.
     fn allows(&self) -> String {
         let sign = |s: Option<(bool, Option<f64>)>| match s { Some((true, None)) => 'y', Some((false, None)) => 'n', _ => '-' };
         let all: String = if self.each.is_empty() { sign(self.said).into() } else { self.each.iter().map(|q| sign(q.said)).collect() };
@@ -649,7 +649,7 @@ impl Entry {
         if let Some(old) = json::parse(j.get("old").str()) {
             e = if j.get("came").yes() { e.without(&old) } else { e.beside(&old) };
         }
-        // The end of its name counts at ph and in work.py, so it has to be that of this very card, asked now or before.
+        // The end of its name counts at ph and in ph work, so it has to be that of this very card, asked now or before.
         let (all, name) = (e.allows(), j.get("tell").str().split('.').collect::<Vec<_>>());
         let ends = match (&all.split('.').collect::<Vec<_>>()[..], &name[..]) {
             ([_, card, _, signs], [_, of, asked, said]) => (card, signs) == (of, said) && asked.parse::<i64>().is_ok(),
@@ -811,6 +811,7 @@ fn find_python() {
         let _ = PYTHON.set(p);
     }
 }
+#[cfg(not(test))]
 fn python() -> &'static str {
     // One that has gone since, as after an update, is not used.
     PYTHON.get().map(String::as_str).filter(|p| !p.starts_with('/') || Path::new(p).is_file()).unwrap_or("python3")
@@ -875,7 +876,7 @@ fn write_pressed(rx: mpsc::Receiver<String>, file: PathBuf) {
     }
 }
 /// A time in UTC, with its thousandths.
-fn utc(t: f64) -> String {
+pub fn utc(t: f64) -> String {
     let secs = t as libc::time_t;
     // SAFETY: a tm is plain data that the call fills.
     let tm = unsafe {
@@ -937,7 +938,7 @@ fn work_now(folder: &Path, dir: &Path, work: &str, ls: &[J], looking: bool) -> u
 
 /// What ph has waiting for the host user goes into a file beside the entries when it changes, and store.py makes rows of it.
 #[cfg_attr(test, allow(dead_code))]
-fn waiting(dir: PathBuf, store: PathBuf) {
+fn waiting(dir: PathBuf) {
     let (mut last, mut work, mut read) = (String::new(), String::new(), None::<(Instant, u64)>);
     let phantom = dir.parent().unwrap_or(&dir).to_path_buf();
     let folder = phantom.join("work");
@@ -965,14 +966,14 @@ fn waiting(dir: PathBuf, store: PathBuf) {
                 FRESH.store(true, Relaxed);
             }
         }
-        // The accepted work, for which work.py reads all of ph's log: 12 seconds after the last time if something has changed, and once a minute for the minutes in it
+        // The accepted work, for which src/work reads all of ph's log: 12 seconds after the last time if something has changed, and once a minute for the minutes in it
         // and while nobody looks.
         if folder.is_dir() {
             let (ls, looking) = got.as_ref().map_or((&[][..], true), |g| (&g.0[..], g.2));
             let now = work_now(&folder, &dir, &work, ls, looking);
             if read.is_none_or(|(at, was)| at.elapsed().as_secs() >= if looking && was != now { 11 } else { 60 }) {
-                let mut c = std::process::Command::new(python());
-                c.arg(store.with_file_name("work.py")).args(["ls", "--json"]).env("PH_DIR", phantom.parent().unwrap_or(&phantom)).stderr(std::process::Stdio::null());
+                let mut c = std::process::Command::new(std::env::current_exe().unwrap_or_default());
+                c.args(["work", "ls", "--json"]).env("PH_DIR", phantom.parent().unwrap_or(&phantom)).stderr(std::process::Stdio::null());
                 let new_work = c.output().ok().filter(|o| o.status.success()).map(|o| String::from_utf8_lossy(&o.stdout).into_owned());
                 // As it was before the reading: what changed meanwhile is read once more, and so is one that failed.
                 read = Some((Instant::now(), if new_work.is_some() { now } else { !now }));
@@ -1156,7 +1157,7 @@ fn age(asked: f64) -> String {
     if s < 3600.0 { format!("{} min", (s / 60.0) as i64) } else if s < 48.0 * 3600.0 { format!("{} h", (s / 3600.0) as i64) } else { format!("{} d", (s / 86400.0) as i64) }
 }
 
-fn clock(t: f64) -> String {
+pub fn clock(t: f64) -> String {
     let at = |t: f64| {
         let t = t as libc::time_t;
         // SAFETY: a tm is plain data that the call fills.
@@ -1506,8 +1507,8 @@ pub fn run(mut tty: Tty, store: PathBuf, dir: PathBuf, size: Size) -> Result<(),
     let enters = asks::enters();
     #[cfg(not(test))]
     if std::env::var_os("PH_NOTES").is_some() {
-        let (dir, store) = (dir.clone(), store.clone());
-        std::thread::spawn(move || waiting(dir, store));
+        let dir = dir.clone();
+        std::thread::spawn(move || waiting(dir));
     }
     tty.write(BEGIN);
     let theme = Theme { lead: page::lead() };

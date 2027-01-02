@@ -12,7 +12,7 @@ panes = [{'pane': p, 'state': 'working'} for p in ('phone', 'radio', 'oven', 'ti
 waits = [{'n': 1, 'group': 'holds', 'kind': 'needs', 'pane': 'radio', 'state': 'idle', 'who': 'radio', 'message': 'Which song is first?', 'waiting_since': now - 60}]
 ph = D / 'ph-stand-in'; ph.write_text(f"#!/bin/sh\n[ \"$1\" = ls ] && echo '{json.dumps(panes)}' && exit\n[ \"$1\" = waiting ] && echo '{json.dumps(waits)}' && exit\nexit 0\n"); ph.chmod(0o755)
 def work(*a):
-    r = subprocess.run([sys.executable, str(hand.ROOT / 'work.py'), *a], capture_output=True, text=True, env={**{k: v for k, v in os.environ.items() if not k.startswith('PH_')}, 'PH_DIR': str(P), 'PH_BIN': str(ph), 'PH_PANE': 'phantom'}); assert not r.returncode, r.stderr; return r.stdout.split()[0]
+    r = subprocess.run([*hand.WORK, *a], capture_output=True, text=True, env={**{k: v for k, v in os.environ.items() if not k.startswith('PH_')}, 'PH_DIR': str(P), 'PH_BIN': str(ph), 'PH_PANE': 'phantom'}); assert not r.returncode, r.stderr; return r.stdout.split()[0]
 def piece(title, project, pane): i = work('add', '--title', title, '--project', project, '--yes', 'go on', '--source', f'ledger {stamp}', '--ends', 'it is there', '--guess', '30', '--steps', 'V'); work('give', i, pane); return i
 A = piece('Paint the red boat', 'harbour', 'phone'); B = piece('Harbour: count the ships', 'harbour', 'radio')
 q = lambda code, pane, folder, text='Trust this folder?', **k: {'code': code, 'pane': pane, 'name': pane, 'kind': 'dialog', 'agent': 'claude', 'about': 'It sorts the shelves', 'folder': folder, 'asks': text, 'yes': 'Enter', 'no': 'Escape', 'since': now - 100, 'text': text, **k}

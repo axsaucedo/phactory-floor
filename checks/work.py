@@ -12,7 +12,7 @@ ph = D / 'ph-stand-in'; ph.write_text(f'#!/bin/sh\n[ "$1" = ls ] && cat {ls} && 
 (P / 'mandate-ledger.md').write_text('- 2026-12-28 09:00:05 UTC: the host user answered on the Phactory Floor, by keys from a terminal window: "On the Phactory Floor, a2b \\"A sign?\\" (shop, entry sign), the owner says:\\n    Yes: it is hung"\n'); (B / 'sign.json').write_text(json.dumps({'id': 'sign', 'short': 'a2b', 'title': 'A sign?', 'state': 'progress', 'yes': 'it is hung'})); (B / 'sign.answer.json').write_text(json.dumps({'yes': {'is': 'yes', 'sent': 5}, 'comments': [], 'whole': []}))
 T0 = 1798440000.0; clock = [T0]
 def work(*a, by='phantom'):
-    return subprocess.run([sys.executable, str(hand.ROOT / 'work.py'), *map(str, a)], capture_output=True, text=True, env={**{k: v for k, v in os.environ.items() if not k.startswith('PH_')}, 'PH_DIR': str(P), 'PH_BIN': str(ph), 'PH_PANE': by, 'WORK_NOW': str(clock[0])})
+    return subprocess.run([*hand.WORK, *map(str, a)], capture_output=True, text=True, env={**{k: v for k, v in os.environ.items() if not k.startswith('PH_')}, 'PH_DIR': str(P), 'PH_BIN': str(ph), 'PH_PANE': by, 'WORK_NOW': str(clock[0])})
 def later(minutes): clock[0] += minutes * 60
 def heard(): t = told.read_text().split('\n')[:-1]; told.write_text(''); return t
 def state(pane, s): log.open('a').write(json.dumps({'pane': pane, 'state': s, 'kind': '', 't': int(clock[0] * 1000)}) + '\n'); now = {p['pane']: p for p in json.loads(ls.read_text())}; now[pane] = {'pane': pane, 'state': s}; ls.write_text(json.dumps(list(now.values())))
@@ -81,7 +81,7 @@ work('give', two2, 'cart'); later(9); r = work('end', two2, f'file {ph}', 'phant
 # ---- two at the same moment
 if not hand.SHORT:   # 40 programs of their own, and a ph that takes 4 s
     BELL = piece('The two who report at once'); work('give', BELL, 'shop'); slow = D / 'ph-slow'; slow.write_text(f'#!/bin/sh\n[ "$1" = ls ] && cat {ls} && exit\ntouch {D}/told-now; sleep 4\n'); slow.chmod(0o755)
-    def begin(text, by='shop', ph=ph): return subprocess.Popen([sys.executable, str(hand.ROOT / 'work.py'), BELL, 'going', text], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env={**{k: v for k, v in os.environ.items() if not k.startswith('PH_')}, 'PH_DIR': str(P), 'PH_BIN': str(ph), 'PH_PANE': by, 'WORK_NOW': str(clock[0])})
+    def begin(text, by='shop', ph=ph): return subprocess.Popen([*hand.WORK, BELL, 'going', text], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env={**{k: v for k, v in os.environ.items() if not k.startswith('PH_')}, 'PH_DIR': str(P), 'PH_BIN': str(ph), 'PH_PANE': by, 'WORK_NOW': str(clock[0])})
     said = [f'pull {n} by {by}.' for n in range(20) for by in ('hand', 'rope')]; errs = []
     for left, right in zip(said[::2], said[1::2]): both = begin(left), begin(right); errs += [x.communicate()[1] for x in both]
     ok('two reports at the same moment: none fails', not any(errs), [e[-200:] for e in errs if e][:2]); ok('and none is lost', all(x in page(BELL) for x in said), [x for x in said if x not in page(BELL)])
@@ -102,7 +102,7 @@ if not hand.SHORT:
     import house
     class H(house.House):
         def before(self):
-            subprocess.run(['make', '-s', '-C', str(hand.ROOT), 'plugin'], env={**os.environ, 'PH_DIR': str(house.P)}, check=True, stdout=subprocess.DEVNULL); f = house.P / 'plugins/work'; here = [p for p in f.rglob('*') if p.is_file() and str(hand.ROOT) in p.read_text()]; ok('make plugin puts a whole copy there, which names no folder of this Mac', not here and (f / 'bin/work').is_file(), here); w = house.P / 'phantom/work'; w.mkdir(parents=True); (w / 'k3k.md').write_text(E1.replace(f'id: {ID}', 'id: k3k').replace('session: shop', 'session: p1').replace('\nended: ', '\nwhy: '))
+            subprocess.run(['make', '-s', '-C', str(hand.ROOT), 'plugin'], env={**os.environ, 'PH_DIR': str(house.P)}, check=True, stdout=subprocess.DEVNULL); f = house.P / 'plugins/work'; here = [p for p in f.rglob('*') if p.is_file() and str(hand.ROOT).encode() in p.read_bytes()]; ok('make plugin puts a whole copy there, which names no folder of this Mac', not here and (f / 'bin/work').is_file(), here); w = house.P / 'phantom/work'; w.mkdir(parents=True); (w / 'k3k.md').write_text(E1.replace(f'id: {ID}', 'id: k3k').replace('session: shop', 'session: p1').replace('\nended: ', '\nwhy: '))
     h = H()
     try:
         pane = json.loads(h.ph('ls', '--json').stdout)[0]['pane']; f = house.P / 'phantom/work/k3k.md'; f.write_text(f.read_text().replace('session: p1', f'session: {pane}')); h.ph('send', pane, 'ph work k3k question "may the bell ring?"'); h.ph('send', pane, '--key', 'Enter')
