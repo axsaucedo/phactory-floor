@@ -1,4 +1,4 @@
-//! The pace of the day, as a strip at the very top of every screen of ours. phactory-metrics counts and draws it, into two files: the
+//! The pace of the day, as a strip at the very top of every screen of ours. phantom-metrics counts and draws it, into two files: the
 //! picture, and what the pointer finds in it. Here stand only its place, and the line, the dot and the box of the pointer.
 use super::*;
 

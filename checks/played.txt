@@ -32,13 +32,13 @@ keys C-a y
     card look: progress, yes: yes sent
       sent, line 3 of look.md, on "The lamps are old.": "why is it slow? o y n q\nis it the engine?"
       sent, on the whole: "go on."
-    to the phantom: On the Phactory Floor, a0b "How is the shop lit?" (shop, entry look), the owner says:
+    to the phantom: On the Phantom Floor, a0b "How is the shop lit?" (shop, entry look), the owner says:
           Yes: It moves to the window.
           The question, line 3, on "The lamps are old.": why is it slow? o y n q
           is it the engine?
           On the whole: go on.
           To version 556e of the card, asked DAY 00:00 UTC
-    to ph: answer 1 | floor |  |  |  | On the Phactory Floor, a0b "How is the shop lit?" (shop, entry look), the owner says:
+    to ph: answer 1 | floor |  |  |  | On the Phantom Floor, a0b "How is the shop lit?" (shop, entry look), the owner says:
           Yes: It moves to the window.
           The question, line 3, on "The lamps are old.": why is it slow? o y n q
           is it the engine?
@@ -173,10 +173,10 @@ keys left
 keys right enter
     state: screen=overview id=lamp row=0 entries=1 list=0 bar=sent:_no keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
     card lamp: progress, yes: no sent
-    to the phantom: On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
+    to the phantom: On the Phantom Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
           No: The place stays empty.
           To version 5ef1 of the card, asked DAY 00:00 UTC
-    to ph: answer 1 | floor |  |  |  | On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
+    to ph: answer 1 | floor |  |  |  | On the Phantom Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
           No: The place stays empty.
           To version 5ef1 of the card, asked DAY 00:00 UTC |
 keys enter
@@ -203,10 +203,10 @@ keys C-a y
 keys C-a enter
     state: screen=overview id=three row=0 entries=1 list=0 bar=sent:_1_of_3_answers keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
     card three: open, yes: -, yes sent, -, -
-    to the phantom: On the Phactory Floor, a0b "May the lantern move?" (shop, entry three), the owner says:
+    to the phantom: On the Phantom Floor, a0b "May the lantern move?" (shop, entry three), the owner says:
           Yes, The shop opens
           To version 8032 of the card, asked DAY 00:00 UTC
-    to ph: answer 1 | floor |  |  |  | On the Phactory Floor, a0b "May the lantern move?" (shop, entry three), the owner says:
+    to ph: answer 1 | floor |  |  |  | On the Phantom Floor, a0b "May the lantern move?" (shop, entry three), the owner says:
           Yes, The shop opens
           To version 8032 of the card, asked DAY 00:00 UTC |
 keys enter up down down down right enter
@@ -218,10 +218,10 @@ keys C-a y
 keys C-a enter
     state: screen=overview id=three row=0 entries=1 list=0 bar=sent:_1_of_3_answers keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
     card three: open, yes: -, yes sent, yes sent, -
-    to the phantom: On the Phactory Floor, a0b "May the lantern move?" (shop, entry three), the owner says:
+    to the phantom: On the Phantom Floor, a0b "May the lantern move?" (shop, entry three), the owner says:
           Yes, The page is pushed
           To version 8032 of the card, asked DAY 00:00 UTC
-    to ph: answer 2 | floor |  |  |  | On the Phactory Floor, a0b "May the lantern move?" (shop, entry three), the owner says:
+    to ph: answer 2 | floor |  |  |  | On the Phantom Floor, a0b "May the lantern move?" (shop, entry three), the owner says:
           Yes, The page is pushed
           To version 8032 of the card, asked DAY 00:00 UTC |
 
@@ -234,10 +234,10 @@ start 65 47
 keys enter C-a n
     state: screen=overview id=three row=0 entries=1 list=0 bar=sent:_no_to_all_3 keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
     card three: progress, yes: -, no sent, no sent, no sent
-    to the phantom: On the Phactory Floor, a0b "May the lantern move?" (shop, entry three), the owner says:
+    to the phantom: On the Phantom Floor, a0b "May the lantern move?" (shop, entry three), the owner says:
           No to all: All three stay here.
           To version 8032 of the card, asked DAY 00:00 UTC
-    to ph: answer 1 | floor |  |  |  | On the Phactory Floor, a0b "May the lantern move?" (shop, entry three), the owner says:
+    to ph: answer 1 | floor |  |  |  | On the Phantom Floor, a0b "May the lantern move?" (shop, entry three), the owner says:
           No to all: All three stay here.
           To version 8032 of the card, asked DAY 00:00 UTC |
 
@@ -255,9 +255,9 @@ keys C-a enter
     state: screen=overview id=lamp row=0 entries=1 list=0 bar=sent:_1_comment keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
     card lamp: progress, yes: yes not sent
       sent, on the whole: "is it dark there?"
-    to the phantom: On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
+    to the phantom: On the Phantom Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
           On the whole: is it dark there?
-    to ph: answer 1 | floor |  |  |  | On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
+    to ph: answer 1 | floor |  |  |  | On the Phantom Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
           On the whole: is it dark there? |
 look
     > the list
@@ -285,12 +285,12 @@ keys g enter C-a enter
     state: screen=overview id=key row=0 entries=1 list=0 bar=sent:_yes,_with_1_comment keys=enter_open|t_its_tab|v_lines|q_to_the_phantom pace=0 drawn=0 words=
     card key: progress, yes: yes sent
       sent, on the whole: "not on Sunday"
-    to the phantom: On the Phactory Floor, a0b "The sign goes out: may it?" (shop, entry key), the owner says:
+    to the phantom: On the Phantom Floor, a0b "The sign goes out: may it?" (shop, entry key), the owner says:
           Yes: yes, hang it out
           On the whole: not on Sunday
           To version 81de of the card, asked DAY 00:00 UTC
     to ph: answer 2 | enter | shop | a0b | The sign goes out: may it? | yes | eWVzLCBoYW5nIGl0IG91dApBbmQgYSBjb21tZW50IGJlc2lkZSBpdCwgd2hpY2ggY291bnRzIHdoZXJlIGl0IHNheXMgc29tZXRoaW5nIGVsc2U6IG5vdCBvbiBTdW5kYXk=
-      answer 3 | floor |  |  |  | On the Phactory Floor, a0b "The sign goes out: may it?" (shop, entry key), the owner says:
+      answer 3 | floor |  |  |  | On the Phantom Floor, a0b "The sign goes out: may it?" (shop, entry key), the owner says:
           Yes: yes, hang it out
           On the whole: not on Sunday
           To version 81de of the card, asked DAY 00:00 UTC |
@@ -330,11 +330,11 @@ keys C-a y
     state: screen=overview id=card row=0 entries=1 list=0 bar=sent:_yes,_with_1_comment keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
     card card: progress, yes: yes sent
       sent, on the whole: "yes, but only the left wing"
-    to the phantom: On the Phactory Floor, a1b "Paint the lanterns blue?" (shop, entry card), the owner says:
+    to the phantom: On the Phantom Floor, a1b "Paint the lanterns blue?" (shop, entry card), the owner says:
           Yes: All twelve lanterns are painted blue.
           On the whole: yes, but only the left wing
           To version 3817 of the card, asked DAY 00:00 UTC
-    to ph: answer 1 | floor |  |  |  | On the Phactory Floor, a1b "Paint the lanterns blue?" (shop, entry card), the owner says:
+    to ph: answer 1 | floor |  |  |  | On the Phantom Floor, a1b "Paint the lanterns blue?" (shop, entry card), the owner says:
           Yes: All twelve lanterns are painted blue.
           On the whole: yes, but only the left wing
           To version 3817 of the card, asked DAY 00:00 UTC |
@@ -360,10 +360,10 @@ start 100 40
 keys enter C-a n
     state: screen=overview id=card row=0 entries=1 list=0 bar=sent:_no keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
     card card: progress, yes: no sent
-    to the phantom: On the Phactory Floor, a1b "Paint the door green?" (shop, entry card), the owner says:
+    to the phantom: On the Phantom Floor, a1b "Paint the door green?" (shop, entry card), the owner says:
           No: It stays.
           To version d538 of the card, asked DAY 00:00 UTC
-    to ph: answer 1 | floor |  |  |  | On the Phactory Floor, a1b "Paint the door green?" (shop, entry card), the owner says:
+    to ph: answer 1 | floor |  |  |  | On the Phantom Floor, a1b "Paint the door green?" (shop, entry card), the owner says:
           No: It stays.
           To version d538 of the card, asked DAY 00:00 UTC |
 
@@ -378,10 +378,10 @@ sessions phantom
 keys enter C-a y
     state: screen=overview id=card row=0 entries=1 list=0 bar=sent:_yes keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
     card card: progress, yes: yes sent
-    to the phantom: On the Phactory Floor, a1b "Hang the lanterns up again?" (shop, entry card), the owner says:
+    to the phantom: On the Phantom Floor, a1b "Hang the lanterns up again?" (shop, entry card), the owner says:
           Yes: They hang again.
           To version 70a3 of the card, asked DAY 00:00 UTC
-    to ph: answer 1 | floor |  |  |  | On the Phactory Floor, a1b "Hang the lanterns up again?" (shop, entry card), the owner says:
+    to ph: answer 1 | floor |  |  |  | On the Phantom Floor, a1b "Hang the lanterns up again?" (shop, entry card), the owner says:
           Yes: They hang again.
           To version 70a3 of the card, asked DAY 00:00 UTC |
     to a session: tell|phantom|ph work, by the yes on card a1b: ??? is made; no session has it: painter is not there|
@@ -408,15 +408,15 @@ keys C-a y
     state: screen=overview id=lamp row=0 entries=1 list=0 bar=May_the_lantern_move?:_ph_did_not_answer,_it_may_have_gone_out_already._Your_words_are_kept keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
     card lamp: open, yes: yes not sent
       not sent, on the whole: "only on Sunday"
-    to ph: answer 1 | floor |  |  |  | On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
+    to ph: answer 1 | floor |  |  |  | On the Phantom Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
           Yes: The red one is bought.
           On the whole: only on Sunday
           To version 5ef1 of the card, asked DAY 00:00 UTC | 
-      answer 1 | floor |  |  |  | On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
+      answer 1 | floor |  |  |  | On the Phantom Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
           Yes: The red one is bought.
           On the whole: only on Sunday
           To version 5ef1 of the card, asked DAY 00:00 UTC | 
-      answer 1 | floor |  |  |  | On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
+      answer 1 | floor |  |  |  | On the Phantom Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
           Yes: The red one is bought.
           On the whole: only on Sunday
           To version 5ef1 of the card, asked DAY 00:00 UTC |
@@ -428,11 +428,11 @@ keys g enter C-a n
     state: screen=overview id=lamp row=0 entries=1 list=0 bar=sent:_no,_with_1_comment keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
     card lamp: progress, yes: no sent
       sent, on the whole: "only on Sunday"
-    to the phantom: On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
+    to the phantom: On the Phantom Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
           No, in place of the yes of 00:00, if that one came: The place stays empty.
           On the whole: only on Sunday
           To version 5ef1 of the card, asked DAY 00:00 UTC
-    to ph: answer 2 | floor |  |  |  | On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
+    to ph: answer 2 | floor |  |  |  | On the Phantom Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
           No, in place of the yes of 00:00, if that one came: The place stays empty.
           On the whole: only on Sunday
           To version 5ef1 of the card, asked DAY 00:00 UTC |
@@ -447,23 +447,23 @@ ph lost
 keys enter C-a y
     state: screen=overview id=lamp row=0 entries=1 list=0 bar=May_the_lantern_move?:_ph_did_not_answer,_it_may_have_gone_out_already._Your_words_are_kept keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
     card lamp: open, yes: yes not sent
-    to ph: answer 1 | floor |  |  |  | On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
+    to ph: answer 1 | floor |  |  |  | On the Phantom Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
           Yes: The red one is bought.
           To version 5ef1 of the card, asked DAY 00:00 UTC | 
-      answer 1 | floor |  |  |  | On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
+      answer 1 | floor |  |  |  | On the Phantom Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
           Yes: The red one is bought.
           To version 5ef1 of the card, asked DAY 00:00 UTC | 
-      answer 1 | floor |  |  |  | On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
+      answer 1 | floor |  |  |  | On the Phantom Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
           Yes: The red one is bought.
           To version 5ef1 of the card, asked DAY 00:00 UTC |
 ph takes
 keys g enter C-a y
     state: screen=overview id=lamp row=0 entries=1 list=0 bar=sent:_yes keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
     card lamp: progress, yes: yes sent
-    to the phantom: On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
+    to the phantom: On the Phantom Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
           Yes: The red one is bought.
           To version 5ef1 of the card, asked DAY 00:00 UTC
-    to ph: answer 1 | floor |  |  |  | On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
+    to ph: answer 1 | floor |  |  |  | On the Phantom Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
           Yes: The red one is bought.
           To version 5ef1 of the card, asked DAY 00:00 UTC |
 
@@ -482,19 +482,19 @@ keys C-a y
     state: screen=overview id=lamp row=0 entries=1 list=0 bar=sent:_yes,_with_1_comment keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
     card lamp: progress, yes: yes sent
       sent, on the whole: "only on Sunday"
-    to the phantom: On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
+    to the phantom: On the Phantom Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
           Yes: The red one is bought.
           On the whole: only on Sunday
           To version 5ef1 of the card, asked DAY 00:00 UTC
-    to ph: answer 1 | floor |  |  |  | On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
+    to ph: answer 1 | floor |  |  |  | On the Phantom Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
           Yes: The red one is bought.
           On the whole: only on Sunday
           To version 5ef1 of the card, asked DAY 00:00 UTC | 
-      answer 1 | floor |  |  |  | On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
+      answer 1 | floor |  |  |  | On the Phantom Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
           Yes: The red one is bought.
           On the whole: only on Sunday
           To version 5ef1 of the card, asked DAY 00:00 UTC | 
-      answer 1 | floor |  |  |  | On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
+      answer 1 | floor |  |  |  | On the Phantom Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
           Yes: The red one is bought.
           On the whole: only on Sunday
           To version 5ef1 of the card, asked DAY 00:00 UTC |
@@ -509,13 +509,13 @@ ph late
 keys enter C-a y
     state: screen=overview id=lamp row=0 entries=1 list=0 bar=May_the_lantern_move?:_ph_did_not_answer,_it_may_have_gone_out_already._Your_words_are_kept keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
     card lamp: open, yes: yes not sent
-    to ph: answer 1 | floor |  |  |  | On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
+    to ph: answer 1 | floor |  |  |  | On the Phantom Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
           Yes: The red one is bought.
           To version 5ef1 of the card, asked DAY 00:00 UTC | 
-      answer 1 | floor |  |  |  | On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
+      answer 1 | floor |  |  |  | On the Phantom Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
           Yes: The red one is bought.
           To version 5ef1 of the card, asked DAY 00:00 UTC | 
-      answer 1 | floor |  |  |  | On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
+      answer 1 | floor |  |  |  | On the Phantom Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
           Yes: The red one is bought.
           To version 5ef1 of the card, asked DAY 00:00 UTC |
 keys g enter C "and a shade" enter
@@ -526,7 +526,7 @@ ph goes-on
     state: screen=entry id=lamp at=page home=1 part=2 line=0 editing=0 drafts=1 comments=1 pick=yes lit=0 refused=0 leads=none up=0 bar=sent:_yes keys=C-a_send|enter_comment|C_on_all_of_it|tab_parts pace=0 drawn=0 words=
     card lamp: progress, yes: yes sent
       not sent, on the whole: "and a shade"
-    to the phantom: On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
+    to the phantom: On the Phantom Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
           Yes: The red one is bought.
           To version 5ef1 of the card, asked DAY 00:00 UTC
 ph takes
@@ -534,9 +534,9 @@ keys C-a enter
     state: screen=overview id=lamp row=0 entries=1 list=0 bar=sent:_1_comment keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
     card lamp: progress, yes: yes sent
       sent, on the whole: "and a shade"
-    to the phantom: On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
+    to the phantom: On the Phantom Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
           On the whole: and a shade
-    to ph: answer 2 | floor |  |  |  | On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
+    to ph: answer 2 | floor |  |  |  | On the Phantom Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
           On the whole: and a shade |
 
 == ph has seen no key for a yes
@@ -554,11 +554,11 @@ keys C-a y
     state: screen=overview id=lamp row=0 entries=1 list=0 bar=May_the_lantern_move?:_your_yes_didn't_arrive_as_yours keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
     card lamp: open, yes: yes not sent
       not sent, on the whole: "only on Sunday"
-    to the phantom: On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
+    to the phantom: On the Phantom Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
           Yes: The red one is bought.
           On the whole: only on Sunday
           To version 5ef1 of the card, asked DAY 00:00 UTC
-    to ph: answer 1 | floor |  |  |  | On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
+    to ph: answer 1 | floor |  |  |  | On the Phantom Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
           Yes: The red one is bought.
           On the whole: only on Sunday
           To version 5ef1 of the card, asked DAY 00:00 UTC |
@@ -571,11 +571,11 @@ keys g enter C-a y
     state: screen=overview id=lamp row=0 entries=1 list=0 bar=sent:_yes,_with_1_comment keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
     card lamp: progress, yes: yes sent
       sent, on the whole: "only on Sunday"
-    to the phantom: On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
+    to the phantom: On the Phantom Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
           Yes: The red one is bought.
           On the whole: only on Sunday
           To version 5ef1 of the card, asked DAY 00:00 UTC
-    to ph: answer 2 | floor |  |  |  | On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
+    to ph: answer 2 | floor |  |  |  | On the Phantom Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
           Yes: The red one is bought.
           On the whole: only on Sunday
           To version 5ef1 of the card, asked DAY 00:00 UTC |
@@ -595,7 +595,7 @@ keys C-a y
     state: screen=overview id=lamp row=0 entries=1 list=0 bar=May_the_lantern_move?:_not_sent,_cannot_write_the_file;_nothing_was_sent._Your_words_are_kept keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
     card lamp: open, yes: yes not sent
       not sent, on the whole: "only on Sunday"
-    to ph: answer 1 | floor |  |  |  | On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
+    to ph: answer 1 | floor |  |  |  | On the Phantom Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
           Yes: The red one is bought.
           On the whole: only on Sunday
           To version 5ef1 of the card, asked DAY 00:00 UTC |
@@ -607,11 +607,11 @@ keys g enter C-a enter
     state: screen=overview id=lamp row=0 entries=1 list=0 bar=sent:_yes,_with_1_comment keys=enter_open|v_lines|q_to_the_phantom pace=0 drawn=0 words=
     card lamp: progress, yes: yes sent
       sent, on the whole: "only on Sunday"
-    to the phantom: On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
+    to the phantom: On the Phantom Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
           Yes: The red one is bought.
           On the whole: only on Sunday
           To version 5ef1 of the card, asked DAY 00:00 UTC
-    to ph: answer 2 | floor |  |  |  | On the Phactory Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
+    to ph: answer 2 | floor |  |  |  | On the Phantom Floor, a0b "May the lantern move?" (shop, entry lamp), the owner says:
           Yes: The red one is bought.
           On the whole: only on Sunday
           To version 5ef1 of the card, asked DAY 00:00 UTC |
@@ -625,11 +625,11 @@ start 65 47
 keys enter C-a y
     state: screen=overview id=key row=0 entries=1 list=0 bar=sent:_yes keys=enter_open|t_its_tab|v_lines|q_to_the_phantom pace=0 drawn=0 words=
     card key: progress, yes: yes sent
-    to the phantom: On the Phactory Floor, a0b "The sign goes out: may it?" (shop, entry key), the owner says:
+    to the phantom: On the Phantom Floor, a0b "The sign goes out: may it?" (shop, entry key), the owner says:
           Yes: yes, hang it out
           To version 81de of the card, asked DAY 00:00 UTC
     to ph: answer 1 | enter | shop | a0b | The sign goes out: may it? | yes | eWVzLCBoYW5nIGl0IG91dA==
-      answer 2 | floor |  |  |  | On the Phactory Floor, a0b "The sign goes out: may it?" (shop, entry key), the owner says:
+      answer 2 | floor |  |  |  | On the Phantom Floor, a0b "The sign goes out: may it?" (shop, entry key), the owner says:
           Yes: yes, hang it out
           To version 81de of the card, asked DAY 00:00 UTC |
 ph becomes "not known" "ph stopped while it was typed"

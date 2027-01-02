@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The pace of the day at the very top: its height by the window, the words at the pointer, the key that switches it, and that nothing below it
-is hit wrong or lost. The metrics are a stand-in that writes the two files as phactory-metrics does, and writes them again after a while."""
+is hit wrong or lost. The metrics are a stand-in that writes the two files as phantom-metrics does, and writes them again after a while."""
 import fcntl, os, shutil, signal, struct, subprocess, sys, termios, time
 from concurrent.futures import ThreadPoolExecutor
 import hand

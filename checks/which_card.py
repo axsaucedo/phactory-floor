@@ -11,7 +11,7 @@ ENTER = ('--enter', 'shop', 'yes, hang it', 'no, wait')
 CASES = {
     'silent': ((), None, 'it may have gone out already', 'press once more'),
     'refused': ((), 'cannot write the file; nothing was sent', 'cannot write the file', 'send it again'),
-    'no proof': (ENTER, 'ph has seen no key of the host user on the Phactory Floor just now; nothing was answered', "your yes didn't arrive as yours", 'press y once more'),
+    'no proof': (ENTER, 'ph has seen no key of the host user on the Phantom Floor just now; nothing was answered', "your yes didn't arrive as yours", 'press y once more'),
     'no proof later': ((), '', "your yes didn't arrive as yours", 'press y once more'),
 }
 def play(name, row=False):

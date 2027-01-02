@@ -1,6 +1,6 @@
-# Working in phactory-floor
+# Working in phantom-floor
 
-The Phactory Floor: one place where a person reviews, answers and allows what their sessions bring them.
+The Phantom Floor: one place where a person reviews, answers and allows what their sessions bring them.
 
 Read `adrs/README.md` first: it has the rules of the design, how the work goes and what is open. A change that alters a rule changes it there in the same commit.
 

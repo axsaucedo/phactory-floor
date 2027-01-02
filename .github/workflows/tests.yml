@@ -33,7 +33,7 @@ jobs:
           brew install --quiet ruff shellcheck tmux fzf neovim jq coreutils dust
           npm install --global --silent ccusage@20.0.46
           python3 -m pip install --quiet --break-system-packages pillow==12.3.0
-          ph=$(git ls-remote https://github.com/axsaucedo/phactory.git refs/heads/main | cut -f1)
+          ph=$(git ls-remote https://github.com/axsaucedo/phantom-factory.git refs/heads/main | cut -f1)
           [ -n "$ph" ] || { echo "GitHub names no main of ph"; exit 1; }
           echo "ph=$ph" >> "$GITHUB_OUTPUT"
         id: programs
@@ -46,7 +46,7 @@ jobs:
       - if: steps.ph.outputs.cache-hit != 'true'
         run: |
           git init --quiet ~/ph-source && cd ~/ph-source
-          git fetch --quiet --depth 1 https://github.com/axsaucedo/phactory.git ${{ steps.programs.outputs.ph }}
+          git fetch --quiet --depth 1 https://github.com/axsaucedo/phantom-factory.git ${{ steps.programs.outputs.ph }}
           git checkout --quiet FETCH_HEAD
           make build
           mkdir -p ~/ph/target/release && cp target/release/ph ~/ph/target/release/

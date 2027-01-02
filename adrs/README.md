@@ -1,6 +1,6 @@
 # How the floor is, and why
 
-The Phactory Floor stands in ph beside the phantom. It shows what needs the host user, who is the person that the sessions work for: cards to answer, to comment on and to allow. On `w` it shows the Phactory Work, the accepted work that `ph work` keeps.
+The Phantom Floor stands in ph beside the phantom. It shows what needs the host user, who is the person that the sessions work for: cards to answer, to comment on and to allow. On `w` it shows the Phantom Work, the accepted work that `ph work` keeps.
 
 ## Where it is
 
@@ -43,7 +43,7 @@ The Phactory Floor stands in ph beside the phantom. It shows what needs the host
   - A program that has our pane for a while gets the row ready made: `FLOOR_ROW` is the text for its last row, and `FLOOR_KEYS` a JSON list of `[key, from column, to column, whether it is the open one]`. It ends with 10 and the place of the key in that list, and with 0 for the way back. The 2D engine does that for all that run in it.
   - A new screen is one line in `SCREENS` and one in `go_to`.
 - **The pace of the day stands at the very top,** over the list and the Work: seven rows, two in a window below 30 rows, none below 16. When a card opens it leaves to the top with the list, in the same movement, and the page has the whole pane from the first picture on. It comes back with the list, and a key pressed meanwhile lands it at once. `p` makes it small, two rows, and large again, and says so, since a key that only takes something away looks like a fault. It never goes, because it also keeps the numbers of the metrics fresh. `.pace` remembers `p`. `checks/pace.py`.
-  - phactory-metrics counts and draws it: `strip WIDTH HEIGHT OUT`, in pixels, writes `OUT.rgba` and then `OUT.json`, at once from the numbers that it has and again once it has counted. The Floor asks for it at the start, after a change of size and every 5 minutes, since one count takes about 5 seconds of a processor. While it has none it asks again every 10 seconds, and the chart takes its place when it comes: when ph starts, all sessions start at once, and the first answer may be late or fail. The first line of `.shown.txt` says `chart there`, `chart missing` or `no chart`. `checks/pace.py`.
+  - phantom-metrics counts and draws it: `strip WIDTH HEIGHT OUT`, in pixels, writes `OUT.rgba` and then `OUT.json`, at once from the numbers that it has and again once it has counted. The Floor asks for it at the start, after a change of size and every 5 minutes, since one count takes about 5 seconds of a processor. While it has none it asks again every 10 seconds, and the chart takes its place when it comes: when ph starts, all sessions start at once, and the first answer may be late or fail. The first line of `.shown.txt` says `chart there`, `chart missing` or `no chart`. `checks/pace.py`.
   - The Floor draws only what the pointer finds: a line, a dot and a box with the words of that point. Leaving the pane says nothing, so the box goes after 10 seconds.
   - All else counts itself fewer rows, as for the row of keys, and knows nothing of it. Metrics that are missing or do not know it cost no room.
 - **A yes takes one way, and a comment may choose another.** A card with several ways says with `--ways` which one its yes takes, and the line on what a yes does begins with that. The buttons say only Yes and No. A comment beside it goes out in the same message, which says that it counts where it says something else. Where an answer is entered in a session, the comments beside it go along in the same message, so it never acts on a yes that they had narrowed. `checks/ways.py`.
@@ -127,4 +127,4 @@ The Phactory Floor stands in ph beside the phantom. It shows what needs the host
 - **A card names its pieces,** one or several, and `ph work ID` prints the file with all its cards and their answers.
 - The screen is the list of the floor in a second mode, so moving, opening, comments and the way back are the same. `checks/screen.py`.
 
-**The names on the screen:** the Phactory Floor is what needs a person, the Phactory Work what they accepted, and the Phactory Backlog what is not decided. In code and file names the word board stays.
+**The names on the screen:** the Phantom Floor is what needs a person, the Phantom Work what they accepted, and the Phantom Backlog what is not decided. In code and file names the word board stays.

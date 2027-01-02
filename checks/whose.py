@@ -66,7 +66,7 @@ def a_copy(s):
 def a_name_of_another(s):
     """A file says that a message to this card is on its way, under a name that ends as one of another card would."""
     lanterns(s, '--guess', '40'); r = s.add('Sell the shop?', *GIVES, id='other'); assert not r.returncode, r.stderr
-    e = hand.entry(s.B, 'card'); name = 'r00' + end(s, 'other'); text = f"On the Phactory Floor, {e['short']} \"{e['title']}\" (shop, entry card), the owner says:\n    Yes: {e['yes']}"; (s.B / '.typed').mkdir(exist_ok=True)
+    e = hand.entry(s.B, 'card'); name = 'r00' + end(s, 'other'); text = f"On the Phantom Floor, {e['short']} \"{e['title']}\" (shop, entry card), the owner says:\n    Yes: {e['yes']}"; (s.B / '.typed').mkdir(exist_ok=True)
     (s.B / '.typed/card.doubt').write_text(json.dumps({'comments': [], 'whole': [], 'id': name, 'tell': name, 'mark': 'card x', 'text': text, 'old': '', 'came': False, 'sent': time.time(), 'asked_as': e['asked_as'], 'yes': 'yes', 'each': []})); s.list([{'id': name, 'pane': '', 'sum': 'x', 'state': 'read', 'why': '', 'arrived': 1, 'since': 0, 'before': 0}])
     s.play(lambda: s.ph.typed, 'y'); s.ok('their key goes out under the name of the card that they answered', s.ph.typed and all(i.endswith(end(s)) for i in s.ph.typed), s.ph.typed); (s.B / 'other.answer.json').write_text(json.dumps({'comments': [], 'whole': [], 'yes': YES, 'told': [{'sent': 9e9, 'id': name, 'text': text}]})); begins(s, 'other'); none(s, 'and the other card')
 def by_hand(s):

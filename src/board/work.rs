@@ -1,4 +1,4 @@
-//! The Phactory Work: all accepted work as a second screen of the floor, one line for each piece. ph work keeps it, and this only shows
+//! The Phantom Work: all accepted work as a second screen of the floor, one line for each piece. ph work keeps it, and this only shows
 //! it. It is the list of the floor once more with other entries in it, so moving, opening, a comment and the way back are the same.
 use super::*;
 
@@ -145,8 +145,8 @@ impl App {
         let mut m = self.blank();
         let (left, right, wide) = (30.0 * u, w - 30.0 * u, self.size.cols >= 95);
         let blue = self.theme.lead[1];
-        m.words("\u{3c6}actory Work", 23.0, WHITE, true, (left, ch * 0.55), w, ch * 1.4, true);
-        m.one(&self.beside("\u{3c6}actory Work", vec![self.sum()]), 12.0, DIM, false, (right, ch * 0.75), w * 0.6, ch, true);
+        m.words("\u{3c6}antom Work", 23.0, WHITE, true, (left, ch * 0.55), w, ch * 1.4, true);
+        m.one(&self.beside("\u{3c6}antom Work", vec![self.sum()]), 12.0, DIM, false, (right, ch * 0.75), w * 0.6, ch, true);
         if self.ordered() {
             return self.work_listed(m);
         }

@@ -1,10 +1,10 @@
 [package]
-name = "phactory-floor"
+name = "phantom-floor"
 version = "0.1.0"
 edition = "2024"
 publish = false
 license = "Apache-2.0"
-repository = "https://github.com/axsaucedo/phactory-floor"
+repository = "https://github.com/axsaucedo/phantom-floor"
 description = "The board beside your coding agents: what needs you, to read, comment on, answer and allow"
 
 [workspace]

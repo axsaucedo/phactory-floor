@@ -2,19 +2,19 @@
 
 ==== nothing waits
     3    28  mark 6x60 #b070ff
-   18    60  46.0 bold #ffffff "φactory Floor" in 3 colours
+   18    60  46.0 bold #ffffff "φantom Floor" in 3 colours
    99    60  31.0 #8f8aa3 "Nothing waits for you."
  1749     0  box #2a2340 round 0 1600x2
  1749    60  23.0 bold #00b0ff "v"
  1749    84  23.0 #8f8aa3 "lines"
  1749   166  23.0 bold #00b0ff "q"
  1749   192  23.0 #8f8aa3 "to the phantom"
-the rows as the board draws them: 07d17f0089a6b923
+the rows as the board draws them: fad8b45f86fd02c0
 the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;0;176;255mw^[38;2;236;233;246m Work ^[0m   ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
   > the list
 
 ==== the list
-   18    60  46.0 bold #ffffff "φactory Floor" in 3 colours
+   18    60  46.0 bold #ffffff "φantom Floor" in 3 colours
    25  1316  24.0 #8f8aa3 "1 blocking   ·   12 open"
    96    60  21.0 bold #00b0ff "TOP 5"
   112   143  box #2a2340 round 0 1397x2
@@ -227,7 +227,7 @@ the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;
  1749   239  23.0 #8f8aa3 "lines"
  1749   321  23.0 bold #00b0ff "q"
  1749   347  23.0 #8f8aa3 "to the phantom"
-the rows as the board draws them: 9c08595eed7003f1
+the rows as the board draws them: 1747de40528243b5
 the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;0;176;255mw^[38;2;236;233;246m Work ^[0m   ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
   > the list
   > > a0b Top 5 open, Permission: May the lamps in the shop be changed? (0 comments, 0 not sent, score 3, later 12)
@@ -245,7 +245,7 @@ the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;
   >   abb open, Permission: Is the shop open on day 7? (0 comments, 0 not sent, score 0.2)
 
 ==== the list: 3 down
-   18    60  46.0 bold #ffffff "φactory Floor" in 3 colours
+   18    60  46.0 bold #ffffff "φantom Floor" in 3 colours
    25  1316  24.0 #8f8aa3 "1 blocking   ·   12 open"
    96    60  21.0 bold #00b0ff "TOP 5"
   112   143  box #2a2340 round 0 1397x2
@@ -458,7 +458,7 @@ the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;
  1749   239  23.0 #8f8aa3 "lines"
  1749   321  23.0 bold #00b0ff "q"
  1749   347  23.0 #8f8aa3 "to the phantom"
-the rows as the board draws them: 9fd3b0a3ab3d0536
+the rows as the board draws them: 149c37bd14cf4572
 the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;0;176;255mw^[38;2;236;233;246m Work ^[0m   ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
   > the list
   >   a0b Top 5 open, Permission: May the lamps in the shop be changed? (0 comments, 0 not sent, score 3, later 12)
@@ -940,7 +940,7 @@ the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;
   > > abb open, Permission: Is the shop open on day 7? (0 comments, 0 not sent, score 0.2)
 
 ==== the list: as lines
-   18    60  46.0 bold #ffffff "φactory Floor" in 3 colours
+   18    60  46.0 bold #ffffff "φantom Floor" in 3 colours
    25  1316  24.0 #8f8aa3 "1 blocking   ·   12 open"
    96    60  21.0 bold #00b0ff "TOP 5"
   112   143  box #2a2340 round 0 1397x2
@@ -1167,7 +1167,7 @@ the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;
  1749   239  23.0 #8f8aa3 "cards"
  1749   330  23.0 bold #00b0ff "q"
  1749   356  23.0 #8f8aa3 "to the phantom"
-the rows as the board draws them: 995f501d5f6eaf35
+the rows as the board draws them: 1210d703e09cef71
 the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;0;176;255mw^[38;2;236;233;246m Work ^[0m   ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
   > the list
   > > a0b Top 5 open, Permission: May the lamps in the shop be changed? (0 comments, 0 not sent, score 3, later 12)
@@ -1185,7 +1185,7 @@ the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;
   >   abb open, Permission: Is the shop open on day 7? (0 comments, 0 not sent, score 0.2)
 
 ==== the list: as cards again
-   18    60  46.0 bold #ffffff "φactory Floor" in 3 colours
+   18    60  46.0 bold #ffffff "φantom Floor" in 3 colours
    25  1316  24.0 #8f8aa3 "1 blocking   ·   12 open"
    96    60  21.0 bold #00b0ff "TOP 5"
   112   143  box #2a2340 round 0 1397x2
@@ -1398,7 +1398,7 @@ the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;
  1749   239  23.0 #8f8aa3 "lines"
  1749   321  23.0 bold #00b0ff "q"
  1749   347  23.0 #8f8aa3 "to the phantom"
-the rows as the board draws them: 9c08595eed7003f1
+the rows as the board draws them: 1747de40528243b5
 the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;0;176;255mw^[38;2;236;233;246m Work ^[0m   ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
   > the list
   > > a0b Top 5 open, Permission: May the lamps in the shop be changed? (0 comments, 0 not sent, score 3, later 12)
@@ -1422,11 +1422,11 @@ the rows as the board draws them: 0000000000000000
 
 ==== the list: the work
     3    28  mark 6x60 #b070ff
-   18    60  46.0 bold #ffffff "φactory Work" in 3 colours
+   18    60  46.0 bold #ffffff "φantom Work" in 3 colours
    25  1468  24.0 #8f8aa3 "0 open"
    99    60  27.0 #8f8aa3 "No work is accepted yet. A yes on a card that names a session for its work puts it here."
  1749     0  box #2a2340 round 0 1600x2
-the rows as the board draws them: 1fbc9628f88f3668
+the rows as the board draws them: 70c64f410e9d0bf3
 the row of keys: ^[0m  ^[38;2;0;176;255mf^[38;2;236;233;246m Floor ^[0m  ^[48;2;176;112;255m^[38;2;20;14;36m w Work ^[0m   ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
   > the work
   > 0 open
@@ -1434,18 +1434,18 @@ the row of keys: ^[0m  ^[38;2;0;176;255mf^[38;2;236;233;246m Floor ^[0m  ^[48;2;
 
 ==== the list: enter on the empty work
     3    28  mark 6x60 #b070ff
-   18    60  46.0 bold #ffffff "φactory Work" in 3 colours
+   18    60  46.0 bold #ffffff "φantom Work" in 3 colours
    25  1468  24.0 #8f8aa3 "0 open"
    99    60  27.0 #8f8aa3 "No work is accepted yet. A yes on a card that names a session for its work puts it here."
  1749     0  box #2a2340 round 0 1600x2
-the rows as the board draws them: 1fbc9628f88f3668
+the rows as the board draws them: 70c64f410e9d0bf3
 the row of keys: ^[0m  ^[38;2;0;176;255mf^[38;2;236;233;246m Floor ^[0m  ^[48;2;176;112;255m^[38;2;20;14;36m w Work ^[0m   ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
   > the work
   > 0 open
   > No work is accepted yet. A yes on a card that names a session for its work puts it here.
 
 ==== the list on 60 x 30
-   18    60  46.0 bold #ffffff "φactory Floor" in 3 colours
+   18    60  46.0 bold #ffffff "φantom Floor" in 3 colours
    25   676  24.0 #8f8aa3 "1 blocking   ·   12 open"
    96    60  21.0 bold #00b0ff "TOP 5"
   112   143  box #2a2340 round 0 757x2
@@ -1560,7 +1560,7 @@ the row of keys: ^[0m  ^[38;2;0;176;255mf^[38;2;236;233;246m Floor ^[0m  ^[48;2;
   924   239  23.0 #8f8aa3 "lines"
   924   321  23.0 bold #00b0ff "q"
   924   347  23.0 #8f8aa3 "to the phantom"
-the rows as the board draws them: bda3d22b355d9356
+the rows as the board draws them: 7aced2ca9da961a4
 the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;0;176;255mw^[38;2;236;233;246m Work ^[0m   ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
   > the list
   > > a0b Top 5 open, Permission: May the lamps in the shop be changed? (0 comments, 0 not sent, score 3, later 12)
@@ -1578,7 +1578,7 @@ the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;
   >   abb open, Permission: Is the shop open on day 7? (0 comments, 0 not sent, score 0.2)
 
 ==== the list on 160 x 70
-   18    60  46.0 bold #ffffff "φactory Floor" in 3 colours
+   18    60  46.0 bold #ffffff "φantom Floor" in 3 colours
    25  1508  24.0 #8f8aa3 "1 blocking   ·   12 open"
    96    60  21.0 bold #00b0ff "TOP 5"
   112   143  box #2a2340 round 0 1589x2
@@ -1813,7 +1813,7 @@ the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;
  2244   239  23.0 #8f8aa3 "lines"
  2244   321  23.0 bold #00b0ff "q"
  2244   347  23.0 #8f8aa3 "to the phantom"
-the rows as the board draws them: a937fc5c2bdab15e
+the rows as the board draws them: 77f9b3c30c9daefd
 the row of keys: ^[0m                         ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;0;176;255mw^[38;2;236;233;246m Work ^[0m   ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
   > the list
   > > a0b Top 5 open, Permission: May the lamps in the shop be changed? (0 comments, 0 not sent, score 3, later 12)
@@ -1831,7 +1831,7 @@ the row of keys: ^[0m                         ^[48;2;176;112;255m^[38;2;20;14;36
   >   abb open, Permission: Is the shop open on day 7? (0 comments, 0 not sent, score 0.2)
 
 ==== the list on 100 x 55
-   18    60  46.0 bold #ffffff "φactory Floor" in 3 colours
+   18    60  46.0 bold #ffffff "φantom Floor" in 3 colours
    25  1316  24.0 #8f8aa3 "1 blocking   ·   12 open"
    96    60  21.0 bold #00b0ff "TOP 5"
   112   143  box #2a2340 round 0 1397x2
@@ -2044,7 +2044,7 @@ the row of keys: ^[0m                         ^[48;2;176;112;255m^[38;2;20;14;36
  1749   239  23.0 #8f8aa3 "lines"
  1749   321  23.0 bold #00b0ff "q"
  1749   347  23.0 #8f8aa3 "to the phantom"
-the rows as the board draws them: 9c08595eed7003f1
+the rows as the board draws them: 1747de40528243b5
 the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;0;176;255mw^[38;2;236;233;246m Work ^[0m   ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
   > the list
   > > a0b Top 5 open, Permission: May the lamps in the shop be changed? (0 comments, 0 not sent, score 3, later 12)
@@ -2729,7 +2729,7 @@ the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;
   > on the whole: 1 comment
 
 ==== a card: answered, with the comment
-   18    60  46.0 bold #ffffff "φactory Floor" in 3 colours
+   18    60  46.0 bold #ffffff "φantom Floor" in 3 colours
    25  1152  24.0 #8f8aa3 "1 blocking   ·   11 open   ·   1 in progress"
    96    60  21.0 bold #00b0ff "TOP 5"
   112   143  box #2a2340 round 0 1397x2
@@ -2942,7 +2942,7 @@ the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;
  1749   321  23.0 bold #00b0ff "q"
  1749   347  23.0 #8f8aa3 "to the phantom"
  1749  1286  23.0 #68de96 "sent: yes, with 1 comment"
-the rows as the board draws them: 3c883d5e81756bb9
+the rows as the board draws them: 0ecc9042432fe833
 the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;0;176;255mw^[38;2;236;233;246m Work ^[0m   ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
   > the list
   > > a1b Top 5 open, Permission: Which door gets the new sign, the one at the front or the one that leads to the yard? (0 comments, 0 not sent, score 1)
@@ -3354,7 +3354,7 @@ the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;
   > on the whole: 0 comments
 
 ==== the list where a cell has 8 x 17 points
-    9    31  23.7 bold #ffffff "φactory Floor" in 3 colours
+    9    31  23.7 bold #ffffff "φantom Floor" in 3 colours
    13   441  12.4 #8f8aa3 "1 blocking   ·   12 open"
    49    31  10.8 bold #00b0ff "TOP 5"
    58    76  box #2a2340 round 0 493x1
@@ -3501,7 +3501,7 @@ the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;
   646   128  11.8 #8f8aa3 "lines"
   646   173  11.8 bold #00b0ff "q"
   646   187  11.8 #8f8aa3 "to the phantom"
-the rows as the board draws them: cc2828894163251c
+the rows as the board draws them: 039163d19978cc08
 the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;0;176;255mw^[38;2;236;233;246m Work ^[0m   ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
   > the list
   >   a0b Top 5 open, Permission: May the lamps in the shop be changed? (0 comments, 0 not sent, score 3, later 12)
@@ -3780,7 +3780,7 @@ the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;
 ######## asks 1
 
 ==== a command that ph holds, in the list
-   18    60  46.0 bold #ffffff "φactory Floor" in 3 colours
+   18    60  46.0 bold #ffffff "φantom Floor" in 3 colours
    25  1436  24.0 #8f8aa3 "1 blocking"
    96    60  21.0 bold #00b0ff "TOP 5"
   112   143  box #2a2340 round 0 1397x2
@@ -3807,7 +3807,7 @@ the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;
  1749   438  23.0 bold #00b0ff "q"
  1749   464  23.0 #8f8aa3 "to the phantom"
  1749  1195  23.0 #ff5e87 "new: shop: make me/lamps public?"
-the rows as the board draws them: 00965ec7eb97fa99
+the rows as the board draws them: 1ddabf1c52a312bb
 the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;0;176;255mw^[38;2;236;233;246m Work ^[0m   ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
   > the list
   > > b2b Top 5 blocking, Claude Code asks: shop: make me/lamps public? (0 comments, 0 not sent)
@@ -3887,7 +3887,7 @@ the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;
 ######## asks 2
 
 ==== a command that is cut, in the list
-   18    60  46.0 bold #ffffff "φactory Floor" in 3 colours
+   18    60  46.0 bold #ffffff "φantom Floor" in 3 colours
    25  1436  24.0 #8f8aa3 "1 blocking"
    96    60  21.0 bold #00b0ff "TOP 5"
   112   143  box #2a2340 round 0 1397x2
@@ -3914,7 +3914,7 @@ the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;
  1749   438  23.0 bold #00b0ff "q"
  1749   464  23.0 #8f8aa3 "to the phantom"
  1749  1227  23.0 #ff5e87 "new: shop: force push to origin?"
-the rows as the board draws them: 8b3bbcfb13cfe4d9
+the rows as the board draws them: 96775d20aafb0cfb
 the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;0;176;255mw^[38;2;236;233;246m Work ^[0m   ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
   > the list
   > > b3b Top 5 blocking, Claude Code asks: shop: force push to origin? (0 comments, 0 not sent)
@@ -4003,7 +4003,7 @@ the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;
 ######## asks 3
 
 ==== a question with answers, in the list
-   18    60  46.0 bold #ffffff "φactory Floor" in 3 colours
+   18    60  46.0 bold #ffffff "φantom Floor" in 3 colours
    25  1436  24.0 #8f8aa3 "1 blocking"
    96    60  21.0 bold #00b0ff "TOP 5"
   112   143  box #2a2340 round 0 1397x2
@@ -4030,7 +4030,7 @@ the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;
  1749   438  23.0 bold #00b0ff "q"
  1749   464  23.0 #8f8aa3 "to the phantom"
  1749  1195  23.0 #ff5e87 "new: shop: go on from a summary?"
-the rows as the board draws them: 5b1feb2e65251ee8
+the rows as the board draws them: 46530af5dc11f6ca
 the row of keys: ^[0m ^[48;2;176;112;255m^[38;2;20;14;36m f Floor ^[0m   ^[38;2;0;176;255mw^[38;2;236;233;246m Work ^[0m   ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
   > the list
   > > b4b Top 5 blocking, Claude Code asks: shop: go on from a summary? (0 comments, 0 not sent)
@@ -4098,7 +4098,7 @@ the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;
 ######## the work
 
 ==== the work: in groups
-   18    60  46.0 bold #ffffff "φactory Work" in 3 colours
+   18    60  46.0 bold #ffffff "φantom Work" in 3 colours
    25  1163  24.0 #8f8aa3 "7 open, 1 for you, 1 to be ended, 1 still"
    96    60  21.0 bold #ff9e42 "WAITS FOR YOU"
    96   237  21.0 #ff9e42 "1"
@@ -4210,7 +4210,7 @@ the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;
  1749     0  box #2a2340 round 0 1600x2
  1749    60  23.0 bold #00b0ff "enter"
  1749   129  23.0 #8f8aa3 "open"
-the rows as the board draws them: b23b84b83803834d
+the rows as the board draws them: 8c8d92f7f0528838
 the row of keys: ^[0m  ^[38;2;0;176;255mf^[38;2;236;233;246m Floor ^[0m  ^[48;2;176;112;255m^[38;2;20;14;36m w Work ^[0m   ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
   > the work
   > 7 open, 1 for you, 1 to be ended, 1 still
@@ -4232,7 +4232,7 @@ the row of keys: ^[0m  ^[38;2;0;176;255mf^[38;2;236;233;246m Floor ^[0m  ^[48;2;
   >   w8h shop: The key (smith): R done, A done, V done; ; 180 min
 
 ==== the work: 2 down
-   18    60  46.0 bold #ffffff "φactory Work" in 3 colours
+   18    60  46.0 bold #ffffff "φantom Work" in 3 colours
    25  1163  24.0 #8f8aa3 "7 open, 1 for you, 1 to be ended, 1 still"
    96    60  21.0 bold #ff9e42 "WAITS FOR YOU"
    96   237  21.0 #ff9e42 "1"
@@ -4344,7 +4344,7 @@ the row of keys: ^[0m  ^[38;2;0;176;255mf^[38;2;236;233;246m Floor ^[0m  ^[48;2;
  1749     0  box #2a2340 round 0 1600x2
  1749    60  23.0 bold #00b0ff "enter"
  1749   129  23.0 #8f8aa3 "open"
-the rows as the board draws them: 690353d0fdfac61c
+the rows as the board draws them: 57b5459f35abcd69
 the row of keys: ^[0m  ^[38;2;0;176;255mf^[38;2;236;233;246m Floor ^[0m  ^[48;2;176;112;255m^[38;2;20;14;36m w Work ^[0m   ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
   > the work
   > 7 open, 1 for you, 1 to be ended, 1 still
@@ -4488,7 +4488,7 @@ the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;
   > on the whole: 0 comments
 
 ==== the order: of all
-   18    60  46.0 bold #ffffff "φactory Work" in 3 colours
+   18    60  46.0 bold #ffffff "φantom Work" in 3 colours
    25  1267  24.0 #8f8aa3 "4 open, 1 running, 1 for you"
    96    60  21.0 bold #ff5e87 "CURATED"
   112   181  box #2a2340 round 0 1359x2
@@ -4521,7 +4521,7 @@ the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;
  1749   129  23.0 #8f8aa3 "open"
  1749   215  23.0 bold #00b0ff "tab"
  1749   262  23.0 #8f8aa3 "1 workstream"
-the rows as the board draws them: 2bc942a6feb94596
+the rows as the board draws them: 717a3cb40a15f9ca
 the row of keys: ^[0m  ^[38;2;0;176;255mf^[38;2;236;233;246m Floor ^[0m  ^[48;2;176;112;255m^[38;2;20;14;36m w Work ^[0m   ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
   > the work
   > 4 open, 1 running, 1 for you
@@ -4534,7 +4534,7 @@ the row of keys: ^[0m  ^[38;2;0;176;255mf^[38;2;236;233;246m Floor ^[0m  ^[48;2;
   >   61 o4d The bell #: Waits for o3c
 
 ==== the order: 1 workstream
-   18    60  46.0 bold #ffffff "φactory Work" in 3 colours
+   18    60  46.0 bold #ffffff "φantom Work" in 3 colours
    25  1267  24.0 #8f8aa3 "4 open, 1 running, 1 for you"
    96    60  21.0 bold #ff5e87 "CURATED #shop"
   112   248  box #2a2340 round 0 1292x2
@@ -4556,7 +4556,7 @@ the row of keys: ^[0m  ^[38;2;0;176;255mf^[38;2;236;233;246m Floor ^[0m  ^[48;2;
  1749   129  23.0 #8f8aa3 "open"
  1749   215  23.0 bold #00b0ff "tab"
  1749   262  23.0 #8f8aa3 "the next workstream"
-the rows as the board draws them: 414c61c159314637
+the rows as the board draws them: 1bff1fd3ad9dfa6b
 the row of keys: ^[0m  ^[38;2;0;176;255mf^[38;2;236;233;246m Floor ^[0m  ^[48;2;176;112;255m^[38;2;20;14;36m w Work ^[0m   ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
   > the work
   > 4 open, 1 running, 1 for you
@@ -4566,7 +4566,7 @@ the row of keys: ^[0m  ^[38;2;0;176;255mf^[38;2;236;233;246m Floor ^[0m  ^[48;2;
   >   31 o3c The lamp #shop: Ready, branch lamp
 
 ==== the order: the next
-   18    60  46.0 bold #ffffff "φactory Work" in 3 colours
+   18    60  46.0 bold #ffffff "φantom Work" in 3 colours
    25  1267  24.0 #8f8aa3 "4 open, 1 running, 1 for you"
    96    60  21.0 bold #ff5e87 "CURATED #yard"
   112   243  box #2a2340 round 0 1297x2
@@ -4581,7 +4581,7 @@ the row of keys: ^[0m  ^[38;2;0;176;255mf^[38;2;236;233;246m Floor ^[0m  ^[48;2;
  1749   129  23.0 #8f8aa3 "open"
  1749   215  23.0 bold #00b0ff "tab"
  1749   262  23.0 #8f8aa3 "the next workstream"
-the rows as the board draws them: 1b23543fd0d3e5f0
+the rows as the board draws them: 41902a2d247f59ac
 the row of keys: ^[0m  ^[38;2;0;176;255mf^[38;2;236;233;246m Floor ^[0m  ^[48;2;176;112;255m^[38;2;20;14;36m w Work ^[0m   ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
   > the work
   > 4 open, 1 running, 1 for you
@@ -4589,7 +4589,7 @@ the row of keys: ^[0m  ^[38;2;0;176;255mf^[38;2;236;233;246m Floor ^[0m  ^[48;2;
   > > 30 o2b The gate #yard: You, card a2b
 
 ==== the order: the last one there
-   18    60  46.0 bold #ffffff "φactory Work" in 3 colours
+   18    60  46.0 bold #ffffff "φantom Work" in 3 colours
    25  1267  24.0 #8f8aa3 "4 open, 1 running, 1 for you"
    96    60  21.0 bold #ff5e87 "CURATED #yard"
   112   243  box #2a2340 round 0 1297x2
@@ -4604,7 +4604,7 @@ the row of keys: ^[0m  ^[38;2;0;176;255mf^[38;2;236;233;246m Floor ^[0m  ^[48;2;
  1749   129  23.0 #8f8aa3 "open"
  1749   215  23.0 bold #00b0ff "tab"
  1749   262  23.0 #8f8aa3 "the next workstream"
-the rows as the board draws them: 1b23543fd0d3e5f0
+the rows as the board draws them: 41902a2d247f59ac
 the row of keys: ^[0m  ^[38;2;0;176;255mf^[38;2;236;233;246m Floor ^[0m  ^[48;2;176;112;255m^[38;2;20;14;36m w Work ^[0m   ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
   > the work
   > 4 open, 1 running, 1 for you
@@ -4612,7 +4612,7 @@ the row of keys: ^[0m  ^[38;2;0;176;255mf^[38;2;236;233;246m Floor ^[0m  ^[48;2;
   > > 30 o2b The gate #yard: You, card a2b
 
 ==== the order in a narrow window
-   18    60  46.0 bold #ffffff "φactory Work" in 3 colours
+   18    60  46.0 bold #ffffff "φantom Work" in 3 colours
    25   627  24.0 #8f8aa3 "4 open, 1 running, 1 for you"
    96    60  21.0 bold #ff5e87 "CURATED #yard"
   112   243  box #2a2340 round 0 657x2
@@ -4627,7 +4627,7 @@ the row of keys: ^[0m  ^[38;2;0;176;255mf^[38;2;236;233;246m Floor ^[0m  ^[48;2;
   924   129  23.0 #8f8aa3 "open"
   924   215  23.0 bold #00b0ff "tab"
   924   262  23.0 #8f8aa3 "the next workstream"
-the rows as the board draws them: 3eb272c37134bf02
+the rows as the board draws them: 9db121162cbfa608
 the row of keys: ^[0m  ^[38;2;0;176;255mf^[38;2;236;233;246m Floor ^[0m  ^[48;2;176;112;255m^[38;2;20;14;36m w Work ^[0m   ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;0;176;255m⌫^[38;2;236;233;246m back^[0m
   > the work
   > 4 open, 1 running, 1 for you
