@@ -117,13 +117,19 @@ def ways(name):
         if name == 'fails': ok('metrics that fail at the start: the room is given back, and the Floor says that its chart is missing', until(h, lambda: h.state().get('pace') == '0') and until(h, lambda: 'chart missing' in told()), (h.state(), told()))
         ok(f'the chart stands there all the same, with metrics that are {name} at the start', until(h, lambda: h.state().get('drawn') == '1', 25) and pace(7), h.state()); h.settle(); ok('over the list', first(h) == 8, first(h)); ok('and the Floor says so', until(h, lambda: 'chart there' in told()), told())
         h.settle(5000); ok('it stays', pace(7) and first(h) == 8, h.state()); ok('and the row of keys leads to the metrics', until(h, lambda: 'Metrics' in h.row), h.row[-300:])
+    if name == 'lost':   # its command is renamed under a Floor that runs, as by an install with another name
+        h, d, log = start(name); ok('the chart is there', until(h, lambda: h.state().get('drawn') == '1') and pace(7), h.state()); m = d.parent.parent / 'metrics'; m.rename(m.with_name('other'))
+        got = []; read = h.read; h.read = lambda: (got.append(h.buf), read()); said = lambda: b'No charts: metrics does not start' in b''.join(got)
+        size(h, 60, 47)   # a new width asks for it at once, else it is asked for every 5 minutes
+        ok('without its command 1 row stays and says why', until(h, lambda: h.state().get('pace') == '1') and until(h, said), h.state()); ok('and the Floor works', until(h, lambda: h.state().get('screen') == 'overview') and (h.does('\r', 700) or until(h, lambda: h.state().get('screen') == 'entry')), h.state()); h.does('\x7f', 700)
+        m.symlink_to('other'); ok('it comes back by itself once the command is there', until(h, lambda: h.state().get('pace') == '7' and h.state().get('drawn') == '1') and until(h, lambda: first(h) == 8), (h.state(), first(h)))
     if name == 'typed':
         h, d, log = start(name, second=4); pace(7); h.does('\r', 700); until(h, lambda: h.state().get('screen') == 'entry'); h.does('\r', 400); ok('a comment is open', until(h, lambda: h.state().get('editing') == '1'), h.state())
         h.does('the lamp ', 200); move(h, 300, 100); h.does('in the', 200); move(h, 300, 600); h.take(4500, quiet=4400); size(h, 65, 28); h.does(' p window', 300); size(h, 65, 47); h.does('\r', 700)
         got = lambda: [c['text'] for e in hand.entries(d) for c in (e.get('answer') or {}).get('comments', [])]
         ok('pointer, new numbers and a new size take no letter of it', until(h, lambda: 'the lamp in the p window' in got()), got())
     h.kill(); return bad
-CASES = ('38', '65', 'low', 'key', 'old', 'slow', 'fails', 'typed', 'moves wide', 'moves narrow', 'moves low')
+CASES = ('38', '65', 'low', 'key', 'old', 'slow', 'fails', 'lost', 'typed', 'moves wide', 'moves narrow', 'moves low')
 if __name__ == '__main__':
     if len(sys.argv) > 1: sys.exit(bool(ways(sys.argv[1])))
     def one(n): r = subprocess.run([sys.executable, __file__, n], capture_output=True, text=True); print((r.stdout + r.stderr[-900:]).strip(), flush=True); return n if r.returncode else None

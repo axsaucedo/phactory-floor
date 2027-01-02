@@ -69,6 +69,8 @@ pub(super) struct Pace {
     pub rows: usize,
     /// It cannot be had now: the metrics are missing, too old to know it, or did not answer. It is asked for all the same.
     pub gone: bool,
+    /// It was there before, so whoever looks for it has to read why it isn't.
+    had: bool,
     /// The whole pane, with the rows of the strip and of the keys.
     pane: Option<Size>,
     now: Shape,
@@ -86,7 +88,7 @@ impl Pace {
     }
     /// Its rows over a list in this pane. Over a card it has none, since that needs the room.
     pub fn high(&self) -> usize {
-        if self.gone { 0 } else { self.tall() }
+        if self.gone { (self.had && self.tall() > 0) as usize } else { self.tall() }
     }
     /// The same, if it can be had.
     fn tall(&self) -> usize {
@@ -164,6 +166,7 @@ impl App {
         if new {
             // What draws it can also open them.
             self.metrics = self.metrics.take().or_else(metrics);
+            p.had = true;
             p.ids.clear();
             return p.rows > 0;
         }
@@ -267,6 +270,14 @@ impl App {
     pub(super) fn pace_rows(&mut self) -> String {
         let mut f = String::new();
         if self.pace.rows == 0 {
+            return f;
+        }
+        if self.pace.gone {
+            if self.last.is_empty() {
+                let m = std::env::var_os("BOARD_METRICS").map(PathBuf::from).and_then(|m| Some(m.file_name()?.to_string_lossy().into_owned())).unwrap_or_default();
+                let words: String = format!("No charts: {m} does not start. They come back once it does").chars().take(self.size.cols).collect();
+                f = format!("\x1b[1;1H\x1b[0m\x1b[K\x1b[1;{}H\x1b[38;2;255;110;199m{words}\x1b[0m", self.left + 1);
+            }
             return f;
         }
         let ids = self.pace_pics();
