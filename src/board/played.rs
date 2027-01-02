@@ -40,13 +40,17 @@ fn key(name: &str) -> &str {
     }
 }
 
-/// Times of day are other ones each time.
+/// Times of day are other ones each time, and so is the day that stands before one.
 fn no_times(s: &str) -> String {
     let mut c: Vec<char> = s.chars().collect();
     for i in 0..c.len().saturating_sub(4) {
         let digits = [i, i + 1, i + 3, i + 4];
         if c[i + 2] == ':' && digits.iter().all(|n| c[*n].is_ascii_digit()) {
             digits.iter().for_each(|n| c[*n] = '0');
+            let day: String = c[i.saturating_sub(11)..i].iter().collect();
+            if crate::py::shaped(&day, "0000-00-00 ") {
+                c[i - 11..i].iter_mut().filter(|d| d.is_ascii_digit()).for_each(|d| *d = '0');
+            }
         }
     }
     c.into_iter().collect()
