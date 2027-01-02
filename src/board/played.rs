@@ -40,8 +40,10 @@ fn key(name: &str) -> &str {
     }
 }
 
-/// Times of day are other ones each time.
+/// Times of day are other ones each time, and the day on which a card was asked is another one tomorrow.
 fn no_times(s: &str) -> String {
+    let asked = " of the card, asked ";
+    let s = s.split(asked).enumerate().map(|(i, t)| if i == 0 { t.into() } else { format!("DAY{}", t.get(10..).unwrap_or_default()) }).collect::<Vec<_>>().join(asked);
     let mut c: Vec<char> = s.chars().collect();
     for i in 0..c.len().saturating_sub(4) {
         let digits = [i, i + 1, i + 3, i + 4];

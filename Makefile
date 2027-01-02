@@ -27,7 +27,7 @@ try: build ## the floor with made-up cards, in this terminal. Nothing is sent an
 	@cd "$$HERE" && rm -rf tmp/try/board && python3 checks/demo.py tmp/try/board && env -u PH_NOTES PH_BIN=/usr/bin/false BOARD_DIR="$$HERE/tmp/try/board" bin/board
 # The longest first. Each suite has a folder, sockets and programs of its own in tmp/checks/NAME, so they run side by side: most of their time is waiting.
 # A long suite is in pieces: words-1 is checks/words.py with FLOOR_PIECE=1, and ONLY=words still plays all of it. PIECED is what is listed only by its pieces.
-SUITES := questions play answers keys asks typed store states row answered entries-1 order whose links top-2 top-3 kept words-4 at_key-1 top-1 seen-1 words-1 at_key-2 entries-2 words-2 fast work words-3 seen-3 screen away seen-2 at_key-4 at_key-3 guard at_once each_key pace soon words-5 unread scores entries-3 panel again starts mark where pieces ways gives which_card project beside top-4 options moved key_time deletes days
+SUITES := questions play answers keys asks typed store states row answered entries-1 order whose links top-2 top-3 kept words-4 at_key-1 top-1 seen-1 words-1 at_key-2 entries-2 words-2 fast work-1 work-2 words-3 seen-3 screen away seen-2 at_key-4 at_key-3 guard at_once each_key pace soon words-5 unread scores entries-3 panel again starts mark where pieces ways gives which_card project beside top-4 options moved key_time deletes days
 PIECED = $(sort $(foreach s,$(SUITES),$(if $(findstring -,$s),$(firstword $(subst -, ,$s)))))
 JOBS ?= 11
 quick: ## after each change: the board without a terminal, the checks that find the most for their time, in seconds
