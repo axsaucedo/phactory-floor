@@ -391,7 +391,7 @@ mod tests {
     fn each_page_of_the_work_is_read_once_for_a_list() {
         let at = std::env::temp_dir().join(format!("floor-store-{}", std::process::id()));
         let (board, work) = (at.join("board"), at.join("work"));
-        [&board, &work].map(|d| fs::create_dir_all(d).unwrap());
+        [&board, &work].iter().for_each(|d| fs::create_dir_all(d).unwrap());
         let ids: Vec<String> = ('a'..='z').flat_map(|a| [format!("{a}2b"), format!("{a}3b")]).collect();
         let rows: Vec<String> = ids.iter().map(|i| format!(r#"{{"id":"{i}","title":"The bell","is":"next","state":"next","step":"ADRs","project":"shop"}}"#)).collect();
         fs::write(board.join(".work"), format!("[{}]", rows.join(","))).unwrap();
