@@ -129,15 +129,15 @@ impl App {
     pub(super) fn pace_key(&mut self) {
         let there = std::env::var_os("BOARD_METRICS").is_some_and(|m| !m.is_empty());
         if there && !self.pace.gone && self.pace.pane.is_some_and(|s| s.rows < 30) {
-            self.says = "the large chart needs a window of 30 rows".into();
+            self.says = "large needs 30 rows".into();
             return;
         }
         self.pace.on = !self.pace.on;
         let (size, other) = if self.pace.on { ("large", "small") } else { ("small", "large") };
         // Not by whether they have answered that they can run: in the first seconds they have not.
         self.says = match (there, self.pace.gone) {
-            (false, _) => format!("{size} chart, once phactory-metrics is there"),
-            (_, true) => format!("{size} chart, once the metrics answer"),
+            (false, _) => format!("{size}, without metrics"),
+            (_, true) => format!("{size}, no metrics yet"),
             _ => format!("{size} chart, p for {other}"),
         };
         // After that sentence, so that a failure is never written over.
