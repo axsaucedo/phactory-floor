@@ -135,7 +135,9 @@ impl App {
         self.size = Size { cols: size.cols.min(WIDEST), rows: size.rows.saturating_sub(1 + p.rows).max(2), ..size };
         let px = (self.size.cols * self.size.cell.0, p.tall() * self.size.cell.1);
         if p.now.size != px {
-            p.now = Shape { size: px, runs: p.now.runs.take(), since: p.now.since, bad: p.now.bad, ..Default::default() };
+            // The wait for a picture of this size begins now, unless they were gone before.
+            let since = if p.now.bad.is_empty() { Some(Instant::now()) } else { p.now.since };
+            p.now = Shape { size: px, runs: p.now.runs.take(), since, bad: p.now.bad, ..Default::default() };
         }
         p.at = None;
         p.ids.clear();
