@@ -73,8 +73,6 @@ fn add_to(a: &mut J, k: &str, more: impl IntoIterator<Item = J>) {
 
 /// A page as it is, with a byte that is no letter as \xff. One that nobody can read is empty, and holds up no other card.
 pub fn words_of(p: &Path) -> String {
-    #[cfg(test)]
-    tests::READ.with_borrow_mut(|all| all.push(p.to_path_buf()));
     words_in(&fs::read(p).unwrap_or_default())
 }
 fn words_in(all: &[u8]) -> String {
@@ -220,6 +218,8 @@ impl Store {
             return Ok(b.clone());
         }
         let b = fs::read(p)?;
+        #[cfg(test)]
+        tests::READ.with_borrow_mut(|all| all.push(p.to_path_buf()));
         seen.borrow_mut().insert(p.into(), b.clone());
         Ok(b)
     }
