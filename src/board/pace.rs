@@ -127,19 +127,22 @@ impl App {
 
     /// The key p: the large chart or the small one, which it remembers. It always says what it did, also where the picture takes a moment.
     pub(super) fn pace_key(&mut self) {
-        if self.metrics.is_some() && self.pace.pane.is_some_and(|s| s.rows < 30) {
+        let there = std::env::var_os("BOARD_METRICS").is_some_and(|m| !m.is_empty());
+        if there && !self.pace.gone && self.pace.pane.is_some_and(|s| s.rows < 30) {
             self.says = "the large chart needs a window of 30 rows".into();
             return;
         }
         self.pace.on = !self.pace.on;
-        self.says = match (self.metrics.is_some(), self.pace.on) {
-            (false, _) => "the chart needs phactory-metrics",
-            (_, true) => "large chart, p for small",
-            (_, false) => "small chart, p for large",
-        }.into();
+        let (size, other) = if self.pace.on { ("large", "small") } else { ("small", "large") };
+        // Not by whether they have answered that they can run: in the first seconds they have not.
+        self.says = match (there, self.pace.gone) {
+            (false, _) => format!("{size} chart, once phactory-metrics is there"),
+            (_, true) => format!("{size} chart, once the metrics answer"),
+            _ => format!("{size} chart, p for {other}"),
+        };
         // After that sentence, so that a failure is never written over.
         self.remember(".pace", if self.pace.on { "on" } else { "off" });
-        (self.pace.gone, self.pace.now.began) = (self.metrics.is_none(), None);
+        self.pace.now.began = None;
         RESIZED.store(true, Relaxed);
     }
 
