@@ -77,7 +77,10 @@ pub fn command(dir: &Path, words: &[&str], input: &str, floor: bool) -> Out<Stri
             let is = s.answer_of(&id)?;
             drop(s);
             if ["yes", "each"].iter().any(|k| was.get(k) != is.get(k)) {
-                start_alone(dir, &["goes-on", &id, &or_nothing(pressed.get("sent"))])?;
+                // The Floor hands it in again and finds it written down, so the next start has to know of it.
+                start_alone(dir, &["goes-on", &id, &or_nothing(pressed.get("sent"))]).inspect_err(|_| {
+                    let _ = fs::create_dir_all(dir.join(".typed")).and_then(|()| fs::write(dir.join(format!(".typed/{id}.untold")), input));
+                })?;
             }
             Ok(String::new())
         }

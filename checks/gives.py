@@ -101,10 +101,12 @@ def cut_off(s):
     s.add('Paint the lanterns blue?', *GIVES); keys = json.dumps(s.keys('yes')); own = s.D / 'store'; shutil.copy2(hand.STORE[0], own)
     r = subprocess.Popen([str(own), 'send', 'card'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env={**hand.env(s.B), **s.more, 'BOARD_KEY': '1', 'WORK_BOARD': str(s.B)}); own.rename(s.D / 'moved'); r.communicate(keys, timeout=30)
     s.ok('the check itself: the yes is written down and nobody has its work', hand.entry(s.B, 'card')['answer']['yes']['sent'] and not s.pieces() and not s.told.read_text(), s.told.read_text())
-    (s.B / '.typed').mkdir(exist_ok=True); sent, left = s.B / '.typed/card.sent', s.B / '.typed/card.untold'; sent.write_text(keys)
+    sent, left = s.B / '.typed/card.sent', s.B / '.typed/card.untold'; s.ok('where its work cannot begin the next start will know', left.exists()); left.unlink(missing_ok=True); left.parent.mkdir(exist_ok=True); sent.write_text(keys)
     p = s.D / 'ph-stand-in'; was = p.read_text(); tried = s.D / 'tried'; p.write_text(was.replace('#!/bin/sh\n', f'#!/bin/sh\n[ "$1" = tell ] && [ ! -e {s.D}/there ] && {{ echo >> {tried}; exit 1; }}\n', 1))
     def start(done): h = hand.Hand(s.B, 100, 40, pictures=False, **s.more); [h.take(100, quiet=100) for _ in range(150) if not done()]; h.kill()
     start(tried.exists); s.ok('while ph has no phantom it is not forgotten', tried.exists() and left.exists() and not sent.exists() and not s.told.read_text(), list((s.B / '.typed').iterdir()))
+    # A comment that is cut off later takes the place of no answer.
+    words = {**json.loads(keys), 'yes': None, 'each': []}; sent.write_text(json.dumps(words)); start(lambda: not sent.exists()); s.ok('words that are cut off later do not hide it', left.exists() and json.loads(left.read_text())['yes'] == 'yes' and not sent.exists())
     (s.D / 'there').write_text(''); [time.sleep(.2) for _ in range(75) if left.exists()]; told = s.heard('phantom')
     s.ok('then the phantom hears it once, also where it rests, and with the card', len(told) == 1 and told[0].startswith('tell|phantom|--wake|') and f'card {s.short()} ' in told[0] and not left.exists(), told); s.ok('no work began by a start', not s.pieces(), s.pieces())
     began = time.time(); start(lambda: time.time() > began + 2); s.ok('the next start says nothing more', len(s.heard('phantom')) == 1, s.told.read_text())

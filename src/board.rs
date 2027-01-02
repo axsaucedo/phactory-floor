@@ -1032,7 +1032,9 @@ fn cut_off(dir: &Path) -> (HashMap<String, J>, HashMap<String, Doubt>) {
         if kind == "sent" {
             match store_run(dir, &["unsent", id], &words) {
                 Ok(said) if said.trim() == "written down" => {
-                    let _ = std::fs::rename(&f, typed(dir, id, "untold"));
+                    // Only an answer begins work. Words alone must not take the place of one that the phantom has not heard of yet.
+                    let is_pick = json::parse(&words).is_some_and(|j| j.get("yes").full() || j.get("each").arr().iter().any(J::full));
+                    let _ = if is_pick { std::fs::rename(&f, typed(dir, id, "untold")) } else { std::fs::remove_file(&f) };
                     continue;
                 }
                 Ok(_) => drop(std::fs::rename(&f, typed(dir, id, "doubt"))),

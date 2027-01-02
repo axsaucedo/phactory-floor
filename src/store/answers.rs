@@ -308,9 +308,13 @@ impl Store {
     /// key stays until they have: right after a restart of ph their session may not be there yet. Where it stays, the next start tries again.
     pub(super) fn untold(&self, id: &str) -> Out<()> {
         let f = self.dir.join(".typed").join(format!("{id}.untold"));
+        if self.card(id)?.is_none() {
+            return fs::remove_file(&f).map_err(disk(&f));
+        }
         let (e, _) = self.load(id)?;
-        let has_work = e.get("gives").full() || e.get("work").full();
-        let is_pick = fs::read_to_string(&f).ok().and_then(|t| json::parse(&t)).is_some_and(|keys| !picks(&keys).is_empty());
+        // A no begins nothing, but it is written on the page of its piece.
+        let is_yes = fs::read_to_string(&f).ok().and_then(|t| json::parse(&t)).is_none_or(|keys| picks(&keys).iter().any(|k| !matches!(k.str(), "no")));
+        let has_work = e.get("work").full() || e.get("gives").full() && is_yes;
         let short = or_nothing(e.get("short"));
         let words = format!("The Floor ended right after the host user's answer on card {short} was written down, so its work may not have begun. Look with ph work whether it has. If not, ph work card {short} begins it");
         for _ in 0..120 {
@@ -319,7 +323,7 @@ impl Store {
                 return Ok(());
             }
             // With --wake, since ph sends nothing to a session that rests without it.
-            if !has_work || !is_pick || ph(&["tell", "phantom", "--wake", &words], 600).is_ok_and(|r| r.code == 0) {
+            if !has_work || ph(&["tell", "phantom", "--wake", &words], 600).is_ok_and(|r| r.code == 0) {
                 return fs::remove_file(&f).map_err(disk(&f));
             }
             std::thread::sleep(std::time::Duration::from_secs(5));
