@@ -76,7 +76,9 @@ fn of_folder(folder: &str) -> String {
 /// Only a shell runs its `command`. What another tool does can be in any of its fields, so None there, and the card shows the whole text.
 fn of_ph(text: &str) -> Option<(String, String)> {
     let rows: Vec<&str> = text.split('\n').collect();
-    if !rows[0].eq_ignore_ascii_case("tool: bash") {
+    // Above it ph says which subagent asks.
+    let tool = usize::from(rows[0].starts_with("asked by its subagent: "));
+    if !rows.get(tool)?.eq_ignore_ascii_case("tool: bash") {
         return None;
     }
     let at = rows.iter().position(|r| *r == "command:" || r.starts_with("command: "))?;
@@ -86,7 +88,7 @@ fn of_ph(text: &str) -> Option<(String, String)> {
         let end = rows[at + 1..].iter().position(|r| !r.starts_with("    ")).map_or(rows.len(), |n| at + 1 + n);
         (rows[at + 1..end].iter().map(|r| &r[4..]).collect::<Vec<_>>().join("\n"), end)
     };
-    let others = rows[1..at].iter().filter(|r| !r.starts_with("folder: ")).chain(&rows[end..]);
+    let others = rows[..at].iter().enumerate().filter(|(n, r)| *n != tool && !(*n == tool + 1 && r.starts_with("folder: "))).map(|(_, r)| r).chain(&rows[end..]);
     Some((command, others.filter(|r| !r.trim().is_empty()).map(|r| format!("{r}\n")).collect()))
 }
 
@@ -1568,4 +1570,6 @@ fn only_the_command_is_read_as_one() {
     // What another tool does is not only in its command, and nothing above a command is lost.
     assert_eq!(of_ph("tool: mcp__shop__run\nfolder: /x\naction: delete\ncommand:\n    ls\n    pwd"), None);
     assert_eq!(of_ph("tool: Bash\nfolder: /x\nas: root\ncommand: ls\ndescription: d"), Some(("ls".into(), "as: root\ndescription: d\n".into())));
+    assert_eq!(of_ph("asked by its subagent: docs\ntool: Bash\nfolder: /x\ncommand:\n    ls\n    pwd"), Some(("ls\npwd".into(), "asked by its subagent: docs\n".into())));
+    assert_eq!(of_ph(""), None);
 }
