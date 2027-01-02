@@ -650,13 +650,13 @@ def check(whole=False):
         if w['state'] == 'done' and not re.match(r'no: .*\S', w['proof']) and (why := proof(w['proof'])): bad.append(f"{w['id']}: {why}")
     first_day = min([w['yes at'] for w in all if w['yes at']] or [stamp()])[:10]
     for m in re.finditer(r'^- (\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) UTC: the host user answered (.*(?:\n(?!- ).*)*)', LEDGER.read_text(errors='replace') if LEDGER.exists() else '', re.M):
-        card = re.search(r'Phactory Floor, (\w{3}) ', m[2])
+        card = re.search(r'(?:Phantom|Phactory) Floor, (\w{3}) ', m[2])
         if m[1][:10] < first_day or not re.search(r'(?:\\n|\n)\s*Yes\b', m[2]): continue
         if f'ledger {m[1]}' not in known and f'ledger {m[1]}' not in skipped and not (card and f'card {card[1]}' in known) and not any(says_unread(i, f'ledger {m[1]}', *([f'card {card[1]}'] if card else [])) for i in UNREAD): bad.append(f"ledger {m[1]}: a yes{' on card ' + card[1] if card else ''} without a piece of work, and no line why not")
     # An ok in their own words, on a card, on a page or in the chat. Which of them are a yes only somebody who reads them can say.
     OK = r'\b(yes|ye?p|yeah|ok|okay|approved?|agreed?|lgtm|do it|go ahead|looks? good|sounds good|let\'?s (?:do|go))\b'; mark = lambda s, text: s not in known and s not in skipped and perhaps.append(f'{s}: perhaps a yes, "{one_line(text)[:90]}"')
     for m in re.finditer(r'^- (\d{4}-\d\d-)(\d\d \d\d:\d\d) UTC, (?:the host user|he) said: (.*)', log(), re.M):
-        if (m[1] + m[2])[:10] >= first_day and re.search(OK, m[3], re.I) and not re.match(r'On ("|the (Phactory )?[Ff]loor)', m[3]): f'log {m[2]}:' in skipped or mark(f'log {m[1]}{m[2]}', m[3])
+        if (m[1] + m[2])[:10] >= first_day and re.search(OK, m[3], re.I) and not re.match(r'On ("|the ((Phantom|Phactory) )?[Ff]loor)', m[3]): f'log {m[2]}:' in skipped or mark(f'log {m[1]}{m[2]}', m[3])
     for f in sorted((PH / 'notes').glob('*.txt')):
         if stamp(f.stat().st_mtime)[:10] < first_day: continue
         for n, l in enumerate(f.read_text(errors='replace').split('\n'), 1):

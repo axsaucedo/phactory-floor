@@ -1,4 +1,4 @@
-# Guide: cards of the Phactory Floor
+# Guide: cards of the Phantom Floor
 
 Read this before you put up, change or end a card, or act on an answer. `board` stands for the program that your own instructions name with its whole path.
 
@@ -167,7 +167,7 @@ board ls
 
 - The same command with the same ID changes a card. Change nothing while the host user has it open.
 - After comments, bring it back with only what is new: `--new /WHOLE/PATH` in place of `--summary`, `--file` and the text.
-- The answer comes as a message that begins with "On the Phactory Floor". Pass it on at once in the host user's words. If ph didn't see the host user type it, ask.
+- The answer comes as a message that begins with "On the Phantom Floor". Pass it on at once in the host user's words. If ph didn't see the host user type it, ask.
 - A yes to some of several things counts for those alone. After a comment without a yes or no, answer on the card and bring it back.
 - ph makes a card for each dialog, each `ph needs` and the 5 acts it holds. To explain one in plain words, write `asks/PANE.md` beside the cards.
 - A merge, a push or another deletion needs a card from you, unless the mandate covers it.

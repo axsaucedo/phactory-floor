@@ -623,7 +623,7 @@ impl World {
     /// What has gone out by the last step, against what was wanted.
     fn went_out(&mut self, d: &Do, was: &Where, mut want: Want) -> Red {
         let (sent, told) = (self.g.sent(), self.g.told());
-        let messages = |t: &str| t.split("On the Phactory Floor, ").skip(1).map(|b| b.lines().map(str::trim).collect::<Vec<_>>().join("\n")).collect::<Vec<String>>();
+        let messages = |t: &str| t.split("On the Phantom Floor, ").skip(1).map(|b| b.lines().map(str::trim).collect::<Vec<_>>().join("\n")).collect::<Vec<String>>();
         // The board asks again where ph is silent, and by its ID that is the same answer.
         let mut ids = std::collections::HashSet::new();
         let first = |j: &J| j.get("id").str().is_empty() || ids.insert(format!("{} {}", j.get("op").str(), j.get("id").str()));

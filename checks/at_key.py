@@ -49,7 +49,7 @@ def text(name):
     f.start(); other = f.D / 'other'; shutil.copytree(f.d, other); r = hand.store(other, 'send', 'lamp', inp=json.dumps({'asked_as': f.card()['asked_as'], 'yes': yes, 'each': each})); assert not r.returncode, r.stderr; want = (other / 'sent-to-the-phantom.txt').read_text().rstrip()
     f.open()
     for k in [press] if isinstance(press, str) else press: f.h.does(k, 500)
-    f.until(f.got); f.ok('one message', f.got().count('On the Phactory Floor') == 1, f.got()); f.ok('to the letter that of store.py', f.got().rstrip() == want, f'\n{f.got()!r}\n{want!r}')
+    f.until(f.got); f.ok('one message', f.got().count('On the Phantom Floor') == 1, f.got()); f.ok('to the letter that of store.py', f.got().rstrip() == want, f'\n{f.got()!r}\n{want!r}')
     same = lambda: (lambda x, y: x == y)(*[(e['state'], [x and (x['is'], bool(x['sent'])) for x in [e['answer']['yes'], *e['answer'].get('each', [])]], [(c['text'], bool(c['sent'])) for k in ('comments', 'whole') for c in e['answer'][k]]) for e in (f.card(), hand.entry(other, 'lamp'))])
     f.ok('and the card is written down in the same way', f.until(same), (f.card(), hand.entry(other, 'lamp'))); return f.end()
 # The Floor is killed on the way. Meanwhile they have written one more comment, which saves the card anew. A file is no key: at the next start nothing is
@@ -74,7 +74,7 @@ def ready(name, *a):
 def doubt(name):
     f = ready(name); cut(f); in_doubt(f); had = f.got(); a = f.D / 'answers.json'; new = lambda: f.got()[len(had):]
     if name == 'doubt, once more': f.open(); f.ok('the open card says which answer it is', f.until(lambda: 'Yes, ' + DOUBT in f.h.state().get('bar', '').replace('_', ' '), 5), f.h.state()); f.h.does('\x01y', 700); all_sent(f, ('the green one',)); f.ok('ph has it once', f.got() == had, f.got())
-    if name == 'doubt, now no': f.open(); f.h.does('\x01n', 700); f.until(new); f.ok('the no says what it takes back, and has the words with it', re.fullmatch(r'On the Phactory Floor[^\n]*\n    No, in place of the yes of \d\d:\d\d: The place stays empty\.\n    On the whole: the green one' + TO + r'\s*', new()), new()); all_sent(f, ('the green one',)); f.ok('it is a no', f.card()['answer']['yes']['is'] == 'no', f.card()['answer'])
+    if name == 'doubt, now no': f.open(); f.h.does('\x01n', 700); f.until(new); f.ok('the no says what it takes back, and has the words with it', re.fullmatch(r'On the Phantom Floor[^\n]*\n    No, in place of the yes of \d\d:\d\d: The place stays empty\.\n    On the whole: the green one' + TO + r'\s*', new()), new()); all_sent(f, ('the green one',)); f.ok('it is a no', f.card()['answer']['yes']['is'] == 'no', f.card()['answer'])
     if name == 'doubt, only words': f.open(); f.comment('and a shade'); f.until(lambda: len(f.drafts()) == 2); f.h.does('\x01\r', 700); f.h.settle(1500); f.ok('it wants the yes or no first', not new() and 'y or n' in f.h.state().get('bar', '').replace('_', ' '), (new(), f.h.state()))
     if name == 'doubt, no list':
         kept = a.read_text(); a.unlink(); f.open(); f.h.does('\x01y', 700); f.h.settle(1500); f.ok('nothing goes out while the list of ph cannot be read', not new() and not f.sent(), (new(), f.card())); f.ok('and the card says so', 'cannot be read' in f.h.state().get('bar', '').replace('_', ' '), f.h.state())
@@ -161,7 +161,7 @@ def mind(name, again):
     if name == 'taken away' or again: f.h.does('\x1b', 300); reads(f); f.h.does(ONE, 400); f.h.does('\x01' + ('y' if name == 'on another' else then), 500)
     if name == 'on another' and again: f.h.does(DOWN, 400); f.h.does('\x01n', 500)
     f.h.does('\x01\r', 700); f.until(new); want = f'No, {SECOND}' if name == 'on another' else f'{word(then)}, {FIRST}, in place of the {old} of [0-9][0-9]:[0-9][0-9]'
-    f.ok('one message says just that', re.fullmatch(r'On the Phactory Floor[^\n]*\n    ' + want + TO + r'\s*', new()), new()); end = [('yes', True), ('no', True), None] if name == 'on another' else [(word(then).lower(), True), None, None]
+    f.ok('one message says just that', re.fullmatch(r'On the Phantom Floor[^\n]*\n    ' + want + TO + r'\s*', new()), new()); end = [('yes', True), ('no', True), None] if name == 'on another' else [(word(then).lower(), True), None, None]
     f.ok('and it is written down as sent', f.until(lambda: picks(f) == end), picks(f)); f.h.settle(1500); f.ok('and stays so', picks(f) == end, picks(f)); f.ok('the first went out once', len(re.findall(f'    {word(first)}, {FIRST}(?!, in place)', f.got())) == 1, f.got()); f.ok('and nothing is left beside the cards', f.until(lambda: not list((f.d / '.typed').glob('*'))), list((f.d / '.typed').glob('*'))); return f.end()
 # A card with one yes or no has a new pick that is not sent when the list of ph could not be read at their key.
 def mind_one():
@@ -190,7 +190,7 @@ def proofless(name, again):
     f.h.does(key, 700); f.ok('their key sends the same once more', f.until(lambda: f.got() == had * 2), f.got()); f.ok('and nothing is said of it any more', f.until(lambda: 'as yours' not in f.row() and not typed()), (f.row(), typed())); return f.end()
 # The same for an answer to a session: ph refuses it at once.
 def proofless_session():
-    f = Floor('no-proof-session'); f.add('--enter', 'shop', 'yes, hang it', 'no, wait'); f.start(); f.open(); f.ph.reply = {'ok': False, 'err': 'ph has seen no key of the host user on the Phactory Floor just now; nothing was answered'}; f.h.does('\x01y', 700); f.ok('the row says it', f.until(lambda: SAID['yes'] in f.row()), f.row()); f.until(lambda: not (f.d / '.typed/lamp.sent').exists()); f.h.settle(800); f.kill(); f.ph.reply = {'ok': True, 'text': 'entered'}; f.start(); f.ok('also after a new start', f.until(lambda: SAID['yes'] in f.row()), f.row())
+    f = Floor('no-proof-session'); f.add('--enter', 'shop', 'yes, hang it', 'no, wait'); f.start(); f.open(); f.ph.reply = {'ok': False, 'err': 'ph has seen no key of the host user on the Phantom Floor just now; nothing was answered'}; f.h.does('\x01y', 700); f.ok('the row says it', f.until(lambda: SAID['yes'] in f.row()), f.row()); f.until(lambda: not (f.d / '.typed/lamp.sent').exists()); f.h.settle(800); f.kill(); f.ph.reply = {'ok': True, 'text': 'entered'}; f.start(); f.ok('also after a new start', f.until(lambda: SAID['yes'] in f.row()), f.row())
     reads(f); f.h.does('\x01y', 700); f.h.settle(1500); lists(f); f.ok('and no more once their key has sent it', f.until(lambda: 'Yes: yes, hang it' in f.got() and 'as yours' not in f.row() and not list((f.d / '.typed').glob('*'))), (f.row(), f.got())); return f.end()
 # Words beside a yes that the session does not take go to the phantom from the Floor itself, with an ID, since ph takes nothing else for a key of theirs.
 def follows():

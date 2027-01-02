@@ -625,7 +625,7 @@ fn hand_in(its: Vec<Ask>, name: &str, yes: bool, no: &str) -> (Vec<(Ask, String)
 /// letter of ph (src/core/tell.rs there). CARD is its three signs, or nothing where a session waits without a card of the phantom.
 pub(super) fn given(card: &str) -> String {
     let card = if card.is_empty() { "the card of this session".into() } else { format!("card {card}") };
-    format!("(Given by the host user with their own key on {card} of the Phactory Floor.)")
+    format!("(Given by the host user with their own key on {card} of the Phantom Floor.)")
 }
 
 /// Whether ph can enter an answer in a session. An older one cannot, and the card says so.
@@ -1038,7 +1038,7 @@ impl App {
                 Some(_) => "answered with no",
                 None => "it still waits",
             };
-            let text = format!("On the Phactory Floor, on the question \"{title}\" (session {pane}, {still}), the owner says:\n    {words}\n    Answer it on the card: asks/{pane}.md beside the cards.\n");
+            let text = format!("On the Phantom Floor, on the question \"{title}\" (session {pane}, {still}), the owner says:\n    {words}\n    Answer it on the card: asks/{pane}.md beside the cards.\n");
             let (at, name) = (now(), self.name(was, &text));
             if let Err(why) = write_down(&self.dir, &mark(&self.entries[was]), at, &name) {
                 return refuse(self, format!("not sent: {why}. Your words are kept, send it again"));
@@ -1485,7 +1485,7 @@ impl App {
             let end = Instant::now() + Duration::from_secs(4);
             while enter(&pane, &session, &pane, yes, &title, &line, "").is_err() {
                 if Instant::now() > end {
-                    let text = format!("On the Phactory Floor, on the question \"{title}\" (session {pane}, answered with {}), the owner says:\n    {words}\n    The session could not take these words, so please give them to it.\n", if yes { "yes" } else { "no" });
+                    let text = format!("On the Phantom Floor, on the question \"{title}\" (session {pane}, answered with {}), the owner says:\n    {words}\n    The session could not take these words, so please give them to it.\n", if yes { "yes" } else { "no" });
                     let mut h = std::collections::hash_map::DefaultHasher::new();
                     std::hash::Hash::hash(&(&pane, &text, start.to_bits()), &mut h);
                     // From this process, since ph takes nothing else for a key of theirs. If it does not take them, they still go into its file.

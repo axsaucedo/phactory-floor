@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Phactory Floor, for the phantom:
+"""Phantom Floor, for the phantom:
 
   board add ID --title "QUESTION?" --project NAME --summary "OVERVIEW" --kind KIND [--step STEP] --yes "WHAT THEN HAPPENS" --no "WHAT THEN HAPPENS"
             --guess MINUTES [--later MINUTES] --place N | --before ID | --after ID [--ask "NAME. DETAILS"]... [--file "NAME=/WHOLE/PATH"]... [< TEXT.md]
@@ -201,7 +201,7 @@ def words_of(p):
 def asked_of(id, e=None):
     """What a yes to this card is a yes to, with all that it sets in motion. If it is another one when the yes is sent, the yes does not count: the floor looks at
     their key (changed in src/board.rs). The time, the score and the place are not in it, and of the pages behind the card only their names: a session may still write on them."""
-    if not file(id).exists(): return None   # the Phactory Work asks nothing
+    if not file(id).exists(): return None   # the Phantom Work asks nothing
     e = e or json.loads(file(id).read_text()); words = [words_of(DIR / x) for x in (f'{id}.md', f'{id}.summary.md', *[p['file'] for p in e.get('parts', [])[:1]])]   # the first page is what is new, on a card that comes back
     return [e['title'], e.get('yes'), e.get('no'), e.get('asks'), *[e.get(k) for k in ('go', 'enter', 'enter_no', 'ways', 'gives', 'ends', 'guess', 'work', 'step', 'project', 'parts', 'kind')], *words]
 def sign_of(of): return hashlib.sha256(json.dumps(of).encode()).hexdigest()[:16] if of else ''
@@ -352,7 +352,7 @@ def add(v, given=''):
     at = where(a, was)
     if not a.new: brief and put(DIR / f'{a.id}.summary.md', brief + '\n'); text and put(DIR / f'{a.id}.md', text + '\n')
     dump(f, {'id': a.id, 'short': was.get('short', ''), 'project': a.project, 'title': a.title, 'asked': time.time(), 'holds': bool(a.holds or a.blocks), 'go': go, 'stays': bool(go and not a.holds), 'enter': enter, 'enter_no': enter_no, 'pane': a.holds or go or a.of or was.get('pane', ''), 'state': 'open', 'kind': a.kind, 'step': a.step, 'checked': a.checked, 'score': score, 'work': a.work, 'gives': a.gives, 'ways': a.ways.strip(), 'ends': a.ends.strip(), 'guess': guess, 'parts': parts, 'yes': a.yes, 'no': a.no, 'asks': a.ask})
-    shorts(); n = stand(a.id, at) if at else order().index(a.id) + 1; print(f'{json.loads(f.read_text())["short"]} {a.id} is on the Phactory Floor, at place {n}' + (', opened again' if was else ''))
+    shorts(); n = stand(a.id, at) if at else order().index(a.id) + 1; print(f'{json.loads(f.read_text())["short"]} {a.id} is on the Phantom Floor, at place {n}' + (', opened again' if was else ''))
 def scored(two):
     if not all(0 <= n < 1000 for n in two): refuse('a guess and a score are from 0 up, and below 1,000 hours')
     return list(two)
@@ -492,7 +492,7 @@ def send(id, keys):
     if not out: refuse('the card has changed since: press y or n once more' if left else 'nothing new to send')
     # If this cannot be written down as sent, it is not sent: else it would go out twice.
     probe = DIR / '.can-write'; probe.write_text(''); probe.unlink()
-    lines = [f'On the Phactory Floor, {one(e["short"]) + " " if e.get("short") else ""}"{one(e["title"])}" ({one(e["project"])}, entry {id}), the owner says:'] + [l for o in out for l in o.splitlines()]
+    lines = [f'On the Phantom Floor, {one(e["short"]) + " " if e.get("short") else ""}"{one(e["title"])}" ({one(e["project"])}, entry {id}), the owner says:'] + [l for o in out for l in o.splitlines()]
     hand_over('\n    '.join(lines) + '\n')
     # What was not pressed stays as it was found: the floor shows it, and wants the key.
     dump(file(id, '.answer'), {**a, 'yes': a['yes'] or found['yes'], 'each': [x or y for x, y in zip(each, (found.get('each') or []) + [None] * 6)]})

@@ -1,4 +1,4 @@
-//! The pace of the day, as a strip at the very top of every screen of ours. phactory-metrics counts and draws it, into two files: the
+//! The pace of the day, as a strip at the very top of every screen of ours. phantom-metrics counts and draws it, into two files: the
 //! picture, and what the pointer finds in it. Here stand only its place, and the line, the dot and the box of the pointer.
 use super::*;
 
@@ -128,7 +128,7 @@ impl App {
     pub(super) fn pace_key(&mut self) {
         self.pace.on = !self.pace.on;
         if self.pace.on && self.metrics.is_none() {
-            self.says = "the strip needs phactory-metrics".into();
+            self.says = "the strip needs phantom-metrics".into();
         }
         // After that sentence, so that a failure is never written over.
         self.remember(".pace", if self.pace.on { "on" } else { "off" });

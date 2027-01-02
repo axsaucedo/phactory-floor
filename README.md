@@ -1,11 +1,11 @@
-# phactory-floor
+# phantom-floor
 
-One place in the terminal where you read, comment on, answer and allow what your coding agents bring you. It belongs to [phactory](https://github.com/axsaucedo/phactory) (the command `ph`), which runs many agent sessions in one terminal, and stands there as the Phactory Floor beside the phantom, the session that leads the others.
+One place in the terminal where you read, comment on, answer and allow what your coding agents bring you. It belongs to [phantom-factory](https://github.com/axsaucedo/phantom-factory) (the command `ph`), which runs many agent sessions in one terminal, and stands there as the Phantom Floor beside the phantom, the session that leads the others.
 
 ![Cards in a list. One opens with a summary and a picture, gets a comment and a yes, both are sent, and then the accepted work is shown](docs/film.webp)
 
 ```sh
-git clone https://github.com/axsaucedo/phactory-floor && cd phactory-floor
+git clone https://github.com/axsaucedo/phantom-floor && cd phantom-floor
 make setup    # once: fetches our Markdown reader, its two engines and the crates
 make try      # the floor with made-up cards. Nothing is sent anywhere
 ```
@@ -29,7 +29,7 @@ You need [Rust](https://rustup.rs), `git`, Python 3 and a Mac with [Ghostty](htt
 | `C-a` and then `y` or `n` | send yes or no, with all comments. On one of several questions they mark it |
 | Enter on a line, `C` | a comment on that line, or on the whole card |
 | `C-a` and then Enter | send the comments and what is marked, without a yes or no |
-| `f` `w` `m` `s` | the row at the foot, on every screen but an open card, where the letters are the reader's and Backspace leads back: the Floor, the accepted work, a map of the sessions, if a plugin of ph brings one, and how fast they are now, if [phactory-metrics](https://github.com/axsaucedo/phactory-metrics) is there: after its `make install`, or in a folder beside this one. The floor works without both |
+| `f` `w` `m` `s` | the row at the foot, on every screen but an open card, where the letters are the reader's and Backspace leads back: the Floor, the accepted work, a map of the sessions, if a plugin of ph brings one, and how fast they are now, if [phantom-metrics](https://github.com/axsaucedo/phantom-metrics) is there: after its `make install`, or in a folder beside this one. The floor works without both |
 | `?` | all keys of the screen that is open |
 | `v` | lines in place of cards |
 | `q` | close the floor. In ph it goes back to the phantom |
@@ -39,7 +39,7 @@ You need [Rust](https://rustup.rs), `git`, Python 3 and a Mac with [Ghostty](htt
 ph brings a floor along, and it stands beside the phantom from the start. You need no clone for that. To have the one of this folder there, which may be newer, commit what you changed here and type this in the folder of ph's repository:
 
 ```sh
-F=/path/to/phactory-floor
+F=/path/to/phantom-floor
 make upgrade FLOOR_FROM=$F FLOOR_AT=$(git -C $F rev-parse HEAD)    # ph with this floor, and ph starts anew
 make -C $F plugin    # the command ph work, for the accepted work: a copy, so again after each change
 ```
