@@ -87,7 +87,7 @@ def ways(name):
         ok('what is counted later comes by itself', until(h, lambda: (move(h, 30, 100), words().endswith('commits:_2'))[1]), words()); move(h, 30, 400)
         click = lambda row: h.calm() or h.does(f'\x1b[<0;200;{row * 33 - 9}M\x1b[<0;200;{row * 33 - 9}m', 900) or until(h, lambda: h.state().get('screen') == 'entry') and h.state().get('id')
         back = lambda: h.state().get('screen') == 'overview' or h.does('\x7f', 700) or until(h, lambda: h.state().get('screen') == 'overview')
-        h.does('p', 600); pace(0); bare = [click(row) for row in (5, 11) if back()]; back(); h.does('p', 600); pace(7); h.settle()
+        h.does('p', 600); pace(2); bare = [click(row + 2) for row in (5, 11) if back()]; back(); h.does('p', 600); pace(7); h.settle()
         under = [click(row + 7) for row in (5, 11) if back()]; ok('a click under it opens the card that is there', bare == under and all(bare) and len({*bare}) == 2, (bare, under))
         ok('over a card there is no strip, and the card begins at the top', h.state().get('pace') == '0' and first(h) == 1, (h.state(), first(h)))
         back(); y = 47 * 33 - 10; w = 14 * 16 if cols == 65 else 11 * 16; h.does(f'\x1b[<0;{w};{y}M\x1b[<0;{w};{y}m', 700); ok('the row of keys is still hit in the last row', until(h, lambda: h.state().get('screen') == 'work'), h.state())
@@ -99,8 +99,16 @@ def ways(name):
         size(h, 65, 15); ok('none in a very low one', pace(0), h.state()); size(h, 65, 47); ok('and seven again', pace(7), h.state()); h.settle(); ok('under which the list begins', first(h) == 8, first(h))
         size(h, 65, 30); ok('seven at thirty rows', pace(7), h.state()); size(h, 65, 29); ok('two at twenty nine', pace(2), h.state()); size(h, 38, 47); ok('and in a narrow one', pace(7) and log()[-1] == '608 231', log())
     if name == 'key':
-        h, d, log = start(name); pace(7); h.does('p', 600); ok('p takes it away', pace(0) and h.rows.get(1) is not None, h.state()); h.kill(); n = len(log())
-        h, d, log = start(name, keep=True); h.settle(); ok('and it stays away at the next start', pace(0) and len(log()) == n, (h.state(), log())); h.does('p', 600); ok('p brings it back', pace(7), h.state())
+        said = lambda: h.state().get('bar', '')
+        for cols, rows in ((65, 47), (38, 47), (120, 47), (65, 30)):
+            h, d, log = start(name, cols, rows); pace(7); h.does('p', 600); ok(f'{cols} by {rows}: p makes it small, and never leaves nothing', pace(2) and until(h, lambda: first(h) == 3), (h.state(), first(h))); ok('  and says so', 'small_chart' in said(), said())
+            ok('  it is drawn for that height, and counted on', log()[-1] == f'{min(cols, 112) * 16} 66', log()); h.shot(hand.TMP / f'pace-p-{cols}x{rows}.png'); h.does('p', 600); ok('  p makes it large again', pace(7) and until(h, lambda: first(h) == 8) and 'large_chart' in said(), (h.state(), said())); h.kill()
+        h, d, log = start(name, 65, 28); pace(2); h.does('p', 600); ok('in a low window it stays small, and p says why', pace(2) and '30_rows' in said() and first(h) == 3, h.state()); size(h, 65, 47); ok('and p has changed nothing', pace(7), h.state()); h.kill()
+        h, d, log = start(name, busy='slow'); h.does('p', 600); ok('p before the metrics have answered leaves its rows, and says nothing untrue', h.state().get('pace') == '2' and 'p_for_large' in said(), h.state()); ok('and the small chart comes', until(h, lambda: h.state().get('drawn') == '1', 25) and pace(2), h.state()); h.kill()
+        h, d, log = start(name, old=True); pace(0); h.does('p', 600); ok('with metrics that fail p says that it waits for them', 'no_metrics_yet' in said(), h.state()); h.kill()
+        h, d, log = start(name, 38, 28); pace(2); h.does('p', 600); h.shot(hand.TMP / 'pace-p-38x28.png'); h.kill()
+        h, d, log = start(name); pace(7); h.does('p', 600); pace(2); h.kill()
+        h, d, log = start(name, keep=True); h.settle(); ok('it is small at the next start too', pace(2), h.state()); h.does('p', 600); ok('p brings the large one back', pace(7), h.state())
         h.does('?', 600); ok('it stands over the page of keys', until(h, lambda: first(h) == 8), first(h)); h.does('x', 600); ok('and after it', pace(7) and until(h, lambda: first(h) == 8), h.state())
     if name == 'old':
         h, d, log = start(name, old=True); ok('metrics that do not know it: no strip, and the room is given back', pace(0), h.state()); h.does('\r', 700); ok('and the Floor works', until(h, lambda: h.state().get('screen') == 'entry'), h.state())
