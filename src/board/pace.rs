@@ -134,8 +134,8 @@ impl App {
         self.pace.on = !self.pace.on;
         self.says = match (self.metrics.is_some(), self.pace.on) {
             (false, _) => "the chart needs phactory-metrics",
-            (_, true) => "the large chart, p for the small one",
-            (_, false) => "the small chart, p for the large one",
+            (_, true) => "large chart, p for small",
+            (_, false) => "small chart, p for large",
         }.into();
         // After that sentence, so that a failure is never written over.
         self.remember(".pace", if self.pace.on { "on" } else { "off" });

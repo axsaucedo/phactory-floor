@@ -99,11 +99,11 @@ def ways(name):
         size(h, 65, 15); ok('none in a very low one', pace(0), h.state()); size(h, 65, 47); ok('and seven again', pace(7), h.state()); h.settle(); ok('under which the list begins', first(h) == 8, first(h))
         size(h, 65, 30); ok('seven at thirty rows', pace(7), h.state()); size(h, 65, 29); ok('two at twenty nine', pace(2), h.state()); size(h, 38, 47); ok('and in a narrow one', pace(7) and log()[-1] == '608 231', log())
     if name == 'key':
-        said = lambda: h.state().get('says', '')
+        said = lambda: h.state().get('bar', '')
         for cols, rows in ((65, 47), (38, 47), (120, 47), (65, 30)):
             h, d, log = start(name, cols, rows); pace(7); h.does('p', 600); ok(f'{cols} by {rows}: p makes it small, and never leaves nothing', pace(2) and until(h, lambda: first(h) == 3), (h.state(), first(h))); ok('  and says so', 'small_chart' in said(), said())
-            ok('  it is drawn for that height, and counted on', log()[-1] == f'{cols * 16} 66', log()); h.shot(hand.TMP / f'pace-p-{cols}x{rows}.png'); h.does('p', 600); ok('  p makes it large again', pace(7) and until(h, lambda: first(h) == 8) and 'large_chart' in said(), (h.state(), said())); h.kill()
-        h, d, log = start(name, 65, 28); pace(2); h.does('p', 600); ok('in a low window it stays small, and p says why', pace(2) and '30_rows' in said(), h.state()); size(h, 65, 47); ok('and p has changed nothing', pace(7), h.state()); h.kill()
+            ok('  it is drawn for that height, and counted on', log()[-1] == f'{min(cols, 112) * 16} 66', log()); h.shot(hand.TMP / f'pace-p-{cols}x{rows}.png'); h.does('p', 600); ok('  p makes it large again', pace(7) and until(h, lambda: first(h) == 8) and 'large_chart' in said(), (h.state(), said())); h.kill()
+        h, d, log = start(name, 65, 28); pace(2); h.does('p', 600); ok('in a low window it stays small, and p says why', pace(2) and '30_rows' in said() and first(h) == 3, h.state()); size(h, 65, 47); ok('and p has changed nothing', pace(7), h.state()); h.kill()
         h, d, log = start(name); pace(7); h.does('p', 600); pace(2); h.kill()
         h, d, log = start(name, keep=True); h.settle(); ok('it is small at the next start too', pace(2), h.state()); h.does('p', 600); ok('p brings the large one back', pace(7), h.state())
         h.does('?', 600); ok('it stands over the page of keys', until(h, lambda: first(h) == 8), first(h)); h.does('x', 600); ok('and after it', pace(7) and until(h, lambda: first(h) == 8), h.state())
