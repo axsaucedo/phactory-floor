@@ -4369,7 +4369,7 @@ the row of keys: ^[0m  ^[38;2;0;176;255mf^[38;2;236;233;246m Floor ^[0m  ^[48;2;
     4    28  48.0 #8f8aa3 "‹"
     6    68  38.0 bold #ffffff "shop: The lamp"
    14  1468  27.0 bold #00b0ff "#w3c"
-   16  1157  24.0 #8f8aa3 "shop   ·   asked 20819 d ago"
+   16  1393  24.0 #8f8aa3 "shop"
    58  1462  24.0 bold #8f8aa3 "to read"
    97     0  box #2a2340 round 0 1600x2
  1749     0  box #2a2340 round 0 1600x2
@@ -4379,7 +4379,7 @@ the row of keys: ^[0m  ^[38;2;0;176;255mf^[38;2;236;233;246m Floor ^[0m  ^[48;2;
  1749   287  23.0 #8f8aa3 "on all of it"
  1749   418  23.0 bold #00b0ff "tab"
  1749   465  23.0 #8f8aa3 "parts"
-the rows as the board draws them: cdf7bbc53907484d
+the rows as the board draws them: 215ce0bf0dccb269
 the page in rows 3 to 52, 50 of them
 at line 1 of the page
 its foot:  READING  work-w3c.md       Enter comments   o send   O and next   Tab next   Backspace back   1/16
@@ -4410,7 +4410,7 @@ the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;
     4    28  48.0 #8f8aa3 "‹"
     6    68  38.0 bold #ffffff "shop: The lamp"
    14  1468  27.0 bold #00b0ff "#w3c"
-   16  1157  24.0 #8f8aa3 "shop   ·   asked 20819 d ago"
+   16  1393  24.0 #8f8aa3 "shop"
    58  1462  24.0 bold #8f8aa3 "to read"
    97     0  box #2a2340 round 0 1600x2
  1749     0  box #2a2340 round 0 1600x2
@@ -4420,7 +4420,7 @@ the row of keys: ^[0m  ^[38;2;0;176;255m?^[38;2;236;233;246m Keys ^[0m   ^[38;2;
  1749   287  23.0 #8f8aa3 "on all of it"
  1749   418  23.0 bold #00b0ff "tab"
  1749   465  23.0 #8f8aa3 "parts"
-the rows as the board draws them: cdf7bbc53907484d
+the rows as the board draws them: 215ce0bf0dccb269
 the page in rows 3 to 52, 50 of them
 at line 1 of the page
 its foot:  READING  work-w3c.md       Enter comments   o send   O and next   Tab next   Backspace back   1/16
