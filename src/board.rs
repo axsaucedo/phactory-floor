@@ -4314,6 +4314,9 @@ impl App {
             let wait = if self.on.quiet >= last { wait } else { wait.min(last.saturating_duration_since(Instant::now()).as_millis() as i32 + 1) };
             // What a key has set going shows right behind it: a page that is made anew, or the whole screen as for p and ?.
             let wait = if FRESH.load(Relaxed) || RESIZED.load(Relaxed) { 0 } else { wait };
+            // A GIF on the open page shows its next picture when its time comes.
+            let film = self.open.as_ref().filter(|_| self.entry).and_then(|o| o.r.moves()).map(|t| Instant::now() + t);
+            let wait = film.map_or(wait, |t| wait.min(t.saturating_duration_since(Instant::now()).as_millis() as i32 + 1));
             if !self.tty.wait(wait) {
                 break;
             }
@@ -4398,6 +4401,9 @@ impl App {
                 continue;
             }
             if events.is_empty() {
+                if !moving && film.is_some_and(|t| t <= Instant::now()) {
+                    self.draw();
+                }
                 if moving {
                     self.step(at.elapsed().as_secs_f64() * 1000.0);
                     at = Instant::now();
