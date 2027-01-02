@@ -46,7 +46,7 @@ TEXTS = {'yes': ((), None, '\x01y', 'yes', []), 'no': ((), None, '\x01n', 'no', 
 def text(name):
     a, drafts, press, yes, each = TEXTS[name]; f = Floor('text-' + name.replace(' ', '-').replace(',', '')); f.add(*a, title='Which "lamp" is it, \U0001f4a1 or \\ none?')
     if drafts: r = hand.store(f.d, 'save', 'lamp', inp=json.dumps(drafts), **f.more); assert not r.returncode, r.stderr
-    f.start(); other = f.D / 'other'; shutil.copytree(f.d, other); r = hand.store(other, 'send', 'lamp', inp=json.dumps({'asked_as': f.card()['asked_as'], 'yes': yes, 'each': each})); assert not r.returncode, r.stderr; want = (other / 'sent-to-the-phantom.txt').read_text().rstrip()
+    f.start(); other = f.D / 'other'; shutil.copytree(f.d, other, ignore=shutil.ignore_patterns('.*.new')); r = hand.store(other, 'send', 'lamp', inp=json.dumps({'asked_as': f.card()['asked_as'], 'yes': yes, 'each': each})); assert not r.returncode, r.stderr; want = (other / 'sent-to-the-phantom.txt').read_text().rstrip()
     f.open()
     for k in [press] if isinstance(press, str) else press: f.h.does(k, 500)
     f.until(f.got); f.ok('one message', f.got().count('On the Phactory Floor') == 1, f.got()); f.ok('to the letter that of the store', f.got().rstrip() == want, f'\n{f.got()!r}\n{want!r}')

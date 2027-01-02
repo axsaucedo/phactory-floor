@@ -63,6 +63,7 @@ impl Shape {
 
 #[derive(Default)]
 pub(super) struct Pace {
+    /// Whether it has its full height where there is room. Else it is low, as in a low window.
     pub on: bool,
     /// The rows that it takes of the pane now.
     pub rows: usize,
@@ -89,7 +90,7 @@ impl Pace {
     }
     /// The same, if it can be had.
     fn tall(&self) -> usize {
-        if !self.on { 0 } else { match self.pane.map_or(0, |s| s.rows) { 30.. => 7, 16.. => 2, _ => 0 } }
+        match self.pane.map_or(0, |s| s.rows) { 30.. if self.on => 7, 16.. => 2, _ => 0 }
     }
     /// For whoever looks after the Floor: whether it is as it should be.
     pub fn says(&self) -> &'static str {
@@ -124,15 +125,24 @@ impl App {
         was - self.pace.rows as i64
     }
 
-    /// The key p, which it remembers.
+    /// The key p: the large chart or the small one, which it remembers. It always says what it did, also where the picture takes a moment.
     pub(super) fn pace_key(&mut self) {
-        self.pace.on = !self.pace.on;
-        if self.pace.on && self.metrics.is_none() {
-            self.says = "the strip needs phactory-metrics".into();
+        let there = std::env::var_os("BOARD_METRICS").is_some_and(|m| !m.is_empty());
+        if there && !self.pace.gone && self.pace.pane.is_some_and(|s| s.rows < 30) {
+            self.says = "large needs 30 rows".into();
+            return;
         }
+        self.pace.on = !self.pace.on;
+        let (size, other) = if self.pace.on { ("large", "small") } else { ("small", "large") };
+        // Not by whether they have answered that they can run: in the first seconds they have not.
+        self.says = match (there, self.pace.gone) {
+            (false, _) => format!("{size}, without metrics"),
+            (_, true) => format!("{size}, no metrics yet"),
+            _ => format!("{size} chart, p for {other}"),
+        };
         // After that sentence, so that a failure is never written over.
         self.remember(".pace", if self.pace.on { "on" } else { "off" });
-        (self.pace.gone, self.pace.now.began) = (self.metrics.is_none(), None);
+        self.pace.now.began = None;
         RESIZED.store(true, Relaxed);
     }
 
