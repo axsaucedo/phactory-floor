@@ -63,6 +63,7 @@ impl Shape {
 
 #[derive(Default)]
 pub(super) struct Pace {
+    /// Whether it has its full height where there is room. Else it is low, as in a low window.
     pub on: bool,
     /// The rows that it takes of the pane now.
     pub rows: usize,
@@ -89,7 +90,7 @@ impl Pace {
     }
     /// The same, if it can be had.
     fn tall(&self) -> usize {
-        if !self.on { 0 } else { match self.pane.map_or(0, |s| s.rows) { 30.. => 7, 16.. => 2, _ => 0 } }
+        match self.pane.map_or(0, |s| s.rows) { 30.. if self.on => 7, 16.. => 2, _ => 0 }
     }
     /// For whoever looks after the Floor: whether it is as it should be.
     pub fn says(&self) -> &'static str {
@@ -124,12 +125,18 @@ impl App {
         was - self.pace.rows as i64
     }
 
-    /// The key p, which it remembers.
+    /// The key p: the large chart or the small one, which it remembers. It always says what it did, also where the picture takes a moment.
     pub(super) fn pace_key(&mut self) {
-        self.pace.on = !self.pace.on;
-        if self.pace.on && self.metrics.is_none() {
-            self.says = "the strip needs phactory-metrics".into();
+        if self.metrics.is_some() && self.pace.pane.is_some_and(|s| s.rows < 30) {
+            self.says = "the large chart needs a window of 30 rows".into();
+            return;
         }
+        self.pace.on = !self.pace.on;
+        self.says = match (self.metrics.is_some(), self.pace.on) {
+            (false, _) => "the chart needs phactory-metrics",
+            (_, true) => "the large chart, p for the small one",
+            (_, false) => "the small chart, p for the large one",
+        }.into();
         // After that sentence, so that a failure is never written over.
         self.remember(".pace", if self.pace.on { "on" } else { "off" });
         (self.pace.gone, self.pace.now.began) = (self.metrics.is_none(), None);
